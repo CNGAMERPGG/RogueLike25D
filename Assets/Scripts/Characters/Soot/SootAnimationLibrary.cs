@@ -9,6 +9,7 @@ namespace RogueLike25D
         public string direction;
         public Sprite[] parts;
         public Material material;
+        public Vector2 leftPalm, rightPalm; // Sprite-local palm centres, calibrated from each arm silhouette.
     }
 
     [CreateAssetMenu(menuName = "RogueLike25D/Soot animation library")]

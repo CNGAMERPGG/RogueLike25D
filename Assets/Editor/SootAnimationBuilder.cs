@@ -144,6 +144,7 @@ namespace RogueLike25D.Editor
                 direction.material = material;
                 library.directions[facing] = direction;
             }
+            CalibratePalms(library);
             ValidateDirections(library);
             AssetDatabase.CreateAsset(library, resourceFolder + "/SootLibrary.asset");
             AssetDatabase.SaveAssets();
@@ -169,7 +170,33 @@ namespace RogueLike25D.Editor
                 EditorUtility.CopySerialized(repaired,sprite);EditorUtility.SetDirty(sprite);
                 UnityEngine.Object.DestroyImmediate(repaired);changed++;
             }
-            if(changed>0){AssetDatabase.SaveAssets();Debug.Log("[SootAlignment] Repaired "+changed+" torso bounds; existing sprite GUIDs preserved.");}
+            if(CalibratePalms(library))changed++;
+            if(changed>0){AssetDatabase.SaveAssets();Debug.Log("[SootAlignment] Updated "+changed+" body/hand calibrations; existing sprite GUIDs preserved.");}
+        }
+        private static bool CalibratePalms(SootAnimationLibrary library)
+        {
+            bool changed=false;
+            foreach(var direction in library.directions)
+            {
+                var pixels=direction.parts[3].texture.GetPixels32();
+                var left=PalmCentre(direction.parts[3],pixels);var right=PalmCentre(direction.parts[4],pixels);
+                if((direction.leftPalm-left).sqrMagnitude<0.0000001f&&(direction.rightPalm-right).sqrMagnitude<0.0000001f)continue;
+                direction.leftPalm=left;direction.rightPalm=right;changed=true;
+            }
+            if(changed)EditorUtility.SetDirty(library);
+            return changed;
+        }
+        private static Vector2 PalmCentre(Sprite sprite,Color32[] pixels)
+        {
+            var rect=sprite.rect;double xTotal=0,yTotal=0,weight=0;
+            for(int y=(int)rect.y;y<rect.y+rect.height*0.22f;y++)for(int x=(int)rect.x;x<rect.xMax;x++)
+            {
+                int alpha=pixels[y*sprite.texture.width+x].a;if(alpha<128)continue;
+                xTotal+=(x+0.5)*alpha;yTotal+=(y+0.5)*alpha;weight+=alpha;
+            }
+            if(weight<1)throw new InvalidDataException("Missing palm silhouette: "+sprite.name);
+            return new Vector2(((float)(xTotal/weight)-rect.x-sprite.pivot.x)/sprite.pixelsPerUnit,
+                ((float)(yTotal/weight)-rect.y-sprite.pivot.y)/sprite.pixelsPerUnit);
         }
         private static Rect FindBounds(Color32[] pixels, int width, int height, int part)
         {

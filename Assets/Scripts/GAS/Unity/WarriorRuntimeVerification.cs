@@ -632,14 +632,24 @@ namespace RogueLike25D.GAS
                 yield return null;
             }
             Check(File.Exists(Path.Combine(frames,"frame-119.png")),"all ten player actions export eight-direction samples and 120 preview frames");
+            PlayerSkillPoseAudit.Run(clones,directions,Check,output);
+            var auditPoses=new[]{PlayerActionPose.Charge,PlayerActionPose.Charge,PlayerActionPose.ChargedRelease,PlayerActionPose.Ultimate,PlayerActionPose.Ultimate,PlayerActionPose.Ultimate,PlayerActionPose.Ultimate};
+            var auditPhases=new[]{0.1f,1f,0.5f,0f,0.25f,0.5f,0.75f};
+            for(int sample=0;sample<auditPoses.Length;sample++)
+            {
+                gallery.SetTitle("分件检查 "+auditPoses[sample]+" / "+auditPhases[sample].ToString("F2"));
+                for(int i=0;i<8;i++)clones[i].SetPreview(auditPoses[sample],auditPhases[sample],directions[i]);
+                Capture("audit-pose-"+sample.ToString("D2")+".png",false,2400,1500);
+                yield return null;
+            }
             foreach(var clone in clones)Destroy(clone.gameObject);Destroy(gallery.gameObject);playerVisual.SetActive(true);camera.orthographicSize=oldSize;
             art.ClearAll();paper.SetMotion(Vector2.zero,false);yield return null;
         }
 
-        private Color[] Capture(string name,bool needPixels=false)
+        private Color[] Capture(string name,bool needPixels=false,int width=1440,int height=900)
         {
-            var rt=new RenderTexture(1440,900,24);var texture=new Texture2D(1440,900,TextureFormat.RGB24,false);var previous=RenderTexture.active;Color[] pixels=null;
-            try{rt.Create();Canvas.ForceUpdateCanvases();RenderPipeline.SubmitRenderRequest(Camera.main,new UniversalRenderPipeline.SingleCameraRequest{destination=rt});RenderTexture.active=rt;texture.ReadPixels(new Rect(0,0,1440,900),0,0);texture.Apply();if(needPixels)pixels=texture.GetPixels();File.WriteAllBytes(Path.Combine(output,name),texture.EncodeToPNG());}
+            var rt=new RenderTexture(width,height,24);var texture=new Texture2D(width,height,TextureFormat.RGB24,false);var previous=RenderTexture.active;Color[] pixels=null;
+            try{rt.Create();Canvas.ForceUpdateCanvases();RenderPipeline.SubmitRenderRequest(Camera.main,new UniversalRenderPipeline.SingleCameraRequest{destination=rt});RenderTexture.active=rt;texture.ReadPixels(new Rect(0,0,width,height),0,0);texture.Apply();if(needPixels)pixels=texture.GetPixels();File.WriteAllBytes(Path.Combine(output,name),texture.EncodeToPNG());}
             catch(Exception error){errors.Add(error.ToString());}finally{RenderTexture.active=previous;rt.Release();Destroy(rt);Destroy(texture);}return pixels;
         }
         private static void Place(AbilitySystemComponent target,Vector3 point){var cc=target.GetComponent<CharacterController>();if(cc)cc.enabled=false;target.transform.position=point;if(cc)cc.enabled=true;}

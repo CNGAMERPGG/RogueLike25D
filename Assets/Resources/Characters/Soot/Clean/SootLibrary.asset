@@ -25,6 +25,8 @@ MonoBehaviour:
     - {fileID: 21300000, guid: c688a5daa450e684e9ce7a235e1e32a2, type: 2}
     - {fileID: 21300000, guid: c02d15aef22162746aa96e1b508ea8f8, type: 2}
     material: {fileID: 2100000, guid: 35acf33b6a5cb6845a1e3cca0d1c49ef, type: 2}
+    leftPalm: {x: -0.01465256, y: -0.5226104}
+    rightPalm: {x: 0.016269367, y: -0.5232951}
   - direction: front_right
     parts:
     - {fileID: 21300000, guid: f6cb19370733c594b9389570ffb69ab7, type: 2}
@@ -37,6 +39,8 @@ MonoBehaviour:
     - {fileID: 21300000, guid: 235bee32ca0eacf4b84a4af96b2cb76c, type: 2}
     - {fileID: 21300000, guid: 2342ea470721b6a48a243394209695c3, type: 2}
     material: {fileID: 2100000, guid: b6e77cf9be4d50245aafb59a08399ab4, type: 2}
+    leftPalm: {x: -0.01331655, y: -0.5212561}
+    rightPalm: {x: 0.020749822, y: -0.52303416}
   - direction: right
     parts:
     - {fileID: 21300000, guid: cc87d0bb443436e4f9ec0db5d8b7abe5, type: 2}
@@ -49,6 +53,8 @@ MonoBehaviour:
     - {fileID: 21300000, guid: b2ff4189bf730b946939ee0d43d1e32c, type: 2}
     - {fileID: 21300000, guid: 9980cb1dd653e8d49879b36cc8e09ab0, type: 2}
     material: {fileID: 2100000, guid: a82bca82790893749bba759bdf22adac, type: 2}
+    leftPalm: {x: -0.006451926, y: -0.521272}
+    rightPalm: {x: 0.010535045, y: -0.52479833}
   - direction: back_right
     parts:
     - {fileID: 21300000, guid: baeb224c8992d154e9ba970b32056e5a, type: 2}
@@ -61,6 +67,8 @@ MonoBehaviour:
     - {fileID: 21300000, guid: c4ca2ddbe7bc8b9458a66c1bbf2cc76b, type: 2}
     - {fileID: 21300000, guid: e829ff0694c14c54cb35ee9d459ca3cd, type: 2}
     material: {fileID: 2100000, guid: fe23a62c3003437409b5afe7e6f84f72, type: 2}
+    leftPalm: {x: -0.006018796, y: -0.5213681}
+    rightPalm: {x: 0.035397097, y: -0.5229221}
   - direction: back
     parts:
     - {fileID: 21300000, guid: 5f43337d70b54b140aeb9b53c94dd90e, type: 2}
@@ -73,3 +81,5 @@ MonoBehaviour:
     - {fileID: 21300000, guid: 4f6f8b4a8a096d041b39b88a9a511c13, type: 2}
     - {fileID: 21300000, guid: f725af5f9346c3344b367b3b0144824b, type: 2}
     material: {fileID: 2100000, guid: 5e2b5e95fa0c33645b2d1c7fbe685353, type: 2}
+    leftPalm: {x: -0.014831591, y: -0.52436215}
+    rightPalm: {x: 0.015687259, y: -0.5251202}

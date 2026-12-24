@@ -29,7 +29,7 @@ Unity 6000.7.1f1 / URP，俯视角 2.5D 猫猫战士生存原型。
 
 游戏中的近战怪已替换为M1荆棘鬣犬，远程怪替换为R1余烬鸦巫；两者都有8方向待机、移动及挥爪/施法动作。所有六版怪物人设继续保留。
 
-玩家现已持有太刀与刀鞘，三个技能的左右键和大招均有八方向分件动作：拔刀、强化第三刀、血怒、横扫、蓄力与重斩、突进与落地回旋、防御、大招旋身。动作随实际技能触发；高攻速会缩短普攻收招，蓄力期间的大招结束后恢复蓄力姿态。
+玩家现已持有太刀与刀鞘，三个技能的左右键和大招均有八方向分件动作：拔刀、强化第三刀、血怒、横扫、蓄力与重斩、突进与落地回旋、防御、大招旋身。动作随实际技能触发；高攻速会缩短普攻收招，蓄力期间的大招结束后恢复蓄力姿态。肩颈与围巾会跟随躯干，双手握刀与旋身遮挡经过4800组姿态采样检查。
 
 ## 强化
 
@@ -39,7 +39,8 @@ Unity 6000.7.1f1 / URP，俯视角 2.5D 猫猫战士生存原型。
 
 ## 开发与验证
 
-- [玩家技能八方向动作与视频预览](Design/Animation/PlayerSkills/v1/README.md)
+- [玩家技能分件与旋身检查](Design/Animation/PlayerSkills/v2-pose-audit/README.md)
+- [首版玩家技能动作](Design/Animation/PlayerSkills/v1/README.md)
 - [当前M1/R1多方向动画与游戏形象](Design/Animation/Enemies/v1/README.md)
 - [怪物受击反馈与远程攻击](Design/Enemies/v1/README.md)
 - [玩家受伤反馈与技能节奏](Design/Warrior/v3/README.md)
@@ -52,7 +53,7 @@ Unity 6000.7.1f1 / URP，俯视角 2.5D 猫猫战士生存原型。
 
 ![新版升级界面](Design/Warrior/v1/Verification/warrior-upgrades.png)
 
-核心逻辑：94项测试。当前 Windows 实机整合：278项检查；包括伤害、增益、控制、切换、UI、经验和刷怪。最新完整报告位于玩家技能动作目录的 Verification 文件夹。
+核心逻辑：94项测试。当前 Windows 实机整合：326项检查；包括伤害、增益、控制、切换、UI、经验和刷怪。最新完整报告位于玩家技能动作目录的 Verification 文件夹。
 
 ```powershell
 dotnet run --project Design/GAS/Tests/AbilitySystem.Tests.csproj --configuration Release

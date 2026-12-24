@@ -19,6 +19,17 @@ namespace RogueLike25D
         public bool CombatFacingLocked {get;set;}
         public Transform Rig => mirrorRoot;
         public Transform Bone(int index) => bones[index];
+        public Vector3 PalmLocal(int index)
+        {
+            var direction=library.directions[FacingIndex];
+            Vector2 point=index==3?direction.leftPalm:direction.rightPalm;
+            return point.sqrMagnitude>0.001f?(Vector3)point:new Vector3(0,-0.55f,0);
+        }
+        public void SetPartLayer(int index,int order)
+        {
+            renderers[index].sortingOrder=order;
+            var position=bones[index].localPosition;position.z=-order*0.002f;bones[index].localPosition=position;
+        }
 
         private Transform mirrorRoot;
         private Transform[] bones;

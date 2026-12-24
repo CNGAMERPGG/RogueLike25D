@@ -18,6 +18,11 @@ namespace RogueLike25D.GAS
         public int ChargedReleases{get;private set;}
         public int Landings{get;private set;}
         public Vector3 Aim=>aim;
+        public Vector3 Palm(int index)=>paper.Bone(index).TransformPoint(paper.PalmLocal(index));
+        public float PrimaryGripError=>PlanarGap(paper.Rig.InverseTransformPoint(Palm(4)),blade.transform.localPosition);
+        public float OffhandGripError=>PlanarGap(paper.Rig.InverseTransformPoint(Palm(3)),blade.transform.localPosition-blade.transform.localRotation*Vector3.up*0.075f);
+        private static float PlanarGap(Vector3 a,Vector3 b)=>new Vector2(a.x-b.x,a.y-b.y).magnitude;
+        private static readonly int[] UpperParts={0,2,3,4,5,8};
         public int ActivationCount(WarriorAction action)=>activations[(int)action];
         public Transform Bone(int index)=>paper.Bone(index);
         private readonly int[] activations=new int[7];
@@ -133,6 +138,7 @@ namespace RogueLike25D.GAS
             else if(pose==PlayerActionPose.DashLand)facing=Quaternion.AngleAxis(p*360,Vector3.up)*aim;
             if(locked){SootPaperAnimator.ResolveFacing(new Vector2(facing.x,facing.z),out int face,out bool mirror);paper.SetDirection(face,mirror);}
             ResetRoot(false);paper.SamplePose(time,moving,paper.IsRunning);
+            var torso=paper.Bone(1);var torsoBefore=Matrix4x4.TRS(torso.localPosition,torso.localRotation,torso.localScale);
             float k=Mathf.Sin(p*Mathf.PI),swing=0,rootTilt=0,crouch=0;bool drawn=pose!=PlayerActionPose.None;
             switch(pose)
             {
@@ -150,13 +156,13 @@ namespace RogueLike25D.GAS
                     Add(1,Vector2.zero,(-15+30*p)*k);Add(0,Vector2.zero,5*k);Add(8,Vector2.zero,-35*k);
                     swing=Mathf.Lerp(-80,80,Mathf.SmoothStep(0,1,Mathf.Clamp01(p/0.78f)));crouch=0.025f*k;break;
                 case PlayerActionPose.Charge:
-                    Add(4,new Vector2(-0.02f,0.03f),-60-20*p);Add(3,new Vector2(0.02f,0.04f),45+12*p);
+                    Add(4,Vector2.zero,-60-20*p);Add(3,Vector2.zero,45+12*p);
                     Add(1,Vector2.zero,-8-6*p);Add(0,Vector2.zero,4*p);Add(8,Vector2.zero,20+10*p);
                     Add(6,new Vector2(0,-0.04f),-5);Add(7,new Vector2(0,-0.04f),5);
                     crouch=0.06f;swing=-125+(p>=0.999f?Mathf.Sin(time*45)*1.5f:0);break;
                 case PlayerActionPose.ChargedRelease:
                     float power=PreviewMode?1:releasePower;
-                    Add(4,new Vector2(0.04f*k,0.02f*k),(105-180*p)*k);Add(3,Vector2.zero,(-50+100*p)*k);
+                    Add(4,Vector2.zero,(105-180*p)*k);Add(3,Vector2.zero,(-50+100*p)*k);
                     Add(1,Vector2.zero,(-18+36*p)*k);Add(0,Vector2.zero,-6*k);Add(8,Vector2.zero,45*k*(1+0.2f*power));
                     swing=-100+210*Mathf.SmoothStep(0,1,Mathf.Clamp01(p/0.75f));crouch=0.04f*k;rootTilt=-5*k;break;
                 case PlayerActionPose.Dash:
@@ -171,37 +177,78 @@ namespace RogueLike25D.GAS
                     Add(4,new Vector2(-0.03f,0.04f),60*k);Add(3,new Vector2(0.03f,0.04f),-45*k);
                     Add(0,Vector2.zero,-4*k);crouch=0.05f*k;swing=90;break;
                 case PlayerActionPose.Ultimate:
-                    Add(4,new Vector2(0.04f,0.04f),80);Add(3,new Vector2(-0.02f,0.02f),-65);
+                    Add(4,Vector2.zero,80);Add(3,Vector2.zero,-65);
                     Add(1,Vector2.zero,Mathf.Sin(p*Mathf.PI*4)*8);Add(0,Vector2.zero,-5);
                     Add(8,Vector2.zero,55);Add(2,Vector2.zero,-35);crouch=0.06f*(1-p);
                     swing=spinAngle+90;drawn=p<0.9f;break;
                 case PlayerActionPose.Guard:
                     Add(4,Vector2.zero,22);Add(3,Vector2.zero,-10);Add(8,Vector2.zero,8);break;
             }
-            if(pose==PlayerActionPose.Charge||pose==PlayerActionPose.ChargedRelease)
+            var torsoAfter=Matrix4x4.TRS(torso.localPosition,torso.localRotation,torso.localScale);
+            var torsoDelta=torsoAfter*torsoBefore.inverse;
+            foreach(int index in UpperParts)
             {
-                var rightWrist=paper.Bone(4).localPosition+paper.Bone(4).localRotation*new Vector3(0,-0.55f,0);
-                var offhand=paper.Bone(3);var delta=rightWrist+new Vector3(0.025f,0.015f,0)-offhand.localPosition;
-                offhand.localRotation=Quaternion.Euler(0,0,Mathf.Atan2(delta.x,-delta.y)*Mathf.Rad2Deg);
-                offhand.localScale=new Vector3(1,Mathf.Clamp(new Vector2(delta.x,delta.y).magnitude/0.55f,0.5f,1.1f),1);
+                var part=paper.Bone(index);part.localPosition=torsoDelta.MultiplyPoint3x4(part.localPosition);
+                part.localRotation=torsoDelta.rotation*part.localRotation;
             }
             paper.Rig.localPosition=new Vector3(0,-crouch,0);paper.Rig.localRotation=Quaternion.Euler(0,0,rootTilt);
             paper.Rig.localScale=new Vector3(paper.Mirrored?-1:1,pose==PlayerActionPose.Dash?0.92f:1,1);
-            scabbard.transform.localPosition=new Vector3(-0.23f,0.84f,-0.003f);scabbard.transform.localRotation=Quaternion.Euler(0,0,-52);
-            scabbard.sortingOrder=paper.FacingIndex>=3?7:1;hilt.sortingOrder=scabbard.sortingOrder+1;
-            var wrist=paper.Bone(4).TransformPoint(new Vector3(0,-0.55f,0));
-            var local=paper.Rig.InverseTransformPoint(wrist);local.z=-0.035f;blade.transform.localPosition=local;
-            if(pose==PlayerActionPose.Guard)blade.transform.localRotation=Quaternion.Euler(0,0,-145);
-            else
+            bool orbit=pose==PlayerActionPose.Ultimate||pose==PlayerActionPose.DashLand;
+            bool twoHanded=pose==PlayerActionPose.Charge||pose==PlayerActionPose.ChargedRelease;
+            var camera=Camera.main;var weaponFacing=orbit?facing:aim;
+            var planeDirection=camera?camera.transform.right*Vector3.Dot(weaponFacing,camera.transform.right)+camera.transform.up*Vector3.Dot(weaponFacing,camera.transform.up):weaponFacing;
+            var localAim=paper.Rig.InverseTransformVector(planeDirection);
+            var weaponRotation=Quaternion.Euler(0,0,Mathf.Atan2(localAim.y,localAim.x)*Mathf.Rad2Deg-90+(orbit?0:swing));
+            if(pose==PlayerActionPose.Guard)weaponRotation=Quaternion.Euler(0,0,-145);
+            if(pose==PlayerActionPose.Charge)
             {
-                var camera=Camera.main;var planeDirection=camera?camera.transform.right*Vector3.Dot(aim,camera.transform.right)+camera.transform.up*Vector3.Dot(aim,camera.transform.up):aim;
-                var localAim=paper.Rig.InverseTransformVector(planeDirection);
-                blade.transform.localRotation=Quaternion.Euler(0,0,Mathf.Atan2(localAim.y,localAim.x)*Mathf.Rad2Deg-90+swing);
+                weaponRotation=torsoDelta.rotation*Quaternion.Euler(0,0,-72+(p>=0.999f?Mathf.Sin(time*45)*1.5f:0));
+                SolvePalm(4,torsoDelta.MultiplyPoint3x4(new Vector3(0.25f,1.0f,0)));
             }
+            else if(pose==PlayerActionPose.ChargedRelease)
+            {
+                var grip=new Vector3(Mathf.Lerp(0.25f,-0.14f,Mathf.SmoothStep(0,1,p)),1.0f-0.08f*k,0);
+                SolvePalm(4,torsoDelta.MultiplyPoint3x4(grip));
+            }
+            else if(orbit)
+            {
+                float x=camera?Vector3.Dot(facing,camera.transform.right):facing.x;
+                float y=camera?Vector3.Dot(facing,camera.transform.up):facing.z*0.8f;
+                var grip=new Vector3(x*0.36f*(paper.Mirrored?-1:1),0.88f+y*0.10f,0);
+                SolvePalm(4,grip);
+            }
+            if(twoHanded)
+            {
+                var mainPalm=paper.Rig.InverseTransformPoint(Palm(4));
+                SolvePalm(3,mainPalm-weaponRotation*Vector3.up*0.075f);
+            }
+            bool back=paper.FacingIndex>=3;
+            paper.SetPartLayer(4,back?3:twoHanded?7:6);
+            if(twoHanded)paper.SetPartLayer(3,back?2:6);
+            int bladeOrder=back?1:5;
+            blade.sortingOrder=bladeOrder;
+            var local=paper.Rig.InverseTransformPoint(Palm(4));local.z=-bladeOrder*0.002f;
+            blade.transform.localPosition=local;blade.transform.localRotation=weaponRotation;
+            scabbard.transform.localPosition=torsoDelta.MultiplyPoint3x4(new Vector3(-0.23f,0.84f,0));
+            scabbard.transform.localRotation=torsoDelta.rotation*Quaternion.Euler(0,0,-52);
+            scabbard.sortingOrder=back?5:1;hilt.sortingOrder=scabbard.sortingOrder+1;
+            var sheathPosition=scabbard.transform.localPosition;sheathPosition.z=-scabbard.sortingOrder*0.002f;scabbard.transform.localPosition=sheathPosition;
+            hilt.transform.localPosition=new Vector3(0,0.025f,-0.002f);
             float length=paper.FacingIndex==0||paper.FacingIndex==4?0.72f:paper.FacingIndex==2?1:0.87f;
+            if(orbit)length=Mathf.Clamp(planeDirection.magnitude,0.65f,1);
+            if(pose==PlayerActionPose.Charge)length=0.9f;
             if(pose==PlayerActionPose.Guard)length*=0.75f;
             blade.transform.localScale=new Vector3(1,length,1);
             blade.enabled=drawn;scabbard.enabled=true;hilt.enabled=!drawn;
+        }
+        private void SolvePalm(int index,Vector3 target)
+        {
+            var bone=paper.Bone(index);var socket=paper.PalmLocal(index);
+            var delta=target-bone.localPosition;float distance=new Vector2(delta.x,delta.y).magnitude;
+            float scale=Mathf.Sqrt(Mathf.Max(0.001f,distance*distance-socket.x*socket.x))/Mathf.Abs(socket.y);
+            scale=Mathf.Clamp(scale,0.5f,1.25f);
+            float angle=Mathf.Atan2(delta.y,delta.x)-Mathf.Atan2(socket.y*scale,socket.x);
+            bone.localRotation=Quaternion.Euler(0,0,angle*Mathf.Rad2Deg);bone.localScale=new Vector3(1,scale,1);
         }
         private void OnDisable(){ClearAll();}
         private void OnDestroy(){if(weaponRoot)Destroy(weaponRoot.gameObject);}
