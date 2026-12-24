@@ -1,0 +1,44 @@
+[
+  {
+    "id": "M1",
+    "filename": "M1-thorn-hound.png",
+    "width": 1536,
+    "height": 1024,
+    "sha256": "EC8AE408B2475E73C2C3591B239599C6B1320C2B7F34E1ACF2155DE1140EF4CA"
+  },
+  {
+    "id": "M2",
+    "filename": "M2-rag-stalker.png",
+    "width": 1536,
+    "height": 1024,
+    "sha256": "48896E8F3BD8B6C54674DD808632790135D71743FC13E3532B93359BBDEFAABF"
+  },
+  {
+    "id": "M3",
+    "filename": "M3-hollow-stump.png",
+    "width": 1536,
+    "height": 1024,
+    "sha256": "1D73ADB0E256DB74E15CDF9F1FD1B0A301A991F6EDAE90368B909CB72A5835BB"
+  },
+  {
+    "id": "R1",
+    "filename": "R1-ember-crow.png",
+    "width": 1536,
+    "height": 1024,
+    "sha256": "281BB6934462E64EE255355567228C0C41F6B0E1D6BDA229234B956C7F9B58B8"
+  },
+  {
+    "id": "R2",
+    "filename": "R2-wick-wisp.png",
+    "width": 1536,
+    "height": 1024,
+    "sha256": "94EBFAA4613FE516FF908044A5879899CFECA8F61D4373EC5E9FE3552ABB1473"
+  },
+  {
+    "id": "R3",
+    "filename": "R3-spore-lantern.png",
+    "width": 1536,
+    "height": 1024,
+    "sha256": "BC7772FAEC634C0247BB426C7F1CFF15B36229021911B681C0D206279FAC54B5"
+  }
+]
