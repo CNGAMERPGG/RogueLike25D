@@ -1,0 +1,56 @@
+{
+  "mode": "built-in image_gen.imagegen edit",
+  "acceptedHud": "Design/HUD/Concepts/v2-compact/hud-compact-dual-cooldown.png",
+  "background": "Design/Environments/Pine-v1/forest-overview.png",
+  "stages": [
+    {
+      "kind": "initial-menu",
+      "prompt": "Use case: ui-mockup. Create ONE polished full-screen Chinese level-up card selection UI concept for an existing hand-drawn 2.5D black-cat woodland survival game, matching the newly APPROVED compact HUD. INPUT IMAGE 1 is the EDIT TARGET: the actual pine-clearing game view. Keep the terrain, trees, props, camera and cat positions as the paused world backdrop. INPUT IMAGE 2 is a STYLE REFERENCE ONLY: the approved compact HUD, whose matte charcoal ink panels, restrained cream/gold outlines, rust-red accents, icon style and readable typography must be matched. Do NOT reproduce its normal HUD widgets. Add a dark translucent dimming veil over the world, retain recognizable forest silhouettes, no blur or photographic effects. Hide normal health HUD, experience gauge, skill dock, buff icons and charge meter while this modal menu is open.\n\nDesign a focused THREE-CARD, ONE-CHOICE upgrade overlay. No four-card grid, no scroll list, no reroll, no skip, no coins or invented rarity tiers. Make it a premium but practical illustrated game UI, flat irregular ink-and-paper contours, clean matte fills, sparse decoration, strong spacing and text hierarchy. Landscape approximately 16:10. The modal covers the central part of the screen with generous outer margins; keep the forest visible around it. It should look consistent with the approved minimal ink-frame HUD, not a generic blue rectangular engine debug menu and not a glossy collectible card game.\n\nLayout:\n- Centred short title exactly \"升级\", with subtitle \"Lv.13 · 选择一项强化\". A tiny pause symbol and \"已暂停\" near the title, unobtrusive.\n- Exactly three equal vertical cards arranged in one horizontal row, with clear gaps. Charcoal paper faces with cream ink frames, large clear upgrade pictograms near the top, short readable Chinese names, then a level-change row, then one or two effect lines. Do not fill the cards with paragraphs.\n- The MIDDLE card is focused/hovered: a restrained pale gold frame and slightly brighter backing, not enormous bloom or elevation. The other cards remain fully readable.\n- Each card has just one tiny bottom hotkey keycap: 1, 2, 3 respectively. The entire card is selectable; no extra confirmation dialogue or large common confirm button.\n- Footer: two compact owned-route groups. \"基础 3/5\" next to exactly FIVE small slot cells with THREE occupied and TWO empty; \"技能 4/5\" next to exactly FIVE small slot cells with FOUR occupied and ONE empty. Small clean occupied glyphs and hollow empty frames, not a lengthy inventory list.\n- One quiet footer hint exactly \"选择后继续战斗\".\n\nExact card content; keep all Chinese clean and legible:\nLEFT card:\nType chip \"基础属性\".\nIcon: a bold cream katana / attack emblem with one small plus accent.\nName \"攻击力\".\nLevel row \"Lv.2 → Lv.3\".\nMain effect \"攻击力 28 → 36\".\nSmall status tag \"已有路线\".\nShow a small five-mark rank strip, two earned marks and the proposed third highlighted, two remaining hollow marks.\n\nMIDDLE card:\nType chip \"技能 2 强化\".\nIcon: the same sweeping arc slash and small blood-drop language as the approved skill-2 HUD icon.\nName \"弧光增幅\".\nLevel row \"Lv.4 → Lv.5\".\nMain effect \"伤害加成 80% → 100%\".\nA separate compact gold-accented max-level benefit line \"满级：斩击范围 +20%\".\nSmall status tag \"已有路线\".\nFive-mark rank strip: four earned marks and the fifth brightly previewed, showing the transition to the maximum rank.\n\nRIGHT card:\nType chip \"大招强化\".\nIcon: the circular slash emblem from the approved R ultimate icon, muted rust-red and cream.\nName \"环月毁灭\".\nLevel row \"Lv.0 → Lv.1\".\nMain effect \"大招伤害 +30%\".\nSmall status tag \"新路线\".\nOne short slot note \"占用 1 个技能槽\".\nFive-mark rank strip: first mark highlighted as preview and four hollow marks.\n\nConstraints: no other card names, no random stats, no mouse left/right action instructions, no cooldown values, no buff durations, no percentages outside the effect descriptions, no new gameplay systems, no close X or skip control, no currency cost, no English filler prose, no watermarks or UI proposal headings. This is a mockup of the existing one-click three-choice upgrade system with rank cap 5 and separate five-slot caps for basic and skill upgrade routes. Important upgrade effects and level transitions should be easy to compare at a glance.",
+      "inputs": [
+        {
+          "path": "Design/Environments/Pine-v1/forest-overview.png",
+          "role": "edit target"
+        },
+        {
+          "path": "Design/HUD/Concepts/v2-compact/hud-compact-dual-cooldown.png",
+          "role": "style reference"
+        }
+      ]
+    },
+    {
+      "kind": "ownership-icon-correction",
+      "prompt": "Edit only the small occupied-route pictograms in the TWO FOOTER SLOT GROUPS of this upgrade menu concept. Keep the entire rest of the image identical: all three cards, Chinese labels, numbers, rank diamonds, borders, icons, pause header, background, layout and colors. Footer corrections: the \"基础 3/5\" group must still have exactly five rectangular cells, first three occupied and last two empty. The three occupied pictograms should be DISTINCT: a small attack sword, a defense shield, and a movement boot, not three repeated swords. The \"技能 4/5\" group must still have exactly five rectangular cells, first four occupied and last one empty. Those four occupied pictograms must be DISTINCT: branching straight sword streaks (skill1 multi-direction), sweeping arc (skill2 arc damage), a held charging blade with a tiny hourglass accent (skill2 charge route), and a wind dash/boot streak (skill3 dash route). Do NOT show the circular ultimate slash among the occupied footer slots, because the right offered ultimate card is a NEW route and is not yet owned. These are route-slot ownership indicators, not rank-level marks. Use the same tiny cream ink pictogram style. No other changes anywhere.",
+      "input": "initial generated menu",
+      "output": "upgrade-menu-large-reference.png"
+    },
+    {
+      "kind": "compact-layout",
+      "prompt": "Revise the SIZE and SPACING of this upgrade-menu UI. INPUT IMAGE 1 is the EDIT TARGET, the current three-card upgrade menu; INPUT IMAGE 2 is the supporting original game-background reference, used to restore woodland scenery in areas vacated by the shrunken menu.\n\nThe current overlay occupies far too much screen height. Make the ENTIRE UI GROUP — header, three cards, route-slot footer and final hint COMBINED — fit within a centered rectangle no more than about 60% of screen width and 56% of screen height. On this roughly 1586x992 canvas the whole menu should be around 950x555 pixels, centred, with wide visible forest margins on ALL four sides. Do NOT merely shrink the cards while leaving the huge title and footer stretched across the screen. The old giant top title and low bottom footer must both move inward into the compact central group.\n\nKeep the same approved hand-drawn matte charcoal, cream and muted rust-red ink style and the existing three-choice gameplay. Three equal cards in ONE horizontal row, each about 280x340 pixels with narrow gaps. Reduce internal empty padding, use an upgrade pictogram only about 60–70 pixels tall, retain clear readable Chinese effect text around 18–22 pixels. Make the title one modest line \"升级 · Lv.13\" around 30 pixels, a small subtitle \"选择一项强化\", and a tiny pause indicator nearby. No oversized display lettering. Cards have thin ink borders; the focused middle card gets a subtle pale-gold edge, no thick glow.\n\nPreserve every IMPORTANT card value, but lay it out compactly:\n- left: \"基础属性\", sword/attack icon, \"攻击力\", \"Lv.2 → Lv.3\", \"攻击力 28 → 36\", small \"已有路线\" tag, five rank marks showing 2 earned + third preview + 2 empty, tiny keycap 1.\n- middle: \"技能 2 强化\", sweeping arc icon, \"弧光增幅\", \"Lv.4 → Lv.5\", \"伤害加成 80% → 100%\", compact gold line \"满级：斩击范围 +20%\", small \"已有路线\", five marks showing 4 earned + fifth preview, tiny keycap 2.\n- right: \"大招强化\", circular slash icon, \"环月毁灭\", \"Lv.0 → Lv.1\", \"大招伤害 +30%\", ONE concise line \"新路线 · 占用1技能槽\", five marks showing first preview + 4 empty, tiny keycap 3.\n\nBring the two owned-route groups directly beneath the cards, within the SAME compact central rectangle: \"基础 3/5\" with five small cells (sword, shield, boot occupied; two empty), \"技能 4/5\" with five small cells (branching straight cuts, arc slash, charging blade/hourglass, dash/boot occupied; one empty). Keep those correct distinct symbols; there must be no owned ultimate icon because the ultimate card is a NEW route. These footer cells should be much smaller, around 20–24 pixels. One small line \"选择后继续战斗\" immediately underneath, not near the screen bottom.\n\nLighten the full-screen dark veil to roughly 40% opacity so the pine clearing is clearly recognizable, while the compact charcoal cards remain opaque and readable. Preserve the actual terrain, trees, props and camera composition, restoring the source scenery wherever the previous large UI is removed. No new HUD, no extra buttons, no currency, rarity, reroll or skip controls, no new mechanics, no layout callouts, no added characters or watermarks. Deliver ONE full-screen game-menu mockup, not a collage.",
+      "inputs": [
+        {
+          "path": "upgrade-menu-large-reference.png",
+          "role": "edit target"
+        },
+        {
+          "path": "Design/Environments/Pine-v1/forest-overview.png",
+          "role": "supporting background reference"
+        }
+      ],
+      "output": "upgrade-menu-compact.png"
+    }
+  ],
+  "files": [
+    {
+      "file": "upgrade-menu-compact.png",
+      "width": 1586,
+      "height": 992,
+      "sha256": "52D5D7DD9856691B28A81C6F1ECF01C7D9D46351421F20E53408EA70E166E4EC"
+    },
+    {
+      "file": "upgrade-menu-large-reference.png",
+      "width": 1585,
+      "height": 992,
+      "sha256": "6ED82FADB7CC7B8A8BAFBA0E4F6173C63B830330D9F5F11CDBA814C3B2CFA56C"
+    }
+  ]
+}

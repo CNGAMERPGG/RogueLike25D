@@ -1,5 +1,7 @@
 # 精简HUD效果图 v2
 
+此精简HUD方向已获确认，配套[升级卡牌菜单](../../UpgradeMenu/v1/README.md)已绘制紧凑版效果图。
+
 按本轮反馈精简首轮B方案的布局和信息显示。本轮仍为效果图，图中的生命、冷却、蓄力和Buff状态用于示意布局；游戏HUD代码尚未替换。[首轮A/B/C/D](../v1/README.md)完整保留。
 
 ![精简HUD](hud-compact-dual-cooldown.png)
