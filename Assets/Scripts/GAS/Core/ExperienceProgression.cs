@@ -1,0 +1,37 @@
+using System;
+namespace RogueLike25D.GAS.Core
+{
+    public enum UpgradeKind {Damage,Range,AttackSpeed}
+    public sealed class ExperienceProgression
+    {
+        public int Level{get;private set;}
+        public int Experience{get;private set;}
+        public long TotalExperience{get;private set;}
+        public int PendingChoices{get;private set;}
+        public int DamageRanks{get;private set;}
+        public int RangeRanks{get;private set;}
+        public int SpeedRanks{get;private set;}
+        public int ExperienceNeeded=>Level>=100?0:20+(Level-1)*10;
+        public float DamageMultiplier=>1+DamageRanks*0.2f;
+        public float RangeMultiplier=>1+RangeRanks*0.15f;
+        public float RateMultiplier=>1+SpeedRanks*0.15f;
+        public event Action Changed;
+        public ExperienceProgression(int level=1){if(level<1||level>100)throw new ArgumentOutOfRangeException(nameof(level));Level=level;}
+        public int AddExperience(int amount)
+        {
+            if(amount<0)throw new ArgumentOutOfRangeException(nameof(amount));
+            if(amount==0)return 0;
+            long total=checked(TotalExperience+amount),remaining=(long)Experience+amount;
+            int levels=0;
+            while(Level<100&&remaining>=ExperienceNeeded){remaining-=ExperienceNeeded;Level++;PendingChoices++;levels++;}
+            Experience=Level>=100?0:(int)remaining;TotalExperience=total;Changed?.Invoke();return levels;
+        }
+        public bool Choose(UpgradeKind kind)
+        {
+            if(!Enum.IsDefined(typeof(UpgradeKind),kind))throw new ArgumentOutOfRangeException(nameof(kind));
+            if(PendingChoices==0)return false;
+            if(kind==UpgradeKind.Damage)DamageRanks++;else if(kind==UpgradeKind.Range)RangeRanks++;else SpeedRanks++;
+            PendingChoices--;Changed?.Invoke();return true;
+        }
+    }
+}

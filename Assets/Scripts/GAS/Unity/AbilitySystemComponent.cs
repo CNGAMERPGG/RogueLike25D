@@ -1,0 +1,231 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using RogueLike25D.GAS.Core;
+
+namespace RogueLike25D.GAS
+{
+    [DefaultExecutionOrder(-80)]
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup] // ResetRegistry owns both registries explicitly.
+    public sealed class AbilitySystemComponent : MonoBehaviour
+    {
+        public AttributeSetAsset attributeSet;
+        public GameplayAbilityAsset[] abilities = Array.Empty<GameplayAbilityAsset>();
+        public bool isPlayer, trainingDummy;
+        public bool autoTick = true;
+        public float respawnDelay = 6f;
+        [Min(0)] public int experienceReward=20;
+        public AbilitySystem Model {get; private set;}
+        public string LastMessage {get; private set;}
+        public Vector3 LastMoveDirection {get; set;} = Vector3.forward;
+        public static readonly List<AbilitySystemComponent> Actors = new List<AbilitySystemComponent>();
+        private static readonly Dictionary<AbilitySystem, AbilitySystemComponent> Owners = new Dictionary<AbilitySystem, AbilitySystemComponent>();
+        private float deadFor, nextContactAttack;
+        private bool wasDead,deathDropSpawned;
+        private Color bodyColor;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetRegistry() {Actors.Clear(); Owners.Clear();}
+        public static AbilitySystemComponent Find(AbilitySystem model)
+        {AbilitySystemComponent owner; return model != null && Owners.TryGetValue(model, out owner) ? owner : null;}
+        private void Awake() {if (attributeSet) Initialize(attributeSet, abilities, isPlayer, trainingDummy);}
+
+        public void Initialize(AttributeSetAsset stats, GameplayAbilityAsset[] granted, bool player, bool dummy)
+        {
+            if (Model != null) {Model.Attributes.Changed-=OnGameplayAttributeChanged;Owners.Remove(Model); Model.Dispose();}
+            deathDropSpawned=false;wasDead=false;
+            attributeSet = stats; abilities = granted; isPlayer = player; trainingDummy = dummy;
+            Model = new AbilitySystem(name); stats.Initialize(Model.Attributes);
+            foreach (var ability in abilities) if (ability) Model.Grant(ability.Build(this));
+            Model.CueRaised += OnCue;
+            Model.Attributes.Changed+=OnGameplayAttributeChanged;
+            Model.ExecutionError += error => Debug.LogException(error, this);
+            Model.AbilityStarted += activation => LastMessage = activation.Context.Definition.Id + " started";
+            Model.AbilityEnded += activation => LastMessage = activation.Context.Definition.Id + " " + activation.State;
+            Owners[Model] = this;
+            if (!Actors.Contains(this)) Actors.Add(this);
+            var renderer = GetComponent<Renderer>();
+            if (renderer) bodyColor = renderer.material.color;
+        }
+
+        public ActivationResult TryActivate(string id, AbilitySystemComponent target = null, AbilityTargetData data = null)
+        {
+            if(PlayerProgression.ChoiceOpen)return ActivationResult.Reject(ActivationFailure.Busy);
+            if (Model == null) return ActivationResult.Reject(ActivationFailure.InvalidDefinition);
+            RefreshSwordAbility(id);
+            var result = Model.TryActivate(id, target ? target.Model : null, data);
+            if (!result.Succeeded) LastMessage = id + ": " + result.Failure;
+            return result;
+        }
+
+        public ActivationResult CanActivate(string id, AbilitySystemComponent target = null, AbilityTargetData data = null)
+        {
+            if(PlayerProgression.ChoiceOpen)return ActivationResult.Reject(ActivationFailure.Busy);
+            if(Model==null)return ActivationResult.Reject(ActivationFailure.InvalidDefinition);
+            RefreshSwordAbility(id);
+            return Model.CanActivate(id,target?target.Model:null,data);
+        }
+        private void RefreshSwordAbility(string id)
+        {
+            foreach(var asset in abilities)
+            {
+                if(!asset||asset.abilityId!=id||asset.executionKind!=AbilityExecutionKind.SwordSlash)continue;
+                var sword=GetComponent<SwordCombat>();if(!sword)sword=gameObject.AddComponent<SwordCombat>();
+                foreach(var grant in Model.Abilities)if(grant.Definition.Id==id){sword.Configure(grant.Definition);break;}
+                break;
+            }
+        }
+
+        public bool ValidateTarget(GameplayAbilityAsset asset, AbilityContext context)
+        {
+            if (asset.executionKind == AbilityExecutionKind.Melee)
+            {
+                var target = Find(context.Target);
+                return target && target != this && target.isPlayer != isPlayer && !target.Model.Tags.Has("State.Dead") &&
+                    Vector3.Distance(transform.position, target.transform.position) <= asset.range + 0.25f;
+            }
+            if (asset.executionKind == AbilityExecutionKind.Heal)
+                return Model.Attributes.Get("Health") < Model.Attributes.Get("MaxHealth") - 0.01f;
+            return true;
+        }
+
+        public void Execute(GameplayAbilityAsset asset, AbilityContext context)
+        {
+            var target = Find(context.Target);
+            var aim = context.Payload as AbilityTargetData;
+            float magnitude = asset.power + Model.Attributes.Get("Attack") * asset.attackCoefficient;
+            if(Model.Attributes.Contains("DamageMultiplier"))magnitude*=Model.Attributes.Get("DamageMultiplier");
+            switch (asset.executionKind)
+            {
+                case AbilityExecutionKind.SwordSlash:
+                    var sword=GetComponent<SwordCombat>();if(!sword)sword=gameObject.AddComponent<SwordCombat>();
+                    sword.Swing(asset,aim,magnitude);
+                    break;
+                case AbilityExecutionKind.Melee:
+                    if (ValidateTarget(asset, context))
+                    {
+                        DamageExecution.Apply(Model, target.Model, magnitude);
+                        ApplyEffects(asset.targetEffects, target);
+                        GASVisuals.Ring(target.transform.position, asset.cueColor, 0.7f);
+                    }
+                    break;
+                case AbilityExecutionKind.Projectile:
+                    Vector3 direction = target ? target.transform.position - transform.position : (aim != null ? aim.direction : LastMoveDirection);
+                    direction.y = 0; if (direction.sqrMagnitude < 0.01f) direction = Vector3.forward;
+                    GASProjectile.Spawn(this, asset, direction.normalized, magnitude);
+                    break;
+                case AbilityExecutionKind.Dash:
+                    Vector3 dashDirection = aim != null ? aim.direction : LastMoveDirection;
+                    dashDirection.y = 0; if (dashDirection.sqrMagnitude < 0.01f) dashDirection = Vector3.forward;
+                    StartCoroutine(Dash(asset, dashDirection.normalized));
+                    break;
+                case AbilityExecutionKind.Heal:
+                    float before = Model.Attributes.Get("Health");
+                    Model.Attributes.SetBase("Health", Model.Attributes.GetBase("Health") + asset.power);
+                    Model.RaiseCue("Cue.Heal", Model, Model.Attributes.Get("Health") - before);
+                    break;
+                case AbilityExecutionKind.SelfEffects:
+                    GASVisuals.Ring(transform.position, asset.cueColor, 1f);
+                    break;
+            }
+            ApplyEffects(asset.selfEffects, this);
+        }
+
+        private void ApplyEffects(GameplayEffectAsset[] effects, AbilitySystemComponent target)
+        {if (effects != null) foreach (var effect in effects) if (effect) target.Model.ApplyEffect(effect.Build(), Model);}
+
+        private IEnumerator Dash(GameplayAbilityAsset asset, Vector3 direction)
+        {
+            var handle = Model.ApplyEffect(new GameplayEffectDefinition {Id = "Effect.Dash", Duration = EffectDuration.Timed,
+                DurationSeconds = asset.dashDuration, GrantedTags = new[] {"State.Dashing", "State.Invulnerable"}}, Model);
+            GASVisuals.Ring(transform.position, asset.cueColor, 0.7f);
+            var controller = GetComponent<CharacterController>();
+            float elapsed = 0f;
+            while (elapsed < asset.dashDuration && !Model.Tags.Has("State.Stunned") && !Model.Tags.Has("State.Dead"))
+            {
+                float step = Mathf.Min(Time.deltaTime, asset.dashDuration - elapsed);
+                Vector3 motion = direction * (asset.dashDistance / asset.dashDuration) * step;
+                if (controller && controller.enabled) controller.Move(motion); else transform.position += motion;
+                elapsed += step;
+                yield return null;
+            }
+            Model.RemoveEffect(handle);
+        }
+
+        private void Update()
+        {
+            if (Model == null||PlayerProgression.ChoiceOpen) return;
+            if (autoTick) Model.Tick(Time.deltaTime);
+            bool dead = Model.Tags.Has("State.Dead");
+            if (dead != wasDead)
+            {
+                wasDead = dead;
+                var renderer = GetComponent<Renderer>(); if (renderer) {renderer.material.color = dead ? Color.gray : bodyColor;if(!isPlayer)renderer.enabled=!dead;}
+                var collider = GetComponent<Collider>(); if (collider && !isPlayer) collider.enabled = !dead;
+                var animator = GetComponentInChildren<SootPaperAnimator>();
+                if (animator)
+                {
+                    animator.enabled = !dead;
+                    var rig = animator.transform.Find("Soot Cutout Rig");
+                    if (rig) rig.localRotation = dead ? Quaternion.Euler(0,0,-75) : Quaternion.identity;
+                }
+            }
+            if (dead)
+            {
+                deadFor += Time.deltaTime;
+                if (!isPlayer && deadFor >= respawnDelay) ResetVitals();
+                return;
+            }
+            deadFor = 0;
+            if (!isPlayer && !trainingDummy) UpdateEnemy();
+        }
+
+        private void UpdateEnemy()
+        {
+            var player = Actors.Find(actor => actor && actor.isPlayer && actor.Model != null && !actor.Model.Tags.Has("State.Dead"));
+            if (!player || Model.Tags.Has("State.Stunned")) return;
+            Vector3 direction = player.transform.position - transform.position; direction.y = 0;
+            if (direction.magnitude > 11f) return;
+            if (direction.magnitude > 1.7f)
+            {
+                var controller = GetComponent<CharacterController>();
+                if (controller && controller.enabled) controller.Move(direction.normalized * Model.Attributes.Get("MoveSpeed") * Time.deltaTime + Vector3.down * Time.deltaTime);
+            }
+            else if (Time.time >= nextContactAttack && abilities.Length > 0)
+            {
+                TryActivate(abilities[0].abilityId, player);
+                nextContactAttack = Time.time + 0.2f;
+            }
+        }
+
+        public void ResetVitals()
+        {
+            Model.CancelAll();
+            Model.RemoveEffectsWithTag("Debuff");
+            Model.Attributes.SetBase("Health", Model.Attributes.Get("MaxHealth"));
+            Model.Attributes.SetBase("Energy", Model.Attributes.Get("MaxEnergy"));
+            deadFor = 0;
+        }
+
+        private void OnGameplayAttributeChanged(string name,float before,float after)
+        {
+            if(name!="Health")return;
+            if(after>0){deathDropSpawned=false;return;}
+            if(before>0&&!isPlayer&&!deathDropSpawned&&experienceReward>0)
+            {deathDropSpawned=true;ExperienceOrb.Spawn(transform.position,experienceReward);}
+        }
+        private void OnCue(GameplayCue cue)
+        {
+            if (cue.Tag == "Cue.Hit") {GASVisuals.Text(transform.position + Vector3.up * 1.9f, "-" + Mathf.RoundToInt(cue.Magnitude), new Color(1f,0.45f,0.3f));}
+            else if (cue.Tag == "Cue.Heal") {GASVisuals.Text(transform.position + Vector3.up * 1.9f, "+" + Mathf.RoundToInt(cue.Magnitude), new Color(0.4f,1f,0.55f)); GASVisuals.Ring(transform.position, Color.green, 0.8f);}
+            else if (cue.Tag == "Cue.Burn") GASVisuals.Ring(transform.position, new Color(1,0.35f,0.12f), 0.35f);
+        }
+
+        private void OnDestroy()
+        {
+            StopAllCoroutines(); Actors.Remove(this);
+            if (Model != null) {Model.Attributes.Changed-=OnGameplayAttributeChanged;Owners.Remove(Model); Model.Dispose(); Model = null;}
+        }
+    }
+}

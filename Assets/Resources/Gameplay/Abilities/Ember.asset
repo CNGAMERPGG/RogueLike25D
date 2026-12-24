@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cd089f70d64641ecb0b82d4ec9194aae, type: 3}
+  m_Name: Ember
+  m_EditorClassIdentifier: Assembly-CSharp::RogueLike25D.GAS.GameplayAbilityAsset
+  abilityId: Ember
+  displayName: Ember
+  keyLabel: Q
+  triggerEventTag: 
+  showInHud: 1
+  executionKind: 1
+  energyCost: 15
+  cooldown: 1.5
+  castTime: 0.25
+  power: 24
+  attackCoefficient: 0.6
+  range: 12
+  projectileSpeed: 10
+  dashDuration: 0.18
+  dashDistance: 3.2
+  abilityTags:
+  - Ability.Ember
+  requiredTags: []
+  blockedTags:
+  - State.Dead
+  - State.Stunned
+  - State.Casting
+  - State.Dashing
+  cancelOnTags:
+  - State.Dead
+  - State.Stunned
+  selfEffects: []
+  targetEffects:
+  - {fileID: 11400000, guid: f4c9d3ac8a3807a48a8b65f714d3650b, type: 2}
+  cueColor: {r: 1, g: 0.6, b: 0.25, a: 1}

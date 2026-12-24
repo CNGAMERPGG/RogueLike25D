@@ -1,0 +1,7 @@
+{
+  "name": "RogueLike25D.GAS.Core",
+  "rootNamespace": "RogueLike25D.GAS.Core",
+  "references": [],
+  "autoReferenced": true,
+  "noEngineReferences": true
+}

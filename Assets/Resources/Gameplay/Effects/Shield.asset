@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f7f869d8d62c414ca4d0d64bcc9bb1cf, type: 3}
+  m_Name: Shield
+  m_EditorClassIdentifier: Assembly-CSharp::RogueLike25D.GAS.GameplayEffectAsset
+  effectId: Effect.Shield
+  durationPolicy: 0
+  duration: 0
+  period: 0
+  maximumStacks: 1
+  stacking: 0
+  refreshDuration: 1
+  executeOnApply: 0
+  grantedTags: []
+  requiredTags: []
+  blockedTags: []
+  cueTag: 
+  modifiers:
+  - attribute: Shield
+    operation: 0
+    magnitude: 25
+    sourceAttribute: 
+    sourceCoefficient: 0
+    setByCaller: 
+    priority: 0

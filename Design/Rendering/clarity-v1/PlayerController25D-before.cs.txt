@@ -1,0 +1,66 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace RogueLike25D
+{
+    [RequireComponent(typeof(CharacterController))]
+    public sealed class PlayerController25D : MonoBehaviour
+    {
+        public Camera followCamera;
+        public Transform paperVisual;
+        public float moveSpeed = 4f;
+        private CharacterController controller;
+        private Vector3 cameraOffset;
+        private SootPaperAnimator sootAnimator;
+
+        private void Awake()
+        {
+            controller = GetComponent<CharacterController>();
+            if (!followCamera) followCamera = Camera.main;
+            if (followCamera) cameraOffset = followCamera.transform.position - transform.position;
+            if (paperVisual)
+            {
+                sootAnimator = SootPaperAnimator.Attach(paperVisual);
+                if (sootAnimator)
+                {
+                    controller.height = 1.9f;
+                    controller.center = new Vector3(0f, 0.95f, 0f);
+                }
+            }
+        }
+
+        private void Update()
+        {
+            var keyboard = Keyboard.current;
+            Vector2 input = Vector2.zero;
+            bool sprint = false;
+            if (keyboard != null)
+            {
+                input.x = (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed ? 1 : 0)
+                        - (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed ? 1 : 0);
+                input.y = (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed ? 1 : 0)
+                        - (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed ? 1 : 0);
+                sprint = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
+            }
+            input = Vector2.ClampMagnitude(input, 1f);
+            if (sootAnimator) sootAnimator.SetMotion(input, sprint);
+            var velocity = new Vector3(input.x, 0f, input.y) * moveSpeed * (sprint ? 1.6f : 1f);
+            velocity.y = -2f;
+            controller.Move(velocity * Time.deltaTime);
+        }
+
+        private void LateUpdate()
+        {
+            if (!followCamera) return;
+            followCamera.transform.position = Vector3.Lerp(followCamera.transform.position,
+                transform.position + cameraOffset, 1f - Mathf.Exp(-9f * Time.deltaTime));
+            if (paperVisual) paperVisual.rotation = followCamera.transform.rotation;
+        }
+
+        private void OnGUI()
+        {
+            GUI.Box(new Rect(16, 16, 360, 65), "Soot  |  8 directions / cutout animation");
+            GUI.Label(new Rect(28, 47, 340, 24), "WASD / Arrow keys: Move     Shift: Run");
+        }
+    }
+}

@@ -1,0 +1,95 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace RogueLike25D
+{
+    [RequireComponent(typeof(CharacterController))]
+    public sealed class PlayerController25D : MonoBehaviour
+    {
+        public Camera followCamera;
+        public Transform paperVisual;
+        public float moveSpeed = 4f;
+        [Header("Camera framing"), Range(2.5f, 12f)]
+        public float cameraSize = 6.4f;
+        public float cameraHeight=14f,cameraPitch=55f;
+        private CharacterController controller;
+        private Vector3 cameraOffset;
+        private SootPaperAnimator sootAnimator;
+        private GAS.AbilitySystemComponent abilitySystem;
+
+        private void Awake()
+        {
+            controller = GetComponent<CharacterController>();
+            if (!followCamera) followCamera = Camera.main;
+            if (followCamera)
+            {
+                followCamera.orthographicSize = cameraSize;
+                followCamera.allowMSAA = true;
+                followCamera.allowDynamicResolution = false;
+                SetCameraFraming(cameraSize,cameraHeight,cameraPitch);
+            }
+            if (paperVisual)
+            {
+                sootAnimator = SootPaperAnimator.Attach(paperVisual);
+                if (sootAnimator)
+                {
+                    controller.height = 1.9f;
+                    controller.center = new Vector3(0f, 0.95f, 0f);
+                }
+            }
+        }
+
+        public void SetCameraFraming(float size,float height,float pitch)
+        {
+            cameraSize=size;cameraHeight=height;cameraPitch=pitch;
+            if(!followCamera)followCamera=Camera.main;if(!followCamera)return;
+            cameraOffset=new Vector3(0,height,-height/Mathf.Tan(pitch*Mathf.Deg2Rad));
+            followCamera.orthographicSize=size;followCamera.transform.SetPositionAndRotation(transform.position+cameraOffset,Quaternion.Euler(pitch,0,0));
+        }
+        private void Update()
+        {
+            if(GAS.PlayerProgression.ChoiceOpen){if(sootAnimator)sootAnimator.SetMotion(Vector2.zero,false);return;}
+            var keyboard = Keyboard.current;
+            Vector2 input = Vector2.zero;
+            bool sprint = false;
+            if (keyboard != null)
+            {
+                input.x = (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed ? 1 : 0)
+                        - (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed ? 1 : 0);
+                input.y = (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed ? 1 : 0)
+                        - (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed ? 1 : 0);
+                sprint = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
+            }
+            input = Vector2.ClampMagnitude(input, 1f);
+            if (!abilitySystem) abilitySystem = GetComponent<GAS.AbilitySystemComponent>();
+            float effectiveSpeed = moveSpeed;
+            if (abilitySystem && abilitySystem.Model != null)
+            {
+                var model = abilitySystem.Model;
+                effectiveSpeed = model.Attributes.Get("MoveSpeed");
+                if (model.Tags.Has("State.Dead") || model.Tags.Has("State.Stunned") || model.Tags.Has("State.Rooted") || model.Tags.Has("State.Dashing"))
+                { input = Vector2.zero; sprint = false; }
+                if (input.sqrMagnitude > 0.01f) abilitySystem.LastMoveDirection = new Vector3(input.x,0,input.y).normalized;
+            }
+            if (sootAnimator) sootAnimator.SetMotion(input, sprint);
+            var velocity = new Vector3(input.x, 0f, input.y) * effectiveSpeed * (sprint ? 1.6f : 1f);
+            velocity.y = -2f;
+            controller.Move(velocity * Time.deltaTime);
+        }
+
+        private void LateUpdate()
+        {
+            if (!followCamera) return;
+            followCamera.transform.position = Vector3.Lerp(followCamera.transform.position,
+                transform.position + cameraOffset, 1f - Mathf.Exp(-9f * Time.deltaTime));
+            if (paperVisual) paperVisual.rotation = followCamera.transform.rotation;
+        }
+
+        private void OnGUI()
+        {
+            if (abilitySystem && abilitySystem.Model != null) return;
+            GUI.Box(new Rect(16, 16, 360, 65), "Soot  |  8 directions / cutout animation");
+            GUI.Label(new Rect(28, 47, 340, 24), "WASD / Arrow keys: Move     Shift: Run");
+        }
+    }
+}

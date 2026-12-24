@@ -1,0 +1,227 @@
+{
+  "total": 55,
+  "passed": 55,
+  "failures": 0,
+  "results": [
+    {
+      "name": "hierarchical tags respect segment boundaries",
+      "passed": true
+    },
+    {
+      "name": "tag counts cannot underflow",
+      "passed": true
+    },
+    {
+      "name": "invalid tags rejected",
+      "passed": true
+    },
+    {
+      "name": "attribute resources clamp",
+      "passed": true
+    },
+    {
+      "name": "additive then multiplicative aggregation is reversible",
+      "passed": true
+    },
+    {
+      "name": "override priority then latest application wins",
+      "passed": true
+    },
+    {
+      "name": "instant modifier changes base permanently",
+      "passed": true
+    },
+    {
+      "name": "timed modifiers and tags expire together",
+      "passed": true
+    },
+    {
+      "name": "periodic catch-up includes duration boundary",
+      "passed": true
+    },
+    {
+      "name": "coarse and fine effect ticks agree",
+      "passed": true
+    },
+    {
+      "name": "periodic execute-on-apply",
+      "passed": true
+    },
+    {
+      "name": "stack cap and tag ownership",
+      "passed": true
+    },
+    {
+      "name": "stack duration refresh",
+      "passed": true
+    },
+    {
+      "name": "source stacking separates actors",
+      "passed": true
+    },
+    {
+      "name": "target stacking merges actors",
+      "passed": true
+    },
+    {
+      "name": "infinite effect manual removal",
+      "passed": true
+    },
+    {
+      "name": "effect application tag immunity",
+      "passed": true
+    },
+    {
+      "name": "loose-tag removal does not strip effect-owned tags",
+      "passed": true
+    },
+    {
+      "name": "source snapshots, levels and SetByCaller",
+      "passed": true
+    },
+    {
+      "name": "invalid specification has no partial side effects",
+      "passed": true
+    },
+    {
+      "name": "expired max-health buff cannot retain hidden resource",
+      "passed": true
+    },
+    {
+      "name": "failed multi-resource cost commits nothing",
+      "passed": true
+    },
+    {
+      "name": "valid activation commits cost and cooldown once",
+      "passed": true
+    },
+    {
+      "name": "cast delay and owned tags",
+      "passed": true
+    },
+    {
+      "name": "stun interrupts an active task",
+      "passed": true
+    },
+    {
+      "name": "explicit cancel refund policy",
+      "passed": true
+    },
+    {
+      "name": "target validation occurs before commit",
+      "passed": true
+    },
+    {
+      "name": "wait gameplay-event task and cancellation unsubscribe",
+      "passed": true
+    },
+    {
+      "name": "wait event completes and resumes ability",
+      "passed": true
+    },
+    {
+      "name": "sequence task waits in order",
+      "passed": true
+    },
+    {
+      "name": "gameplay event can trigger a passive ability",
+      "passed": true
+    },
+    {
+      "name": "ability revoke cancels owned tasks",
+      "passed": true
+    },
+    {
+      "name": "execution failure releases task tags",
+      "passed": true
+    },
+    {
+      "name": "damage armor shield and cues",
+      "passed": true
+    },
+    {
+      "name": "invulnerability prevents damage",
+      "passed": true
+    },
+    {
+      "name": "death cancels casting and revival releases dead tag",
+      "passed": true
+    },
+    {
+      "name": "reentrant effect removal is safe",
+      "passed": true
+    },
+    {
+      "name": "negative and non-finite input rejected",
+      "passed": true
+    },
+    {
+      "name": "disposing releases effects and tasks",
+      "passed": true
+    },
+    {
+      "name": "effect spec copies caller magnitudes",
+      "passed": true
+    },
+    {
+      "name": "active ability can block a category",
+      "passed": true
+    },
+    {
+      "name": "ability category cancellation releases activation tags",
+      "passed": true
+    },
+    {
+      "name": "sword level one defaults",
+      "passed": true
+    },
+    {
+      "name": "sword level ten reach and interval",
+      "passed": true
+    },
+    {
+      "name": "sword progression monotonic through level 100",
+      "passed": true
+    },
+    {
+      "name": "sword progression has reach and attack-rate caps",
+      "passed": true
+    },
+    {
+      "name": "sword out-of-range levels clamped",
+      "passed": true
+    },
+    {
+      "name": "sword invalid scaling rejected",
+      "passed": true
+    },
+    {
+      "name": "sword next activation captures new level interval",
+      "passed": true
+    },
+    {
+      "name": "straight cut hits aligned victim",
+      "passed": true
+    },
+    {
+      "name": "straight cut excludes old sector side victim",
+      "passed": true
+    },
+    {
+      "name": "straight cut excludes behind and distant victims",
+      "passed": true
+    },
+    {
+      "name": "straight cut respects victim radius and symmetrical sides",
+      "passed": true
+    },
+    {
+      "name": "straight cut growth extends length only",
+      "passed": true
+    },
+    {
+      "name": "straight cut rejects invalid geometry",
+      "passed": true
+    }
+  ]
+}

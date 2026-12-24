@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f76f97c7c386487d9d8d6467d8745dc4, type: 3}
+  m_Name: Player
+  m_EditorClassIdentifier: Assembly-CSharp::RogueLike25D.GAS.AttributeSetAsset
+  attributes:
+  - name: MaxHealth
+    initialValue: 120
+    minimum: 0
+    maximum: 1000000
+    maximumAttribute: 
+  - name: Health
+    initialValue: 120
+    minimum: 0
+    maximum: 1000000
+    maximumAttribute: MaxHealth
+  - name: MaxEnergy
+    initialValue: 100
+    minimum: 0
+    maximum: 1000000
+    maximumAttribute: 
+  - name: Energy
+    initialValue: 100
+    minimum: 0
+    maximum: 1000000
+    maximumAttribute: MaxEnergy
+  - name: Shield
+    initialValue: 0
+    minimum: 0
+    maximum: 1000000
+    maximumAttribute: 
+  - name: Attack
+    initialValue: 12
+    minimum: 0
+    maximum: 1000000
+    maximumAttribute: 
+  - name: Armor
+    initialValue: 8
+    minimum: 0
+    maximum: 1000000
+    maximumAttribute: 
+  - name: MoveSpeed
+    initialValue: 4
+    minimum: 0
+    maximum: 1000000
+    maximumAttribute: 
+  - name: Level
+    initialValue: 1
+    minimum: 1
+    maximum: 100
+    maximumAttribute: 

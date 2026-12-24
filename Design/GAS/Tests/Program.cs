@@ -1,0 +1,256 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using RogueLike25D.GAS.Core;
+
+internal static class Program
+{
+    private static readonly List<object> Results = new List<object>();
+    private static int failures;
+    private static void Check(bool condition, string message = "Assertion failed") {if (!condition) throw new Exception(message);}
+    private static void Near(double actual, double expected, double epsilon = 0.0001)
+    {Check(Math.Abs(actual - expected) < epsilon, "Expected " + expected + ", got " + actual);}
+    private static void Throws<T>(Action action) where T : Exception
+    {try {action();} catch (T) {return;} throw new Exception("Expected exception " + typeof(T).Name);}
+    private static void Test(string name, Action action)
+    {
+        try {action(); Results.Add(new {name, passed = true}); Console.WriteLine("PASS " + name);}
+        catch (Exception error) {failures++; Results.Add(new {name, passed = false, error = error.ToString()}); Console.WriteLine("FAIL " + name + ": " + error.Message);}
+    }
+    private static AbilitySystem Actor(string name = "Actor")
+    {
+        var actor = new AbilitySystem(name);
+        actor.Attributes.Define("MaxHealth", 100);
+        actor.Attributes.Define("Health", 100, 0, 100000, "MaxHealth");
+        actor.Attributes.Define("MaxEnergy", 100);
+        actor.Attributes.Define("Energy", 100, 0, 100000, "MaxEnergy");
+        actor.Attributes.Define("Shield", 0);
+        actor.Attributes.Define("Attack", 10);
+        actor.Attributes.Define("Armor", 0);
+        actor.Attributes.Define("MoveSpeed", 4);
+        return actor;
+    }
+    private static GameplayEffectDefinition Buff(string id, string attribute, ModifierOperation operation, float amount, float duration = 2)
+    {return new GameplayEffectDefinition {Id = id, Duration = EffectDuration.Timed, DurationSeconds = duration,
+        Modifiers = new[] {new GameplayModifier(attribute, operation, amount)}};}
+    private static GameplayAbilityDefinition Ability(string id = "Claw", float cast = 0)
+    {return new GameplayAbilityDefinition {Id = id, CooldownSeconds = 2, CastSeconds = cast,
+        Costs = new Dictionary<string, float> {{"Energy", 20}}, ActivationTags = new[] {"State.Casting"}};}
+
+    private static int Main(string[] args)
+    {
+        Test("hierarchical tags respect segment boundaries", () => {
+            var tags = new GameplayTagContainer(); tags.Add("State.Stunned.Heavy");
+            Check(tags.Has("State") && tags.Has("State.Stunned") && !tags.Has("State.Stun"));
+        });
+        Test("tag counts cannot underflow", () => {
+            var tags = new GameplayTagContainer(); tags.Add("Buff.Haste"); tags.Add("Buff.Haste");
+            tags.Remove("Buff.Haste"); Near(tags.GetCount("Buff"), 1); tags.Remove("Buff.Haste");
+            Check(!tags.Remove("Buff.Haste") && !tags.Has("Buff"));
+        });
+        Test("invalid tags rejected", () => {Throws<ArgumentException>(() => GameplayTag.Validate("State..Dead"));});
+        Test("attribute resources clamp", () => {var a = Actor(); a.Attributes.SetBase("Health", 200); Near(a.Attributes.Get("Health"), 100); a.Attributes.SetBase("Health", -5); Near(a.Attributes.Get("Health"), 0);});
+        Test("additive then multiplicative aggregation is reversible", () => {
+            var a = Actor(); var add = a.ApplyEffect(Buff("Add", "Attack", ModifierOperation.Add, 5));
+            var mul = a.ApplyEffect(Buff("Multiply", "Attack", ModifierOperation.Multiply, 2));
+            Near(a.Attributes.Get("Attack"), 30); a.RemoveEffect(add); Near(a.Attributes.Get("Attack"), 20);
+            a.RemoveEffect(mul); Near(a.Attributes.Get("Attack"), 10);
+        });
+        Test("override priority then latest application wins", () => {
+            var a = Actor(); var low = Buff("Low", "Attack", ModifierOperation.Override, 30);
+            low.Modifiers[0].Priority = 1; a.ApplyEffect(low);
+            var high = Buff("High", "Attack", ModifierOperation.Override, 70); high.Modifiers[0].Priority = 2;
+            var first = a.ApplyEffect(high); Near(a.Attributes.Get("Attack"), 70);
+            high.Modifiers[0].Magnitude = 90; var second = a.ApplyEffect(high); Near(a.Attributes.Get("Attack"), 90);
+            a.RemoveEffect(second); Near(a.Attributes.Get("Attack"), 70); a.RemoveEffect(first); Near(a.Attributes.Get("Attack"), 30);
+        });
+        Test("instant modifier changes base permanently", () => {
+            var a = Actor(); a.ApplyEffect(new GameplayEffectDefinition {Id = "Damage", Modifiers = new[] {new GameplayModifier("Health", ModifierOperation.Add, -12)}});
+            a.Tick(100); Near(a.Attributes.Get("Health"), 88);
+        });
+        Test("timed modifiers and tags expire together", () => {
+            var a = Actor(); var b = Buff("Haste", "MoveSpeed", ModifierOperation.Multiply, 1.5f); b.GrantedTags = new[] {"Buff.Haste"};
+            a.ApplyEffect(b); Near(a.Attributes.Get("MoveSpeed"), 6); a.Tick(2); Near(a.Attributes.Get("MoveSpeed"), 4); Check(!a.Tags.Has("Buff"));
+        });
+        Test("periodic catch-up includes duration boundary", () => {
+            var a = Actor(); var dot = Buff("Poison", "Health", ModifierOperation.Add, -5, 3); dot.PeriodSeconds = 1;
+            a.ApplyEffect(dot); a.Tick(3); Near(a.Attributes.Get("Health"), 85); Check(a.ActiveEffects.Count == 0);
+            a.Tick(5); Near(a.Attributes.Get("Health"), 85);
+        });
+        Test("coarse and fine effect ticks agree", () => {
+            var a = Actor(); var b = Actor(); var dot = Buff("Poison", "Health", ModifierOperation.Add, -1, 2); dot.PeriodSeconds = 0.25f;
+            a.ApplyEffect(dot); b.ApplyEffect(dot); a.Tick(2); for (int i = 0; i < 20; i++) b.Tick(0.1f);
+            Near(a.Attributes.Get("Health"), 92); Near(a.Attributes.Get("Health"), b.Attributes.Get("Health"));
+        });
+        Test("periodic execute-on-apply", () => {
+            var a = Actor(); var dot = Buff("Burn", "Health", ModifierOperation.Add, -4, 1); dot.PeriodSeconds = 1; dot.ExecuteOnApply = true;
+            a.ApplyEffect(dot); Near(a.Attributes.Get("Health"), 96); a.Tick(1); Near(a.Attributes.Get("Health"), 92);
+        });
+        Test("stack cap and tag ownership", () => {
+            var a = Actor(); var b = Buff("Power", "Attack", ModifierOperation.Add, 5); b.Stacking = EffectStacking.BySource;
+            b.MaximumStacks = 3; b.GrantedTags = new[] {"Buff.Power"};
+            EffectHandle handle = default(EffectHandle); for (int i = 0; i < 5; i++) handle = a.ApplyEffect(b);
+            Near(a.Attributes.Get("Attack"), 25); Near(a.ActiveEffects.Count, 1); Near(a.Tags.GetCount("Buff.Power"), 1);
+            a.RemoveEffect(handle); Near(a.Attributes.Get("Attack"), 10); Check(!a.Tags.Has("Buff"));
+        });
+        Test("stack duration refresh", () => {
+            var a = Actor(); var b = Buff("Power", "Attack", ModifierOperation.Add, 5, 3); b.Stacking = EffectStacking.ByTarget;
+            a.ApplyEffect(b); a.Tick(2); a.ApplyEffect(b); a.Tick(2); Check(a.ActiveEffects.Count == 1); a.Tick(1); Check(a.ActiveEffects.Count == 0);
+        });
+        Test("source stacking separates actors", () => {
+            var target = Actor(); var b = Buff("Power", "Attack", ModifierOperation.Add, 3); b.Stacking = EffectStacking.BySource;
+            target.ApplyEffect(b, Actor("A")); target.ApplyEffect(b, Actor("B")); Near(target.ActiveEffects.Count, 2); Near(target.Attributes.Get("Attack"), 16);
+        });
+        Test("target stacking merges actors", () => {
+            var target = Actor(); var b = Buff("Power", "Attack", ModifierOperation.Add, 3); b.Stacking = EffectStacking.ByTarget; b.MaximumStacks = 3;
+            target.ApplyEffect(b, Actor("A")); target.ApplyEffect(b, Actor("B")); Near(target.ActiveEffects.Count, 1); Near(target.Attributes.Get("Attack"), 16);
+        });
+        Test("infinite effect manual removal", () => {
+            var a = Actor(); var b = Buff("Aura", "Armor", ModifierOperation.Add, 15); b.Duration = EffectDuration.Infinite;
+            var h = a.ApplyEffect(b); a.Tick(100); Near(a.Attributes.Get("Armor"), 15); a.RemoveEffect(h); Near(a.Attributes.Get("Armor"), 0);
+        });
+        Test("effect application tag immunity", () => {
+            var a = Actor(); a.AddLooseTag("Immune.Poison"); var b = Buff("Poison", "Attack", ModifierOperation.Add, -5);
+            b.BlockedTags = new[] {"Immune.Poison"}; Check(!a.ApplyEffect(b).IsValid); Near(a.Attributes.Get("Attack"), 10);
+        });
+        Test("loose-tag removal does not strip effect-owned tags", () => {
+            var a = Actor(); var b = Buff("Buff", "Armor", ModifierOperation.Add, 1); b.GrantedTags = new[] {"Buff.Armor"}; a.ApplyEffect(b);
+            Check(!a.RemoveLooseTag("Buff.Armor")); Check(a.Tags.Has("Buff.Armor"));
+        });
+        Test("source snapshots, levels and SetByCaller", () => {
+            var source = Actor(); var target = Actor(); var dot = Buff("Snapshot", "Health", ModifierOperation.Add, -2, 2); dot.PeriodSeconds = 1;
+            dot.Modifiers[0].SourceAttribute = "Attack"; dot.Modifiers[0].SourceCoefficient = -0.5f; dot.Modifiers[0].SetByCaller = "Data.Extra";
+            target.ApplyEffect(dot, source, 2, new Dictionary<string,float> {{"Data.Extra", -3}});
+            source.Attributes.SetBase("Attack", 100); target.Tick(1); Near(target.Attributes.Get("Health"), 80); target.Tick(1); Near(target.Attributes.Get("Health"), 60);
+        });
+        Test("invalid specification has no partial side effects", () => {
+            var a = Actor(); var effect = Buff("Invalid", "Health", ModifierOperation.Add, -5);
+            effect.Modifiers = new[] {effect.Modifiers[0], new GameplayModifier("Missing", ModifierOperation.Add, 1)};
+            Throws<ArgumentException>(() => a.ApplyEffect(effect)); Near(a.Attributes.Get("Health"), 100); Near(a.ActiveEffects.Count, 0);
+        });
+        Test("expired max-health buff cannot retain hidden resource", () => {
+            var a = Actor(); var h = a.ApplyEffect(Buff("MaxBuff", "MaxHealth", ModifierOperation.Add, 50)); a.Attributes.SetBase("Health", 150);
+            a.RemoveEffect(h); Near(a.Attributes.GetBase("Health"), 100); a.ApplyEffect(Buff("MaxAgain", "MaxHealth", ModifierOperation.Add, 50)); Near(a.Attributes.Get("Health"), 100);
+        });
+        Test("failed multi-resource cost commits nothing", () => {
+            var a = Actor(); var ability = Ability(); ability.Costs.Add("Shield", 10); a.Grant(ability);
+            Check(a.TryActivate("Claw").Failure == ActivationFailure.InsufficientResource); Near(a.Attributes.Get("Energy"), 100); Near(a.ActiveEffects.Count, 0); Check(!a.Tags.Has("State.Casting"));
+        });
+        Test("valid activation commits cost and cooldown once", () => {
+            var a = Actor(); int executions = 0; var ability = Ability(); ability.Execute = c => executions++; a.Grant(ability);
+            Check(a.TryActivate("Claw").Succeeded); Near(a.Attributes.Get("Energy"), 80); Near(executions, 1);
+            Check(a.TryActivate("Claw").Failure == ActivationFailure.Cooldown); Near(a.Attributes.Get("Energy"), 80);
+            a.Tick(2); Check(a.TryActivate("Claw").Succeeded); Near(a.Attributes.Get("Energy"), 60); Near(executions, 2);
+        });
+        Test("cast delay and owned tags", () => {
+            var a = Actor(); int executions = 0; var ability = Ability(cast: 0.5f); ability.Execute = c => executions++; a.Grant(ability);
+            a.TryActivate("Claw"); Check(a.Tags.Has("State.Casting")); a.Tick(0.3f); Near(executions, 0); a.Tick(0.2f); Near(executions, 1); Check(!a.Tags.Has("State.Casting"));
+        });
+        Test("stun interrupts an active task", () => {
+            var a = Actor(); int executions = 0; var ability = Ability(cast: 1); ability.Execute = c => executions++; a.Grant(ability);
+            var result = a.TryActivate("Claw"); a.AddLooseTag("State.Stunned.Heavy"); a.Tick(2);
+            Check(result.Activation.State == ActivationState.Cancelled); Near(executions, 0); Check(!a.Tags.Has("State.Casting")); Near(a.Attributes.Get("Energy"), 80);
+        });
+        Test("explicit cancel refund policy", () => {
+            var a = Actor(); var ability = Ability(cast: 1); ability.RefundCostsOnCancel = true; a.Grant(ability);
+            var result = a.TryActivate("Claw"); a.Cancel(result.Activation.Handle); Near(a.Attributes.Get("Energy"), 100); Check(a.CooldownRemaining("Claw") > 0);
+        });
+        Test("target validation occurs before commit", () => {
+            var a = Actor(); var ability = Ability(); ability.ValidateTarget = c => false; a.Grant(ability);
+            Check(a.TryActivate("Claw").Failure == ActivationFailure.InvalidTarget); Near(a.Attributes.Get("Energy"), 100); Near(a.ActiveEffects.Count, 0);
+        });
+        Test("wait gameplay-event task and cancellation unsubscribe", () => {
+            var a = Actor(); int executions = 0; WaitGameplayEventTask task = null; var ability = Ability(); ability.TaskFactory = c => task = new WaitGameplayEventTask("Event.Hit"); ability.Execute = c => executions++; a.Grant(ability);
+            var result = a.TryActivate("Claw"); a.SendEvent(new GameplayEvent {Tag = "Event.Unrelated"}); a.Tick(0); Near(executions, 0);
+            a.Cancel(result.Activation.Handle); a.SendEvent(new GameplayEvent {Tag = "Event.Hit.Critical"}); Check(task.Received == null); Near(executions, 0);
+        });
+        Test("wait event completes and resumes ability", () => {
+            var a = Actor(); int executions = 0; var ability = Ability(); ability.TaskFactory = c => new WaitGameplayEventTask("Event.Hit"); ability.Execute = c => executions++; a.Grant(ability);
+            a.TryActivate("Claw"); a.SendEvent(new GameplayEvent {Tag = "Event.Hit.Critical"}); a.Tick(0); Near(executions, 1);
+        });
+        Test("sequence task waits in order", () => {
+            var a = Actor(); int executions = 0; var ability = Ability(); ability.TaskFactory = c => new SequenceTask(new WaitDelayTask(0.2), new WaitTagTask("State.Ready")); ability.Execute = c => executions++; a.Grant(ability);
+            a.TryActivate("Claw"); a.Tick(0.2f); Near(executions, 0); a.AddLooseTag("State.Ready"); a.Tick(0); Near(executions, 1);
+        });
+        Test("gameplay event can trigger a passive ability", () => {
+            var a = Actor(); int count = 0; a.Grant(new GameplayAbilityDefinition {Id = "Passive", TriggerEventTag = "Event.Combat", Execute = c => count++});
+            a.SendEvent(new GameplayEvent {Tag = "Event.Combat.Hit"}); Near(count, 1);
+        });
+        Test("ability revoke cancels owned tasks", () => {
+            var a = Actor(); var grant = a.Grant(Ability(cast: 2)); var activation = a.TryActivate("Claw").Activation;
+            a.Revoke(grant.Handle); Check(activation.State == ActivationState.Cancelled); Check(!a.Tags.Has("State.Casting")); Check(a.TryActivate("Claw").Failure == ActivationFailure.NotGranted);
+        });
+        Test("execution failure releases task tags", () => {
+            var a = Actor(); var ability = Ability(); ability.Execute = c => throw new InvalidOperationException("Expected execution failure"); a.Grant(ability);
+            var result = a.TryActivate("Claw"); Check(result.Failure == ActivationFailure.ExecutionFailed); Check(!a.Tags.Has("State.Casting")); Near(a.ActiveAbilities.Count, 0);
+        });
+        Test("damage armor shield and cues", () => {
+            var a = Actor(); var b = Actor(); b.Attributes.SetBase("Armor", 100); b.Attributes.SetBase("Shield", 10); int cues = 0; b.CueRaised += c => cues++;
+            Near(DamageExecution.Apply(a, b, 60), 20); Near(b.Attributes.Get("Shield"), 0); Near(b.Attributes.Get("Health"), 80); Near(cues, 1);
+        });
+        Test("invulnerability prevents damage", () => {
+            var a = Actor(); var b = Actor(); b.AddLooseTag("State.Invulnerable"); Near(DamageExecution.Apply(a, b, 100), 0); Near(b.Attributes.Get("Health"), 100);
+        });
+        Test("death cancels casting and revival releases dead tag", () => {
+            var a = Actor(); a.Grant(Ability(cast: 1)); var activation = a.TryActivate("Claw").Activation;
+            DamageExecution.Apply(Actor(), a, 500); Check(a.Tags.Has("State.Dead")); Check(activation.State == ActivationState.Cancelled);
+            a.Tick(2); Check(a.TryActivate("Claw").Failure == ActivationFailure.BlockedTags); a.Attributes.SetBase("Health", 50); Check(!a.Tags.Has("State.Dead"));
+        });
+        Test("reentrant effect removal is safe", () => {
+            var a = Actor(); a.EffectRemoved += e => a.ApplyEffect(Buff("New", "Armor", ModifierOperation.Add, 2));
+            a.ApplyEffect(Buff("Old", "Attack", ModifierOperation.Add, 1, 1)); a.Tick(1); Near(a.ActiveEffects.Count, 1); Near(a.Attributes.Get("Armor"), 2);
+        });
+        Test("negative and non-finite input rejected", () => {
+            var a = Actor(); Throws<ArgumentOutOfRangeException>(() => a.Tick(-1)); Throws<ArgumentOutOfRangeException>(() => a.Tick(float.NaN));
+            var ability = Ability(); ability.Costs["Energy"] = float.NaN; Throws<ArgumentOutOfRangeException>(() => a.Grant(ability));
+        });
+        Test("disposing releases effects and tasks", () => {
+            var a = Actor(); a.ApplyEffect(Buff("Buff", "Attack", ModifierOperation.Add, 2)); a.Grant(Ability(cast: 5)); a.TryActivate("Claw");
+            a.Dispose(); Near(a.ActiveEffects.Count, 0); Near(a.ActiveAbilities.Count, 0); Throws<ObjectDisposedException>(() => a.Tick(1));
+        });
+        Test("effect spec copies caller magnitudes", () => {
+            var a = Actor(); var effect = Buff("Caller", "Health", ModifierOperation.Add, 0); effect.Duration = EffectDuration.Instant;
+            effect.Modifiers[0].SetByCaller = "Data.Damage"; var caller = new Dictionary<string,float> {{"Data.Damage",-10}};
+            var spec = new GameplayEffectSpec(effect,a,1,caller); caller["Data.Damage"]=-80; a.ApplyEffect(spec); Near(a.Attributes.Get("Health"),90);
+        });
+        Test("active ability can block a category", () => {
+            var a = Actor(); var guard = Ability("Guard",5); guard.ActivationTags=Array.Empty<string>(); guard.BlockAbilitiesWithTags=new[] {"Ability.Attack"};
+            var attack=Ability("Attack"); attack.AbilityTags=new[] {"Ability.Attack.Melee"}; a.Grant(guard);a.Grant(attack);a.TryActivate("Guard");
+            Check(a.TryActivate("Attack").Failure==ActivationFailure.BlockedTags); a.CancelAll();Check(a.TryActivate("Attack").Succeeded);
+        });
+        Test("ability category cancellation releases activation tags", () => {
+            var a=Actor();var cast=Ability("Cast",5);cast.AbilityTags=new[] {"Ability.Attack.Cast"};a.Grant(cast);a.TryActivate("Cast");
+            Near(a.CancelAbilitiesWithTag("Ability.Attack"),1);Check(!a.Tags.Has("State.Casting"));
+        });
+        Test("sword level one defaults",()=>{var s=SwordAttackScaling.Evaluate(1);Near(s.Reach,2.1);Near(s.Interval,0.55);});
+        Test("sword level ten reach and interval",()=>{var s=SwordAttackScaling.Evaluate(10);Near(s.Reach,3.54);Near(s.Interval,0.55/1.9);});
+        Test("sword progression monotonic through level 100",()=>{var p=SwordAttackScaling.Evaluate(1);for(int level=2;level<=100;level++){var s=SwordAttackScaling.Evaluate(level);Check(s.Reach>=p.Reach&&s.Interval<=p.Interval);p=s;}});
+        Test("sword progression has reach and attack-rate caps",()=>{var s=SwordAttackScaling.Evaluate(100);Near(s.Reach,8);Near(s.Interval,0.12);});
+        Test("sword out-of-range levels clamped",()=>{Near(SwordAttackScaling.Evaluate(-9).Reach,2.1);Near(SwordAttackScaling.Evaluate(int.MaxValue).Interval,0.12);});
+        Test("sword invalid scaling rejected",()=>{Throws<ArgumentOutOfRangeException>(()=>SwordAttackScaling.Evaluate(1,baseReach:float.NaN));Throws<ArgumentOutOfRangeException>(()=>SwordAttackScaling.Evaluate(1,minimumInterval:1));});
+        Test("sword next activation captures new level interval",()=>{var a=Actor();var ability=Ability();ability.CastSeconds=0;ability.CooldownSeconds=SwordAttackScaling.Evaluate(1).Interval;a.Grant(ability);Check(a.TryActivate("Claw").Succeeded);ability.CooldownSeconds=SwordAttackScaling.Evaluate(10).Interval;Near(a.CooldownRemaining("Claw"),0.55);a.Tick(0.56f);Check(a.TryActivate("Claw").Succeeded);Near(a.CooldownRemaining("Claw"),0.55/1.9);});
+        Test("straight cut hits aligned victim",()=>{Check(SwordAttackGeometry.Intersects(1.5f,0,0.3f,2.1f,0.2f));});
+        Test("straight cut excludes old sector side victim",()=>{Check(!SwordAttackGeometry.Intersects(1.6f,0.95f,0.3f,2.1f,0.2f));});
+        Test("straight cut excludes behind and distant victims",()=>{Check(!SwordAttackGeometry.Intersects(-1,0,0.3f,2.1f,0.2f));Check(!SwordAttackGeometry.Intersects(3,0,0.3f,2.1f,0.2f));});
+        Test("straight cut respects victim radius and symmetrical sides",()=>{Check(SwordAttackGeometry.Intersects(1,0.49f,0.3f,2.1f,0.2f));Check(SwordAttackGeometry.Intersects(1,-0.49f,0.3f,2.1f,0.2f));Check(!SwordAttackGeometry.Intersects(1,0.51f,0.3f,2.1f,0.2f));});
+        Test("straight cut growth extends length only",()=>{var a=SwordAttackScaling.Evaluate(1);var b=SwordAttackScaling.Evaluate(10);Check(!SwordAttackGeometry.Intersects(3,0,0.3f,a.Reach,0.2f));Check(SwordAttackGeometry.Intersects(3,0,0.3f,b.Reach,0.2f));Check(!SwordAttackGeometry.Intersects(3,0.95f,0.3f,b.Reach,0.2f));});
+        Test("straight cut rejects invalid geometry",()=>{Check(!SwordAttackGeometry.Intersects(0,0,0.3f,0,0.2f));Throws<ArgumentOutOfRangeException>(()=>SwordAttackGeometry.Intersects(float.NaN,0,0.3f,2,0.2f));Throws<ArgumentOutOfRangeException>(()=>SwordAttackGeometry.Intersects(1,0,0.3f,2,-1));});
+        Test("experience threshold requires accumulation",()=>{var p=new ExperienceProgression();p.AddExperience(19);Near(p.Level,1);Near(p.Experience,19);Near(p.PendingChoices,0);p.AddExperience(1);Near(p.Level,2);Near(p.Experience,0);Near(p.PendingChoices,1);});
+        Test("experience overflow carried into next level",()=>{var p=new ExperienceProgression();p.AddExperience(25);Near(p.Level,2);Near(p.Experience,5);Near(p.ExperienceNeeded,30);});
+        Test("one pickup may queue multiple level choices",()=>{var p=new ExperienceProgression();Near(p.AddExperience(100),3);Near(p.Level,4);Near(p.Experience,10);Near(p.PendingChoices,3);});
+        Test("upgrade consumes exactly one pending point",()=>{var p=new ExperienceProgression();p.AddExperience(20);Check(p.Choose(UpgradeKind.Damage));Check(!p.Choose(UpgradeKind.Range));Near(p.DamageRanks,1);Near(p.RangeRanks,0);Near(p.PendingChoices,0);Near(p.DamageMultiplier,1.2);});
+        Test("upgrade directions have independent ranks",()=>{var p=new ExperienceProgression();p.AddExperience(100);p.Choose(UpgradeKind.Range);p.Choose(UpgradeKind.AttackSpeed);p.Choose(UpgradeKind.Damage);Near(p.RangeMultiplier,1.15);Near(p.RateMultiplier,1.15);Near(p.DamageMultiplier,1.2);Near(p.PendingChoices,0);});
+        Test("experience rejects invalid values without mutation",()=>{var p=new ExperienceProgression();Throws<ArgumentOutOfRangeException>(()=>p.AddExperience(-1));Throws<ArgumentOutOfRangeException>(()=>p.Choose((UpgradeKind)99));Near(p.Level,1);Near(p.TotalExperience,0);});
+        Test("experience level cap handles large rewards",()=>{var p=new ExperienceProgression();p.AddExperience(int.MaxValue);Near(p.Level,100);Near(p.Experience,0);Near(p.ExperienceNeeded,0);Near(p.PendingChoices,99);p.AddExperience(int.MaxValue);Near(p.TotalExperience,4294967294d);Near(p.PendingChoices,99);});
+        Test("zero experience produces no changes",()=>{var p=new ExperienceProgression();int events=0;p.Changed+=()=>events++;p.AddExperience(0);Near(events,0);});
+        Test("experience threshold grows with level",()=>{for(int i=1;i<100;i++)Near(new ExperienceProgression(i).ExperienceNeeded,20+(i-1)*10);});
+        Test("experience queues preserve one choice per level",()=>{var p=new ExperienceProgression();p.AddExperience(100);for(int i=0;i<3;i++)Check(p.Choose(UpgradeKind.Damage));Check(!p.Choose(UpgradeKind.Damage));Near(p.DamageRanks,3);Near(p.Experience,10);});
+
+        Console.WriteLine("RESULT: " + (Results.Count - failures) + "/" + Results.Count + " passed");
+        string path = args.Length > 0 ? args[0] : "test-results.json";
+        File.WriteAllText(path, JsonSerializer.Serialize(new {total = Results.Count, passed = Results.Count - failures, failures, results = Results}, new JsonSerializerOptions {WriteIndented = true}));
+        return failures == 0 ? 0 : 1;
+    }
+}

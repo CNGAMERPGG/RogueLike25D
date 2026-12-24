@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9f7bc6d948ca4337b754c415061f1fde, type: 3}
+  m_Name: DemoCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::RogueLike25D.GAS.GASDemoCatalog
+  playerAttributes: {fileID: 11400000, guid: e485ab49758db994083d3b753f6c6402, type: 2}
+  enemyAttributes: {fileID: 11400000, guid: ef261c40e58fcd34981f96e6006adef2, type: 2}
+  playerAbilities:
+  - {fileID: 11400000, guid: 304e1c1785a64484bbcc27402756af3a, type: 2}
+  - {fileID: 11400000, guid: bbc12a374a538f642bd13c556a547ff5, type: 2}
+  - {fileID: 11400000, guid: 063b8c5aafc3e7b43a32046febf8fabd, type: 2}
+  - {fileID: 11400000, guid: 6d2c4b100b845a74b9758d1486068dbd, type: 2}
+  - {fileID: 11400000, guid: 08db9a6f61baa0942b1d06d8085dd971, type: 2}
+  - {fileID: 11400000, guid: be980724b6a631c4ba46ee3e2cbdcf4e, type: 2}
+  enemyAttack: {fileID: 11400000, guid: 3e2d99133d83ff847b091a5de58e274b, type: 2}
+  energyRegeneration: {fileID: 11400000, guid: 09b95e1354e2bb649981c7a0e74669bf, type: 2}
