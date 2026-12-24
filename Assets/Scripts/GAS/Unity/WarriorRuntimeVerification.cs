@@ -154,6 +154,7 @@ namespace RogueLike25D.GAS
             yield return VerifySelectedEnemyAnimation(waves);
             yield return VerifyPlayerSkillActions(waves);
             yield return VerifyWoodland(waves);
+            yield return HudRuntimeVerification.Run(actor,combat,progress,Check,(name,w,h)=>{Capture(name,false,w,h);});
             Finish();
         }
 

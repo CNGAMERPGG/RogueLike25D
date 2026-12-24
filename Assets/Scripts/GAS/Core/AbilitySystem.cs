@@ -101,7 +101,7 @@ namespace RogueLike25D.GAS.Core
             if (existing != null)
             {
                 existing.Stacks = Math.Min(existing.MaximumStacks, existing.Stacks + 1);
-                if (definition.RefreshDuration && !existing.IsInfinite) existing.EndsAt = Time + definition.DurationSeconds;
+                if (definition.RefreshDuration && !existing.IsInfinite) { existing.EndsAt = Time + definition.DurationSeconds; existing.DurationSeconds = definition.DurationSeconds; }
                 Attributes.Notify(previous);
                 if (definition.ExecuteOnApply && existing.Period > 0f) Attributes.Execute(existing.Modifiers, existing.Stacks);
                 EffectApplied?.Invoke(existing);
@@ -112,6 +112,7 @@ namespace RogueLike25D.GAS.Core
                 Handle = new EffectHandle(NewHandle()), Id = definition.Id, Source = source, Stacks = 1,
                 IsInfinite = definition.Duration == EffectDuration.Infinite,
                 EndsAt = definition.Duration == EffectDuration.Infinite ? double.PositiveInfinity : Time + definition.DurationSeconds,
+                DurationSeconds = definition.DurationSeconds,
                 Period = definition.PeriodSeconds, NextTick = Time + definition.PeriodSeconds,
                 MaximumStacks = definition.MaximumStacks, Stacking = definition.Stacking,
                 GrantedTags = (string[])definition.GrantedTags.Clone(), Modifiers = resolved, CueTag = definition.CueTag

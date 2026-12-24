@@ -39,7 +39,11 @@ Unity 6000.7.1f1 / URP，俯视角 2.5D 猫猫战士生存原型。
 
 技能强化共有十一条路线，最多持有五条，每条最高5级。满级路线包含位移命中护盾、弧光范围增幅、大招连续双斩等效果。满槽后只会提供已持有且未满级的路线。已删除原来的通用攻击范围/攻击频率卡；范围和攻速改由相应技能强化与血怒提供。
 
+HUD已替换为精简图标布局：普通冷却使用内扇形，特殊冷却使用外环；经验集成左上角色信息，蓄力条跟随脚下，Buff以图标和扇形计时。升级采用紧凑三卡和按实机亮度校准的黑色暗幕。
+
 ## 开发与验证
+
+- [精简HUD与紧凑升级菜单实装](Design/HUD/Implementation/v1/README.md)
 
 - [升级卡牌菜单效果图（紧凑尺寸＋深色暗幕）](Design/HUD/UpgradeMenu/v2-dark-backdrop/README.md)
 - [已确认的精简HUD效果图：图标双CD](Design/HUD/Concepts/v2-compact/README.md)
@@ -60,9 +64,9 @@ Unity 6000.7.1f1 / URP，俯视角 2.5D 猫猫战士生存原型。
 - [此前的直线拔刀](Design/Combat/Iaido-v1/README.md)
 - [此前的经验与升级](Design/Progression/v1/README.md)
 
-![新版升级界面](Design/Warrior/v1/Verification/warrior-upgrades.png)
+![新版升级界面](Design/HUD/Implementation/v1/hud-upgrade-menu.png)
 
-核心逻辑：94项测试。当前 Windows 实机整合：354项检查；包括伤害、增益、控制、切换、UI、经验和刷怪。最新完整报告位于松林场景目录的 Verification 文件夹。
+核心逻辑：96项测试。当前 Windows 实机整合：381项检查；包括伤害、增益、控制、切换、UI、经验和刷怪。最新完整报告位于HUD实装目录的 Verification 文件夹。
 
 ```powershell
 dotnet run --project Design/GAS/Tests/AbilitySystem.Tests.csproj --configuration Release

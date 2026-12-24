@@ -24,6 +24,7 @@ namespace RogueLike25D.Editor
                 EnemyAnimationBuilder.Build();
                 PlayerWeaponBuilder.Build();
                 WoodlandAssetBuilder.Build();
+                HudAssetUpgrade.Apply();
                 PlayerPoseAuditVerification.Verify();
                 EditorSceneManager.OpenScene("Assets/Scenes/RogueLike25D.unity",OpenSceneMode.Single);
                 GASAssetBuilder.BuildScene();

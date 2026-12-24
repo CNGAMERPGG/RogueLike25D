@@ -44,7 +44,8 @@ namespace RogueLike25D.GAS
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
             canvas.worldCamera = Camera.main;
             canvas.planeDistance = 0.8f;
-            canvas.sortingOrder = 100;
+            canvas.sortingLayerName = "HUD";
+            canvas.sortingOrder = 90;
             canvasRect = GetComponent<RectTransform>();
             var scaler = gameObject.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;

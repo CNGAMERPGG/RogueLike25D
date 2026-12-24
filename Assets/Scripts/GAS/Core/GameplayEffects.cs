@@ -56,6 +56,7 @@ namespace RogueLike25D.GAS.Core
         public AbilitySystem Source { get; internal set; }
         public int Stacks { get; internal set; }
         public double EndsAt { get; internal set; }
+        public float DurationSeconds { get; internal set; }
         public bool IsInfinite { get; internal set; }
         public float Period { get; internal set; }
         public string[] GrantedTags { get; internal set; }

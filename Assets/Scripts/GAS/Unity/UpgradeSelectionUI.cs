@@ -2,76 +2,146 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.UI;
 using RogueLike25D.GAS.Core;
 namespace RogueLike25D.GAS
 {
     [DefaultExecutionOrder(100)]
     public sealed class UpgradeSelectionUI:MonoBehaviour
     {
-        private Canvas canvas;private GameObject overlay;private Font font;
-        private Text heading,subtitle,slots;
+        private Canvas canvas;private RectTransform root,window;private GameObject overlay;private Font font;
+        private Text heading,hint,basicCount,skillCount;
         private readonly Button[] buttons=new Button[3];
-        private readonly Text[] labels=new Text[3],kinds=new Text[3],levels=new Text[3],descriptions=new Text[3];
-        private bool openBefore;
+        private readonly Text[] labels=new Text[3],kinds=new Text[3],levels=new Text[3],descriptions=new Text[3],bonuses=new Text[3],ownership=new Text[3];
+        private readonly Image[] icons=new Image[3];private readonly Image[,] slots=new Image[2,5];
+        private readonly InkGraphic[,] diamonds=new InkGraphic[3,5],centres=new InkGraphic[3,5];
+        private bool openBefore;private int snapshot=-1;private PlayerProgression bound;
         public bool Visible=>overlay&&overlay.activeSelf;
+        public RectTransform WindowRect=>window;
+        public float BackdropOpacity=>.915f;
         public Button GetButton(int index)=>buttons[index];
+        public string CardTitle(int index)=>labels[index].text;
+        public string CardDescription(int index)=>descriptions[index].text;
+        public string CardOwnership(int index)=>ownership[index].text;
+        public bool SlotOccupied(int category,int index)=>slots[category,index].enabled;
+        public Color RankColor(int card,int rank)=>diamonds[card,rank].color;
         private void Awake()
         {
-            font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei UI","Microsoft YaHei","Arial"},20);
-            canvas=gameObject.AddComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceCamera;canvas.worldCamera=Camera.main;canvas.planeDistance=1;canvas.sortingOrder=200;
-            var scale=gameObject.AddComponent<CanvasScaler>();scale.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scale.referenceResolution=new Vector2(1440,900);scale.matchWidthOrHeight=0.5f;
-            gameObject.AddComponent<GraphicRaycaster>();
-            if(!FindAnyObjectByType<EventSystem>()){var events=new GameObject("UI Event System",typeof(EventSystem));events.AddComponent<InputSystemUIInputModule>().AssignDefaultActions();}
-            var backdrop=Box("Upgrade backdrop",transform,new Color(0.015f,0.025f,0.035f,0.9f));backdrop.anchorMin=Vector2.zero;backdrop.anchorMax=Vector2.one;backdrop.offsetMin=backdrop.offsetMax=Vector2.zero;overlay=backdrop.gameObject;
-            var window=Box("Upgrade window",backdrop,new Color(0.05f,0.07f,0.09f));window.sizeDelta=new Vector2(1080,570);
-            heading=Label(window,"强化选择",32,Color.white,new Vector2(0,231),new Vector2(980,48));
-            subtitle=Label(window,"",17,new Color(0.7f,0.8f,0.85f),new Vector2(0,184),new Vector2(980,38));
+            font=InkUI.Font();canvas=InkUI.Canvas(transform,"Upgrade canvas",200,out root);
+            var backdrop=InkUI.Rect(root,"Black veil",Vector2.zero,Vector2.zero);backdrop.anchorMin=Vector2.zero;backdrop.anchorMax=Vector2.one;
+            var veil=backdrop.gameObject.AddComponent<Image>();veil.color=new Color(0,0,0,.915f);overlay=backdrop.gameObject;
+            window=InkUI.Rect(backdrop,"Compact choices",Vector2.zero,new Vector2(780,570));
+            var pause=InkUI.Frame(window,"Pause",new Vector2(0,252),new Vector2(126,29),out _,false,1);
+            InkUI.Text(pause,font,"Ⅱ 已暂停",15,Vector2.zero,new Vector2(120,26));
+            heading=InkUI.Text(window,font,"",33,new Vector2(0,203),new Vector2(690,51));
+            var sub=InkUI.Frame(window,"Subtitle",new Vector2(0,158),new Vector2(238,30),out _,false,1);
+            InkUI.Text(sub,font,"选择一项强化",19,Vector2.zero,new Vector2(230,28));
             for(int i=0;i<3;i++)
             {
-                var card=Box("Choice "+i,window,new Color(0.10f,0.14f,0.18f));card.sizeDelta=new Vector2(320,302);card.anchoredPosition=new Vector2((i-1)*338,-2);
-                var button=card.gameObject.AddComponent<Button>();button.targetGraphic=card.GetComponent<Image>();buttons[i]=button;
-                kinds[i]=Label(card,"",16,new Color(0.4f,0.85f,1),new Vector2(0,118),new Vector2(290,30));
-                labels[i]=Label(card,"",28,Color.white,new Vector2(0,73),new Vector2(296,45));
-                levels[i]=Label(card,"",20,new Color(1,0.8f,0.35f),new Vector2(0,28),new Vector2(290,34));
-                descriptions[i]=Label(card,"",18,new Color(0.78f,0.86f,0.9f),new Vector2(0,-39),new Vector2(288,100));
-                Label(card,(i+1)+"  选择强化",17,Color.white,new Vector2(0,-119),new Vector2(290,30));
+                var card=InkUI.Frame(window,"Choice "+i,new Vector2((i-1)*240,-35),new Vector2(224,310),out var border,false,2);
+                var button=InkUI.Button(card,border);buttons[i]=button;
+                var chip=InkUI.Frame(card,"Category",new Vector2(0,153),new Vector2(145,29),out _,false,1);chip.GetChild(0).GetComponent<InkGraphic>().color=new Color(.36f,.18f,.12f);
+                kinds[i]=InkUI.Text(chip,font,"",17,Vector2.zero,new Vector2(138,28));
+                icons[i]=InkUI.Picture(card,4,new Vector2(0,92),new Vector2(106,91));
+                labels[i]=InkUI.Text(card,font,"",22,new Vector2(0,40),new Vector2(202,34));
+                var badge=InkUI.Shape(card,"Rank label",new Vector2(0,6),new Vector2(130,24),InkUI.Cream);
+                levels[i]=InkUI.Text(badge.transform,font,"",15,Vector2.zero,new Vector2(126,24),InkUI.Charcoal);
+                descriptions[i]=InkUI.Text(card,font,"",16,new Vector2(0,-33),new Vector2(202,52));
+                bonuses[i]=InkUI.Text(card,font,"",14,new Vector2(0,-75),new Vector2(204,30),InkUI.Gold);
+                ownership[i]=InkUI.Text(card,font,"",13,new Vector2(0,-100),new Vector2(209,25),InkUI.Muted);
+                for(int rank=0;rank<5;rank++)
+                {
+                    diamonds[i,rank]=InkUI.Shape(card,"Rank "+(rank+1),new Vector2((rank-2)*25,-125),new Vector2(15,15),InkUI.Cream,InkGraphic.Form.Diamond);
+                    centres[i,rank]=InkUI.Shape(diamonds[i,rank].transform,"Hollow",Vector2.zero,new Vector2(10,10),InkUI.Charcoal,InkGraphic.Form.Diamond);
+                }
+                var key=InkUI.Shape(card,"Hotkey",new Vector2(0,-153),new Vector2(27,27),InkUI.Cream);InkUI.Text(key.transform,font,(i+1).ToString(),20,Vector2.zero,new Vector2(27,27),InkUI.Charcoal);
                 int index=i;button.onClick.AddListener(()=>Select(index));
             }
-            slots=Label(window,"",14,new Color(0.65f,0.74f,0.8f),new Vector2(0,-198),new Vector2(1000,64));
-            Label(window,"鼠标点击卡片，或按 1 / 2 / 3 选择；满槽后仅升级已经持有的路线",14,new Color(0.5f,0.64f,0.72f),new Vector2(0,-255),new Vector2(1020,30));
+            for(int group=0;group<2;group++)
+            {
+                var footer=InkUI.Frame(window,group==0?"Owned basic routes":"Owned skill routes",new Vector2(group==0?-182:182,-238),new Vector2(350,40),out _,false,1);
+                var label=InkUI.Text(footer,font,"",16,new Vector2(-113,0),new Vector2(112,36));if(group==0)basicCount=label;else skillCount=label;
+                for(int j=0;j<5;j++)
+                {
+                    var slot=InkUI.Frame(footer,"Route slot "+j,new Vector2(-36+j*38,0),new Vector2(33,33),out _,false,1);
+                    slots[group,j]=InkUI.Picture(slot,0,Vector2.zero,new Vector2(40,40));
+                }
+            }
+            hint=InkUI.Text(window,font,"选择后继续战斗",18,new Vector2(0,-286),new Vector2(700,32));
             overlay.SetActive(false);
-        }
-        private static RectTransform Box(string name,Transform parent,Color color)
-        {
-            var item=new GameObject(name,typeof(RectTransform),typeof(Image));item.transform.SetParent(parent,false);
-            var r=item.GetComponent<RectTransform>();r.anchorMin=r.anchorMax=r.pivot=new Vector2(0.5f,0.5f);item.GetComponent<Image>().color=color;return r;
-        }
-        private Text Label(Transform parent,string text,int size,Color color,Vector2 point,Vector2 dimensions)
-        {
-            var item=new GameObject("Text",typeof(RectTransform),typeof(Text));item.transform.SetParent(parent,false);var r=item.GetComponent<RectTransform>();r.anchorMin=r.anchorMax=r.pivot=new Vector2(0.5f,0.5f);r.anchoredPosition=point;r.sizeDelta=dimensions;
-            var label=item.GetComponent<Text>();label.font=font;label.fontSize=size;label.text=text;label.color=color;label.alignment=TextAnchor.MiddleCenter;label.raycastTarget=false;return label;
         }
         private void Update()
         {
-            bool open=PlayerProgression.ChoiceOpen;overlay.SetActive(open);if(!open){openBefore=false;return;}
+            bool open=PlayerProgression.ChoiceOpen;overlay.SetActive(open);if(!open){openBefore=false;snapshot=-1;bound=null;return;}
+            // Scale the compact group only when a narrow or unusually short window needs it.
+            float fit=Mathf.Min(1,Mathf.Min((root.rect.width-32)/780,(root.rect.height-32)/610));window.localScale=Vector3.one*Mathf.Max(.1f,fit);
             if(!openBefore&&EventSystem.current)EventSystem.current.SetSelectedGameObject(null);openBefore=true;
-            var p=PlayerProgression.ModalOwner;heading.text="升级！ Lv."+p.State.Level+"  ·  强化选择";
-            subtitle.text="基础属性 "+p.Book.BasicSlots+"/5 槽   ·   技能强化 "+p.Book.SkillSlots+"/5 槽   ·   单卡最高 Lv.5   ·   待选 "+p.State.PendingChoices;
+            var p=PlayerProgression.ModalOwner;
+            if(bound!=p||snapshot!=p.State.PendingChoices){Refresh(p);snapshot=p.State.PendingChoices;bound=p;}
+            var k=Keyboard.current;if(k==null)return;
+            if(k.digit1Key.wasPressedThisFrame)Select(0);else if(k.digit2Key.wasPressedThisFrame)Select(1);else if(k.digit3Key.wasPressedThisFrame)Select(2);
+        }
+        private void Refresh(PlayerProgression p)
+        {
+            heading.text="升级 · Lv."+p.State.Level;
+            hint.text=p.State.PendingChoices>1?"选择后继续下一项强化（剩余 "+p.State.PendingChoices+"）":"选择后继续战斗";
             for(int i=0;i<3;i++)
             {
                 bool valid=i<p.Offers.Length;buttons[i].gameObject.SetActive(valid);if(!valid)continue;
                 var id=p.Offers[i];int rank=p.Book.Rank(id),skill=WarriorCards.Skill(id);
                 kinds[i].text=skill==0?"基础属性":skill==4?"大招强化":"技能 "+skill+" 强化";
-                labels[i].text=WarriorCards.Name(id);levels[i].text="Lv."+rank+"  →  Lv."+(rank+1);
-                descriptions[i].text=WarriorCards.Description(id,rank);buttons[i].interactable=p.Book.CanUpgrade(id);
+                labels[i].text=WarriorCards.Name(id);levels[i].text="Lv."+rank+" → Lv."+(rank+1);icons[i].sprite=InkUI.Icon((int)id);
+                descriptions[i].text=Describe(id,rank);bonuses[i].text=Milestone(id,rank);
+                ownership[i].text=rank>0?"已有路线":"新路线 · 占用1"+(skill==0?"基础":"技能")+"槽";
+                ownership[i].color=rank>0?InkUI.Muted:InkUI.Rust;buttons[i].interactable=p.Book.CanUpgrade(id);
+                for(int j=0;j<5;j++){diamonds[i,j].color=j==rank?InkUI.Gold:InkUI.Cream;centres[i,j].gameObject.SetActive(j>=rank);}
             }
-            string basic="",special="";foreach(var id in WarriorCards.All)if(p.Book.Rank(id)>0){string entry=WarriorCards.Name(id)+" "+p.Book.Rank(id)+"/5  ";if(WarriorCards.IsBasic(id))basic+=entry;else special+=entry;}
-            slots.text="基础："+(basic==""?"尚未选择":basic)+"\n技能："+(special==""?"尚未选择":special);
-            var keyboard=Keyboard.current;if(keyboard==null)return;
-            if(keyboard.digit1Key.wasPressedThisFrame)Select(0);else if(keyboard.digit2Key.wasPressedThisFrame)Select(1);else if(keyboard.digit3Key.wasPressedThisFrame)Select(2);
+            basicCount.text="基础 "+p.Book.BasicSlots+"/5";skillCount.text="技能 "+p.Book.SkillSlots+"/5";
+            for(int group=0;group<2;group++)
+            {
+                int n=0;foreach(var id in WarriorCards.All)if(WarriorCards.IsBasic(id)==(group==0)&&p.Book.Rank(id)>0){slots[group,n].sprite=InkUI.Icon((int)id);slots[group,n++].enabled=true;}
+                while(n<5)slots[group,n++].enabled=false;
+            }
         }
-        public bool Select(int index){if(!PlayerProgression.ChoiceOpen)return false;var p=PlayerProgression.ModalOwner;return index>=0&&index<p.Offers.Length&&p.ChooseCard(p.Offers[index]);}
-        private void OnDestroy(){if(font)Destroy(font);}
+        private static string Step(float from,float to,string suffix="",string format="0.#")=>from.ToString(format)+suffix+" → "+to.ToString(format)+suffix;
+        public static string Describe(WarriorCard id,int rank)
+        {
+            int n=rank+1;
+            switch(id)
+            {
+                case WarriorCard.MoveSpeed:return "基础移速加成\n"+Step(8*rank,8*n,"%");
+                case WarriorCard.Regeneration:return "每秒生命回复\n"+Step(.5f+1.5f*rank,.5f+1.5f*n);
+                case WarriorCard.MaxHealth:return "基础生命上限 "+Step(120+25*rank,120+25*n)+"\n同时回复25生命";
+                case WarriorCard.Armor:return "基础防御力 "+Step(8+6*rank,8+6*n);
+                case WarriorCard.Attack:return "基础攻击力 "+Step(12+8*rank,12+8*n);
+                case WarriorCard.Lifesteal:return "伤害吸血 "+Step(3*rank,3*n,"%");
+                case WarriorCard.CritChance:return "基础暴击率 "+Step(5+7*rank,5+7*n,"%");
+                case WarriorCard.CritDamage:return "暴击伤害 "+Step(150+25*rank,150+25*n,"%");
+                case WarriorCard.CooldownReduction:return "技能冷却缩减\n"+Step(6*rank,6*n,"%");
+                case WarriorCard.BladeDirections:return "斩击方向 "+Step(rank+1,n+1)+"\n每个方向均可触发旋风";
+                case WarriorCard.BladeReach:return "拔刀距离 "+Step(2.1f+.45f*rank,2.1f+.45f*n,"米","0.00");
+                case WarriorCard.Rage:return "血怒持续 "+Step(6+rank,6+n,"秒")+"\n移速、吸血、攻速提升";
+                case WarriorCard.ArcDamage:return "弧光伤害加成\n"+Step(20*rank,20*n,"%");
+                case WarriorCard.Charge:return "蓄力时间 "+Step(1.4f/(1+.22f*rank),1.4f/(1+.22f*n),"秒","0.00")+"\n满蓄力范围、伤害提升";
+                case WarriorCard.Bleed:return "流血伤害加成 "+Step(40*rank,40*n,"%")+"\n持续时间 +1秒";
+                case WarriorCard.DashCooldown:return "位移基础冷却\n"+Step(4*(1-.1f*rank),4*(1-.1f*n),"秒");
+                case WarriorCard.DashBlast:return "落点范围 +20%\n落点伤害 +25%";
+                case WarriorCard.Invulnerability:return "无敌持续 "+Step(2+.5f*rank,2+.5f*n,"秒");
+                case WarriorCard.UltimateDamage:return "大招伤害加成\n"+Step(30*rank,30*n,"%");
+                default:return "战意持续 "+Step(rank==0?0:6+.8f*rank,6+.8f*n,"秒")+"\n暂时强化各项属性";
+            }
+        }
+        private static string Milestone(WarriorCard id,int rank)
+        {
+            string value=id==WarriorCard.ArcDamage?"斩击范围 +20%":id==WarriorCard.DashCooldown?"每命中一名敌人获得护盾":id==WarriorCard.UltimateDamage?"连续释放两次环形斩":"";
+            return value==""?"":(rank==4?"满级：":"Lv.5：")+value;
+        }
+        public bool Select(int index)
+        {
+            if(!PlayerProgression.ChoiceOpen)return false;var p=PlayerProgression.ModalOwner;
+            bool chosen=index>=0&&index<p.Offers.Length&&p.ChooseCard(p.Offers[index]);
+            if(chosen){if(PlayerProgression.ChoiceOpen){Refresh(p);snapshot=p.State.PendingChoices;}else{overlay.SetActive(false);openBefore=false;}}
+            return chosen;
+        }
+        private void OnDestroy(){if(root)Destroy(root.gameObject);if(font)Destroy(font);}
     }
 }

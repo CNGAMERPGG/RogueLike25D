@@ -41,6 +41,15 @@ internal static class Program
 
     private static int Main(string[] args)
     {
+        Test("effect duration snapshot remains stable while clock drains", () => {
+            var a=Actor();var b=Buff("Clock","Attack",ModifierOperation.Add,1,6);a.ApplyEffect(b);a.Tick(2);
+            b.DurationSeconds=20;Near(a.ActiveEffects[0].DurationSeconds,6);Near(a.ActiveEffects[0].Remaining(a.Time)/a.ActiveEffects[0].DurationSeconds,2.0/3);
+        });
+        Test("refreshed effect updates duration snapshot with its new deadline", () => {
+            var a=Actor();var b=Buff("Clock","Attack",ModifierOperation.Add,1,6);b.Stacking=EffectStacking.ByTarget;a.ApplyEffect(b);a.Tick(2);
+            b.DurationSeconds=10;a.ApplyEffect(b);Near(a.ActiveEffects[0].DurationSeconds,10);Near(a.ActiveEffects[0].Remaining(a.Time),10);
+            b.RefreshDuration=false;b.DurationSeconds=30;a.Tick(1);a.ApplyEffect(b);Near(a.ActiveEffects[0].DurationSeconds,10);Near(a.ActiveEffects[0].Remaining(a.Time),9);
+        });
         Test("hierarchical tags respect segment boundaries", () => {
             var tags = new GameplayTagContainer(); tags.Add("State.Stunned.Heavy");
             Check(tags.Has("State") && tags.Has("State.Stunned") && !tags.Has("State.Stun"));
