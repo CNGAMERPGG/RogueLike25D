@@ -19,6 +19,8 @@ namespace RogueLike25D.Editor
             {
                 var action=(WarriorAction)i;string path=folder+"/"+action+".asset";var asset=AssetDatabase.LoadAssetAtPath<GameplayAbilityAsset>(path);
                 if(!asset){asset=ScriptableObject.CreateInstance<GameplayAbilityAsset>();asset.abilityId=WarriorRules.Id(action);asset.displayName=names[i];asset.keyLabel=i==6?"R":((i/2+1)+(i%2==0?" LMB":" RMB"));asset.executionKind=AbilityExecutionKind.Warrior;asset.warriorAction=action;asset.cooldown=WarriorRules.Cooldown(action,new WarriorLoadout(),0);asset.castTime=0;asset.energyCost=0;asset.abilityTags=new[]{"Ability.Warrior."+action};AssetDatabase.CreateAsset(asset,path);}
+                float baseline=WarriorRules.Cooldown(action,new WarriorLoadout(),0);
+                if(!Mathf.Approximately(asset.cooldown,baseline)){asset.cooldown=baseline;EditorUtility.SetDirty(asset);}
                 assets[i]=asset;
             }
             var catalog=AssetDatabase.LoadAssetAtPath<GASDemoCatalog>(GASAssetBuilder.CatalogPath);

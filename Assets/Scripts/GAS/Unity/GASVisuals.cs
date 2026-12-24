@@ -16,10 +16,11 @@ namespace RogueLike25D.GAS
             var item = new GameObject("Ability ring", typeof(LineRenderer));
             var effect = item.AddComponent<GASVisuals>(); effect.ownedMaterial = Material(color);
             var line = item.GetComponent<LineRenderer>(); line.sharedMaterial = effect.ownedMaterial;
-            line.positionCount = 33; line.widthMultiplier = 0.035f; line.useWorldSpace = true;
-            for (int i = 0; i <= 32; i++)
+            int segments = Mathf.Clamp(Mathf.CeilToInt(radius * 20), 32, 160);
+            line.positionCount = segments + 1; line.widthMultiplier = 0.035f; line.useWorldSpace = true;
+            for (int i = 0; i <= segments; i++)
             {
-                float angle = i * Mathf.PI * 2f / 32f;
+                float angle = i * Mathf.PI * 2f / segments;
                 line.SetPosition(i, new Vector3(point.x + Mathf.Cos(angle) * radius, 0.04f, point.z + Mathf.Sin(angle) * radius));
             }
         }

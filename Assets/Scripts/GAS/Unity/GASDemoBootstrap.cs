@@ -29,6 +29,7 @@ namespace RogueLike25D.GAS
             if(!player.GetComponent<PlayerProgression>())player.gameObject.AddComponent<PlayerProgression>();
             player.GetComponent<PlayerProgression>().EnsureState();
             player.ReplaceAbilities(catalog.playerAbilities);
+            if(!player.GetComponent<PlayerDamageFeedback>())player.gameObject.AddComponent<PlayerDamageFeedback>();
             movement.SetCameraFraming(6.4f,14f,55f);
             if(!Object.FindAnyObjectByType<UpgradeSelectionUI>())new GameObject("Level Up UI").AddComponent<UpgradeSelectionUI>();
             if (!movement.GetComponent<GASPlayerInput>()) movement.gameObject.AddComponent<GASPlayerInput>();

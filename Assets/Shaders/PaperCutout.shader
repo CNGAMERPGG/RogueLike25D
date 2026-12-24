@@ -5,6 +5,7 @@ Shader "RogueLike25D/PaperCutout"
         [MainTexture] _BaseMap("Artwork", 2D) = "white" {}
         [MainColor] _BaseColor("Tint", Color) = (1,1,1,1)
         _Cutoff("Silhouette cutoff", Range(0,1)) = 0.12
+        _HitFlash("Damage red flash", Range(0,1)) = 0
     }
     SubShader
     {
@@ -25,6 +26,7 @@ Shader "RogueLike25D/PaperCutout"
                 float4 _BaseMap_ST;
                 half4 _BaseColor;
                 half _Cutoff;
+                half _HitFlash;
             CBUFFER_END
             struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; };
             struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; };
@@ -39,6 +41,7 @@ Shader "RogueLike25D/PaperCutout"
             {
                 half4 artwork = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv) * _BaseColor;
                 clip(artwork.a - _Cutoff);
+                artwork.rgb = lerp(artwork.rgb, half3(1,0.045,0.025), saturate(_HitFlash) * 0.88);
                 return half4(artwork.rgb, 1);
             }
             ENDHLSL

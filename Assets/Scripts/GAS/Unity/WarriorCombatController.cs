@@ -139,7 +139,7 @@ namespace RogueLike25D.GAS
             while(elapsed<0.18f&&!actor.Model.Tags.Has("State.Dead")&&!actor.Model.Tags.Has("State.Stunned"))
             {float step=Mathf.Min(Time.deltaTime,0.18f-elapsed);controller.Move(aim*(3.5f/0.18f)*step);elapsed+=step;yield return null;}
             actor.Model.RemoveEffect(handle);if(elapsed<0.179f)yield break;
-            int rank=Book.Rank(WarriorCard.DashBlast);float radius=1.65f*(1+0.2f*rank),damage=(40+1.2f*Attribute("Attack"))*(1+0.25f*rank);
+            int rank=Book.Rank(WarriorCard.DashBlast);float radius=WarriorRules.DashBlastRadius*(1+0.2f*rank),damage=(40+1.2f*Attribute("Attack"))*(1+0.25f*rank);
             WarriorRingEffect.Spawn(transform.position,radius,new Color(0.3f,0.8f,1));
             var targets=Targets(transform.position,Vector3.forward,radius,360,false);LastHitCount=targets.Count;
             foreach(var enemy in targets){WarriorDamage.Deal(actor,enemy,damage);WarriorAirborne.Apply(enemy,0.8f);}
@@ -164,8 +164,8 @@ namespace RogueLike25D.GAS
         private void UltimateHit()
         {
             UltimateWaves++;float damage=(180+4*Attribute("Attack"))*(1+0.3f*Book.Rank(WarriorCard.UltimateDamage));
-            WarriorRingEffect.Spawn(transform.position,4,new Color(0.8f,0.45f,1));
-            var targets=Targets(transform.position,Vector3.forward,4,360,false);LastHitCount=targets.Count;
+            WarriorRingEffect.Spawn(transform.position,WarriorRules.UltimateRadius,new Color(1,0.48f,0.2f),true);
+            var targets=Targets(transform.position,Vector3.forward,WarriorRules.UltimateRadius,360,false);LastHitCount=targets.Count;
             foreach(var enemy in targets)WarriorDamage.Deal(actor,enemy,damage);
         }
         private IEnumerator SecondUltimate(){yield return new WaitForSeconds(0.22f);if(actor.Model!=null&&!actor.Model.Tags.Has("State.Dead"))UltimateHit();}

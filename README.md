@@ -23,6 +23,8 @@ Unity 6000.7.1f1 / URP，俯视角 2.5D 猫猫战士生存原型。
 
 伤害数字已改为固定屏幕字号的粗体描边文字；暴击数字更大、金色弹出，并触发短促镜头震动。
 
+玩家受击时角色会红色闪烁；生命低于35%时出现黑红屏幕边框，随血量减少而加深。技能1基础间隔0.75秒，技能2左键冷却1.5秒；技能3落点半径2.5米，大招半径7.5米，相关范围强化继续生效。
+
 ## 强化
 
 基础属性有移速、生命回复、生命上限、防御力、攻击力、吸血、暴击率、暴击伤害、技能冷却缩减九类，最多持有五类，每类最高5级。
@@ -31,7 +33,8 @@ Unity 6000.7.1f1 / URP，俯视角 2.5D 猫猫战士生存原型。
 
 ## 开发与验证
 
-- [当前战斗反馈、多向旋风与验证](Design/Warrior/v2/README.md)
+- [当前受伤反馈与技能节奏](Design/Warrior/v3/README.md)
+- [暴击、穿过单位与多向旋风](Design/Warrior/v2/README.md)
 - [战士技能与卡牌数值](Design/Warrior/v1/README.md)
 - [能力框架](Design/GAS/README.md)
 - [此前的自动刷怪与弧光斩](Design/Survival/v1/README.md)
@@ -40,7 +43,7 @@ Unity 6000.7.1f1 / URP，俯视角 2.5D 猫猫战士生存原型。
 
 ![新版升级界面](Design/Warrior/v1/Verification/warrior-upgrades.png)
 
-核心逻辑：94项测试。当前 Windows 实机整合：140项检查；包括伤害、增益、控制、切换、UI、经验和刷怪。完整报告位于上方战士设计目录。
+核心逻辑：94项测试。当前 Windows 实机整合：170项检查；包括伤害、增益、控制、切换、UI、经验和刷怪。完整报告位于上方战士设计目录。
 
 ```powershell
 dotnet run --project Design/GAS/Tests/AbilitySystem.Tests.csproj --configuration Release

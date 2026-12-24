@@ -255,6 +255,7 @@ namespace RogueLike25D.GAS
             if (cue.Tag == "Cue.Hit")
             {
                 if (cue.Magnitude <= 0) return;
+                if (isPlayer) PlayerDamageFeedback.Hit(this);
                 bool critical = (cue.Payload as string) == "Damage.Physical.Critical";
                 var color = critical ? new Color(1f, 0.79f, 0.15f) : isPlayer ? new Color(1f, 0.35f, 0.3f) : new Color(1f, 0.96f, 0.84f);
                 string value = "-" + Mathf.RoundToInt(cue.Magnitude).ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + (critical ? "!" : "");

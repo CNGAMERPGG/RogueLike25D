@@ -20,7 +20,7 @@ MonoBehaviour:
   executionKind: 7
   warriorAction: 2
   energyCost: 0
-  cooldown: 5
+  cooldown: 1.5
   castTime: 0
   power: 20
   attackCoefficient: 1

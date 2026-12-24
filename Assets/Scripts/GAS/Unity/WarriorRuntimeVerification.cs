@@ -140,6 +140,7 @@ namespace RogueLike25D.GAS
             while(progress.State.PendingChoices>0)ui.Select(0);
             Check(!PlayerProgression.ChoiceOpen&&Time.timeScale==1,"queued selections resume world");
             yield return VerifyFeedbackAndPhasing();
+            yield return VerifyInjuryAndBalance();
             foreach(var target in targets)if(target)Destroy(target.gameObject);yield return null;
             waves.SpawnBatch();bool outside=true;var planes=GeometryUtility.CalculateFrustumPlanes(Camera.main);foreach(var enemy in waves.Enemies)outside&=!GeometryUtility.TestPlanesAABB(planes,enemy.GetComponent<Renderer>().bounds);
             Check(outside&&waves.AliveCount==2,"off-screen survival spawning retained");
@@ -227,7 +228,8 @@ namespace RogueLike25D.GAS
             Check(!phase.Active&&!Physics.GetIgnoreCollision(body,enemyBody)&&!Physics.GetIgnoreCollision(body,newcomer.GetComponent<Collider>()),"expiry restores old and newly spawned enemy collisions");
             Check(Physics.GetIgnoreCollision(body,previouslyIgnored),"expiry preserves a pair that was already ignored before the skill");
             Physics.IgnoreCollision(body,previouslyIgnored,prior);
-            Place(actor,new Vector3(0,0.03f,0));Physics.SyncTransforms();body.Move(Vector3.right*3);
+            var oldLift=targets[0].GetComponent<WarriorAirborne>();if(oldLift)Destroy(oldLift);yield return null;
+            Place(targets[0],new Vector3(1.2f,0.8f,0));Place(actor,new Vector3(0,0.03f,0));Physics.SyncTransforms();body.Move(Vector3.right*3);
             Check(actor.transform.position.x<1.1f,"enemy bodies physically block movement again after expiry");
             UnitPhasing.Begin(actor);phase.enabled=false;
             Check(!Physics.GetIgnoreCollision(body,enemyBody)&&!actor.Model.Tags.Has("State.UnitPhasing"),"disabling phasing restores collision and removes its state");
@@ -248,11 +250,87 @@ namespace RogueLike25D.GAS
             yield return new WaitForSecondsRealtime(0.8f);
         }
 
-        private void Capture(string name)
+
+        private IEnumerator VerifyInjuryAndBalance()
         {
-            var rt=new RenderTexture(1440,900,24);var texture=new Texture2D(1440,900,TextureFormat.RGB24,false);var previous=RenderTexture.active;
-            try{rt.Create();Canvas.ForceUpdateCanvases();RenderPipeline.SubmitRenderRequest(Camera.main,new UniversalRenderPipeline.SingleCameraRequest{destination=rt});RenderTexture.active=rt;texture.ReadPixels(new Rect(0,0,1440,900),0,0);texture.Apply();File.WriteAllBytes(Path.Combine(output,name),texture.EncodeToPNG());}
-            catch(Exception error){errors.Add(error.ToString());}finally{RenderTexture.active=previous;rt.Release();Destroy(rt);Destroy(texture);}
+            foreach(var lift in FindObjectsByType<WarriorAirborne>())Destroy(lift);
+            yield return null;
+            ResetBuild();Probes();Place(actor,new Vector3(0,0.03f,0));actor.Model.Attributes.SetBase("Shield",0);
+            yield return new WaitForSecondsRealtime(0.6f);
+            var feedback=actor.GetComponent<PlayerDamageFeedback>();
+            Check(feedback&&feedback.Border&&!feedback.Border.enabled,"player injury presentation installed and hidden at healthy life");
+            var healthy=Capture("healthy-reference.png");
+            int hits=feedback.HitCount;
+            DamageExecution.Apply(targets[0].Model,actor.Model,18);
+            Check(feedback.HitCount==hits+1&&feedback.FlashIntensity>0.9f,"a real incoming hit immediately flashes the character red");
+            Renderer paper=null;foreach(var part in actor.GetComponentsInChildren<Renderer>())if(part.enabled&&part.sharedMaterial&&part.sharedMaterial.HasProperty("_HitFlash")){paper=part;break;}
+            var block=new MaterialPropertyBlock();if(paper)paper.GetPropertyBlock(block);
+            Check(paper&&block.GetFloat("_HitFlash")>0.9f&&Mathf.Abs(paper.sharedMaterial.GetFloat("_HitFlash"))<0.001f,"red flash uses a renderer override without changing the shared character material");
+            Capture("red-hurt-flash.png");
+            yield return new WaitForSecondsRealtime(0.5f);
+            if(paper)paper.GetPropertyBlock(block);
+            Check(feedback.FlashIntensity==0&&block.GetFloat("_HitFlash")==0,"hit flash expires and restores the original artwork tint");
+
+            actor.Model.Attributes.SetBase("Health",20);
+            yield return new WaitForSecondsRealtime(0.4f);
+            Check(feedback.LowHealthSeverity>0.65f&&feedback.Border.enabled,"low life enables the black-red screen border");
+            Check(!feedback.Border.raycastTarget&&!feedback.Border.GetComponentInParent<UnityEngine.UI.GraphicRaycaster>(),"low-health overlay cannot block mouse attacks or card input");
+            var low=Capture("low-health-border.png");
+            if(healthy!=null&&low!=null)
+            {
+                int edge=450*1440+20,red=450*1440+110,center=220*1440+720;
+                Check(low[edge].g<healthy[edge].g*0.7f&&low[edge].b<healthy[edge].b*0.7f,"rendered low-health border visibly darkens the screen edge");
+                Check(low[red].r-low[red].g>healthy[red].r-healthy[red].g+0.04f,"rendered inner border adds a distinct blood-red tint");
+                Check(Mathf.Abs(low[center].r-healthy[center].r)+Mathf.Abs(low[center].g-healthy[center].g)+Mathf.Abs(low[center].b-healthy[center].b)<0.03f,"low-health effect keeps the central play area clear");
+            }
+            actor.Model.Attributes.SetBase("Health",7);yield return new WaitForSecondsRealtime(0.2f);
+            Check(feedback.LowHealthSeverity>0.9f,"critical life strengthens the border");
+            actor.Model.Attributes.SetBase("Health",120);yield return new WaitForSecondsRealtime(0.4f);
+            Check(feedback.LowHealthSeverity==0&&!feedback.Border.enabled,"healing removes the low-health border");
+            Ready();combat.SelectSkill(1);hits=feedback.HitCount;combat.TrySpecial(Vector3.right);
+            Check(feedback.HitCount==hits&&feedback.FlashIntensity==0,"rage''s health cost does not masquerade as an enemy hit");
+            actor.Model.RemoveEffectsWithTag("Buff");actor.ResetVitals();Ready();
+
+            Check(Mathf.Abs(combat.Cooldown(WarriorAction.Blade)-0.75f)<0.001f,"skill one baseline attack interval slowed to 0.75 seconds");
+            Check(combat.TryPrimary(Vector3.right)&&!combat.TryPrimary(Vector3.right),"slower basic slash commits and respects cooldown");
+            yield return new WaitForSecondsRealtime(0.57f);
+            Check(!combat.TryPrimary(Vector3.right),"basic slash no longer fires at the old faster cadence");
+            yield return new WaitForSecondsRealtime(0.22f);
+            Check(combat.TryPrimary(Vector3.right),"basic slash becomes available at its revised interval");
+            Ready();combat.SelectSkill(2);
+            Check(combat.TryPrimary(Vector3.right)&&combat.Remaining(WarriorAction.Arc)>1.45&&combat.Remaining(WarriorAction.Arc)<=1.5,"arc left commits the requested 1.5-second cooldown");
+            yield return new WaitForSecondsRealtime(1.55f);
+            Check(combat.TryPrimary(Vector3.right),"arc left is genuinely usable again after 1.5 seconds");
+
+            ResetBuild();Probes();Place(actor,new Vector3(0,0.03f,0));combat.SelectSkill(3);
+            Place(targets[0],new Vector3(3.5f,0.8f,2.2f));Place(targets[1],new Vector3(3.5f,0.8f,3.2f));Physics.SyncTransforms();
+            combat.TryPrimary(Vector3.right);yield return new WaitForSecondsRealtime(0.25f);
+            Check(targets[0].Model.Attributes.Get("Health")<10000&&targets[0].Model.Tags.Has("State.Airborne"),"larger baseline dash blast damages and knocks up an enemy 2.2m from landing");
+            Check(targets[1].Model.Attributes.Get("Health")==10000,"dash blast still excludes targets beyond its enlarged boundary");
+            Check(Array.Exists(FindObjectsByType<WarriorRingEffect>(),ring=>!ring.Ultimate&&Mathf.Abs(ring.Radius-2.5f)<0.001f),"dash visual matches its 2.5m damage radius");
+            Capture("larger-dash-blast.png");yield return new WaitForSecondsRealtime(0.85f);
+
+            ResetBuild();Rank(WarriorCard.DashBlast);Probes();Place(actor,new Vector3(0,0.03f,0));combat.SelectSkill(3);
+            Place(targets[0],new Vector3(3.5f,0.8f,4.7f));Physics.SyncTransforms();combat.TryPrimary(Vector3.right);
+            yield return new WaitForSecondsRealtime(0.25f);
+            Check(targets[0].Model.Attributes.Get("Health")<10000&&targets[0].Model.Tags.Has("State.Airborne"),"max dash blast card scales the enlarged radius up to 5m");
+            yield return new WaitForSecondsRealtime(0.85f);
+
+            ResetBuild();Probes();Place(actor,new Vector3(0,0.03f,0));
+            Place(targets[0],new Vector3(6.8f,0.8f,0));Place(targets[1],new Vector3(-6.8f,0.8f,0));Place(targets[2],new Vector3(0,0.8f,8.1f));Physics.SyncTransforms();
+            combat.TryUltimate();
+            Check(targets[0].Model.Attributes.Get("Health")<10000&&targets[1].Model.Attributes.Get("Health")<10000,"ultimate now damages both sides at 6.8m beyond its old radius");
+            Check(targets[2].Model.Attributes.Get("Health")==10000,"ultimate keeps a bounded 7.5m damage radius");
+            Check(Array.Exists(FindObjectsByType<WarriorRingEffect>(),ring=>ring.Ultimate&&Mathf.Abs(ring.Radius-7.5f)<0.001f&&ring.Duration>=0.6f),"ultimate visual uses its enlarged radius and longer impact duration");
+            yield return new WaitForSecondsRealtime(0.18f);Capture("expanded-ultimate.png");
+            yield return new WaitForSecondsRealtime(0.7f);
+        }
+
+        private Color[] Capture(string name)
+        {
+            var rt=new RenderTexture(1440,900,24);var texture=new Texture2D(1440,900,TextureFormat.RGB24,false);var previous=RenderTexture.active;Color[] pixels=null;
+            try{rt.Create();Canvas.ForceUpdateCanvases();RenderPipeline.SubmitRenderRequest(Camera.main,new UniversalRenderPipeline.SingleCameraRequest{destination=rt});RenderTexture.active=rt;texture.ReadPixels(new Rect(0,0,1440,900),0,0);texture.Apply();pixels=texture.GetPixels();File.WriteAllBytes(Path.Combine(output,name),texture.EncodeToPNG());}
+            catch(Exception error){errors.Add(error.ToString());}finally{RenderTexture.active=previous;rt.Release();Destroy(rt);Destroy(texture);}return pixels;
         }
         private static void Place(AbilitySystemComponent target,Vector3 point){var cc=target.GetComponent<CharacterController>();if(cc)cc.enabled=false;target.transform.position=point;if(cc)cc.enabled=true;}
         private void Log(string text,string trace,LogType type){if(type==LogType.Error||type==LogType.Exception||type==LogType.Assert)errors.Add(text+"\n"+trace);}
