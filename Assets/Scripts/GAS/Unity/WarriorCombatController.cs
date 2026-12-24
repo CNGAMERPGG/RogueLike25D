@@ -68,6 +68,7 @@ namespace RogueLike25D.GAS
                         Modifiers=new[]{new GameplayModifier("MoveSpeed",ModifierOperation.Multiply,0.45f)}},actor.Model);break;
                 case WarriorAction.Dash:StartCoroutine(Dash(aim));break;
                 case WarriorAction.Invulnerability:
+                    UnitPhasing.Begin(actor);
                     actor.Model.ApplyEffect(new GameplayEffectDefinition{Id="Effect.Warrior.Invulnerability",Duration=EffectDuration.Timed,DurationSeconds=WarriorRules.InvulnerableDuration(Book),GrantedTags=new[]{"State.Invulnerable","Buff.Warrior.Invulnerability"}},actor.Model);GASVisuals.Ring(transform.position,new Color(0.4f,0.8f,1),0.8f);break;
                 case WarriorAction.Ultimate:Ultimate();break;
             }
@@ -82,16 +83,17 @@ namespace RogueLike25D.GAS
         public float ArcReach=>WarriorRules.ArcReach(Book);
         private void Blade(Vector3 aim)
         {
-            var victims=new HashSet<AbilitySystemComponent>();int rays=1+Book.Rank(WarriorCard.BladeDirections);float reach=WarriorRules.BladeReach(Book);
+            var victims=new HashSet<AbilitySystemComponent>();int rays=1+Book.Rank(WarriorCard.BladeDirections);float reach=WarriorRules.BladeReach(Book);bool whirlwind=(BladeCombo+1)%3==0;
             for(int i=0;i<rays;i++)
             {
                 var direction=Quaternion.AngleAxis(360f*i/rays,Vector3.up)*aim;
+                if(whirlwind){WarriorTornado.Spawn(actor,direction,30+Attribute("Attack")*0.8f);TornadoCount++;}
                 SwordSlashEffect.Spawn(actor,null,direction,reach,0.2f,1.05f,0.14f,Mathf.Min(0.14f,Cooldown(WarriorAction.Blade)*0.8f),0);
                 foreach(var enemy in Targets(transform.position,direction,reach,0,true))
                     if(victims.Add(enemy))WarriorDamage.Deal(actor,enemy,BladeDamage);
             }
             LastHitCount=victims.Count;BladeCombo=(BladeCombo+1)%3;
-            if(BladeCombo==0){WarriorTornado.Spawn(actor,aim,30+Attribute("Attack")*0.8f);TornadoCount++;}
+
         }
         private void Rage()
         {
@@ -131,6 +133,7 @@ namespace RogueLike25D.GAS
         }
         private IEnumerator Dash(Vector3 aim)
         {
+            UnitPhasing.Begin(actor);
             var handle=actor.Model.ApplyEffect(new GameplayEffectDefinition{Id="Effect.Warrior.Dash",Duration=EffectDuration.Timed,DurationSeconds=0.2f,GrantedTags=new[]{"State.Dashing"}},actor.Model);
             var controller=GetComponent<CharacterController>();float elapsed=0;
             while(elapsed<0.18f&&!actor.Model.Tags.Has("State.Dead")&&!actor.Model.Tags.Has("State.Stunned"))

@@ -13,7 +13,6 @@ namespace RogueLike25D.GAS
             if(a.Contains("DamageMultiplier"))damage*=a.Get("DamageMultiplier");
             float dealt=DamageExecution.Apply(source.Model,target.Model,damage,critical?"Damage.Physical.Critical":"Damage.Physical.Warrior");
             if(dealt>0&&!source.Model.Tags.Has("State.Dead"))a.SetBase("Health",a.GetBase("Health")+dealt*a.Get("Lifesteal"));
-            if(critical&&dealt>0)GASVisuals.Text(target.transform.position+Vector3.up*2.1f,"CRIT",new Color(1,0.8f,0.2f));
             return dealt;
         }
     }

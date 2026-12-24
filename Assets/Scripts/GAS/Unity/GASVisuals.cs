@@ -5,7 +5,6 @@ namespace RogueLike25D.GAS
     public sealed class GASVisuals : MonoBehaviour
     {
         private float lifetime = 0.65f;
-        private bool floating;
         private Material ownedMaterial;
         public static Material Material(Color color)
         {
@@ -26,16 +25,11 @@ namespace RogueLike25D.GAS
         }
         public static void Text(Vector3 point, string value, Color color)
         {
-            var item = new GameObject("Combat number", typeof(TextMesh)); item.transform.position = point;
-            item.AddComponent<GASVisuals>().floating = true;
-            var text = item.GetComponent<TextMesh>(); text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            text.GetComponent<MeshRenderer>().sharedMaterial = text.font.material;
-            text.text = value; text.color = color; text.fontSize = 42; text.characterSize = 0.06f; text.anchor = TextAnchor.MiddleCenter;
+            CombatTextPresenter.Spawn(point, value, color);
         }
         private void Update()
         {
             lifetime -= Time.deltaTime;
-            if (floating) {transform.position += Vector3.up * Time.deltaTime; if (Camera.main) transform.rotation = Camera.main.transform.rotation;}
             if (lifetime <= 0) Destroy(gameObject);
         }
         private void OnDestroy() {if (ownedMaterial) Destroy(ownedMaterial);}

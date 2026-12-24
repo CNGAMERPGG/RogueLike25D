@@ -93,6 +93,7 @@ namespace RogueLike25D.GAS
             ResetBuild();Rank(WarriorCard.DashCooldown);Rank(WarriorCard.DashBlast);Rank(WarriorCard.Invulnerability);Probes();Place(actor,new Vector3(0,0.03f,0));combat.SelectSkill(3);
             Check(Mathf.Abs(combat.Cooldown(WarriorAction.Dash)-2)<0.01f,"max dash cooldown card halves displacement cooldown");
             Check(combat.TrySpecial(Vector3.right)&&actor.Model.Tags.Has("State.Invulnerable"),"skill three right grants invulnerability");
+            Check(actor.GetComponent<UnitPhasing>()&&actor.GetComponent<UnitPhasing>().Active,"skill three special also grants brief unit phasing");
             combat.SelectSkill(1);float hp=actor.Model.Attributes.Get("Health");
             DamageExecution.Apply(targets[0].Model,actor.Model,100);
             Check(actor.Model.Attributes.Get("Health")==hp&&actor.Model.Tags.Has("State.Invulnerable"),"invulnerability persists across mode switch and blocks actual damage");
@@ -138,6 +139,7 @@ namespace RogueLike25D.GAS
             Check(ui.Select(0)&&progress.State.PendingChoices==pending-1,"selecting an offer spends exactly one point");
             while(progress.State.PendingChoices>0)ui.Select(0);
             Check(!PlayerProgression.ChoiceOpen&&Time.timeScale==1,"queued selections resume world");
+            yield return VerifyFeedbackAndPhasing();
             foreach(var target in targets)if(target)Destroy(target.gameObject);yield return null;
             waves.SpawnBatch();bool outside=true;var planes=GeometryUtility.CalculateFrustumPlanes(Camera.main);foreach(var enemy in waves.Enemies)outside&=!GeometryUtility.TestPlanesAABB(planes,enemy.GetComponent<Renderer>().bounds);
             Check(outside&&waves.AliveCount==2,"off-screen survival spawning retained");
@@ -147,6 +149,105 @@ namespace RogueLike25D.GAS
             Check(ExperienceOrb.Active.Count>0,"new skill system retains monster experience drops");
             Finish();
         }
+
+        private IEnumerator VerifyFeedbackAndPhasing()
+        {
+            ResetBuild(); Probes();
+            foreach(var wind in FindObjectsByType<WarriorTornado>()) Destroy(wind.gameObject);
+            yield return new WaitForSecondsRealtime(1.1f);
+            Place(actor,new Vector3(0,0.03f,0));
+            Place(targets[0],new Vector3(2,0.8f,0));
+            Physics.SyncTransforms();
+            WarriorDamage.Deal(actor,targets[0],20,true,1);
+            var numbers=FindAnyObjectByType<CombatTextPresenter>();
+            Check(numbers&&numbers.LastLabel&&numbers.LastLabel.fontSize>=30,"normal damage has a readable screen-space font");
+            var normal=numbers.LastLabel;
+            Check(normal.GetComponent<UnityEngine.UI.Outline>()&&normal.fontStyle==FontStyle.Bold&&!normal.raycastTarget,"damage text is bold outlined and cannot intercept clicks");
+            var textCanvas=numbers.GetComponent<Canvas>();
+            Check(textCanvas.renderMode==RenderMode.ScreenSpaceCamera&&!numbers.GetComponent<UnityEngine.UI.GraphicRaycaster>(),"combat glyphs use camera-space UI without raycast input");
+            var shake=Camera.main.GetComponent<CombatCameraShake>();
+            Check(!shake||shake.Remaining==0,"ordinary hits do not shake the camera");
+            actor.Model.Attributes.SetBase("CritChance",1);actor.Model.Attributes.SetBase("CritDamage",2);
+            int before=numbers.TotalSpawned;
+            Vector3 cameraRest=Camera.main.transform.position;
+            WarriorDamage.Deal(actor,targets[0],20,true,0);
+            shake=Camera.main.GetComponent<CombatCameraShake>();
+            Check(numbers.TotalSpawned==before+1&&numbers.LastLabel.text=="-40!","critical hit emits one actual damage number instead of a duplicate CRIT label");
+            Check(numbers.LastLabel.fontSize>=normal.fontSize*1.5f&&numbers.LastLabel.transform.localScale.x>1.5f,"critical damage is larger and starts an exaggerated pop animation");
+            Check(numbers.LastLabel.color.r>0.9f&&numbers.LastLabel.color.g>0.7f&&numbers.LastLabel.color.b<0.3f,"critical damage has a high-contrast gold color");
+            Check(shake&&shake.Remaining>0,"player critical hit triggers a camera impulse");
+            yield return new WaitForSecondsRealtime(0.04f);
+            yield return new WaitForEndOfFrame();
+            Check(shake.AppliedOffset.sqrMagnitude>0.000001f&&shake.AppliedOffset.magnitude<0.23f,"critical camera shake produces a bounded visible offset");
+            Capture("clear-critical-numbers.png");
+            for(int i=0;i<6;i++)WarriorDamage.Deal(actor,targets[0],1,true,0);
+            Check(shake.Remaining<=0.21f,"many simultaneous criticals cannot stack unbounded shake duration");
+            Time.timeScale=0;
+            yield return new WaitForSecondsRealtime(0.05f);
+            Check(shake.AppliedOffset==Vector3.zero,"pausing removes active camera jitter");
+            Time.timeScale=1;
+            yield return new WaitForSecondsRealtime(0.3f);
+            Check(shake.AppliedOffset==Vector3.zero&&Vector3.Distance(cameraRest,Camera.main.transform.position)<0.0001f,"shake restores the exact follow-camera position without drift");
+
+            ResetBuild();Probes();Place(actor,new Vector3(0,0.03f,0));
+            Place(targets[0],new Vector3(1.2f,0.8f,0));Physics.SyncTransforms();
+            var body=actor.GetComponent<CharacterController>();
+            var enemyBody=targets[0].GetComponent<CharacterController>();
+            body.Move(Vector3.right*3);
+            Check(actor.transform.position.x<1.1f,"enemy unit body blocks ordinary movement before phasing");
+            Place(actor,new Vector3(0,0.03f,0));Physics.SyncTransforms();
+            var previouslyIgnored=targets[1].GetComponent<CharacterController>();
+            bool prior=Physics.GetIgnoreCollision(body,previouslyIgnored);
+            Physics.IgnoreCollision(body,previouslyIgnored,true);
+            combat.SelectSkill(3);Ready();actor.Model.Attributes.SetBase("Shield",0);
+            Check(combat.TryPrimary(Vector3.right),"skill three starts the collision-phasing dash");
+            var phase=actor.GetComponent<UnitPhasing>();
+            Check(phase&&phase.Active&&body.enabled&&Physics.GetIgnoreCollision(body,enemyBody),"dash ignores enemy-body pairs immediately while keeping its controller enabled");
+            combat.SelectSkill(1);
+            Check(phase.Active,"unit phasing survives skill-mode switching");
+            float health=actor.Model.Attributes.Get("Health");
+            DamageExecution.Apply(targets[0].Model,actor.Model,10);
+            Check(actor.Model.Attributes.Get("Health")<health&&!actor.Model.Tags.Has("State.Invulnerable"),"unit phasing does not grant unintended damage immunity");
+            var newcomer=GameObject.CreatePrimitive(PrimitiveType.Capsule);newcomer.name="Phase spawn probe";
+            newcomer.transform.position=new Vector3(12,1,12);
+            var newcomerActor=newcomer.AddComponent<AbilitySystemComponent>();
+            newcomerActor.Initialize(actor.attributeSet,Array.Empty<GameplayAbilityAsset>(),false,true);
+            newcomerActor.experienceReward=0;
+            Check(Physics.GetIgnoreCollision(body,newcomer.GetComponent<Collider>()),"newly spawned units are phased before their first movement");
+            yield return new WaitForSecondsRealtime(0.25f);
+            Check(actor.transform.position.x>3.1f&&phase.Active,"dash passes through an actual enemy and retains phasing briefly after landing");
+
+            var wall=GameObject.CreatePrimitive(PrimitiveType.Cube);wall.name="Phase wall probe";
+            wall.transform.position=new Vector3(5,1,0);wall.transform.localScale=new Vector3(1,2,4);
+            Physics.SyncTransforms();
+            Check(!Physics.GetIgnoreCollision(body,wall.GetComponent<Collider>()),"unit phasing never ignores the world-wall collider");
+            body.Move(Vector3.right*5);
+            Check(actor.transform.position.x<4.3f,"actual movement still collides with walls during unit phasing");
+            yield return new WaitForSecondsRealtime(0.6f);
+            Check(!phase.Active&&!Physics.GetIgnoreCollision(body,enemyBody)&&!Physics.GetIgnoreCollision(body,newcomer.GetComponent<Collider>()),"expiry restores old and newly spawned enemy collisions");
+            Check(Physics.GetIgnoreCollision(body,previouslyIgnored),"expiry preserves a pair that was already ignored before the skill");
+            Physics.IgnoreCollision(body,previouslyIgnored,prior);
+            Place(actor,new Vector3(0,0.03f,0));Physics.SyncTransforms();body.Move(Vector3.right*3);
+            Check(actor.transform.position.x<1.1f,"enemy bodies physically block movement again after expiry");
+            UnitPhasing.Begin(actor);phase.enabled=false;
+            Check(!Physics.GetIgnoreCollision(body,enemyBody)&&!actor.Model.Tags.Has("State.UnitPhasing"),"disabling phasing restores collision and removes its state");
+            UnitPhasing.Begin(actor);DamageExecution.Apply(targets[0].Model,actor.Model,100000);
+            yield return null;yield return null;
+            Check(!phase.Active&&!Physics.GetIgnoreCollision(body,enemyBody),"death restores ignored collisions without waiting for duration");
+            actor.ResetVitals();Destroy(wall);Destroy(newcomer);yield return null;
+
+            ResetBuild();Rank(WarriorCard.BladeDirections);combat.SelectSkill(1);Probes();
+            Place(actor,new Vector3(0,0.03f,0));Place(targets[0],new Vector3(4,0.8f,0));Place(targets[1],new Vector3(-4,0.8f,0));Physics.SyncTransforms();
+            int winds=combat.TornadoCount;
+            for(int i=0;i<3;i++){actor.Model.SetCooldownRemaining(WarriorRules.Id(WarriorAction.Blade),0);combat.TryPrimary(Vector3.right);}
+            Check(combat.TornadoCount==winds+6,"third slash emits one whirlwind for each of all six upgraded directions");
+            yield return new WaitForSecondsRealtime(0.36f);
+            Check(targets[0].Model.Attributes.Get("Health")<10000&&targets[1].Model.Attributes.Get("Health")<10000,"multi-direction whirlwinds damage both front and rear enemies");
+            Check(targets[0].Model.Tags.Has("State.Airborne")&&targets[1].Model.Tags.Has("State.Airborne"),"each directional whirlwind also applies real airborne control");
+            Capture("multi-direction-whirlwinds.png");
+            yield return new WaitForSecondsRealtime(0.8f);
+        }
+
         private void Capture(string name)
         {
             var rt=new RenderTexture(1440,900,24);var texture=new Texture2D(1440,900,TextureFormat.RGB24,false);var previous=RenderTexture.active;

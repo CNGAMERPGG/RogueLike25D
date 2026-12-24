@@ -47,6 +47,7 @@ namespace RogueLike25D.GAS
             Model.AbilityEnded += activation => LastMessage = activation.Context.Definition.Id + " " + activation.State;
             Owners[Model] = this;
             if (!Actors.Contains(this)) Actors.Add(this);
+            UnitPhasing.NotifySpawned(this);
             var renderer = GetComponent<Renderer>();
             if (renderer) bodyColor = renderer.material.color;
         }
@@ -251,7 +252,16 @@ namespace RogueLike25D.GAS
         }
         private void OnCue(GameplayCue cue)
         {
-            if (cue.Tag == "Cue.Hit") {GASVisuals.Text(transform.position + Vector3.up * 1.9f, "-" + Mathf.RoundToInt(cue.Magnitude), new Color(1f,0.45f,0.3f));}
+            if (cue.Tag == "Cue.Hit")
+            {
+                if (cue.Magnitude <= 0) return;
+                bool critical = (cue.Payload as string) == "Damage.Physical.Critical";
+                var color = critical ? new Color(1f, 0.79f, 0.15f) : isPlayer ? new Color(1f, 0.35f, 0.3f) : new Color(1f, 0.96f, 0.84f);
+                string value = "-" + Mathf.RoundToInt(cue.Magnitude).ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + (critical ? "!" : "");
+                CombatTextPresenter.Spawn(transform.position + Vector3.up * 1.9f, value, color, critical);
+                var source = Find(cue.Source);
+                if (critical && source && source.isPlayer) CombatCameraShake.CriticalHit();
+            }
             else if (cue.Tag == "Cue.Heal") {GASVisuals.Text(transform.position + Vector3.up * 1.9f, "+" + Mathf.RoundToInt(cue.Magnitude), new Color(0.4f,1f,0.55f)); GASVisuals.Ring(transform.position, Color.green, 0.8f);}
             else if (cue.Tag == "Cue.Burn") GASVisuals.Ring(transform.position, new Color(1,0.35f,0.12f), 0.35f);
         }
