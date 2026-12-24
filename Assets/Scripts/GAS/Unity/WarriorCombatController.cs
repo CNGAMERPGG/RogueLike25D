@@ -57,6 +57,7 @@ namespace RogueLike25D.GAS
         {
             Vector3 aim=target!=null?target.direction:LastAim;aim.y=0;if(aim.sqrMagnitude<0.001f)aim=Vector3.back;aim.Normalize();
             if(action!=WarriorAction.Ultimate)Face(aim);
+            var animation=GetComponent<PlayerCombatAnimator>();if(animation)animation.OnActivated(action,aim,action==WarriorAction.Blade&&(BladeCombo+1)%3==0);
             switch(action)
             {
                 case WarriorAction.Blade:Blade(aim);break;
@@ -75,7 +76,7 @@ namespace RogueLike25D.GAS
         }
         private void Face(Vector3 aim)
         {
-            LastAim=aim;var paper=GetComponentInChildren<SootPaperAnimator>();
+            LastAim=aim;var animation=GetComponent<PlayerCombatAnimator>();if(animation)animation.UpdateAim(aim);var paper=GetComponentInChildren<SootPaperAnimator>();
             if(paper&&!paper.IsMoving){SootPaperAnimator.ResolveFacing(new Vector2(aim.x,aim.z),out int face,out bool mirror);paper.SetDirection(face,mirror);}
         }
         private float BladeDamage=>18+Attribute("Attack");
@@ -113,11 +114,12 @@ namespace RogueLike25D.GAS
             float fraction=ChargeFraction;Vector3 aim=chargeAim;
             CancelCharge();if(actor.Model.Tags.Has("State.Dead")||actor.Model.Tags.Has("State.Stunned"))return false;
             float cooldown=Cooldown(WarriorAction.ChargedArc);actor.Model.SetCooldownRemaining(WarriorRules.Id(WarriorAction.ChargedArc),cooldown);
+            var animation=GetComponent<PlayerCombatAnimator>();if(animation)animation.ReleaseCharge(fraction,aim);
             Arc(aim,fraction,true);
             actor.Model.SetCooldownRemaining(WarriorRules.Id(WarriorAction.ChargedArc),Mathf.Max(0,cooldown-WarriorRules.Refund(cooldown,LastHitCount)));
             return true;
         }
-        public void CancelCharge(){if(!IsCharging)return;IsCharging=false;if(actor.Model!=null)actor.Model.RemoveEffect(chargeSlow);}
+        public void CancelCharge(){if(!IsCharging)return;IsCharging=false;if(actor.Model!=null)actor.Model.RemoveEffect(chargeSlow);var animation=GetComponent<PlayerCombatAnimator>();if(animation)animation.CancelChargePose();}
         private void Arc(Vector3 aim,float fraction,bool charged)
         {
             float reach=ArcReach*(charged?Mathf.Lerp(1,WarriorRules.ChargeRange(Book),fraction):1);
@@ -139,6 +141,7 @@ namespace RogueLike25D.GAS
             while(elapsed<0.18f&&!actor.Model.Tags.Has("State.Dead")&&!actor.Model.Tags.Has("State.Stunned"))
             {float step=Mathf.Min(Time.deltaTime,0.18f-elapsed);controller.Move(aim*(3.5f/0.18f)*step);elapsed+=step;yield return null;}
             actor.Model.RemoveEffect(handle);if(elapsed<0.179f)yield break;
+            var animation=GetComponent<PlayerCombatAnimator>();if(animation)animation.DashLanding();
             int rank=Book.Rank(WarriorCard.DashBlast);float radius=WarriorRules.DashBlastRadius*(1+0.2f*rank),damage=(40+1.2f*Attribute("Attack"))*(1+0.25f*rank);
             WarriorRingEffect.Spawn(transform.position,radius,new Color(0.3f,0.8f,1));
             var targets=Targets(transform.position,Vector3.forward,radius,360,false);LastHitCount=targets.Count;
@@ -163,6 +166,7 @@ namespace RogueLike25D.GAS
         }
         private void UltimateHit()
         {
+            var animation=GetComponent<PlayerCombatAnimator>();if(animation)animation.UltimatePulse();
             UltimateWaves++;float damage=(180+4*Attribute("Attack"))*(1+0.3f*Book.Rank(WarriorCard.UltimateDamage));
             WarriorRingEffect.Spawn(transform.position,WarriorRules.UltimateRadius,new Color(1,0.48f,0.2f),true);
             var targets=Targets(transform.position,Vector3.forward,WarriorRules.UltimateRadius,360,false);LastHitCount=targets.Count;

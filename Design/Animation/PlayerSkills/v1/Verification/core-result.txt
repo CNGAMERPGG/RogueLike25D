@@ -1,0 +1,3 @@
+Unity embedded .NET SDK 10.0.303
+AbilitySystem.Tests Release
+RESULT: 94/94 passed

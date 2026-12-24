@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "seconds": 9.999916666666667,
+  "frames": 120,
+  "tracks": [
+    "vide"
+  ],
+  "bytes": 2394770,
+  "width": 1440,
+  "height": 900,
+  "fps": 12
+}

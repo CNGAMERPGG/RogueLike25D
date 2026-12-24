@@ -14,6 +14,11 @@ namespace RogueLike25D
         public int FacingIndex { get; private set; }
         public bool Mirrored { get; private set; }
         public bool IsMoving => movement.sqrMagnitude > 0.001f;
+        public bool IsRunning => running;
+        public float AnimationTime => elapsed;
+        public bool CombatFacingLocked {get;set;}
+        public Transform Rig => mirrorRoot;
+        public Transform Bone(int index) => bones[index];
 
         private Transform mirrorRoot;
         private Transform[] bones;
@@ -88,7 +93,7 @@ namespace RogueLike25D
         {
             movement = Vector2.ClampMagnitude(input, 1f);
             running = sprint;
-            if (IsMoving)
+            if (IsMoving && !CombatFacingLocked)
             {
                 ResolveFacing(input, out int facing, out bool mirror);
                 SetDirection(facing, mirror);

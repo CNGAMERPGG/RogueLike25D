@@ -19,7 +19,7 @@ namespace RogueLike25D.GAS
         private static void Begin()
         {
             var args=Environment.GetCommandLineArgs();int index=Array.IndexOf(args,"-warrior-verify");if(index<0)return;
-            var test=new GameObject("Warrior integration verification").AddComponent<WarriorRuntimeVerification>();test.output=index+1<args.Length?args[index+1]:Path.Combine(Application.persistentDataPath,"WarriorVerification");test.deadline=Time.realtimeSinceStartup+150;test.StartCoroutine(test.Run());
+            var test=new GameObject("Warrior integration verification").AddComponent<WarriorRuntimeVerification>();test.output=index+1<args.Length?args[index+1]:Path.Combine(Application.persistentDataPath,"WarriorVerification");test.deadline=Time.realtimeSinceStartup+240;test.StartCoroutine(test.Run());
         }
         private void Check(bool value,string text){results.Add((value?"PASS ":"FAIL ")+text);if(!value)errors.Add(text);Debug.Log("[WARRIOR VERIFY] "+results[results.Count-1]);}
         private void Update(){if(!finished&&Time.realtimeSinceStartup>deadline){errors.Add("Timed out");Finish();}}
@@ -31,6 +31,7 @@ namespace RogueLike25D.GAS
         private void ResetBuild()
         {
             combat.CancelCharge();progress.SetDebugLevel(1);actor.Model.RemoveEffectsWithTag("Buff");actor.ResetVitals();Ready();
+            actor.Model.Attributes.SetBase("AttackSpeed",1);var animation=actor.GetComponent<PlayerCombatAnimator>();if(animation)animation.ClearAll();
         }
         private void Rank(WarriorCard card,int rank=5){for(int i=0;i<rank;i++)Check(progress.DebugUpgrade(card),"upgrade "+card+" rank "+(i+1));Ready();}
         private void Probes()
@@ -150,6 +151,7 @@ namespace RogueLike25D.GAS
             Check(ExperienceOrb.Active.Count>0,"new skill system retains monster experience drops");
             yield return VerifyEnemyFeedbackAndRanged(waves);
             yield return VerifySelectedEnemyAnimation(waves);
+            yield return VerifyPlayerSkillActions(waves);
             Finish();
         }
 
@@ -506,6 +508,126 @@ namespace RogueLike25D.GAS
             }
             Check(File.Exists(Path.Combine(frames,"frame-047.png")),"all 48 frames of the silent multi-direction animation preview exported");
             playerVisual.SetActive(playerVisible);Destroy(gallery.gameObject);waves.ClearEnemies();yield return null;
+        }
+
+
+        private IEnumerator VerifyPlayerSkillActions(EnemyWaveDirector waves)
+        {
+            waves.ClearEnemies();foreach(var shot in FindObjectsByType<GASProjectile>())Destroy(shot.gameObject);yield return null;
+            ResetBuild();Place(actor,new Vector3(0,0.03f,0));actor.Model.Attributes.SetBase("Shield",0);
+            var art=actor.GetComponent<PlayerCombatAnimator>();var paper=actor.GetComponentInChildren<SootPaperAnimator>();
+            Check(art&&art.IsReady,"player katana scabbard and hilt artwork are installed");
+            yield return null;
+            Check(!art.BladeVisible&&art.SheathedHiltVisible,"idle weapon is sheathed without duplicate blades");
+            int blades=art.ActivationCount(WarriorAction.Blade);var restingArm=art.Bone(4).localPosition;
+            combat.SelectSkill(1);Check(combat.TryPrimary(Vector3.right),"normal slash starts its real action");
+            yield return new WaitForSecondsRealtime(0.035f);yield return new WaitForEndOfFrame();
+            Check(art.ActivationCount(WarriorAction.Blade)==blades+1&&art.BladeVisible&&!art.SheathedHiltVisible,"accepted slash draws one visible katana");
+            Check((art.CurrentPose==PlayerActionPose.Blade||art.CurrentPose==PlayerActionPose.Whirlwind)&&(Vector3.Distance(art.Bone(4).localPosition,restingArm)>0.01f||Quaternion.Angle(art.Bone(4).localRotation,Quaternion.identity)>5),"normal slash moves the sword arm and torso");
+            paper.SetMotion(Vector2.left,false);
+            Check(paper.CombatFacingLocked&&paper.FacingIndex==2&&!paper.Mirrored,"attack facing follows the mouse instead of being overwritten by walking");
+            yield return new WaitForSecondsRealtime(0.33f);yield return new WaitForEndOfFrame();paper.SetMotion(Vector2.left,false);
+            Check(!paper.CombatFacingLocked&&paper.Mirrored,"movement facing resumes after attack recovery");paper.SetMotion(Vector2.zero,false);
+            for(int i=0;i<3;i++)
+            {
+                actor.Model.SetCooldownRemaining(WarriorRules.Id(WarriorAction.Blade),0);combat.TryPrimary(Vector3.right);yield return new WaitForSecondsRealtime(0.025f);yield return new WaitForEndOfFrame();
+                if(combat.BladeCombo==0){Check(art.CurrentPose==PlayerActionPose.Whirlwind,"third slash has its stronger twisting animation");break;}
+            }
+            ResetBuild();actor.Model.Attributes.SetBase("AttackSpeed",6);actor.Model.Attributes.SetBase("CooldownReduction",0.65f);combat.SelectSkill(1);
+            combat.TryPrimary(Vector3.right);yield return new WaitForSecondsRealtime(0.13f);yield return new WaitForEndOfFrame();
+            Check(art.CurrentPose!=PlayerActionPose.Blade&&art.CurrentPose!=PlayerActionPose.Whirlwind,"high attack speed shortens the visual recovery instead of stacking clips");
+            yield return new WaitForSecondsRealtime(0.04f);yield return new WaitForEndOfFrame();
+            Check(combat.TryPrimary(Vector3.right),"animation does not block a fast cooldown-ready attack");
+            ResetBuild();combat.SelectSkill(1);combat.TrySpecial(Vector3.right);yield return new WaitForSecondsRealtime(0.06f);yield return new WaitForEndOfFrame();
+            Check(art.CurrentPose==PlayerActionPose.Rage&&art.BladeVisible,"blood rage has its own draw-and-brace activation pose");
+            combat.SelectSkill(2);yield return new WaitForSecondsRealtime(0.43f);yield return new WaitForEndOfFrame();
+            Check(art.CurrentPose==PlayerActionPose.Guard&&art.BladeVisible&&actor.Model.Tags.Has("Buff.Warrior.Rage"),"rage armed stance persists after mode switching");
+
+            ResetBuild();combat.SelectSkill(2);combat.TryPrimary(Vector3.right);yield return new WaitForSecondsRealtime(0.07f);yield return new WaitForEndOfFrame();
+            var slashAngle=art.BladeRenderer.transform.rotation;
+            Check(art.CurrentPose==PlayerActionPose.Arc,"arc left uses a broad sweeping body pose");
+            yield return new WaitForSecondsRealtime(0.1f);yield return new WaitForEndOfFrame();
+            Check(Quaternion.Angle(slashAngle,art.BladeRenderer.transform.rotation)>25,"arc animation actually sweeps the katana through an arc");
+            ResetBuild();combat.SelectSkill(2);combat.TrySpecial(Vector3.right);yield return new WaitForSecondsRealtime(0.12f);yield return new WaitForEndOfFrame();
+            Check(art.CurrentPose==PlayerActionPose.Charge&&paper.CombatFacingLocked&&art.BladeVisible,"charged attack holds a crouched prepared stance");
+            yield return new WaitForSecondsRealtime(1.35f);yield return new WaitForEndOfFrame();
+            Check(art.Progress>=0.999f&&combat.ChargeFraction>=0.999f,"charge pose reaches its full-charge state with gameplay charge");
+            var held=art.Bone(4).localRotation;Time.timeScale=0;yield return new WaitForSecondsRealtime(0.07f);yield return new WaitForEndOfFrame();
+            Check(Quaternion.Angle(held,art.Bone(4).localRotation)<0.01f,"charged pose freezes correctly with the world");Time.timeScale=1;
+            Check(combat.TryUltimate(),"ultimate can interrupt the visual layer while charge gameplay stays active");yield return new WaitForSecondsRealtime(0.04f);yield return new WaitForEndOfFrame();
+            Check(art.CurrentPose==PlayerActionPose.Ultimate&&combat.IsCharging,"independent ultimate plays above the charging pose");
+            Capture("player-ultimate-live.png");yield return new WaitForSecondsRealtime(0.73f);yield return new WaitForEndOfFrame();
+            Check(art.CurrentPose==PlayerActionPose.Charge&&combat.IsCharging,"unfinished charge pose resumes after ultimate recovery");
+            int releases=art.ChargedReleases;combat.ReleaseCharge();yield return new WaitForSecondsRealtime(0.04f);yield return new WaitForEndOfFrame();
+            Check(art.CurrentPose==PlayerActionPose.ChargedRelease&&art.ChargedReleases==releases+1&&!combat.IsCharging,"releasing charge changes directly into a strong two-hand slash");
+            Capture("player-charged-release-live.png");
+            ResetBuild();combat.SelectSkill(2);combat.TrySpecial(Vector3.right);yield return new WaitForSecondsRealtime(0.04f);yield return new WaitForEndOfFrame();combat.SelectSkill(1);yield return new WaitForEndOfFrame();
+            Check(!combat.IsCharging&&art.CurrentPose==PlayerActionPose.None&&!paper.CombatFacingLocked,"mode-switch charge cancellation clears its held animation");
+
+            ResetBuild();Place(actor,new Vector3(0,0.03f,0));combat.SelectSkill(3);int landings=art.Landings;combat.TryPrimary(Vector3.right);
+            yield return new WaitForSecondsRealtime(0.035f);yield return new WaitForEndOfFrame();
+            Check(art.CurrentPose==PlayerActionPose.Dash&&paper.Rig.localScale.y<0.95f,"actual displacement uses a forward compact dash pose");
+            yield return new WaitForSecondsRealtime(0.21f);yield return new WaitForEndOfFrame();
+            Check(art.Landings==landings+1&&art.CurrentPose==PlayerActionPose.DashLand,"actual dash landing triggers the circular landing slash");
+            Capture("player-dash-land-live.png");
+            actor.Model.SetCooldownRemaining(WarriorRules.Id(WarriorAction.Invulnerability),0);combat.TrySpecial(Vector3.right);yield return new WaitForSecondsRealtime(0.06f);yield return new WaitForEndOfFrame();
+            Check(art.CurrentPose==PlayerActionPose.Invulnerability&&actor.Model.Tags.Has("State.Invulnerable"),"skill three right has its own defensive draw pose");
+            combat.SelectSkill(1);yield return new WaitForSecondsRealtime(0.38f);yield return new WaitForEndOfFrame();
+            Check(art.CurrentPose==PlayerActionPose.Guard&&actor.Model.Tags.Has("State.Invulnerable"),"invulnerability guard remains available after switching mode");
+
+            ResetBuild();Rank(WarriorCard.UltimateDamage);int pulses=art.UltimateVisualWaves;combat.TryUltimate();yield return new WaitForSecondsRealtime(0.04f);yield return new WaitForEndOfFrame();
+            var facing=paper.FacingIndex;bool turned=false;
+            for(int i=0;i<6;i++){yield return new WaitForSecondsRealtime(0.04f);yield return new WaitForEndOfFrame();turned|=paper.FacingIndex!=facing||paper.Mirrored;}
+            Check(art.CurrentPose==PlayerActionPose.Ultimate&&turned,"ultimate turns through multiple facings instead of only rotating an upright sprite");
+            Check(art.UltimateVisualWaves==pulses+2,"max-level double ultimate triggers both visual impact pulses");
+            yield return new WaitForSecondsRealtime(0.45f);yield return new WaitForEndOfFrame();
+            Check(art.CurrentPose==PlayerActionPose.None&&!paper.CombatFacingLocked,"ultimate recovers cleanly to idle");
+
+            ResetBuild();combat.SelectSkill(2);combat.TrySpecial(Vector3.right);yield return new WaitForSecondsRealtime(0.04f);yield return new WaitForEndOfFrame();
+            actor.Model.ApplyEffect(new GameplayEffectDefinition{Id="Test.PlayerPoseStun",Duration=EffectDuration.Timed,DurationSeconds=0.2f,GrantedTags=new[]{"State.Stunned"}},actor.Model);
+            yield return new WaitForSecondsRealtime(0.04f);yield return new WaitForEndOfFrame();
+            Check(!combat.IsCharging&&art.CurrentPose==PlayerActionPose.None&&!art.BladeVisible,"stun cancels charge and resets the weapon pose");
+            yield return new WaitForSecondsRealtime(0.23f);yield return new WaitForEndOfFrame();ResetBuild();combat.SelectSkill(2);combat.TrySpecial(Vector3.right);yield return new WaitForSecondsRealtime(0.04f);yield return new WaitForEndOfFrame();
+            DamageExecution.Apply(actor.Model,actor.Model,100000);yield return new WaitForSecondsRealtime(0.05f);yield return new WaitForEndOfFrame();
+            Check(art.CurrentPose==PlayerActionPose.None&&!art.BladeVisible&&!paper.CombatFacingLocked,"death interrupts all player action layers");
+            Check(Quaternion.Angle(paper.Rig.localRotation,Quaternion.Euler(0,0,-75))<0.1f,"combat animation preserves the existing death tilt");
+            actor.ResetVitals();yield return new WaitForSecondsRealtime(0.5f);yield return new WaitForEndOfFrame();ResetBuild();Place(actor,new Vector3(0,0.03f,0));
+
+            foreach(var popup in FindObjectsByType<CombatTextPresenter>())Destroy(popup.gameObject);
+            foreach(var orb in new List<ExperienceOrb>(ExperienceOrb.Active))if(orb)Destroy(orb.gameObject);
+            foreach(var shot in FindObjectsByType<GASProjectile>())Destroy(shot.gameObject);yield return null;
+            var camera=Camera.main;float oldSize=camera.orthographicSize;camera.orthographicSize=5.2f;
+            var clones=new List<PlayerCombatAnimator>();var directions=new[]{Vector3.back,new Vector3(1,0,-1),Vector3.right,new Vector3(1,0,1),Vector3.forward,new Vector3(-1,0,1),Vector3.left,new Vector3(-1,0,-1)};
+            for(int i=0;i<8;i++)
+            {
+                var root=new GameObject("Player action preview "+i);root.transform.position=new Vector3(-5.4f+i%4*3.6f,0,i<4?1.4f:-3.5f);
+                var visual=new GameObject("Soot paper").transform;visual.SetParent(root.transform,false);
+                var puppet=visual.gameObject.AddComponent<SootPaperAnimator>();puppet.Configure(Resources.Load<SootAnimationLibrary>(SootPaperAnimator.CleanLibraryResource));puppet.animateAutomatically=false;
+                var animator=root.AddComponent<PlayerCombatAnimator>();animator.SetPreview(PlayerActionPose.Blade,0.35f,directions[i]);clones.Add(animator);
+                SootPaperAnimator.ResolveFacing(new Vector2(directions[i].x,directions[i].z),out int face,out bool mirror);
+                Check(puppet.FacingIndex==face&&puppet.Mirrored==mirror&&animator.BladeVisible,"player weapon and action facing "+i);
+            }
+            var playerVisual=actor.GetComponent<PlayerController25D>().paperVisual.gameObject;playerVisual.SetActive(false);
+            var gallery=new GameObject("Player skill animation gallery").AddComponent<PlayerActionGallery>();gallery.Configure(clones);
+            yield return null;yield return new WaitForEndOfFrame();
+            PlayerActionPose[] poses={PlayerActionPose.Blade,PlayerActionPose.Whirlwind,PlayerActionPose.Rage,PlayerActionPose.Arc,PlayerActionPose.Charge,PlayerActionPose.ChargedRelease,PlayerActionPose.Dash,PlayerActionPose.DashLand,PlayerActionPose.Invulnerability,PlayerActionPose.Ultimate};
+            string[] names={"1 普通拔刀","1 第三刀旋风","1 右键血怒","2 弧光横扫","2 右键蓄力","2 蓄力重斩","3 位移突进","3 落地回旋","3 右键防御","R 环形终斩"};
+            string frames=Path.Combine(output,"PlayerFrames");Directory.CreateDirectory(frames);
+            for(int action=0;action<poses.Length;action++)
+            {
+                gallery.SetTitle(names[action]);
+                for(int i=0;i<8;i++)clones[i].SetPreview(poses[action],poses[action]==PlayerActionPose.Charge?1:0.38f,directions[i]);
+                Capture("player-pose-"+action.ToString("D2")+".png");
+                for(int frame=0;frame<12;frame++)
+                {
+                    for(int i=0;i<8;i++)clones[i].SetPreview(poses[action],frame/11f,directions[i]);
+                    Capture("PlayerFrames/frame-"+(action*12+frame).ToString("D3")+".png");
+                }
+                yield return null;
+            }
+            Check(File.Exists(Path.Combine(frames,"frame-119.png")),"all ten player actions export eight-direction samples and 120 preview frames");
+            foreach(var clone in clones)Destroy(clone.gameObject);Destroy(gallery.gameObject);playerVisual.SetActive(true);camera.orthographicSize=oldSize;
+            art.ClearAll();paper.SetMotion(Vector2.zero,false);yield return null;
         }
 
         private Color[] Capture(string name,bool needPixels=false)
