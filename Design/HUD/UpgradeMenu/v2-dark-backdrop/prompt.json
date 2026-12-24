@@ -1,0 +1,83 @@
+{
+  "mode": "built-in image_gen.imagegen edit",
+  "file": "upgrade-menu-compact-dark.png",
+  "layoutReference": "Design/HUD/UpgradeMenu/v1/upgrade-menu-compact.png",
+  "backdropReference": "Design/HUD/UpgradeMenu/v1/upgrade-menu-large-reference.png",
+  "stages": [
+    {
+      "prompt": "Use case: ui-mockup, precise targeted edit. INPUT IMAGE 1 IS THE EDIT TARGET: the compact upgrade-card menu. INPUT IMAGE 2 IS ONLY A REFERENCE FOR THE BLACK BACKDROP OPACITY, not for UI scale or layout.\n\nChange ONLY the fullscreen translucent black dimming layer over the woodland background of INPUT IMAGE 1. Make the forest background as dark as in INPUT IMAGE 2: a stronger neutral-black veil, approximately 65–70% opacity, with the trees and terrain still faintly visible. Match the actual darker background appearance of reference 2, not a new colored filter, not pure black, not blur.\n\nCRITICAL INVARIANTS: preserve the compact size and exact screen positions from IMAGE 1 for the entire UI group — pause indicator, one-line title \"升级 · Lv.13\", subtitle, all THREE cards, icons, effect text, gold middle-card focus frame, rank diamonds, 1/2/3 keycaps, both footer slot groups and bottom hint. Keep all UI foreground brightness and colors unchanged: the black veil belongs BEHIND the menu, so do NOT darken the cards, text, icons or borders. Do NOT enlarge the menu to match image 2. Do NOT move, resize or redraw any UI element. Preserve all Chinese text and numeric values verbatim from image 1. Keep the compact composition, margins, forest positions, camera, and canvas aspect ratio from image 1. No other changes, additions or removals. Deliver one full-screen concept image with IMAGE 1's small menu size and IMAGE 2's darker translucent black background.",
+      "input": "compact menu with large-menu opacity reference"
+    },
+    {
+      "prompt": "Precise brightness calibration of the backdrop ONLY. INPUT IMAGE 1 is the current compact menu edit target. INPUT IMAGE 2 is the required backdrop-brightness reference. The current image 1 woodland is TOO DARK compared with reference 2. LIGHTEN ONLY THE WORLD BACKGROUND outside/behind the menu until it matches reference 2. In clear soil areas, aim for roughly RGB (56, 51, 39), the muted warm dark-brown-gray appearance of reference 2; image 1's current soil is near RGB (38, 35, 28). Lift the existing backdrop brightness by about 45–50 percent; do NOT add another black overlay. Keep the background dark and translucent-looking, with recognizable forest, but match the reference rather than making it nearly black. No added blur or new lighting effects.\n\nAbsolutely preserve the SMALL COMPACT MENU SIZE, current positions and margins from image 1. Every foreground UI element — header, pause tab, three cards, focus outline, icons, Chinese text, numbers, rank marks, hotkey badges, route-slot rows and bottom hint — must stay identical in brightness, colors, scale and position. Reference 2 is ONLY for background luminance and veil depth, not its large menu layout. Do not restore the large cards or large title. No other changes.",
+      "input": "first backdrop revision, calibrated against large-menu reference"
+    }
+  ],
+  "backgroundLuminanceCheck": {
+    "normalizedPoints": [
+      [
+        0.12,
+        0.23
+      ],
+      [
+        0.9,
+        0.23
+      ],
+      [
+        0.28,
+        0.12
+      ],
+      [
+        0.68,
+        0.13
+      ]
+    ],
+    "referenceRgb": [
+      [
+        58,
+        53,
+        41
+      ],
+      [
+        57,
+        52,
+        39
+      ],
+      [
+        55,
+        50,
+        38
+      ],
+      [
+        57,
+        52,
+        40
+      ]
+    ],
+    "finalRgb": [
+      [
+        56,
+        51,
+        39
+      ],
+      [
+        58,
+        52,
+        40
+      ],
+      [
+        56,
+        51,
+        39
+      ],
+      [
+        58,
+        52,
+        40
+      ]
+    ]
+  },
+  "width": 1585,
+  "height": 992,
+  "sha256": "1FE079D71D99D82356C22934C96C67B5E1FF88D56F7B0EC526A6276C6082F3EC"
+}
