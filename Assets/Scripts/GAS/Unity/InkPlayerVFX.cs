@@ -6,20 +6,20 @@ namespace RogueLike25D.GAS
     public sealed class InkPlayerVFX:MonoBehaviour
     {
         private AbilitySystemComponent actor;private WarriorCombatController combat;
-        private LineRenderer shieldInk,shieldGold,chargeInk,chargeBone,rageLeft,rageRight,dashInk,dashBone;
+        private LineRenderer shieldInk,shieldPaper,chargeInk,chargeBone,rageLeft,rageRight,dashInk,dashBone;
         private Vector3 previous;private readonly Vector3[] trail=new Vector3[9];private float trailAge=1,trailTick,age;
         public bool ChargingVisible=>chargeBone&&chargeBone.enabled;
-        public bool ShieldVisible=>shieldGold&&shieldGold.enabled;
+        public bool ShieldVisible=>shieldPaper&&shieldPaper.enabled;
         public bool RageVisible=>rageLeft&&rageLeft.enabled;
         private void Awake()
         {
             actor=GetComponent<AbilitySystemComponent>();combat=GetComponent<WarriorCombatController>();previous=transform.position;
             shieldInk=InkCombatStyle.Line(transform,"Ink shield outline",InkCombatStyle.Ink,.08f,9);
-            shieldGold=InkCombatStyle.Line(transform,"Gold shield stroke",InkCombatStyle.Gold,.035f,9);
+            shieldPaper=InkCombatStyle.Line(transform,"Paper shield stroke",InkCombatStyle.Bone,.035f,9);
             chargeInk=InkCombatStyle.Line(transform,"Charge ink gesture",InkCombatStyle.Ink,.075f,28);
             chargeBone=InkCombatStyle.Line(transform,"Charge chalk gesture",InkCombatStyle.Bone,.03f,28);
-            rageLeft=InkCombatStyle.Line(transform,"Rage torn ribbon left",InkCombatStyle.Rust,.075f,13);
-            rageRight=InkCombatStyle.Line(transform,"Rage torn ribbon right",InkCombatStyle.Rust,.055f,13);
+            rageLeft=InkCombatStyle.Line(transform,"Rage torn ribbon left",InkCombatStyle.Dust,.075f,13);
+            rageRight=InkCombatStyle.Line(transform,"Rage torn ribbon right",InkCombatStyle.Dust,.055f,13);
             dashInk=InkCombatStyle.Line(transform,"Dash ink wake",InkCombatStyle.Ink,.21f,trail.Length);
             dashBone=InkCombatStyle.Line(transform,"Dash chalk wake",InkCombatStyle.Bone,.08f,trail.Length);
             foreach(var line in GetComponentsInChildren<LineRenderer>()){line.enabled=false;line.widthCurve=new AnimationCurve(new Keyframe(0,0),new Keyframe(.25f,1),new Keyframe(.8f,.7f),new Keyframe(1,0));}
@@ -29,16 +29,16 @@ namespace RogueLike25D.GAS
             if(PlayerProgression.ChoiceOpen)return;
             if(!actor||actor.Model==null)return;age+=Time.deltaTime;bool alive=!actor.Model.Tags.Has("State.Dead");var p=transform.position;
             var cam=Camera.main;var right=cam?cam.transform.right:Vector3.right;var up=cam?cam.transform.up:Vector3.up;
-            bool shield=alive&&actor.Model.Tags.Has("Buff.Warrior.Invulnerability");shieldInk.enabled=shieldGold.enabled=shield;
+            bool shield=alive&&actor.Model.Tags.Has("Buff.Warrior.Invulnerability");shieldInk.enabled=shieldPaper.enabled=shield;
             if(shield)
             {
                 Vector2[] shape={new Vector2(-.5f,.6f),new Vector2(-.15f,.72f),new Vector2(.18f,.7f),new Vector2(.5f,.57f),new Vector2(.42f,.12f),new Vector2(.25f,-.35f),new Vector2(0,-.6f),new Vector2(-.35f,-.23f),new Vector2(-.5f,.6f)};
-                for(int i=0;i<shape.Length;i++){var q=p+Vector3.up*1.25f+right*shape[i].x+up*shape[i].y;shieldInk.SetPosition(i,q);shieldGold.SetPosition(i,q);}
+                for(int i=0;i<shape.Length;i++){var q=p+Vector3.up*1.25f+right*shape[i].x+up*shape[i].y;shieldInk.SetPosition(i,q);shieldPaper.SetPosition(i,q);}
             }
             bool charging=alive&&combat&&combat.IsCharging;chargeInk.enabled=chargeBone.enabled=charging;
             if(charging)
             {
-                float f=combat.ChargeFraction;var aim=combat.LastAim;var side=Vector3.Cross(Vector3.up,aim);var tint=Color.Lerp(InkCombatStyle.Bone,InkCombatStyle.Gold,f);chargeBone.startColor=tint;chargeBone.endColor=new Color(tint.r,tint.g,tint.b,.12f);
+                float f=combat.ChargeFraction;var aim=combat.LastAim;var side=Vector3.Cross(Vector3.up,aim);var tint=Color.Lerp(InkCombatStyle.Dust,InkCombatStyle.Bone,f);chargeBone.startColor=tint;chargeBone.endColor=new Color(tint.r,tint.g,tint.b,.12f);
                 for(int i=0;i<28;i++){float u=i/27f,a=Mathf.Lerp(-2.4f,2.4f,u)+age*3;var q=p+Vector3.up*.10f+side*(Mathf.Sin(a)*(.47f+.12f*f))+aim*(Mathf.Cos(a)*(.47f+.12f*f));chargeInk.SetPosition(i,q);chargeBone.SetPosition(i,q);}
             }
             bool rage=alive&&actor.Model.Tags.Has("Buff.Warrior.Rage");rageLeft.enabled=rageRight.enabled=rage;

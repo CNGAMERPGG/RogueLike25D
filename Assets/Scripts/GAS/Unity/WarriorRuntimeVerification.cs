@@ -49,6 +49,7 @@ namespace RogueLike25D.GAS
             {
                 if(woodland)woodland.SetFixtureHidden(false);
                 yield return InkVFXVerification.Run(actor,combat,progress,waves,Check,name=>{Capture(name);});
+                yield return PresentationVerification.Run(actor,Check,name=>Capture(name,true));
                 yield return HudRuntimeVerification.Run(actor,combat,progress,Check,(name,w,h)=>{Capture(name,false,w,h);});
                 Finish();yield break;
             }
@@ -162,7 +163,8 @@ namespace RogueLike25D.GAS
             yield return VerifyPlayerSkillActions(waves);
             yield return VerifyWoodland(waves);
             yield return InkVFXVerification.Run(actor,combat,progress,waves,Check,name=>{Capture(name);});
-            yield return HudRuntimeVerification.Run(actor,combat,progress,Check,(name,w,h)=>{Capture(name,false,w,h);});
+            yield return PresentationVerification.Run(actor,Check,name=>Capture(name,true));
+                yield return HudRuntimeVerification.Run(actor,combat,progress,Check,(name,w,h)=>{Capture(name,false,w,h);});
             Finish();
         }
 

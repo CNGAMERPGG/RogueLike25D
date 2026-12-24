@@ -15,6 +15,7 @@ namespace RogueLike25D.GAS
         private EffectHandle state;
         private readonly Vector3[] vertices=new Vector3[(Segments+1)*Bands];
         private readonly Color[] colors=new Color[(Segments+1)*Bands];
+        private readonly Vector2[] uv=new Vector2[(Segments+1)*Bands];
         private static readonly float[] Across={-1f,-0.55f,-0.12f,0,0.12f,0.55f,1f};
         public float Reach=>reach;
         public float NormalizedAge=>Mathf.Clamp01(age/duration);
@@ -32,8 +33,8 @@ namespace RogueLike25D.GAS
             for(int i=0;i<Segments;i++)for(int band=0;band<Bands-1;band++)
             {int a=i*Bands+band,b=(i+1)*Bands+band;triangles[k++]=a;triangles[k++]=b;triangles[k++]=a+1;triangles[k++]=a+1;triangles[k++]=b;triangles[k++]=b+1;}
             slash.mesh.vertices=slash.vertices;slash.mesh.triangles=triangles;item.GetComponent<MeshFilter>().sharedMesh=slash.mesh;
-            var template=Resources.Load<Material>("Gameplay/SwordSlash");
-            var shader=template?template.shader:Shader.Find("RogueLike25D/SwordSlash");
+            var template=Resources.Load<Material>("Gameplay/InkDryBrush");
+            var shader=template?template.shader:Shader.Find("RogueLike25D/InkDryBrush");
             if(!shader){Debug.LogError("SwordSlash shader missing.");Destroy(item);return slash;}
             slash.material=template?new Material(template):new Material(shader);item.GetComponent<MeshRenderer>().sharedMaterial=slash.material;
             item.GetComponent<MeshRenderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -89,12 +90,12 @@ namespace RogueLike25D.GAS
                 {
                     int index=i*Bands+band;
                     vertices[index]=center+side*(Across[band]*glowWidth*taper*(.92f+.08f*Mathf.Sin(u*19))*(1+.12f*t));
-                    Color color=band==3||band==2||band==4?InkCombatStyle.Bone:band==5?InkCombatStyle.Rust:InkCombatStyle.Ink;
-                    color.a=opacity*(band==0||band==6?0:band==1||band==5?.85f:1);
+                    uv[index]=new Vector2(u,(Across[band]+1)*.5f);Color color=Color.white;
+                    color.a=opacity;
                     colors[index]=color;
                 }
             }
-            mesh.vertices=vertices;mesh.colors=colors;mesh.RecalculateBounds();
+            mesh.vertices=vertices;mesh.colors=colors;mesh.uv=uv;mesh.RecalculateBounds();
         }
         private void OnDestroy()
         {if(owner&&owner.Model!=null)owner.Model.RemoveEffect(state);if(mesh)Destroy(mesh);if(material)Destroy(material);}

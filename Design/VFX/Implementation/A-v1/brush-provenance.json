@@ -1,0 +1,7 @@
+{
+  "mode": "built-in image_gen.imagegen",
+  "selectedConcept": "A · 枯墨纸刃",
+  "prompt": "Production game VFX texture asset, NOT a concept board. The supplied reference image is STYLE REFERENCE ONLY: use its A dry-ink paper blade material, do NOT reproduce the cat, scenery, titles or panels.\nMake one isolated horizontal dry-brush blade stroke on a genuinely TRANSPARENT background. Wide landscape 2:1 canvas. Stroke spans about 85% canvas width and 55% canvas height, centered, leaving transparent gutters on all sides. A long warm ivory / off-white paper-paint body, sharply tapered pointed ends, substantial rough charcoal ink outline, thin charcoal trailing hatch scratches close to the upper and lower edges, torn dry-brush gaps mainly at edges and tips. Keep the centre mostly opaque and coherent so a sword swipe stays readable at game size. Directional striations run HORIZONTALLY along its length. Graphic flat hand-drawn cutout, crisp irregular silhouette, not a blurred glow. The outer black rim should be organic and fragmented, not a uniform computer border.\nNO red, gold, blue, blood, runes, characters, scenery, text, labels, shadows, paper rectangle, checkerboard, solid backdrop, bloom, neon or photographic lighting. True RGBA alpha transparency outside the stroke. Output only the one usable brush texture.",
+  "source": "C:/Users/mlpan/.codex/generated_images/01a2a29e-2f56-7e63-8e07-9f447eb7fee6/exec-91c78167-b9f3-44f4-83e4-3feb4bc71e57.png",
+  "asset": "Assets/Art/VFX/DryInkA/brush-stroke.png"
+}

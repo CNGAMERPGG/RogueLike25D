@@ -251,7 +251,7 @@ namespace RogueLike25D.GAS
         {
             if(name!="Health")return;
             if(after>0){deathDropSpawned=false;var reaction=GetComponent<EnemyHitReaction>();if(reaction&&reaction.Dying)reaction.Restore();return;}
-            if(before>0&&!isPlayer)EnemyHitReaction.Ensure(this).BeginDeath();
+            if(before>0&&!isPlayer){EnemyHitReaction.Ensure(this).BeginDeath();GameAudio.Play(CombatSound.Death,transform.position,.7f);}
             if(before>0&&!isPlayer&&!deathDropSpawned&&experienceReward>0)
             {deathDropSpawned=true;ExperienceOrb.Spawn(transform.position,experienceReward);}
         }
@@ -260,6 +260,7 @@ namespace RogueLike25D.GAS
             if (cue.Tag == "Cue.Hit")
             {
                 if (cue.Magnitude <= 0) return;
+                if(isPlayer)GameAudio.Play(CombatSound.Hurt,transform.position);else if((cue.Payload as string)!="Damage.Physical.Bleed")GameAudio.Play(CombatSound.Hit,transform.position);
                 if (isPlayer) PlayerDamageFeedback.Hit(this);
                 else EnemyHitReaction.Ensure(this).Hit(Find(cue.Source),(cue.Payload as string)=="Damage.Physical.Bleed");
                 bool critical = (cue.Payload as string) == "Damage.Physical.Critical";

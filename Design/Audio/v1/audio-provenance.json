@@ -1,0 +1,79 @@
+{
+  "provider": "Sound",
+  "status": "Generated, local download failed with ECONNRESET; audio is not yet audible in the game. No replacement audio was synthesized.",
+  "prompts": {
+    "combat-cues": {
+      "seconds": 24,
+      "caption": {
+        "description": "Game sound effects library, eight completely isolated dry close-up fantasy combat cues in a silent studio background, NO MUSIC, NO SPEECH, NO ambience. Each cue begins at the stated start time, natural short decay, then complete silence until the next cue. Stylized tactile hand-drawn sword combat, crisp readable transients without clipping or excessive harshness. Do not fill the gaps.",
+        "keywords": [
+          "sound effects",
+          "isolated",
+          "sword combat",
+          "dry"
+        ]
+      },
+      "sections": [
+        {
+          "start": 0,
+          "end": 3,
+          "description": "At 0.1 seconds one quick thin katana unsheathing swish with subtle steel tick, decay under 0.9 seconds, then silence."
+        },
+        {
+          "start": 3,
+          "end": 6,
+          "description": "At 3.1 seconds one heavier broad sword crescent whoosh with an airy sharp edge, decay under 1.2 seconds, then silence."
+        },
+        {
+          "start": 6,
+          "end": 9,
+          "description": "At 6.1 seconds one compact twisting whirlwind gust, dry paper-like flutter and airy spin, lasting 1.4 seconds, then silence."
+        },
+        {
+          "start": 9,
+          "end": 12,
+          "description": "At 9.1 seconds one fast dash rush ending in a small grounded impact, lasting 0.8 seconds, then silence."
+        },
+        {
+          "start": 12,
+          "end": 15,
+          "description": "At 12.1 seconds one large circular ultimate sword slash, deep air sweep, firm resonant steel strike, decays in 1.8 seconds, then silence."
+        },
+        {
+          "start": 15,
+          "end": 18,
+          "description": "At 15.1 seconds one sword hit on a fantasy creature, dry thwack with slight metallic edge, no gore, decay in 0.6 seconds, then silence."
+        },
+        {
+          "start": 18,
+          "end": 21,
+          "description": "At 18.1 seconds one player taking damage impact, low blunt wooden thud and short cloth rustle, no voice or animal sounds, decay under 0.7 seconds, then silence."
+        },
+        {
+          "start": 21,
+          "end": 24,
+          "description": "At 21.1 seconds one enemy dissolving into dry paper fragments, brief crumbling crackle and light falling flakes, decay in 1.4 seconds, then silence."
+        }
+      ]
+    },
+    "forest-bgm": {
+      "seconds": 60,
+      "caption": {
+        "description": "Original instrumental looping background music for a top-down survival game set in a hand-drawn eerie paper forest with a nimble cat swordsman. Restrained mischievous dark-fairytale mood, steady moderate 100 BPM pulse, soft dry wooden percussion, pizzicato low strings, sparse marimba, bowed cello phrases, occasional breathy flute. Clear space for sharp sword combat sounds, no enormous drums, no vocals, no existing melodies. Cohesive repeating musical texture, already established at the start and settled back into the same texture at the end for a gentle crossfade loop. No cinematic stop or long fade to silence.",
+        "instruments": [
+          "wooden percussion",
+          "pizzicato strings",
+          "marimba",
+          "cello",
+          "flute"
+        ],
+        "keywords": [
+          "original",
+          "instrumental",
+          "dark fairytale",
+          "game loop"
+        ]
+      }
+    }
+  }
+}

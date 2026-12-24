@@ -11,7 +11,7 @@ namespace RogueLike25D.GAS
         {
             var root=new GameObject("Third-cut whirlwind");root.transform.position=owner.transform.position+direction*0.4f;
             var wind=root.AddComponent<WarriorTornado>();wind.owner=owner;wind.direction=direction;wind.damage=damage;
-            wind.material=new Material(Resources.Load<Material>("Gameplay/SwordSlash"));
+            wind.material=new Material(Resources.Load<Material>("Gameplay/InkDryBrush"));
             for(int j=0;j<3;j++){var part=new GameObject("Wind spiral "+j,typeof(LineRenderer));part.transform.SetParent(root.transform,false);var line=part.GetComponent<LineRenderer>();line.useWorldSpace=false;line.positionCount=49;line.widthMultiplier=.075f;line.numCapVertices=2;line.numCornerVertices=2;line.sharedMaterial=wind.material;line.startColor=j==0?InkCombatStyle.Ink:j==1?InkCombatStyle.Bone:InkCombatStyle.Dust;var end=line.startColor;end.a=0;line.endColor=end;line.widthCurve=new AnimationCurve(new Keyframe(0,.1f),new Keyframe(.35f,1),new Keyframe(1,.2f));wind.rings[j]=line;}
             return wind;
         }

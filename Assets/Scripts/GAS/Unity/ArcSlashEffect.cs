@@ -14,6 +14,7 @@ namespace RogueLike25D.GAS
         public void SetCharged(bool charged,float fraction){Charged=charged;charge=fraction;Render(Mathf.Clamp01(age/duration));}
         private readonly Vector3[] vertices=new Vector3[(Segments+1)*Bands];
         private readonly Color[] colors=new Color[(Segments+1)*Bands];
+        private readonly Vector2[] uv=new Vector2[(Segments+1)*Bands];
         private static readonly float[] Radial={0,.035f,.22f,.245f,.76f,.785f,.93f,.965f,1};
         public static ArcSlashEffect Spawn(AbilitySystemComponent owner,Vector3 direction,float reach,float angle,float duration,float damage)
         {
@@ -24,7 +25,7 @@ namespace RogueLike25D.GAS
             var indices=new int[Segments*(Bands-1)*6];int k=0;
             for(int i=0;i<Segments;i++)for(int b=0;b<Bands-1;b++){int a=i*Bands+b,c=(i+1)*Bands+b;indices[k++]=a;indices[k++]=c;indices[k++]=a+1;indices[k++]=a+1;indices[k++]=c;indices[k++]=c+1;}
             slash.mesh.vertices=slash.vertices;slash.mesh.triangles=indices;item.GetComponent<MeshFilter>().sharedMesh=slash.mesh;
-            slash.material=new Material(Resources.Load<Material>("Gameplay/SwordSlash"));item.GetComponent<MeshRenderer>().sharedMaterial=slash.material;
+            slash.material=new Material(Resources.Load<Material>("Gameplay/InkDryBrush"));item.GetComponent<MeshRenderer>().sharedMaterial=slash.material;
             item.GetComponent<MeshRenderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;item.GetComponent<MeshRenderer>().receiveShadows=false;
             slash.Render(0);if(damage>0)slash.Hit(damage);return slash;
         }
@@ -58,15 +59,15 @@ namespace RogueLike25D.GAS
                 float u=(float)i/Segments;
                 Vector3 radial=Quaternion.AngleAxis((u-0.5f)*angle,Vector3.up)*direction;
                 float taper=Mathf.Pow(Mathf.Max(0,Mathf.Sin(u*Mathf.PI)),0.6f);
-                float width=reach*.19f*taper*(.94f+.06f*Mathf.Sin(u*23));
+                float width=reach*(Charged?.25f:.19f)*taper*(.94f+.06f*Mathf.Sin(u*23));
                 for(int b=0;b<Bands;b++)
                 {
                     int index=i*Bands+b;vertices[index]=radial*(reach-width+width*Radial[b])*scale;
-                    Color color=b<=2||b>=7?InkCombatStyle.Ink:b<=4?Color.Lerp(InkCombatStyle.Bone,InkCombatStyle.Gold,Charged?charge*.7f:0):InkCombatStyle.Rust;
-                    color.a=opacity*(b==0||b==8?0:1)*taper;colors[index]=color;
+                    uv[index]=new Vector2(u,Radial[b]);Color color=Color.white;
+                    color.a=opacity*taper;colors[index]=color;
                 }
             }
-            mesh.vertices=vertices;mesh.colors=colors;mesh.RecalculateBounds();
+            mesh.vertices=vertices;mesh.colors=colors;mesh.uv=uv;mesh.RecalculateBounds();
         }
         private void OnDestroy(){if(mesh)Destroy(mesh);if(material)Destroy(material);}
     }
