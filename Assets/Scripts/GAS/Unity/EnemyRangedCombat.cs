@@ -8,8 +8,8 @@ namespace RogueLike25D.GAS
         public const float AttackDistance=10.5f,PreferredDistance=8f,RetreatDistance=4f;
         private AbilitySystemComponent actor;
         private LineRenderer warning;
-        private Material ornamentMaterial;
-        private Transform orb;
+
+
         private Vector3 lockedAim=Vector3.back;
         private double firstAttack;
         public int CastsStarted{get;private set;}
@@ -18,15 +18,6 @@ namespace RogueLike25D.GAS
         private void Awake()
         {
             actor=GetComponent<AbilitySystemComponent>();
-            ornamentMaterial=EnemyHitReaction.CreateMaterial(new Color(1,0.52f,0.08f));
-            var eye=GameObject.CreatePrimitive(PrimitiveType.Sphere);eye.name="Ember focus";
-            eye.transform.SetParent(transform,false);eye.transform.localPosition=new Vector3(0,0.55f,-0.55f);eye.transform.localScale=Vector3.one*0.42f;
-            var collider=eye.GetComponent<Collider>();collider.enabled=false;Destroy(collider);
-            eye.GetComponent<Renderer>().sharedMaterial=ornamentMaterial;orb=eye.transform;
-            var brim=GameObject.CreatePrimitive(PrimitiveType.Cylinder);brim.name="Caster silhouette";
-            brim.transform.SetParent(transform,false);brim.transform.localPosition=new Vector3(0,0.8f,0);brim.transform.localScale=new Vector3(1.18f,0.06f,1.18f);
-            var brimCollider=brim.GetComponent<Collider>();brimCollider.enabled=false;Destroy(brimCollider);
-            brim.GetComponent<Renderer>().sharedMaterial=ornamentMaterial;
             var line=new GameObject("Locked shot telegraph",typeof(LineRenderer));line.transform.SetParent(transform,false);
             warning=line.GetComponent<LineRenderer>();warning.sharedMaterial=Resources.Load<Material>("Gameplay/SwordSlash");
             warning.positionCount=2;warning.useWorldSpace=true;warning.widthMultiplier=0.025f;
@@ -39,7 +30,6 @@ namespace RogueLike25D.GAS
             if(!player||actor.Model==null||actor.Model.Tags.Has("State.Dead")||actor.Model.Tags.Has("State.Casting"))return;
             var delta=player.transform.position-transform.position;delta.y=0;float distance=delta.magnitude;
             if(distance<0.01f)return;var direction=delta/distance;
-            if(orb)orb.localPosition=new Vector3(direction.x*0.55f,0.55f,direction.z*0.55f);
             if(distance>PreferredDistance)Move(direction,1);
             else if(distance<RetreatDistance)Move(-direction,0.8f);
             if(distance>AttackDistance||actor.Model.Time<firstAttack||actor.Model.CooldownRemaining(AbilityId)>0)return;
@@ -58,6 +48,5 @@ namespace RogueLike25D.GAS
             warning.enabled=!actor.Model.Tags.Has("State.Dead")&&actor.Model.Tags.Has("State.Casting");
             if(warning.enabled){var start=transform.position+Vector3.up*0.85f+lockedAim*0.4f;warning.SetPosition(0,start);warning.SetPosition(1,start+lockedAim*AttackDistance);}
         }
-        private void OnDestroy(){if(ornamentMaterial)Destroy(ornamentMaterial);}
     }
 }

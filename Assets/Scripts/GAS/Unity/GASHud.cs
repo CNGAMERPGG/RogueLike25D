@@ -50,7 +50,7 @@ namespace RogueLike25D.GAS
             if(combat.IsCharging){Bar(new Rect(Screen.width/2f-210,Screen.height-177,420,20),combat.ChargeFraction,1,new Color(1,0.7f,0.22f),"蓄力");GUI.Label(new Rect(Screen.width/2f-210,Screen.height-202,420,24),combat.ChargeFraction>=0.999f?"已蓄满 · 松开右键释放强化斩":"长按右键蓄力，松开释放",text);}
             foreach(var enemy in AbilitySystemComponent.Actors)
             {
-                if(!enemy||enemy.isPlayer||enemy.Model==null||enemy.Model.Tags.Has("State.Dead")||!Camera.main)continue;var p=Camera.main.WorldToScreenPoint(enemy.transform.position+Vector3.up*1.4f);if(p.z<=0||p.x<0||p.x>Screen.width||p.y<0||p.y>Screen.height)continue;
+                if(!enemy||enemy.isPlayer||enemy.Model==null||enemy.Model.Tags.Has("State.Dead")||!Camera.main)continue;var paper=enemy.GetComponent<EnemyPaperAnimator>();var p=Camera.main.WorldToScreenPoint(paper?paper.OverheadPoint:enemy.transform.position+Vector3.up*1.4f);if(p.z<=0||p.x<0||p.x>Screen.width||p.y<0||p.y>Screen.height)continue;
                 float y=Screen.height-p.y;Bar(new Rect(p.x-33,y,66,7),enemy.Model.Attributes.Get("Health"),enemy.Model.Attributes.Get("MaxHealth"),new Color(0.8f,0.3f,0.2f),null);
                 if(enemy.GetComponent<EnemyRangedCombat>()&&!enemy.Model.Tags.Has("Debuff.Bleeding"))GUI.Label(new Rect(p.x-30,y-23,90,22),"远程",small);
                 if(enemy.Model.Tags.Has("Debuff.Bleeding"))GUI.Label(new Rect(p.x-30,y-23,90,22),"流血",small);

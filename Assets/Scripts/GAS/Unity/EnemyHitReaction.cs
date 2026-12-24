@@ -21,6 +21,7 @@ namespace RogueLike25D.GAS
         private CharacterController controller;
         private Vector3 originalScale, pushDirection;
         private float flashLeft, pushLeft, pushBudget, deathAge;
+        private float appliedFlash=-1,appliedDissolve=-1;
         private EffectHandle impact;
         public bool Dying{get;private set;}
         public float FlashAmount{get;private set;}
@@ -50,6 +51,7 @@ namespace RogueLike25D.GAS
             block=new MaterialPropertyBlock();originalScale=transform.localScale;
             foreach(var renderer in GetComponentsInChildren<Renderer>(true))
             {
+                if(GetComponent<EnemyPaperAnimator>()&&renderer==GetComponent<Renderer>())continue;
                 if(renderer is LineRenderer||renderer is TrailRenderer||!renderer.sharedMaterial)continue;
                 var entry=new Surface{renderer=renderer,original=renderer.sharedMaterial};
                 if(!entry.original.HasProperty("_Dissolve"))
@@ -89,7 +91,8 @@ namespace RogueLike25D.GAS
                 if(collider.enabled){deathColliders.Add(collider);collider.enabled=false;}
             foreach(var surface in surfaces)if(surface.renderer)surface.renderer.enabled=true;
             var body=GetComponent<Renderer>();Color tint=body&&body.sharedMaterial?body.sharedMaterial.GetColor("_BaseColor"):Color.gray;
-            EnemyDeathBurst.Spawn(transform.position+Vector3.up*0.35f,tint);
+            var paper=GetComponent<EnemyPaperAnimator>();
+            EnemyDeathBurst.Spawn(paper?paper.BurstPoint:transform.position+Vector3.up*0.35f,tint);
             Apply(1,0);
         }
 
@@ -109,6 +112,8 @@ namespace RogueLike25D.GAS
         {
             FlashAmount=flash;DissolveAmount=dissolve;
             if(block==null)return;
+            if(Mathf.Abs(appliedFlash-flash)<0.00001f&&Mathf.Abs(appliedDissolve-dissolve)<0.00001f)return;
+            appliedFlash=flash;appliedDissolve=dissolve;
             foreach(var surface in surfaces)
             {
                 if(!surface.renderer)continue;

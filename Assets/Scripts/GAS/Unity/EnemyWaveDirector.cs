@@ -55,7 +55,7 @@ namespace RogueLike25D.GAS
             for(int attempt=0;attempt<24;attempt++)
             {
                 int edge=UnityEngine.Random.Range(0,4);float along=UnityEngine.Random.Range(0f,1f);
-                Vector2 uv=edge==0?new Vector2(-0.2f,along):edge==1?new Vector2(1.2f,along):edge==2?new Vector2(along,-0.2f):new Vector2(along,1.2f);
+                Vector2 uv=edge==0?new Vector2(-0.28f,along):edge==1?new Vector2(1.28f,along):edge==2?new Vector2(along,-0.28f):new Vector2(along,1.28f);
                 var ray=view.ViewportPointToRay(new Vector3(uv.x,uv.y,0));float distance;
                 if(!new Plane(Vector3.up,Vector3.zero).Raycast(ray,out distance))continue;
                 var candidate=ray.GetPoint(distance);
@@ -75,7 +75,7 @@ namespace RogueLike25D.GAS
             item.transform.localScale=new Vector3(0.65f,0.8f,0.65f)*size;
             var original=item.GetComponent<Collider>();original.enabled=false;Destroy(original);
             var marker=item.AddComponent<WaveEnemy>();marker.owner=this;marker.tier=profile.Tier;marker.ranged=ranged;
-            var tint=ranged?new Color(0.42f,0.18f,0.72f):Color.Lerp(new Color(0.66f,0.24f,0.21f),new Color(0.42f,0.13f,0.38f),Mathf.Clamp01((profile.Tier-1)/30f));
+            var tint=ranged?new Color(0.34f,0.20f,0.38f):Color.Lerp(new Color(0.34f,0.25f,0.19f),new Color(0.42f,0.13f,0.38f),Mathf.Clamp01((profile.Tier-1)/30f));
             marker.ownedMaterial=EnemyHitReaction.CreateMaterial(tint);
             item.GetComponent<Renderer>().sharedMaterial=marker.ownedMaterial;
             var controller=item.AddComponent<CharacterController>();controller.height=2;controller.radius=0.48f;controller.center=Vector3.zero;

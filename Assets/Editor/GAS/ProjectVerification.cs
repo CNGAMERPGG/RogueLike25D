@@ -20,6 +20,7 @@ namespace RogueLike25D.Editor
                 SurvivalAssetUpgrade.Apply();
                 WarriorAssetUpgrade.Apply();
                 EnemyAssetUpgrade.Apply();
+                EnemyAnimationBuilder.Build();
                 EditorSceneManager.OpenScene("Assets/Scenes/RogueLike25D.unity",OpenSceneMode.Single);
                 GASAssetBuilder.BuildScene();
                 AssetDatabase.SaveAssets();

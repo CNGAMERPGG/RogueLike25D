@@ -19,7 +19,7 @@ namespace RogueLike25D.GAS
         private static void Begin()
         {
             var args=Environment.GetCommandLineArgs();int index=Array.IndexOf(args,"-warrior-verify");if(index<0)return;
-            var test=new GameObject("Warrior integration verification").AddComponent<WarriorRuntimeVerification>();test.output=index+1<args.Length?args[index+1]:Path.Combine(Application.persistentDataPath,"WarriorVerification");test.deadline=Time.realtimeSinceStartup+90;test.StartCoroutine(test.Run());
+            var test=new GameObject("Warrior integration verification").AddComponent<WarriorRuntimeVerification>();test.output=index+1<args.Length?args[index+1]:Path.Combine(Application.persistentDataPath,"WarriorVerification");test.deadline=Time.realtimeSinceStartup+150;test.StartCoroutine(test.Run());
         }
         private void Check(bool value,string text){results.Add((value?"PASS ":"FAIL ")+text);if(!value)errors.Add(text);Debug.Log("[WARRIOR VERIFY] "+results[results.Count-1]);}
         private void Update(){if(!finished&&Time.realtimeSinceStartup>deadline){errors.Add("Timed out");Finish();}}
@@ -149,6 +149,7 @@ namespace RogueLike25D.GAS
             var monster=waves.Enemies[0].actor;DamageExecution.Apply(actor.Model,monster.Model,100000);
             Check(ExperienceOrb.Active.Count>0,"new skill system retains monster experience drops");
             yield return VerifyEnemyFeedbackAndRanged(waves);
+            yield return VerifySelectedEnemyAnimation(waves);
             Finish();
         }
 
@@ -260,7 +261,7 @@ namespace RogueLike25D.GAS
             yield return new WaitForSecondsRealtime(0.6f);
             var feedback=actor.GetComponent<PlayerDamageFeedback>();
             Check(feedback&&feedback.Border&&!feedback.Border.enabled,"player injury presentation installed and hidden at healthy life");
-            var healthy=Capture("healthy-reference.png");
+            var healthy=Capture("healthy-reference.png",true);
             int hits=feedback.HitCount;
             DamageExecution.Apply(targets[0].Model,actor.Model,18);
             Check(feedback.HitCount==hits+1&&feedback.FlashIntensity>0.9f,"a real incoming hit immediately flashes the character red");
@@ -276,7 +277,7 @@ namespace RogueLike25D.GAS
             yield return new WaitForSecondsRealtime(0.4f);
             Check(feedback.LowHealthSeverity>0.65f&&feedback.Border.enabled,"low life enables the black-red screen border");
             Check(!feedback.Border.raycastTarget&&!feedback.Border.GetComponentInParent<UnityEngine.UI.GraphicRaycaster>(),"low-health overlay cannot block mouse attacks or card input");
-            var low=Capture("low-health-border.png");
+            var low=Capture("low-health-border.png",true);
             if(healthy!=null&&low!=null)
             {
                 int edge=450*1440+20,red=450*1440+110,center=220*1440+720;
@@ -337,8 +338,8 @@ namespace RogueLike25D.GAS
             Check(catalog.enemyBolt&&catalog.enemyBolt.abilityId==EnemyRangedCombat.AbilityId,"ranged projectile ability is present in the shipped catalog");
             var profile=SurvivalRules.Evaluate(0);
             var victim=waves.CreateEnemy(new Vector3(5,0,0),profile,true);victim.actor.trainingDummy=true;
-            var reaction=victim.actor.GetComponent<EnemyHitReaction>();var body=victim.GetComponent<Renderer>();
-            Check(reaction&&body.sharedMaterial.shader.name=="RogueLike25D/EnemySurface","ranged enemy has the hit/dissolve surface and distinct silhouette");
+            var reaction=victim.actor.GetComponent<EnemyHitReaction>();var body=victim.GetComponent<EnemyPaperAnimator>().MainSprite;
+            Check(reaction&&body.sharedMaterial.shader.name=="RogueLike25D/EnemyPaper","ranged enemy has the hit/dissolve surface and distinct silhouette");
             Check(victim.actor.Model.Attributes.Get("MaxHealth")==80&&victim.actor.experienceReward==26,"ranged archetype has its intended health and experience reward");
             var origin=victim.transform.position;
             WarriorDamage.Deal(actor,victim.actor,20,true,1);
@@ -439,10 +440,78 @@ namespace RogueLike25D.GAS
             actor.ResetVitals();yield return null;
         }
 
-        private Color[] Capture(string name)
+
+        private IEnumerator VerifySelectedEnemyAnimation(EnemyWaveDirector waves)
+        {
+            var hound=Resources.Load<EnemyAnimationLibrary>("Enemies/ThornHound/AnimationLibrary");
+            var crow=Resources.Load<EnemyAnimationLibrary>("Enemies/EmberCrow/AnimationLibrary");
+            Check(hound&&hound.IsReady&&!hound.ranged,"selected M1 library contains five complete nine-part facings");
+            Check(crow&&crow.IsReady&&crow.ranged,"selected R1 library contains five complete nine-part facings");
+            waves.ClearEnemies();yield return null;ResetBuild();Place(actor,new Vector3(0,0.03f,0));actor.Model.Attributes.SetBase("Shield",0);
+            var profile=SurvivalRules.Evaluate(0);
+            var melee=waves.CreateEnemy(new Vector3(-5,0,0),profile,false);var meleeArt=melee.GetComponent<EnemyPaperAnimator>();
+            Check(meleeArt&&meleeArt.Library==hound&&!melee.GetComponent<MeshRenderer>().enabled,"spawned melee uses M1 art and hides the capsule placeholder");
+            yield return new WaitForSecondsRealtime(0.22f);
+            Check(meleeArt.Motion==EnemyPaperMotion.Walk&&meleeArt.FacingIndex==2&&!meleeArt.Mirrored,"live melee chase drives the right-facing walking animation");
+            melee.actor.trainingDummy=true;Place(melee.actor,new Vector3(1.4f,0.8f,0));Physics.SyncTransforms();
+            melee.actor.Model.SetCooldownRemaining("EnemyClaw",0);
+            Check(melee.actor.TryActivate("EnemyClaw",actor).Succeeded,"M1 melee starts through its real GAS attack");
+            yield return new WaitForSecondsRealtime(0.15f);
+            Check(meleeArt.Motion==EnemyPaperMotion.Attack&&Quaternion.Angle(meleeArt.Bone(3).localRotation,Quaternion.identity)>5,"melee wind-up visibly raises its claw before impact");
+            float health=actor.Model.Attributes.Get("Health");yield return new WaitForSecondsRealtime(0.23f);
+            Check(actor.Model.Attributes.Get("Health")<health&&meleeArt.Motion==EnemyPaperMotion.Attack,"melee follow-through aligns with actual attack damage");
+
+            var ranged=waves.CreateEnemy(new Vector3(5,0,1),profile,true);ranged.actor.trainingDummy=true;
+            var rangedArt=ranged.GetComponent<EnemyPaperAnimator>();var shooter=ranged.GetComponent<EnemyRangedCombat>();
+            Check(rangedArt&&rangedArt.Library==crow&&!ranged.GetComponent<MeshRenderer>().enabled&&!ranged.transform.Find("Ember focus")&&!ranged.transform.Find("Caster silhouette"),"spawned ranged enemy uses R1 hood robe staff and ember instead of primitive ornaments");
+            ranged.actor.Model.Tick(1);shooter.Tick(actor);yield return new WaitForSecondsRealtime(0.16f);
+            Check(rangedArt.Motion==EnemyPaperMotion.Cast&&Quaternion.Angle(rangedArt.Bone(3).localRotation,Quaternion.identity)>10,"R1 wind-up animates its casting arm and ember");
+            yield return new WaitForSecondsRealtime(0.36f);
+            Check(shooter.ShotsFired==1&&rangedArt.Motion==EnemyPaperMotion.Cast,"R1 release pose is synchronized with projectile creation");
+            Capture("selected-enemies-in-game.png");
+            foreach(var shot in FindObjectsByType<GASProjectile>())Destroy(shot.gameObject);
+            waves.ClearEnemies();yield return null;actor.ResetVitals();
+
+            var galleryActors=new List<EnemyPaperAnimator>();
+            int[] faces={0,1,2,3,4,3,2,1};bool[] mirrored={false,false,false,false,false,true,true,true};
+            for(int row=0;row<2;row++)for(int col=0;col<8;col++)
+            {
+                var unit=waves.CreateEnemy(new Vector3(-8.05f+col*2.3f,0,row==0?3.3f:-1.4f),profile,row==1);
+                unit.actor.trainingDummy=true;unit.actor.autoTick=false;
+                var art=unit.GetComponent<EnemyPaperAnimator>();art.SetPreview(faces[col],mirrored[col],0,EnemyPaperMotion.Idle);
+                Check(art.FacingIndex==faces[col]&&art.Mirrored==mirrored[col]&&art.MainSprite.sprite==art.Library.directions[faces[col]].parts[0],"eight-facing mapping "+(row==0?"M1 ":"R1 ")+col);
+                galleryActors.Add(art);
+            }
+            foreach(var popup in FindObjectsByType<CombatTextPresenter>())Destroy(popup.gameObject);
+            foreach(var orb in new List<ExperienceOrb>(ExperienceOrb.Active))if(orb)Destroy(orb.gameObject);
+            yield return null;
+            var playerVisual=actor.GetComponent<PlayerController25D>().paperVisual.gameObject;bool playerVisible=playerVisual.activeSelf;playerVisual.SetActive(false);
+            var gallery=new GameObject("Enemy animation gallery").AddComponent<EnemyAnimationGallery>();gallery.Configure(galleryActors);
+            yield return null;yield return new WaitForEndOfFrame();
+            Check(Quaternion.Angle(galleryActors[0].Billboard.rotation,Camera.main.transform.rotation)<0.01f,"enemy artwork billboards correctly without inheriting capsule distortion");
+            gallery.SetMode("待机 / IDLE");Capture("eight-directions-idle.png");
+            var idleLeg=galleryActors[0].Bone(6).localRotation;
+            for(int i=0;i<galleryActors.Count;i++)galleryActors[i].SetPreview(faces[i%8],mirrored[i%8],0.16f,EnemyPaperMotion.Walk);
+            Check(Quaternion.Angle(idleLeg,galleryActors[0].Bone(6).localRotation)>10,"walking moves separate legs rather than sliding a static image");
+            gallery.SetMode("移动 / WALK");Capture("eight-directions-walk.png");
+            for(int i=0;i<galleryActors.Count;i++)galleryActors[i].SetPreview(faces[i%8],mirrored[i%8],i<8?0.38f:0.55f,i<8?EnemyPaperMotion.Attack:EnemyPaperMotion.Cast);
+            gallery.SetMode("挥爪 / 施法");Capture("eight-directions-attack.png");
+            string frames=Path.Combine(output,"Frames");Directory.CreateDirectory(frames);
+            for(int frame=0;frame<48;frame++)
+            {
+                bool walking=frame<24;float time=walking?frame/12f:(frame-24)%12/12f*0.69f;
+                for(int i=0;i<galleryActors.Count;i++)galleryActors[i].SetPreview(faces[i%8],mirrored[i%8],time,walking?EnemyPaperMotion.Walk:i<8?EnemyPaperMotion.Attack:EnemyPaperMotion.Cast);
+                gallery.SetMode(walking?"移动 / WALK":"挥爪 / 施法");
+                Capture("Frames/frame-"+frame.ToString("D3")+".png");
+            }
+            Check(File.Exists(Path.Combine(frames,"frame-047.png")),"all 48 frames of the silent multi-direction animation preview exported");
+            playerVisual.SetActive(playerVisible);Destroy(gallery.gameObject);waves.ClearEnemies();yield return null;
+        }
+
+        private Color[] Capture(string name,bool needPixels=false)
         {
             var rt=new RenderTexture(1440,900,24);var texture=new Texture2D(1440,900,TextureFormat.RGB24,false);var previous=RenderTexture.active;Color[] pixels=null;
-            try{rt.Create();Canvas.ForceUpdateCanvases();RenderPipeline.SubmitRenderRequest(Camera.main,new UniversalRenderPipeline.SingleCameraRequest{destination=rt});RenderTexture.active=rt;texture.ReadPixels(new Rect(0,0,1440,900),0,0);texture.Apply();pixels=texture.GetPixels();File.WriteAllBytes(Path.Combine(output,name),texture.EncodeToPNG());}
+            try{rt.Create();Canvas.ForceUpdateCanvases();RenderPipeline.SubmitRenderRequest(Camera.main,new UniversalRenderPipeline.SingleCameraRequest{destination=rt});RenderTexture.active=rt;texture.ReadPixels(new Rect(0,0,1440,900),0,0);texture.Apply();if(needPixels)pixels=texture.GetPixels();File.WriteAllBytes(Path.Combine(output,name),texture.EncodeToPNG());}
             catch(Exception error){errors.Add(error.ToString());}finally{RenderTexture.active=previous;rt.Release();Destroy(rt);Destroy(texture);}return pixels;
         }
         private static void Place(AbilitySystemComponent target,Vector3 point){var cc=target.GetComponent<CharacterController>();if(cc)cc.enabled=false;target.transform.position=point;if(cc)cc.enabled=true;}
