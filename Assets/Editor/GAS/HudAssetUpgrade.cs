@@ -6,6 +6,7 @@ namespace RogueLike25D.Editor
     {
         public static void Apply()
         {
+            if(SortingLayer.NameToID("HUD")==0)throw new System.Exception("HUD sorting layer is missing; check TagManager.asset before building.");
             const string path="Assets/Resources/HUD/warrior-ui-atlas.png";
             var importer=AssetImporter.GetAtPath(path) as TextureImporter;
             if(!importer)throw new System.Exception("HUD icon atlas missing");

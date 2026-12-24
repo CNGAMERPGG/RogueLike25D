@@ -43,6 +43,8 @@ HUD已替换为精简图标布局：普通冷却使用内扇形，特殊冷却�
 
 ## 开发与验证
 
+- [HUD编辑器显示修复与两次Play验证](Design/HUD/Implementation/v2-renderer-fix/README.md)
+
 - [精简HUD与紧凑升级菜单实装](Design/HUD/Implementation/v1/README.md)
 
 - [升级卡牌菜单效果图（紧凑尺寸＋深色暗幕）](Design/HUD/UpgradeMenu/v2-dark-backdrop/README.md)
@@ -66,7 +68,7 @@ HUD已替换为精简图标布局：普通冷却使用内扇形，特殊冷却�
 
 ![新版升级界面](Design/HUD/Implementation/v1/hud-upgrade-menu.png)
 
-核心逻辑：96项测试。当前 Windows 实机整合：381项检查；包括伤害、增益、控制、切换、UI、经验和刷怪。最新完整报告位于HUD实装目录的 Verification 文件夹。
+核心逻辑：96项测试。当前 Windows 实机整合：382项检查；包括伤害、增益、控制、切换、UI、经验和刷怪。最新完整报告位于HUD实装目录的 Verification 文件夹。
 
 ```powershell
 dotnet run --project Design/GAS/Tests/AbilitySystem.Tests.csproj --configuration Release

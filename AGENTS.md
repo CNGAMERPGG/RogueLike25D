@@ -7,3 +7,6 @@
 - Keep Assets and .meta files together. Track Packages, ProjectSettings, docs, meaningful tests and test project files.
 - Ignore Unity caches, generated standalone builds, machine logs, duplicate preview frames and temporary backups.
 - Use the existing isolated validation project / command-line Unity checks when the interactive editor is busy. Do not wait for the user to focus or operate Unity.
+
+- For HUD changes, verify Editor Play as well as the standalone player. Run `RogueLike25D.Editor.HudEditorVerification.Run` in an isolated batch editor; it checks real pixels, raycasts, upgrade UI, cold-start layers and repeated Play.
+- Do not trim empty string entries in Unity YAML sequences into a bare `-`. In `ProjectSettings/TagManager.asset`, use explicit `- ''` entries if whitespace normalization is needed, and preserve the HUD sorting layer. Unity's YAML parser rejects the bare entries.

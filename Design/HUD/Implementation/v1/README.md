@@ -1,5 +1,7 @@
 # 精简HUD与紧凑升级菜单 · 实装 v1
 
+已修复[编辑器内自定义图形渲染器缺失](../v2-renderer-fix/README.md)，当前试玩为v16。
+
 按已确认的[精简HUD](../../Concepts/v2-compact/README.md)与[紧凑卡牌／深色遮罩](../../UpgradeMenu/v2-dark-backdrop/README.md)实现。概念稿及此前所有方案保留。
 
 ## 战斗界面

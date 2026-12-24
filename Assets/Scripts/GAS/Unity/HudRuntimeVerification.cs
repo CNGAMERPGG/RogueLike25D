@@ -17,6 +17,9 @@ namespace RogueLike25D.GAS
             foreach(WarriorAction action in Enum.GetValues(typeof(WarriorAction)))actor.Model.SetCooldownRemaining(WarriorRules.Id(action),0);
             actor.Model.Attributes.SetBase("HealthRegen",0);actor.Model.Attributes.SetBase("Health",87);actor.Model.Attributes.SetBase("Shield",24);
             progress.AddExperience(7);combat.SelectSkill(1);yield return null;
+            var native=UnityEngine.Object.FindObjectsByType<InkGraphic>(FindObjectsSortMode.None);bool rendered=native.Length>20;
+            foreach(var g in native)rendered&=g.TryGetComponent<CanvasRenderer>(out _);
+            check(rendered,"all HUD panels fills and cooldown clocks own explicit CanvasRenderers");
             check(hud.Visible&&hud.HealthText=="87 / 120"&&Mathf.Abs(hud.HealthFraction-87f/120)<.001f,"HUD binds actual health instead of concept values");
             check(Mathf.Abs(hud.ExperienceFraction-(float)progress.State.Experience/progress.State.ExperienceNeeded)<.001f,"XP is bound to integrated player information bar");
             check(SortingLayer.GetLayerValueFromID(hud.GetButton(0).GetComponentInParent<Canvas>().sortingLayerID)>SortingLayer.GetLayerValueFromID(0),"HUD sorting layer stays above foreground trees at any world coordinate");
@@ -67,8 +70,20 @@ namespace RogueLike25D.GAS
             progress.SetDebugLevel(1);Time.timeScale=.5f;progress.AddExperience(100);yield return null;
             int pending=progress.State.PendingChoices;
             var keyboard=Keyboard.current;check(keyboard!=null,"keyboard is available for card shortcuts");
-            if(keyboard!=null){InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.Digit1));yield return null;yield return null;InputSystem.QueueStateEvent(keyboard,new KeyboardState());yield return null;}
-            check(progress.State.PendingChoices==pending-1,"numeric shortcut selects one pending card without extra confirmation");
+            if(keyboard!=null)
+            {
+                // Use an isolated keyboard and one explicit input update per state;
+                // background hardware and focus changes must not race this fixture.
+                var mode=InputSystem.settings.updateMode;var virtualKeyboard=InputSystem.AddDevice<Keyboard>("HUD verification keyboard");
+                try
+                {
+                    InputSystem.settings.updateMode=InputSettings.UpdateMode.ProcessEventsManually;
+                    InputSystem.QueueStateEvent(virtualKeyboard,new KeyboardState(Key.Digit1));InputSystem.Update();virtualKeyboard.MakeCurrent();yield return null;
+                    InputSystem.QueueStateEvent(virtualKeyboard,new KeyboardState());InputSystem.Update();virtualKeyboard.MakeCurrent();yield return null;
+                }
+                finally{InputSystem.RemoveDevice(virtualKeyboard);InputSystem.settings.updateMode=mode;keyboard.MakeCurrent();}
+            }
+            check(progress.State.PendingChoices==pending-1,"numeric shortcut selects one pending card without extra confirmation ("+pending+" -> "+progress.State.PendingChoices+")");
             while(PlayerProgression.ChoiceOpen)ui.Select(0);yield return null;
             check(Mathf.Abs(Time.timeScale-.5f)<.001f,"upgrade completion restores previous non-default time scale");Time.timeScale=1;
             progress.SetDebugLevel(1);progress.AddExperience(1000);yield return null;pending=progress.State.PendingChoices;
