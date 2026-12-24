@@ -148,6 +148,7 @@ namespace RogueLike25D.GAS
             Check(waves.Elapsed>=clock+59.99f&&waves.Difficulty.Batch==4&&waves.AliveCount==4,"survival difficulty and growing batch retained");
             var monster=waves.Enemies[0].actor;DamageExecution.Apply(actor.Model,monster.Model,100000);
             Check(ExperienceOrb.Active.Count>0,"new skill system retains monster experience drops");
+            yield return VerifyEnemyFeedbackAndRanged(waves);
             Finish();
         }
 
@@ -324,6 +325,118 @@ namespace RogueLike25D.GAS
             Check(Array.Exists(FindObjectsByType<WarriorRingEffect>(),ring=>ring.Ultimate&&Mathf.Abs(ring.Radius-7.5f)<0.001f&&ring.Duration>=0.6f),"ultimate visual uses its enlarged radius and longer impact duration");
             yield return new WaitForSecondsRealtime(0.18f);Capture("expanded-ultimate.png");
             yield return new WaitForSecondsRealtime(0.7f);
+        }
+
+
+        private IEnumerator VerifyEnemyFeedbackAndRanged(EnemyWaveDirector waves)
+        {
+            Check(Array.Exists(new List<WaveEnemy>(waves.Enemies).ToArray(),enemy=>enemy&&enemy.ranged)&&Array.Exists(new List<WaveEnemy>(waves.Enemies).ToArray(),enemy=>enemy&&!enemy.ranged),"automatic survival waves now mix melee hunters and ranged casters");
+            waves.ClearEnemies();foreach(var shot in FindObjectsByType<GASProjectile>())Destroy(shot.gameObject);yield return null;
+            ResetBuild();Place(actor,new Vector3(0,0.03f,0));actor.Model.Attributes.SetBase("Shield",0);
+            var catalog=Resources.Load<GASDemoCatalog>("Gameplay/DemoCatalog");
+            Check(catalog.enemyBolt&&catalog.enemyBolt.abilityId==EnemyRangedCombat.AbilityId,"ranged projectile ability is present in the shipped catalog");
+            var profile=SurvivalRules.Evaluate(0);
+            var victim=waves.CreateEnemy(new Vector3(5,0,0),profile,true);victim.actor.trainingDummy=true;
+            var reaction=victim.actor.GetComponent<EnemyHitReaction>();var body=victim.GetComponent<Renderer>();
+            Check(reaction&&body.sharedMaterial.shader.name=="RogueLike25D/EnemySurface","ranged enemy has the hit/dissolve surface and distinct silhouette");
+            Check(victim.actor.Model.Attributes.Get("MaxHealth")==80&&victim.actor.experienceReward==26,"ranged archetype has its intended health and experience reward");
+            var origin=victim.transform.position;
+            WarriorDamage.Deal(actor,victim.actor,20,true,1);
+            var block=new MaterialPropertyBlock();body.GetPropertyBlock(block);
+            Check(reaction.FlashAmount>0.9f&&block.GetFloat("_HitFlash")>0.9f,"actual enemy damage immediately flashes every body surface white");
+            Capture("enemy-white-hit.png");
+            yield return new WaitForSecondsRealtime(0.16f);
+            Check(victim.transform.position.x>origin.x+0.1f&&victim.transform.position.x<origin.x+0.4f,"enemy hit applies a bounded light physical knockback away from player");
+            Check(reaction.FlashAmount==0,"white hit flash restores the enemy base color");
+            var wall=GameObject.CreatePrimitive(PrimitiveType.Cube);wall.name="Enemy push wall";
+            wall.transform.position=victim.transform.position+new Vector3(0.65f,0.2f,0);wall.transform.localScale=new Vector3(0.5f,3,3);Physics.SyncTransforms();
+            float beforeWall=victim.transform.position.x;
+            WarriorDamage.Deal(actor,victim.actor,5,true,1);yield return new WaitForSecondsRealtime(0.16f);
+            Check(victim.transform.position.x<beforeWall+0.15f,"enemy recoil respects a solid wall instead of teleporting through it");
+            Destroy(wall);yield return null;
+            var beforeBleed=victim.transform.position;
+            WarriorDamage.Deal(actor,victim.actor,1,false,null,"Damage.Physical.Bleed");yield return new WaitForSecondsRealtime(0.16f);
+            Check(Vector3.Distance(beforeBleed,victim.transform.position)<0.02f&&!victim.actor.Model.Tags.Has("State.HitReact"),"periodic bleed flashes but does not repeatedly push or interrupt enemies");
+
+            WarriorAirborne.Apply(victim.actor,0.8f);yield return new WaitForSecondsRealtime(0.16f);
+            int orbs=ExperienceOrb.Active.Count,bursts=FindObjectsByType<EnemyDeathBurst>().Length;
+            float airborneY=victim.transform.position.y;WarriorDamage.Deal(actor,victim.actor,100000,true,1);
+            Check(reaction.Dying&&reaction.Deaths==1&&!victim.GetComponent<CharacterController>().enabled,"lethal hit starts one dissolve and immediately disables body collision");
+            Check(ExperienceOrb.Active.Count==orbs+1,"dissolving enemy drops experience exactly once at death");
+            Check(FindObjectsByType<EnemyDeathBurst>().Length==bursts+1,"lethal hit emits a fading fragment burst");
+            Check(body.enabled,"dead enemy remains visible briefly so dissolve can be seen");
+            yield return new WaitForSecondsRealtime(0.25f);
+            Check(reaction.DissolveAmount>0.2f&&reaction.DissolveAmount<0.8f&&body.enabled,"death surface progressively dissolves before disappearing");
+            Check(victim.transform.position.y>=airborneY-0.05f,"an airborne death dissolves in place without snapping back to ground");
+            Capture("enemy-death-dissolve.png");
+            float paused=reaction.DissolveAmount;Time.timeScale=0;yield return new WaitForSecondsRealtime(0.08f);
+            Check(reaction.DissolveAmount==paused,"enemy death dissolve pauses with the world");Time.timeScale=1;
+            yield return new WaitForSecondsRealtime(0.49f);
+            Check(reaction.DissolveAmount>=1&&!body.enabled,"dissolve fully removes the body within its death duration");
+            DamageExecution.Apply(actor.Model,victim.actor.Model,100);
+            Check(ExperienceOrb.Active.Count==orbs+1&&reaction.Deaths==1,"repeated lethal damage cannot duplicate fragments or experience");
+            victim.actor.ResetVitals();yield return null;
+            Check(!reaction.Dying&&reaction.DissolveAmount==0&&body.enabled&&victim.GetComponent<CharacterController>().enabled,"revival restores original color scale visibility and collision");
+            waves.ClearEnemies();yield return null;
+
+            ResetBuild();actor.Model.Attributes.SetBase("Shield",0);Place(actor,new Vector3(0,0.03f,0));
+            var caster=waves.CreateEnemy(new Vector3(8,0,0),profile,true);var ranged=caster.GetComponent<EnemyRangedCombat>();caster.actor.Model.Tick(1);
+            yield return null;yield return new WaitForEndOfFrame();
+            Check(ranged.CastsStarted==1&&ranged.TelegraphVisible&&caster.actor.Model.Tags.Has("State.Casting"),"live ranged AI starts a visible wind-up toward the player");
+            Check(ranged.ShotsFired==0,"ranged monster does not fire before its wind-up finishes");
+            Capture("ranged-telegraph.png");
+            yield return new WaitForSecondsRealtime(0.1f);
+            Place(actor,new Vector3(0,0.03f,3));float dodgeHealth=actor.Model.Attributes.Get("Health");
+            yield return new WaitForSecondsRealtime(0.42f);
+            Check(ranged.ShotsFired==1,"ranged AI fires a real GAS projectile after the wind-up");
+            caster.actor.trainingDummy=true;
+            var bullets=FindObjectsByType<GASProjectile>();GASProjectile bullet=null;
+            foreach(var shot in bullets)if(shot.Owner==caster.actor)bullet=shot;
+            Check(bullet&&bullet.Direction.x<-0.95f&&Mathf.Abs(bullet.Direction.z)<0.01f,"bullet keeps its telegraphed direction instead of homing after a dodge");
+            Capture("ranged-bullet.png");
+            yield return new WaitForSecondsRealtime(1.45f);
+            Check(actor.Model.Attributes.Get("Health")==dodgeHealth,"moving aside during the telegraph avoids the projectile");
+            foreach(var shot in FindObjectsByType<GASProjectile>())Destroy(shot.gameObject);
+            waves.ClearEnemies();yield return null;
+
+            Place(actor,new Vector3(0,0.03f,0));ResetBuild();actor.Model.Attributes.SetBase("Shield",0);
+            caster=waves.CreateEnemy(new Vector3(7,0,0),profile,true);caster.actor.trainingDummy=true;ranged=caster.GetComponent<EnemyRangedCombat>();caster.actor.Model.Tick(1);
+            ranged.Tick(actor);yield return new WaitForSecondsRealtime(0.5f);
+            Check(ranged.ShotsFired==1,"ranged attack also executes through the granted ability pipeline");
+            var feedback=actor.GetComponent<PlayerDamageFeedback>();int playerHits=feedback.HitCount;float health=actor.Model.Attributes.Get("Health");
+            Destroy(caster.gameObject);yield return null;
+            yield return new WaitForSecondsRealtime(1);
+            Check(actor.Model.Attributes.Get("Health")<health&&feedback.HitCount==playerHits+1,"a fired bullet survives its shooter and deals damage with player hit feedback");
+            health=actor.Model.Attributes.Get("Health");yield return new WaitForSecondsRealtime(0.2f);
+            Check(actor.Model.Attributes.Get("Health")==health,"a bullet is consumed on hit and damages only once");
+
+            ResetBuild();Place(actor,new Vector3(0,0.03f,0));actor.Model.Attributes.SetBase("Shield",0);
+            caster=waves.CreateEnemy(new Vector3(7,0,0),profile,true);caster.actor.trainingDummy=true;ranged=caster.GetComponent<EnemyRangedCombat>();caster.actor.Model.Tick(1);
+            ranged.Tick(actor);yield return null;WarriorDamage.Deal(actor,caster.actor,1,true,1);
+            yield return new WaitForSecondsRealtime(0.5f);
+            Check(ranged.ShotsFired==0&&!caster.actor.Model.Tags.Has("State.Casting"),"hitting a caster interrupts its pending shot");
+
+            wall=GameObject.CreatePrimitive(PrimitiveType.Cube);wall.name="Projectile cover";
+            wall.transform.position=new Vector3(3.5f,1.5f,0);wall.transform.localScale=new Vector3(0.5f,3,3);Physics.SyncTransforms();
+            caster.actor.Model.SetCooldownRemaining(EnemyRangedCombat.AbilityId,0);
+            int starts=ranged.CastsStarted;ranged.Tick(actor);
+            Check(ranged.CastsStarted==starts,"ranged AI does not begin shooting through solid cover");
+            health=actor.Model.Attributes.Get("Health");GASProjectile.Spawn(caster.actor,catalog.enemyBolt,Vector3.left,11);
+            yield return new WaitForSecondsRealtime(1.15f);
+            Check(actor.Model.Attributes.Get("Health")==health&&FindObjectsByType<GASProjectile>().Length==0,"projectile sweep hits the wall and protects the player behind it");
+            Destroy(wall);yield return null;
+
+            Place(actor,new Vector3(0,0.03f,3));var pauseShot=GASProjectile.Spawn(caster.actor,catalog.enemyBolt,Vector3.left,11);
+            var point=pauseShot.transform.position;Time.timeScale=0;yield return new WaitForSecondsRealtime(0.08f);
+            Check(pauseShot&&pauseShot.transform.position==point,"enemy bullets pause without moving or damaging during world pause");Time.timeScale=1;
+            yield return new WaitForSecondsRealtime(2.1f);
+            Check(!pauseShot,"missed bullets clean up at their finite range");
+            Place(actor,new Vector3(0,0.03f,0));Place(caster.actor,new Vector3(2.5f,0.8f,0));
+            caster.actor.trainingDummy=false;caster.actor.Model.SetCooldownRemaining(EnemyRangedCombat.AbilityId,2.6);
+            float closeDistance=Vector3.Distance(actor.transform.position,caster.transform.position);yield return new WaitForSecondsRealtime(0.2f);
+            Check(Vector3.Distance(actor.transform.position,caster.transform.position)>closeDistance+0.05f,"ranged monster retreats when the player gets too close");
+            waves.ClearEnemies();foreach(var shot in FindObjectsByType<GASProjectile>())Destroy(shot.gameObject);
+            actor.ResetVitals();yield return null;
         }
 
         private Color[] Capture(string name)

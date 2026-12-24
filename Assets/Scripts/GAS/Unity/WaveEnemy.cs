@@ -6,12 +6,11 @@ namespace RogueLike25D.GAS
         public EnemyWaveDirector owner;
         public AbilitySystemComponent actor;
         public int tier;
+        public bool ranged;
         public Material ownedMaterial;
         private void OnDestroy()
         {
             if(owner)owner.Unregister(this);
-            var renderer=GetComponent<Renderer>();
-            if(renderer&&renderer.sharedMaterial&&renderer.sharedMaterial!=ownedMaterial)Destroy(renderer.sharedMaterial);
             if(ownedMaterial)Destroy(ownedMaterial);
         }
     }

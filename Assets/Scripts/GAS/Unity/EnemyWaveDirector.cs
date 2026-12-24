@@ -45,7 +45,7 @@ namespace RogueLike25D.GAS
         {
             if(!player||player.Model==null||player.Model.Tags.Has("State.Dead")||PlayerProgression.ChoiceOpen||!catalog)return 0;
             var profile=Difficulty;int requested=Mathf.Min(profile.Batch,maximumAlive-AliveCount),made=0;
-            for(int i=0;i<requested;i++){Vector3 point;if(TryFindSpawnPoint(out point)){CreateEnemy(point,profile);made++;}}
+            for(int i=0;i<requested;i++){Vector3 point;if(TryFindSpawnPoint(out point)){CreateEnemy(point,profile,catalog.enemyBolt&&(TotalSpawned+1)%(Elapsed>=60?3:4)==0);made++;}}
             if(made>0)WavesSpawned++;return made;
         }
         public bool TryFindSpawnPoint(out Vector3 point)
@@ -65,28 +65,34 @@ namespace RogueLike25D.GAS
             }
             return false;
         }
-        private void CreateEnemy(Vector3 point,SurvivalStats profile)
+        public WaveEnemy CreateEnemy(Vector3 point,SurvivalStats profile,bool ranged)
         {
+            ranged=ranged&&catalog.enemyBolt;
             float size=1+Mathf.Min(0.15f,(profile.Tier-1)*0.004f);
             var item=GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            item.name="Hunter T"+profile.Tier+" #"+(++TotalSpawned);
-            item.transform.position=point+Vector3.up*(0.8f*size);item.transform.localScale=new Vector3(0.65f,0.8f,0.65f)*size;
+            item.name=(ranged?"Ember Caster":"Hunter")+" T"+profile.Tier+" #"+(++TotalSpawned);
+            item.transform.position=point+Vector3.up*(0.8f*size);
+            item.transform.localScale=new Vector3(0.65f,0.8f,0.65f)*size;
             var original=item.GetComponent<Collider>();original.enabled=false;Destroy(original);
-            var marker=item.AddComponent<WaveEnemy>();marker.owner=this;marker.tier=profile.Tier;
-            marker.ownedMaterial=GASVisuals.Material(Color.Lerp(new Color(0.66f,0.24f,0.21f),new Color(0.42f,0.13f,0.38f),Mathf.Clamp01((profile.Tier-1)/30f)));
-            item.GetComponent<Renderer>().material=marker.ownedMaterial;
+            var marker=item.AddComponent<WaveEnemy>();marker.owner=this;marker.tier=profile.Tier;marker.ranged=ranged;
+            var tint=ranged?new Color(0.42f,0.18f,0.72f):Color.Lerp(new Color(0.66f,0.24f,0.21f),new Color(0.42f,0.13f,0.38f),Mathf.Clamp01((profile.Tier-1)/30f));
+            marker.ownedMaterial=EnemyHitReaction.CreateMaterial(tint);
+            item.GetComponent<Renderer>().sharedMaterial=marker.ownedMaterial;
             var controller=item.AddComponent<CharacterController>();controller.height=2;controller.radius=0.48f;controller.center=Vector3.zero;
-            var actor=item.AddComponent<AbilitySystemComponent>();actor.Initialize(catalog.enemyAttributes,new[]{catalog.enemyAttack},false,false);
-            var actualMaterial=item.GetComponent<Renderer>().sharedMaterial;if(actualMaterial!=marker.ownedMaterial){Destroy(marker.ownedMaterial);marker.ownedMaterial=actualMaterial;}
-            actor.respawnWhenDead=false;actor.aggroRange=1000;actor.experienceReward=profile.Experience;
+            var actor=item.AddComponent<AbilitySystemComponent>();
+            var shooter=ranged?item.AddComponent<EnemyRangedCombat>():null;
+            actor.Initialize(catalog.enemyAttributes,new[]{ranged?catalog.enemyBolt:catalog.enemyAttack},false,false);
+            actor.respawnWhenDead=false;actor.aggroRange=1000;actor.experienceReward=Mathf.RoundToInt(profile.Experience*(ranged?1.3f:1));
             var attributes=actor.Model.Attributes;
-            attributes.SetBase("MaxHealth",attributes.GetBase("MaxHealth")*profile.HealthMultiplier);
+            attributes.SetBase("MaxHealth",attributes.GetBase("MaxHealth")*profile.HealthMultiplier*(ranged?0.8f:1));
             attributes.SetBase("Health",attributes.Get("MaxHealth"));
-            attributes.SetBase("MoveSpeed",attributes.GetBase("MoveSpeed")*profile.SpeedMultiplier);
+            attributes.SetBase("MoveSpeed",attributes.GetBase("MoveSpeed")*profile.SpeedMultiplier*(ranged?0.85f:1));
             if(!attributes.Contains("DamageMultiplier"))attributes.Define("DamageMultiplier",profile.DamageMultiplier,0.01f,100);
             else attributes.SetBase("DamageMultiplier",profile.DamageMultiplier);
-            marker.actor=actor;enemies.Add(marker);
+            if(shooter)shooter.Initialize();
+            marker.actor=actor;enemies.Add(marker);return marker;
         }
+
         public void Unregister(WaveEnemy enemy){enemies.Remove(enemy);}
         public void ClearEnemies(){foreach(var enemy in enemies.ToArray())if(enemy)Destroy(enemy.gameObject);enemies.Clear();}
         private void OnDestroy(){ClearEnemies();}

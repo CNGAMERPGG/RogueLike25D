@@ -20,7 +20,7 @@ namespace RogueLike25D.GAS
             if(PlayerProgression.ChoiceOpen)return;
             if(!source||!target||source.Model==null||target.Model==null||target.Model.Tags.Has("State.Dead")){Destroy(this);return;}
             float time=(float)target.Model.Time;
-            while(next<=Mathf.Min(time,end)+0.0001f){next+=0.5f;WarriorDamage.Deal(source,target,damage,false);if(target.Model.Tags.Has("State.Dead"))break;}
+            while(next<=Mathf.Min(time,end)+0.0001f){next+=0.5f;WarriorDamage.Deal(source,target,damage,false,null,"Damage.Physical.Bleed");if(target.Model.Tags.Has("State.Dead"))break;}
             if(time>=end)Destroy(this);
         }
         private void OnDestroy(){if(target&&target.Model!=null)target.Model.RemoveEffect(effect);}

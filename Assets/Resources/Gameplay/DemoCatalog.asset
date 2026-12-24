@@ -23,4 +23,5 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 9767f6eceff580b49b7e77b53602d81a, type: 2}
   - {fileID: 11400000, guid: cc1e45d02e2fb104c97038b5d0431800, type: 2}
   enemyAttack: {fileID: 11400000, guid: 3e2d99133d83ff847b091a5de58e274b, type: 2}
+  enemyBolt: {fileID: 11400000, guid: a0535b2a20bff174a9f3874687809ecb, type: 2}
   energyRegeneration: {fileID: 11400000, guid: 09b95e1354e2bb649981c7a0e74669bf, type: 2}

@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cd089f70d64641ecb0b82d4ec9194aae, type: 3}
+  m_Name: EnemyEmberBolt
+  m_EditorClassIdentifier: Assembly-CSharp::RogueLike25D.GAS.GameplayAbilityAsset
+  abilityId: Enemy.EmberBolt
+  displayName: "\u4F59\u70EC\u5F39"
+  keyLabel:
+  triggerEventTag:
+  showInHud: 0
+  executionKind: 1
+  warriorAction: 0
+  energyCost: 0
+  cooldown: 2.6
+  castTime: 0.45
+  power: 5
+  attackCoefficient: 0.75
+  range: 13
+  projectileSpeed: 6.5
+  dashDuration: 0.18
+  dashDistance: 3.2
+  abilityTags:
+  - Ability.Enemy.Projectile
+  requiredTags: []
+  blockedTags:
+  - State.Dead
+  - State.Stunned
+  - State.Casting
+  - State.HitReact
+  cancelOnTags:
+  - State.Dead
+  - State.Stunned
+  - State.HitReact
+  selfEffects: []
+  targetEffects: []
+  cueColor: {r: 1, g: 0.48, b: 0.06, a: 1}

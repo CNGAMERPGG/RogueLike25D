@@ -22,6 +22,6 @@ namespace RogueLike25D.GAS
             elapsed+=Time.deltaTime;var point=transform.position;point.y=ground+Mathf.Sin(Mathf.Clamp01(elapsed/duration)*Mathf.PI)*1.35f;transform.position=point;
             if(elapsed>=duration)Destroy(this);
         }
-        private void OnDestroy(){if(actor&&actor.Model!=null)actor.Model.RemoveEffect(effect);if(actor){var point=transform.position;point.y=ground;transform.position=point;}}
+        private void OnDestroy(){if(actor&&actor.Model!=null)actor.Model.RemoveEffect(effect);if(actor&&actor.Model!=null&&!actor.Model.Tags.Has("State.Dead")){var point=transform.position;point.y=ground;transform.position=point;}}
     }
 }

@@ -7,7 +7,7 @@ namespace RogueLike25D.GAS
     {
         public AttributeSetAsset playerAttributes, enemyAttributes;
         public GameplayAbilityAsset[] playerAbilities;
-        public GameplayAbilityAsset enemyAttack;
+        public GameplayAbilityAsset enemyAttack,enemyBolt;
         public GameplayEffectAsset energyRegeneration;
     }
 }

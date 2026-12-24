@@ -52,6 +52,7 @@ namespace RogueLike25D.GAS
             {
                 if(!enemy||enemy.isPlayer||enemy.Model==null||enemy.Model.Tags.Has("State.Dead")||!Camera.main)continue;var p=Camera.main.WorldToScreenPoint(enemy.transform.position+Vector3.up*1.4f);if(p.z<=0||p.x<0||p.x>Screen.width||p.y<0||p.y>Screen.height)continue;
                 float y=Screen.height-p.y;Bar(new Rect(p.x-33,y,66,7),enemy.Model.Attributes.Get("Health"),enemy.Model.Attributes.Get("MaxHealth"),new Color(0.8f,0.3f,0.2f),null);
+                if(enemy.GetComponent<EnemyRangedCombat>()&&!enemy.Model.Tags.Has("Debuff.Bleeding"))GUI.Label(new Rect(p.x-30,y-23,90,22),"远程",small);
                 if(enemy.Model.Tags.Has("Debuff.Bleeding"))GUI.Label(new Rect(p.x-30,y-23,90,22),"流血",small);
                 if(enemy.Model.Tags.Has("State.Airborne"))GUI.Label(new Rect(p.x-30,y+10,90,22),"击飞",small);
             }

@@ -49,7 +49,8 @@ namespace RogueLike25D.GAS
             if (!Actors.Contains(this)) Actors.Add(this);
             UnitPhasing.NotifySpawned(this);
             var renderer = GetComponent<Renderer>();
-            if (renderer) bodyColor = renderer.material.color;
+            if (renderer&&renderer.sharedMaterial) bodyColor = renderer.sharedMaterial.color;
+            if(!isPlayer)EnemyHitReaction.Ensure(this);
         }
 
         public void ReplaceAbilities(GameplayAbilityAsset[] incoming)
@@ -148,6 +149,7 @@ namespace RogueLike25D.GAS
                     Vector3 direction = target ? target.transform.position - transform.position : (aim != null ? aim.direction : LastMoveDirection);
                     direction.y = 0; if (direction.sqrMagnitude < 0.01f) direction = Vector3.forward;
                     GASProjectile.Spawn(this, asset, direction.normalized, magnitude);
+                    var shooter=GetComponent<EnemyRangedCombat>();if(shooter)shooter.RegisterShot();
                     break;
                 case AbilityExecutionKind.Dash:
                     Vector3 dashDirection = aim != null ? aim.direction : LastMoveDirection;
@@ -195,7 +197,8 @@ namespace RogueLike25D.GAS
             if (dead != wasDead)
             {
                 wasDead = dead;
-                var renderer = GetComponent<Renderer>(); if (renderer) {renderer.material.color = dead ? Color.gray : bodyColor;if(!isPlayer)renderer.enabled=!dead;}
+                var renderer = GetComponent<Renderer>(); if (renderer&&isPlayer) renderer.material.color = dead ? Color.gray : bodyColor;
+                if(!isPlayer){var reaction=EnemyHitReaction.Ensure(this);if(dead)reaction.BeginDeath();else reaction.Restore();}
                 var collider = GetComponent<Collider>(); if (collider && !isPlayer) collider.enabled = !dead;
                 var animator = GetComponentInChildren<SootPaperAnimator>();
                 if (animator)
@@ -219,7 +222,8 @@ namespace RogueLike25D.GAS
         private void UpdateEnemy()
         {
             var player = Actors.Find(actor => actor && actor.isPlayer && actor.Model != null && !actor.Model.Tags.Has("State.Dead"));
-            if (!player || Model.Tags.Has("State.Stunned")) return;
+            if (!player || Model.Tags.Has("State.Stunned")||Model.Tags.Has("State.HitReact")) return;
+            var shooter=GetComponent<EnemyRangedCombat>();if(shooter){shooter.Tick(player);return;}
             Vector3 direction = player.transform.position - transform.position; direction.y = 0;
             if (direction.magnitude > aggroRange) return;
             if (direction.magnitude > 1.7f)
@@ -246,7 +250,8 @@ namespace RogueLike25D.GAS
         private void OnGameplayAttributeChanged(string name,float before,float after)
         {
             if(name!="Health")return;
-            if(after>0){deathDropSpawned=false;return;}
+            if(after>0){deathDropSpawned=false;var reaction=GetComponent<EnemyHitReaction>();if(reaction&&reaction.Dying)reaction.Restore();return;}
+            if(before>0&&!isPlayer)EnemyHitReaction.Ensure(this).BeginDeath();
             if(before>0&&!isPlayer&&!deathDropSpawned&&experienceReward>0)
             {deathDropSpawned=true;ExperienceOrb.Spawn(transform.position,experienceReward);}
         }
@@ -256,6 +261,7 @@ namespace RogueLike25D.GAS
             {
                 if (cue.Magnitude <= 0) return;
                 if (isPlayer) PlayerDamageFeedback.Hit(this);
+                else EnemyHitReaction.Ensure(this).Hit(Find(cue.Source),(cue.Payload as string)=="Damage.Physical.Bleed");
                 bool critical = (cue.Payload as string) == "Damage.Physical.Critical";
                 var color = critical ? new Color(1f, 0.79f, 0.15f) : isPlayer ? new Color(1f, 0.35f, 0.3f) : new Color(1f, 0.96f, 0.84f);
                 string value = "-" + Mathf.RoundToInt(cue.Magnitude).ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + (critical ? "!" : "");
