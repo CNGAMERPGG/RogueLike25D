@@ -229,7 +229,7 @@ namespace RogueLike25D.GAS
             if (direction.magnitude > 1.7f)
             {
                 var controller = GetComponent<CharacterController>();
-                if (controller && controller.enabled) controller.Move(direction.normalized * Model.Attributes.Get("MoveSpeed") * Time.deltaTime + Vector3.down * Time.deltaTime);
+                if (controller && controller.enabled) controller.Move(WoodlandNavigation.Steer(this,controller,direction.normalized) * Model.Attributes.Get("MoveSpeed") * Time.deltaTime + Vector3.down * Time.deltaTime);
             }
             else if (Time.time >= nextContactAttack && abilities.Length > 0)
             {

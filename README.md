@@ -4,6 +4,8 @@ Unity 6000.7.1f1 / URP，俯视角 2.5D 猫猫战士生存原型。
 
 打开 `Assets/Scenes/GASDemo.unity` 后 Play。怪物从屏幕外随机出现并追击，随生存时间增加数量和强度。击杀掉落经验，靠近自动拾取；升级暂停世界并从三张强化卡中选择一张。
 
+当前场景为A版灰绿松林，包含9种景物预制体、树冠遮挡淡化、实体障碍与怪物绕行，并随玩家移动分块加载。其他三版概念图完整保留。
+
 ## 操作
 
 | 输入 | 行为 |
@@ -39,7 +41,8 @@ Unity 6000.7.1f1 / URP，俯视角 2.5D 猫猫战士生存原型。
 
 ## 开发与验证
 
-- [背景场景概念 A/B/C/D（待选择）](Design/Environments/v1/README.md)
+- [A松林场景与物件实装](Design/Environments/Pine-v1/README.md)
+- [四版背景概念（A已选择，B/C/D保留）](Design/Environments/v1/README.md)
 
 - [玩家技能分件与旋身检查](Design/Animation/PlayerSkills/v2-pose-audit/README.md)
 - [首版玩家技能动作](Design/Animation/PlayerSkills/v1/README.md)
@@ -55,7 +58,7 @@ Unity 6000.7.1f1 / URP，俯视角 2.5D 猫猫战士生存原型。
 
 ![新版升级界面](Design/Warrior/v1/Verification/warrior-upgrades.png)
 
-核心逻辑：94项测试。当前 Windows 实机整合：326项检查；包括伤害、增益、控制、切换、UI、经验和刷怪。最新完整报告位于玩家技能动作目录的 Verification 文件夹。
+核心逻辑：94项测试。当前 Windows 实机整合：354项检查；包括伤害、增益、控制、切换、UI、经验和刷怪。最新完整报告位于松林场景目录的 Verification 文件夹。
 
 ```powershell
 dotnet run --project Design/GAS/Tests/AbilitySystem.Tests.csproj --configuration Release

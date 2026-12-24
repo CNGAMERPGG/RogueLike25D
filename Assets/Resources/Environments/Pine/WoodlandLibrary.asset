@@ -1,0 +1,100 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7b3d88291a50b39408d0d77c5be69ddf, type: 3}
+  m_Name: WoodlandLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::RogueLike25D.GAS.WoodlandLibrary
+  props:
+  - id: PineTall
+    sprite: {fileID: 21300000, guid: bf60ceae72cde264c939f2c4f57a9511, type: 2}
+    material: {fileID: 2100000, guid: a8dcdd31e8bc3ce4b90d20992efefdd4, type: 2}
+    prefab: {fileID: 5882321451780001980, guid: 5c157295dd9046f4182b3475a304f699, type: 3}
+    height: 4.3
+    radius: 0.33
+    blockerHeight: 2.4
+    solid: 1
+    canopy: 1
+  - id: PineBent
+    sprite: {fileID: 21300000, guid: 1a9e59d5754736340b191b612ef0e2e7, type: 2}
+    material: {fileID: 2100000, guid: a8dcdd31e8bc3ce4b90d20992efefdd4, type: 2}
+    prefab: {fileID: 6668890090167336085, guid: 275cc160b70b6024d987ac35186af0fc, type: 3}
+    height: 3.6
+    radius: 0.3
+    blockerHeight: 2.4
+    solid: 1
+    canopy: 1
+  - id: Birch
+    sprite: {fileID: 21300000, guid: 4289c41571208974d9579578491f219e, type: 2}
+    material: {fileID: 2100000, guid: a8dcdd31e8bc3ce4b90d20992efefdd4, type: 2}
+    prefab: {fileID: 6318682571148958973, guid: 3f8674cacb081d04d9559dacdbfdf4a7, type: 3}
+    height: 3.9
+    radius: 0.28
+    blockerHeight: 2.2
+    solid: 1
+    canopy: 1
+  - id: MossBoulder
+    sprite: {fileID: 21300000, guid: 495a54712f9569d44a1b5ac1da58c6d4, type: 2}
+    material: {fileID: 2100000, guid: e2ae2341230bd8349ab0b814cf5128de, type: 2}
+    prefab: {fileID: 8715007045392817410, guid: e6d37511f44cea0409f71e246d8fdb1f, type: 3}
+    height: 1.15
+    radius: 0.58
+    blockerHeight: 2
+    solid: 1
+    canopy: 0
+  - id: MossStones
+    sprite: {fileID: 21300000, guid: 3de2ef2a4f992fd448472d8f4f0d6869, type: 2}
+    material: {fileID: 2100000, guid: e2ae2341230bd8349ab0b814cf5128de, type: 2}
+    prefab: {fileID: 6873125785369175561, guid: 444f34cd9c6cb8b46afea1960d034f15, type: 3}
+    height: 0.65
+    radius: 0.36
+    blockerHeight: 1.8
+    solid: 1
+    canopy: 0
+  - id: OldStump
+    sprite: {fileID: 21300000, guid: 5e80caa80cadd3b429d9740684423d7e, type: 2}
+    material: {fileID: 2100000, guid: e2ae2341230bd8349ab0b814cf5128de, type: 2}
+    prefab: {fileID: 2129860128002933854, guid: 92cf88add5479024a8631f9ba67ec6cc, type: 3}
+    height: 1
+    radius: 0.48
+    blockerHeight: 1.9
+    solid: 1
+    canopy: 0
+  - id: ThornBush
+    sprite: {fileID: 21300000, guid: 8cfce27fb2b2d6a48bd6d41fb99532c5, type: 2}
+    material: {fileID: 2100000, guid: e2ae2341230bd8349ab0b814cf5128de, type: 2}
+    prefab: {fileID: 2319318467692577725, guid: 8db98822511068345a5f0d69e7c6b0fd, type: 3}
+    height: 0.65
+    radius: 0
+    blockerHeight: 0
+    solid: 0
+    canopy: 0
+  - id: TwigShrub
+    sprite: {fileID: 21300000, guid: 00a1512aa5a2d054683c84015d21b578, type: 2}
+    material: {fileID: 2100000, guid: e2ae2341230bd8349ab0b814cf5128de, type: 2}
+    prefab: {fileID: 7302026397174566526, guid: 36bd3030d3c3b194c898a0a587d2b414, type: 3}
+    height: 0.7
+    radius: 0
+    blockerHeight: 0
+    solid: 0
+    canopy: 0
+  - id: GrassTuft
+    sprite: {fileID: 21300000, guid: f6f379a506cf58f4e80aa2031e64de11, type: 2}
+    material: {fileID: 2100000, guid: e2ae2341230bd8349ab0b814cf5128de, type: 2}
+    prefab: {fileID: 1557712172337838078, guid: 8d091ef7ba726e849b4b44d7925f2489, type: 3}
+    height: 0.32
+    radius: 0
+    blockerHeight: 0
+    solid: 0
+    canopy: 0
+  ground: {fileID: 2100000, guid: 04aa7e80cd6b5b6469802dbba3031a15, type: 2}
+  shadow: {fileID: 2100000, guid: d94874b9f3fafa64e9c7512605de1b7f, type: 2}
+  shadowMesh: {fileID: 4300000, guid: 9e9e5d01ca632fb46880fb94e40cac4a, type: 2}
+  obstacleLayer: 8

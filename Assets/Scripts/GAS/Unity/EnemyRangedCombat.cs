@@ -30,17 +30,19 @@ namespace RogueLike25D.GAS
             if(!player||actor.Model==null||actor.Model.Tags.Has("State.Dead")||actor.Model.Tags.Has("State.Casting"))return;
             var delta=player.transform.position-transform.position;delta.y=0;float distance=delta.magnitude;
             if(distance<0.01f)return;var direction=delta/distance;
+            bool blocked=false,woodlandBlocked=false;
+            foreach(var hit in Physics.RaycastAll(transform.position+Vector3.up*0.85f,direction,distance,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+                if(hit.collider&&!hit.collider.GetComponentInParent<AbilitySystemComponent>()){blocked=true;woodlandBlocked|=hit.collider.GetComponent<WoodlandProp>()!=null;}
+            if(woodlandBlocked){Move(direction,1);return;}
             if(distance>PreferredDistance)Move(direction,1);
             else if(distance<RetreatDistance)Move(-direction,0.8f);
-            if(distance>AttackDistance||actor.Model.Time<firstAttack||actor.Model.CooldownRemaining(AbilityId)>0)return;
-            foreach(var hit in Physics.RaycastAll(transform.position+Vector3.up*0.85f,direction,distance,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
-                if(hit.collider&&!hit.collider.GetComponentInParent<AbilitySystemComponent>())return;
+            if(blocked||distance>AttackDistance||actor.Model.Time<firstAttack||actor.Model.CooldownRemaining(AbilityId)>0)return;
             var result=actor.TryActivate(AbilityId,null,new AbilityTargetData(player.transform.position,direction));
             if(result.Succeeded){lockedAim=direction;CastsStarted++;}
         }
         private void Move(Vector3 direction,float multiplier)
         {
-            var body=GetComponent<CharacterController>();if(body&&body.enabled)body.Move(direction*actor.Model.Attributes.Get("MoveSpeed")*multiplier*Time.deltaTime+Vector3.down*Time.deltaTime);
+            var body=GetComponent<CharacterController>();if(body&&body.enabled)body.Move(WoodlandNavigation.Steer(actor,body,direction)*actor.Model.Attributes.Get("MoveSpeed")*multiplier*Time.deltaTime+Vector3.down*Time.deltaTime);
         }
         private void LateUpdate()
         {

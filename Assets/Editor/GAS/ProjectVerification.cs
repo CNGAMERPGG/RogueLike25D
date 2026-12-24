@@ -23,9 +23,11 @@ namespace RogueLike25D.Editor
                 EnemyAssetUpgrade.Apply();
                 EnemyAnimationBuilder.Build();
                 PlayerWeaponBuilder.Build();
+                WoodlandAssetBuilder.Build();
                 PlayerPoseAuditVerification.Verify();
                 EditorSceneManager.OpenScene("Assets/Scenes/RogueLike25D.unity",OpenSceneMode.Single);
                 GASAssetBuilder.BuildScene();
+                WoodlandAssetBuilder.UpgradeScenes();
                 AssetDatabase.SaveAssets();
                 var clean = Resources.Load<SootAnimationLibrary>("Characters/Soot/Clean/SootLibrary");
                 if (!clean || clean.directions.Length != 5) throw new Exception("Clean character library missing.");

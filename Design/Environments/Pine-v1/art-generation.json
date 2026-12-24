@@ -1,0 +1,29 @@
+[
+  {
+    "id": "trees",
+    "file": "pine-trees.png",
+    "mode": "built-in image_gen.imagegen",
+    "reference": "Design/Environments/v1/background-A-pine-clearing.png",
+    "referenceRole": "style and shapes reference only",
+    "transparent_background": true,
+    "prompt": "Use case: stylized-concept. Production game sprite atlas for the attached original woodland A concept. Reference image is STYLE AND SHAPE REFERENCE ONLY, not an edit target. Create a LANDSCAPE transparent PNG, exactly THREE isolated upright paper-cutout tree sprites in THREE equal-width invisible vertical columns. Left: one tall crooked dark charcoal evergreen pine with tiered angular branches, visible trunk and roots. Middle: a second shorter slightly leaning pine with asymmetrical ragged branch tiers, different silhouette. Right: one slender leafless white-barked birch with dark bark marks, angular branching twigs and small roots. Entire trees fully inside their columns, separated by wide completely transparent gutters, no branch crossing a column boundary. Place each tree's ground contact at its bottom. Match bold irregular black ink outlines, muted charcoal gray-brown needles, warm gray trunks and cream birch bark in the reference. Flat matte fills, clean crisp edges, extremely sparse deliberate hatching, no noise or paper grain. Tree artwork shown from the same elevated gameplay view as the reference, upright billboard sprites with only a slight visible top surface at root flares. No ground, no terrain patches, no cast shadows, no sky, no background, no character, no labels, no text, no grid. Genuine alpha-zero transparency surrounding every tree."
+  },
+  {
+    "id": "props",
+    "file": "pine-props.png",
+    "mode": "built-in image_gen.imagegen",
+    "reference": "Design/Environments/v1/background-A-pine-clearing.png",
+    "referenceRole": "style and shapes reference only",
+    "transparent_background": true,
+    "prompt": "Use case: stylized-concept. Production game sprite atlas matching the attached original woodland A scene. Reference image is STYLE AND PALETTE REFERENCE ONLY. Create a LANDSCAPE transparent PNG with exactly SIX isolated objects in a regular THREE-column TWO-row invisible grid, ample alpha-zero margins between cells, no overlap. Top row left: one large angular charcoal-gray boulder with a muted olive moss cap. Top row middle: a small pair of irregular mossy stones, one compact object. Top row right: one broad old cut tree stump with angular roots and a visible simple growth-ring top. Bottom row left: a low rust-brown thorn bush with a few curled thorny branches. Bottom row middle: one small dry bare twig shrub, dark warm brown. Bottom row right: one small cluster of three sparse olive and charcoal grass tufts, one compact cluster. Whole silhouettes inside their own equal-sized cells, ground contact at bottom, props seen from elevated 55-degree gameplay view to match the reference. Bold irregular black ink outlines, flat low-saturation matte colors, clean fills, very sparse hatching, no paper-grain or speckled texture. No floor, no ground patch, no cast shadow, no characters, no words or numbers, no grid or frame. Real transparent background."
+  },
+  {
+    "id": "ground",
+    "file": "pine-ground.png",
+    "mode": "built-in image_gen.imagegen",
+    "reference": "Design/Environments/v1/background-A-pine-clearing.png",
+    "referenceRole": "style and shapes reference only",
+    "transparent_background": false,
+    "prompt": "Use case: stylized-concept. A production seamless repeatable ground texture for a hand-drawn top-down 2.5D woodland survival game. The attached woodland concept is PALETTE AND MATERIAL REFERENCE ONLY; do NOT reproduce its composition or any objects. Generate ONE SQUARE texture viewed perfectly from above, filling all edges. Muted dusty gray-olive and warm khaki meadow soil, just a few broad very low-contrast irregular sage turf patches and dusty earth variations blending into the main field. Flat matte storybook colors, clean quiet surface, extremely restrained texture, no grain overlay. Seamless tiling appearance on all four edges, no border, no central focal point, no lighting gradient, no shadows, no vignette. NO trees, NO rocks, NO grass blades, NO leaves, NO character, NO objects, NO text, NO outlines around patches, NO repeated grid. Keep value contrast subtle so black cat characters, tiny enemies and combat effects stay readable. This is the actual ground surface texture, not a landscape illustration."
+  }
+]

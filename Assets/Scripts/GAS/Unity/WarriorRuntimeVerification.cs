@@ -42,7 +42,8 @@ namespace RogueLike25D.GAS
             actor=AbilitySystemComponent.Actors.Find(a=>a&&a.isPlayer);combat=actor?actor.GetComponent<WarriorCombatController>():null;progress=actor?actor.GetComponent<PlayerProgression>():null;
             Check(actor&&combat&&progress,"warrior and capped progression installed");if(!actor||!combat||!progress){Finish();yield break;}
             actor.GetComponent<GASPlayerInput>().enabled=false;actor.GetComponent<PlayerController25D>().enabled=false;
-            var waves=FindAnyObjectByType<EnemyWaveDirector>();waves.autoTick=false;waves.ClearEnemies();yield return null;
+            var waves=FindAnyObjectByType<EnemyWaveDirector>();waves.autoTick=false;waves.ClearEnemies();
+            var woodland=FindAnyObjectByType<WoodlandEnvironment>();if(woodland){woodland.streaming=false;woodland.SetFixtureHidden(true);}yield return null;
             FindAnyObjectByType<GASDemoBootstrap>().CreateTrainingTargets();targets=AbilitySystemComponent.Actors.FindAll(a=>a&&!a.isPlayer);Probes();Ready();
             Check(actor.Model.Abilities.Count==7&&Array.TrueForAll(actor.abilities,a=>a.executionKind==AbilityExecutionKind.Warrior),"exactly seven new actions granted without old passive heal");
             Check(combat.SelectedSkill==1,"starts in skill one");
@@ -152,6 +153,7 @@ namespace RogueLike25D.GAS
             yield return VerifyEnemyFeedbackAndRanged(waves);
             yield return VerifySelectedEnemyAnimation(waves);
             yield return VerifyPlayerSkillActions(waves);
+            yield return VerifyWoodland(waves);
             Finish();
         }
 
@@ -644,6 +646,90 @@ namespace RogueLike25D.GAS
             }
             foreach(var clone in clones)Destroy(clone.gameObject);Destroy(gallery.gameObject);playerVisual.SetActive(true);camera.orthographicSize=oldSize;
             art.ClearAll();paper.SetMotion(Vector2.zero,false);yield return null;
+        }
+
+        private IEnumerator VerifyWoodland(EnemyWaveDirector waves)
+        {
+            waves.ClearEnemies();yield return null;ResetBuild();Place(actor,new Vector3(0,0.03f,0));
+            var world=FindAnyObjectByType<WoodlandEnvironment>();
+            Check(world&&world.library&&world.library.IsReady,"woodland A has ground and nine complete reusable prop definitions");
+            if(!world||!world.library||!world.library.IsReady)yield break;
+            world.streaming=false;world.SetFixtureHidden(false);world.FocusAt(Vector3.zero);Physics.SyncTransforms();yield return new WaitForEndOfFrame();
+            Check(world.ChunkCount==25&&world.PropCount<=243,"woodland keeps a bounded five-by-five chunk window");
+            bool prefabs=true,solids=true,decorations=true;
+            foreach(var definition in world.library.props){prefabs&=definition.prefab!=null;if(definition.solid)solids&=definition.prefab.GetComponent<CapsuleCollider>()!=null;else decorations&=definition.prefab.GetComponent<Collider>()==null;}
+            Check(prefabs,"all nine woodland objects have reusable prefabs");
+            Check(solids&&decorations,"trunks rocks and stumps block while shrubs and grass remain walkable");
+            var floor=GameObject.Find("Arena Ground")??GameObject.Find("Ground");
+            Check(floor&&floor.GetComponent<Renderer>().sharedMaterial==world.library.ground,"A soil texture replaces the placeholder ground material");
+            Check(!GameObject.Find("Rock_1")&&!GameObject.Find("Trail"),"starter cube rocks and trail are retired without deleting their assets");
+            Check(!Physics.CheckSphere(Vector3.up*0.8f,5,1<<world.library.obstacleLayer,QueryTriggerInteraction.Ignore),"opening clearing preserves a safe unobstructed combat area");
+            Check(actor.GetComponentInChildren<UnityEngine.Rendering.SortingGroup>(),"player joins foot-depth sorting with the environment");
+            actor.GetComponent<PlayerController25D>().SetCameraFraming(6.4f,14,55);yield return new WaitForEndOfFrame();Capture("forest-overview.png");
+            var fixtures=new GameObject("Woodland interaction fixtures").transform;
+            var tree=world.CreateProp(0,Vector3.zero,1,false,fixtures);Physics.SyncTransforms();yield return null;
+            Place(actor,new Vector3(-2,0.03f,0));actor.GetComponent<CharacterController>().Move(Vector3.right*4);
+            Check(actor.transform.position.x<-0.2f&&actor.transform.position.x>-1.5f,"walking cannot cross a physical tree trunk");
+            ResetBuild();Place(actor,new Vector3(-1.7f,0.03f,0));combat.SelectSkill(3);
+            Check(combat.TryPrimary(Vector3.right),"dash activates beside a tree");yield return new WaitForSecondsRealtime(0.32f);
+            Check(actor.transform.position.x<0.1f,"unit phasing does not allow dashing through woodland trunks");
+            Place(actor,new Vector3(0,0.03f,1));actor.GetComponent<PlayerController25D>().SetCameraFraming(6.4f,14,55);
+            yield return new WaitForSecondsRealtime(0.35f);yield return new WaitForEndOfFrame();
+            Check(tree.Fade<=0.35f&&tree.GetComponent<Collider>().enabled,"tree canopy fades over the player while its trunk collision remains active");
+            Capture("forest-canopy-fade.png");
+            Place(actor,new Vector3(0,0.03f,-1));yield return new WaitForSecondsRealtime(0.35f);yield return new WaitForEndOfFrame();
+            Check(tree.Fade>=0.95f,"canopy opacity restores when the player moves in front");
+            tree.gameObject.SetActive(false);Destroy(tree.gameObject);yield return null;
+            var grass=world.CreateProp(8,Vector3.zero,1,false,fixtures);Place(actor,new Vector3(-1,0.03f,0));
+            actor.GetComponent<CharacterController>().Move(Vector3.right*2);
+            Check(actor.transform.position.x>0.8f&&!grass.GetComponent<Collider>(),"decorative grass does not catch the player or consume movement");
+            Destroy(grass.gameObject);yield return null;
+            var catalog=Resources.Load<GASDemoCatalog>("Gameplay/DemoCatalog");Place(actor,new Vector3(3,0.03f,0));Ready();
+            var source=waves.CreateEnemy(new Vector3(-3,0,0),waves.Difficulty,true).actor;source.trainingDummy=true;
+            for(int index=0;index<6;index++)
+            {
+                var cover=world.CreateProp(index,Vector3.zero,1,false,fixtures);Physics.SyncTransforms();yield return null;
+                float health=actor.Model.Attributes.Get("Health");var shot=GASProjectile.Spawn(source,catalog.enemyBolt,Vector3.right,25);
+                yield return new WaitForSecondsRealtime(0.7f);
+                Check(!shot&&Mathf.Abs(actor.Model.Attributes.Get("Health")-health)<0.01f,"enemy projectile is stopped by woodland cover "+world.library.props[index].id);
+                cover.gameObject.SetActive(false);Destroy(cover.gameObject);yield return null;
+            }
+            float exposed=actor.Model.Attributes.Get("Health");GASProjectile.Spawn(source,catalog.enemyBolt,Vector3.right,25);
+            yield return new WaitForSecondsRealtime(0.95f);
+            Check(actor.Model.Attributes.Get("Health")<exposed,"removing woodland cover exposes the player to the same projectile");
+            waves.ClearEnemies();yield return null;ResetBuild();Place(actor,new Vector3(2.4f,0.03f,0));
+            tree=world.CreateProp(0,Vector3.zero,1,false,fixtures);Physics.SyncTransforms();
+            var hunter=waves.CreateEnemy(new Vector3(-2.4f,0,0),waves.Difficulty,false).actor;hunter.Model.Attributes.SetBase("MoveSpeed",3.6f);
+            float sidestep=0;for(int i=0;i<65;i++){yield return new WaitForSecondsRealtime(0.05f);if(hunter)sidestep=Mathf.Max(sidestep,Mathf.Abs(hunter.transform.position.z));}
+            var chase=actor.transform.position-hunter.transform.position;chase.y=0;
+            Check(hunter.GetComponent<WoodlandNavigation>()&&sidestep>0.5f&&chase.magnitude<2.1f,"melee AI steers around a real trunk and resumes contact pursuit");
+            waves.ClearEnemies();yield return null;ResetBuild();Place(actor,new Vector3(2.4f,0.03f,0));
+            var caster=waves.CreateEnemy(new Vector3(-2.4f,0,0),waves.Difficulty,true).actor;caster.Model.Attributes.SetBase("MoveSpeed",3.6f);
+            var shooter=caster.GetComponent<EnemyRangedCombat>();sidestep=0;
+            for(int i=0;i<65;i++){yield return new WaitForSecondsRealtime(0.05f);if(caster)sidestep=Mathf.Max(sidestep,Mathf.Abs(caster.transform.position.z));}
+            Check(caster.GetComponent<WoodlandNavigation>()&&sidestep>0.5f&&shooter.CastsStarted>0,"ranged AI repositions around woodland cover and regains a firing line");
+            waves.ClearEnemies();tree.gameObject.SetActive(false);Destroy(fixtures.gameObject);yield return null;
+            foreach(var shot in FindObjectsByType<GASProjectile>())Destroy(shot.gameObject);
+            ResetBuild();Place(actor,new Vector3(0,0.03f,0));actor.GetComponent<PlayerController25D>().SetCameraFraming(6.4f,14,55);
+            string before=world.LayoutSignature();var randomState=UnityEngine.Random.state;float expected=UnityEngine.Random.value;UnityEngine.Random.state=randomState;
+            world.FocusAt(new Vector3(108,0,-84));float actual=UnityEngine.Random.value;UnityEngine.Random.state=randomState;yield return null;
+            Check(world.ChunkCount==25&&world.PropCount<=243,"streaming far from the clearing unloads old chunks and bounds live prop count");
+            Check(Mathf.Abs(actual-expected)<0.000001f,"woodland generation does not perturb the combat and wave random stream");
+            world.FocusAt(Vector3.zero);yield return null;Physics.SyncTransforms();
+            Check(world.LayoutSignature()==before,"returning to the clearing reproduces the same deterministic woodland layout");
+            int made=waves.SpawnBatch();bool clear=true,outside=true;var planes=GeometryUtility.CalculateFrustumPlanes(Camera.main);
+            foreach(var enemy in waves.Enemies)
+            {
+                var point=enemy.transform.position;point.y=0;
+                clear&=!Physics.CheckCapsule(point+Vector3.up*0.4f,point+Vector3.up*1.3f,0.33f,1<<world.library.obstacleLayer,QueryTriggerInteraction.Ignore);
+                outside&=!GeometryUtility.TestPlanesAABB(planes,new Bounds(point+Vector3.up,new Vector3(1.2f,2.2f,1.2f)));
+            }
+            Check(made>0&&clear&&outside,"off-screen waves choose positions clear of actual woodland obstacles");
+            waves.ClearEnemies();yield return null;
+            for(int i=0;i<9;i++){float angle=i*Mathf.PI*2/9;waves.CreateEnemy(new Vector3(Mathf.Cos(angle)*3.3f,0,Mathf.Sin(angle)*3.3f),waves.Difficulty,i%3==0);}
+            combat.SelectSkill(2);Ready();combat.TryPrimary(Vector3.right);yield return new WaitForSecondsRealtime(0.07f);yield return new WaitForEndOfFrame();
+            Capture("forest-battle.png");Check(FindObjectsByType<EnemyPaperAnimator>().Length>=6,"woodland scene retains animated melee and ranged enemies during active combat");
+            waves.ClearEnemies();yield return null;ResetBuild();Place(actor,new Vector3(0,0.03f,0));world.streaming=true;
         }
 
         private Color[] Capture(string name,bool needPixels=false,int width=1440,int height=900)

@@ -32,6 +32,8 @@ namespace RogueLike25D.GAS
             if(!player.GetComponent<PlayerCombatAnimator>())player.gameObject.AddComponent<PlayerCombatAnimator>();
             if(!player.GetComponent<PlayerDamageFeedback>())player.gameObject.AddComponent<PlayerDamageFeedback>();
             movement.SetCameraFraming(6.4f,14f,55f);
+            WoodlandEnvironment.Ensure(movement);
+            if(!movement.GetComponent<WoodlandActorSorting>())movement.gameObject.AddComponent<WoodlandActorSorting>();
             if(!Object.FindAnyObjectByType<UpgradeSelectionUI>())new GameObject("Level Up UI").AddComponent<UpgradeSelectionUI>();
             if (!movement.GetComponent<GASPlayerInput>()) movement.gameObject.AddComponent<GASPlayerInput>();
             if (catalog.energyRegeneration) player.Model.ApplyEffect(catalog.energyRegeneration.Build(),player.Model);
