@@ -18,6 +18,8 @@
 
 ## 资料
 
+- [右前方向错位修复与前后对比](alignment-fix.md)
+
 - [八方向动作预览（10秒，无音轨）](player-skills-preview.mp4)：十种动作各1秒的归一化采样，便于比较方向，实际游戏时长由上表动作状态及冷却决定。
 - [普通拔刀](player-pose-00.png)
 - [弧光横扫](player-pose-03.png)

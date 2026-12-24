@@ -52,6 +52,7 @@ namespace RogueLike25D.Editor
                 try { BuildClean(); } catch (Exception error) { Debug.LogException(error); }
                 return;
             }
+            if (cleanReady && File.Exists(CleanLibraryPath)) RepairCleanBodyBounds();
             if (File.Exists(LibraryPath)) return;
             foreach (var facing in Facings)
                 if (!File.Exists(SourceFolder + "/soot-" + facing + "-parts.png")) return;
@@ -77,7 +78,7 @@ namespace RogueLike25D.Editor
         [MenuItem("Tools/Soot/Build clean gameplay artwork")]
         public static void BuildClean()
         {
-            if (File.Exists(CleanLibraryPath)) return;
+            if (File.Exists(CleanLibraryPath)) { RepairCleanBodyBounds(); return; }
             BuildVariant(CleanSourceFolder, CleanResourceFolder, "Assets/Prefabs/SootCharacterClean.prefab", "Design/Animation/Soot/v2-clean/Frames");
         }
 
@@ -153,8 +154,26 @@ namespace RogueLike25D.Editor
             Export(library, outputPath);
         }
 
+        public static void RepairCleanBodyBounds()
+        {
+            var library=AssetDatabase.LoadAssetAtPath<SootAnimationLibrary>(CleanLibraryPath);
+            if(!library||!library.IsReady)return;
+            int changed=0;
+            foreach(var direction in library.directions)
+            {
+                var sprite=direction.parts[1];var texture=sprite.texture;
+                Rect rect=SootBodyBounds.Find(texture.GetPixels32(),texture.width,texture.height);
+                if(sprite.rect==rect)continue;
+                var repaired=Sprite.Create(texture,rect,Pivots[1],rect.height/Heights[1],0,SpriteMeshType.FullRect);
+                repaired.name=sprite.name;
+                EditorUtility.CopySerialized(repaired,sprite);EditorUtility.SetDirty(sprite);
+                UnityEngine.Object.DestroyImmediate(repaired);changed++;
+            }
+            if(changed>0){AssetDatabase.SaveAssets();Debug.Log("[SootAlignment] Repaired "+changed+" torso bounds; existing sprite GUIDs preserved.");}
+        }
         private static Rect FindBounds(Color32[] pixels, int width, int height, int part)
         {
+            if(part==1)return SootBodyBounds.Find(pixels,width,height);
             int column = part % 3, row = part / 3;
             int x0 = column * width / 3, x1 = (column + 1) * width / 3;
             int y0 = height - (row + 1) * height / 3, y1 = height - row * height / 3;

@@ -14,6 +14,7 @@ namespace RogueLike25D.Editor
             try
             {
                 SootAnimationBuilder.BuildClean();
+                SootAlignmentVerification.Verify();
                 GASAssetBuilder.BuildAssets();
                 SwordAssetUpgrade.Apply();
                 ProgressionAssetUpgrade.Apply();

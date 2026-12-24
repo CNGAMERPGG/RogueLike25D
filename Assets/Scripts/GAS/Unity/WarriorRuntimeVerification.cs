@@ -610,6 +610,12 @@ namespace RogueLike25D.GAS
             var playerVisual=actor.GetComponent<PlayerController25D>().paperVisual.gameObject;playerVisual.SetActive(false);
             var gallery=new GameObject("Player skill animation gallery").AddComponent<PlayerActionGallery>();gallery.Configure(clones);
             yield return null;yield return new WaitForEndOfFrame();
+            gallery.SetTitle("修正后的待机对齐");
+            for(int i=0;i<8;i++)clones[i].SetPreview(PlayerActionPose.None,0.38f,directions[i]);
+            Capture("player-idle-directions.png");
+            gallery.SetTitle("修正后的行走对齐");
+            for(int i=0;i<8;i++)clones[i].SetPreview(PlayerActionPose.None,0.31f,directions[i],true);
+            Capture("player-walk-directions.png");
             PlayerActionPose[] poses={PlayerActionPose.Blade,PlayerActionPose.Whirlwind,PlayerActionPose.Rage,PlayerActionPose.Arc,PlayerActionPose.Charge,PlayerActionPose.ChargedRelease,PlayerActionPose.Dash,PlayerActionPose.DashLand,PlayerActionPose.Invulnerability,PlayerActionPose.Ultimate};
             string[] names={"1 普通拔刀","1 第三刀旋风","1 右键血怒","2 弧光横扫","2 右键蓄力","2 蓄力重斩","3 位移突进","3 落地回旋","3 右键防御","R 环形终斩"};
             string frames=Path.Combine(output,"PlayerFrames");Directory.CreateDirectory(frames);
