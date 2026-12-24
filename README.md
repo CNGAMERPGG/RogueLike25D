@@ -43,6 +43,8 @@ HUD已替换为精简图标布局：普通冷却使用内扇形，特殊冷却�
 
 ## 开发与验证
 
+- [玩家攻击特效三版概念预览 A/B/C（待选择）](Design/VFX/Concepts/v1/README.md)
+
 - [抗锯齿与手绘攻击特效实装](Design/Rendering/Ink-v1/README.md)
 
 - [HUD编辑器显示修复与两次Play验证](Design/HUD/Implementation/v2-renderer-fix/README.md)
