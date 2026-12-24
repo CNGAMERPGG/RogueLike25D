@@ -25,11 +25,10 @@ namespace RogueLike25D.GAS
             var player = movement.GetComponent<AbilitySystemComponent>();
             if (!player) player = movement.gameObject.AddComponent<AbilitySystemComponent>();
             if (player.Model == null) player.Initialize(catalog.playerAttributes,catalog.playerAbilities,true,false);
-            player.GrantAdditionalAbilities(catalog.playerAbilities);
-            if(!player.GetComponent<ArcSlashCombat>())player.gameObject.AddComponent<ArcSlashCombat>();
-            if(!player.GetComponent<SwordCombat>())player.gameObject.AddComponent<SwordCombat>();
+            if(!player.GetComponent<WarriorCombatController>())player.gameObject.AddComponent<WarriorCombatController>();
             if(!player.GetComponent<PlayerProgression>())player.gameObject.AddComponent<PlayerProgression>();
             player.GetComponent<PlayerProgression>().EnsureState();
+            player.ReplaceAbilities(catalog.playerAbilities);
             movement.SetCameraFraming(6.4f,14f,55f);
             if(!Object.FindAnyObjectByType<UpgradeSelectionUI>())new GameObject("Level Up UI").AddComponent<UpgradeSelectionUI>();
             if (!movement.GetComponent<GASPlayerInput>()) movement.gameObject.AddComponent<GASPlayerInput>();
@@ -38,7 +37,7 @@ namespace RogueLike25D.GAS
             if(!Object.FindAnyObjectByType<EnemyWaveDirector>())
                 new GameObject("Enemy Waves").AddComponent<EnemyWaveDirector>().Initialize(player,catalog);
             installed = true;
-            Debug.Log("[GAS] Survival ready: off-screen enemy waves, progression and facing-based arc slash.");
+            Debug.Log("[GAS] Warrior ready: three switchable modes, independent mouse cooldowns, persistent specials and ring ultimate.");
         }
         public void CreateTrainingTargets()
         {

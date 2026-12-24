@@ -18,6 +18,7 @@ namespace RogueLike25D.Editor
         }
         public static void Apply()
         {
+            var current=AssetDatabase.LoadAssetAtPath<GASDemoCatalog>(GASAssetBuilder.CatalogPath);if(current&&Array.Exists(current.playerAbilities,entry=>entry&&entry.executionKind==AbilityExecutionKind.Warrior))return;
             const string path="Assets/Resources/Gameplay/Abilities/CrescentSlash.asset";
             var ability=AssetDatabase.LoadAssetAtPath<GameplayAbilityAsset>(path);
             if(!ability)

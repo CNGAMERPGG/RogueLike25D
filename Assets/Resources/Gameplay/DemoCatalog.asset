@@ -15,12 +15,12 @@ MonoBehaviour:
   playerAttributes: {fileID: 11400000, guid: e485ab49758db994083d3b753f6c6402, type: 2}
   enemyAttributes: {fileID: 11400000, guid: ef261c40e58fcd34981f96e6006adef2, type: 2}
   playerAbilities:
-  - {fileID: 11400000, guid: 304e1c1785a64484bbcc27402756af3a, type: 2}
-  - {fileID: 11400000, guid: bbc12a374a538f642bd13c556a547ff5, type: 2}
-  - {fileID: 11400000, guid: 063b8c5aafc3e7b43a32046febf8fabd, type: 2}
-  - {fileID: 11400000, guid: 6d2c4b100b845a74b9758d1486068dbd, type: 2}
-  - {fileID: 11400000, guid: 08db9a6f61baa0942b1d06d8085dd971, type: 2}
-  - {fileID: 11400000, guid: be980724b6a631c4ba46ee3e2cbdcf4e, type: 2}
-  - {fileID: 11400000, guid: 806a1e21df1859042805750651e7b185, type: 2}
+  - {fileID: 11400000, guid: 0915e707e52256c4d8045244379cd898, type: 2}
+  - {fileID: 11400000, guid: 27d0113e2dd16664ab7555689749565a, type: 2}
+  - {fileID: 11400000, guid: 072fa1dc26f685d47a53cd0edb94df4b, type: 2}
+  - {fileID: 11400000, guid: d4a91b066abb67945bb00bc9deeda31a, type: 2}
+  - {fileID: 11400000, guid: b95ff32e7ea2595449e578c491ffcd12, type: 2}
+  - {fileID: 11400000, guid: 9767f6eceff580b49b7e77b53602d81a, type: 2}
+  - {fileID: 11400000, guid: cc1e45d02e2fb104c97038b5d0431800, type: 2}
   enemyAttack: {fileID: 11400000, guid: 3e2d99133d83ff847b091a5de58e274b, type: 2}
   energyRegeneration: {fileID: 11400000, guid: 09b95e1354e2bb649981c7a0e74669bf, type: 2}

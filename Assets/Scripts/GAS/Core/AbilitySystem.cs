@@ -343,6 +343,17 @@ namespace RogueLike25D.GAS.Core
             return remaining;
         }
 
+        public double SetCooldownRemaining(string abilityId,double seconds)
+        {
+            RequireAliveObject();
+            if(double.IsNaN(seconds)||double.IsInfinity(seconds)||seconds<0||seconds>1000000)throw new ArgumentOutOfRangeException(nameof(seconds));
+            var grant=abilities.Find(item=>item.Definition.Id==abilityId);if(grant==null)return 0;
+            string tag=grant.Definition.ResolvedCooldownTag;bool found=false;
+            foreach(var effect in effects.ToArray())foreach(var owned in effect.GrantedTags)
+                if(GameplayTag.Matches(owned,tag)){found=true;if(seconds<=0)RemoveEffect(effect.Handle);else effect.EndsAt=Time+seconds;break;}
+            if(!found&&seconds>0)ApplyEffect(new GameplayEffectDefinition{Id=tag,Duration=EffectDuration.Timed,DurationSeconds=(float)seconds,GrantedTags=new[]{tag}},this);
+            return CooldownRemaining(abilityId);
+        }
         public void Tick(float deltaSeconds)
         {
             RequireAliveObject(); GameplayAttributeSet.RequireFinite(deltaSeconds, nameof(deltaSeconds));

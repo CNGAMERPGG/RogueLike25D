@@ -260,6 +260,25 @@ internal static class Program
         Test("arc frontal sector includes flanks but excludes rear",()=>{Check(ArcSlashRules.InSector(2,0,0.3f,3.2f));Check(ArcSlashRules.InSector(1.4f,1.7f,0.3f,3.2f));Check(!ArcSlashRules.InSector(-2,0,0.3f,3.2f));Check(!ArcSlashRules.InSector(0.5f,3,0.1f,3.2f));});
         Test("arc range limits respect victim radius",()=>{Check(ArcSlashRules.InSector(3.4f,0,0.3f,3.2f));Check(!ArcSlashRules.InSector(3.6f,0,0.3f,3.2f));});
 
+        Test("warrior catalog contains nine basic and eleven skill routes",()=>{Near(WarriorCards.All.Length,20);Near(WarriorCards.All.Count(WarriorCards.IsBasic),9);});
+        Test("basic selection capped at five distinct slots",()=>{var b=new WarriorLoadout();for(int i=0;i<5;i++)Check(b.Upgrade((WarriorCard)i));Check(!b.Upgrade(WarriorCard.Lifesteal));Near(b.BasicSlots,5);});
+        Test("skill selection capped separately at five slots",()=>{var b=new WarriorLoadout();for(int i=9;i<14;i++)Check(b.Upgrade((WarriorCard)i));Check(!b.Upgrade(WarriorCard.Bleed));Check(b.Upgrade(WarriorCard.MoveSpeed));Near(b.SkillSlots,5);Near(b.BasicSlots,1);});
+        Test("owned routes may level while slots are full",()=>{var b=new WarriorLoadout();for(int i=0;i<5;i++)b.Upgrade((WarriorCard)i);Check(b.Upgrade(WarriorCard.Attack));Near(b.Rank(WarriorCard.Attack),2);});
+        Test("all cards capped at rank five",()=>{foreach(var id in WarriorCards.All){var b=new WarriorLoadout();for(int i=0;i<5;i++)Check(b.Upgrade(id));Check(!b.Upgrade(id));Near(b.Rank(id),5);}});
+        Test("offers are eligible unique and contain both categories",()=>{var b=new WarriorLoadout();var offer=b.Offer(12);Near(offer.Distinct().Count(),3);Check(offer.Any(WarriorCards.IsBasic)&&offer.Any(id=>!WarriorCards.IsBasic(id)));Check(offer.All(b.CanUpgrade));});
+        Test("full build cannot roll invalid new routes",()=>{var b=new WarriorLoadout();foreach(int i in new[]{0,1,2,3,4,9,10,11,12,13})for(int rank=0;rank<5;rank++)b.Upgrade((WarriorCard)i);Near(b.Eligible().Count,0);Near(b.Offer(7).Length,0);});
+        Test("spending new card choice does not grant legacy range or speed",()=>{var p=new ExperienceProgression();p.AddExperience(20);Check(p.SpendChoice());Near(p.RangeRanks,0);Near(p.SpeedRanks,0);Near(p.DamageRanks,0);Check(!p.SpendChoice());});
+        Test("maxed loadout can clear pending choices",()=>{var p=new ExperienceProgression();p.AddExperience(1000);p.ClearPending();Near(p.PendingChoices,0);});
+        Test("cooldown reduction affects every warrior action",()=>{var b=new WarriorLoadout();foreach(WarriorAction action in Enum.GetValues(typeof(WarriorAction)))Check(WarriorRules.Cooldown(action,b,0.3f)<WarriorRules.Cooldown(action,b,0));});
+        Test("rage speed shortens basic cadence only",()=>{var b=new WarriorLoadout();Near(WarriorRules.Cooldown(WarriorAction.Blade,b,0,2),0.275);Near(WarriorRules.Cooldown(WarriorAction.Rage,b,0,2),12);});
+        Test("charge card scales speed radius and damage",()=>{var b=new WarriorLoadout();float before=WarriorRules.ChargeTime(b);for(int i=0;i<5;i++)b.Upgrade(WarriorCard.Charge);Check(WarriorRules.ChargeTime(b)<before);Check(WarriorRules.ChargeRange(b)>1.6f);Check(WarriorRules.ChargeDamage(b)>2);});
+        Test("max arc card unlocks range bonus",()=>{var b=new WarriorLoadout();for(int i=0;i<4;i++)b.Upgrade(WarriorCard.ArcDamage);Near(WarriorRules.ArcReach(b),3.2);b.Upgrade(WarriorCard.ArcDamage);Near(WarriorRules.ArcReach(b),3.84);});
+        Test("dash card halves cooldown at rank five",()=>{var b=new WarriorLoadout();for(int i=0;i<5;i++)b.Upgrade(WarriorCard.DashCooldown);Near(WarriorRules.Cooldown(WarriorAction.Dash,b,0),2);});
+        Test("rage and invulnerability upgrades extend durations",()=>{var b=new WarriorLoadout();b.Upgrade(WarriorCard.Rage);b.Upgrade(WarriorCard.Invulnerability);Near(WarriorRules.RageDuration(b),7);Near(WarriorRules.InvulnerableDuration(b),2.5);});
+        Test("charged refund grows with targets with bounded floor",()=>{Check(WarriorRules.Refund(8,4)>WarriorRules.Refund(8,1));Near(WarriorRules.Refund(8,100),6);});
+        Test("cooldown reset and hit refund preserve tag lifecycle",()=>{var a=Actor();var skill=Ability("Charge");skill.CooldownSeconds=8;skill.CastSeconds=0;a.Grant(skill);a.TryActivate("Charge");a.Tick(1);a.SetCooldownRemaining("Charge",4);Near(a.CooldownRemaining("Charge"),4);a.Tick(4);Check(!a.Tags.Has("Cooldown.Charge"));a.SetCooldownRemaining("Charge",3);Check(a.Tags.Has("Cooldown.Charge"));a.SetCooldownRemaining("Charge",0);Check(!a.Tags.Has("Cooldown.Charge"));});
+        Test("cooldown timer rejects invalid values",()=>{var a=Actor();a.Grant(Ability());Throws<ArgumentOutOfRangeException>(()=>a.SetCooldownRemaining("Claw",double.NaN));});
+
         Console.WriteLine("RESULT: " + (Results.Count - failures) + "/" + Results.Count + " passed");
         string path = args.Length > 0 ? args[0] : "test-results.json";
         File.WriteAllText(path, JsonSerializer.Serialize(new {total = Results.Count, passed = Results.Count - failures, failures, results = Results}, new JsonSerializerOptions {WriteIndented = true}));

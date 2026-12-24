@@ -1,0 +1,383 @@
+{
+  "total": 94,
+  "passed": 94,
+  "failures": 0,
+  "results": [
+    {
+      "name": "hierarchical tags respect segment boundaries",
+      "passed": true
+    },
+    {
+      "name": "tag counts cannot underflow",
+      "passed": true
+    },
+    {
+      "name": "invalid tags rejected",
+      "passed": true
+    },
+    {
+      "name": "attribute resources clamp",
+      "passed": true
+    },
+    {
+      "name": "additive then multiplicative aggregation is reversible",
+      "passed": true
+    },
+    {
+      "name": "override priority then latest application wins",
+      "passed": true
+    },
+    {
+      "name": "instant modifier changes base permanently",
+      "passed": true
+    },
+    {
+      "name": "timed modifiers and tags expire together",
+      "passed": true
+    },
+    {
+      "name": "periodic catch-up includes duration boundary",
+      "passed": true
+    },
+    {
+      "name": "coarse and fine effect ticks agree",
+      "passed": true
+    },
+    {
+      "name": "periodic execute-on-apply",
+      "passed": true
+    },
+    {
+      "name": "stack cap and tag ownership",
+      "passed": true
+    },
+    {
+      "name": "stack duration refresh",
+      "passed": true
+    },
+    {
+      "name": "source stacking separates actors",
+      "passed": true
+    },
+    {
+      "name": "target stacking merges actors",
+      "passed": true
+    },
+    {
+      "name": "infinite effect manual removal",
+      "passed": true
+    },
+    {
+      "name": "effect application tag immunity",
+      "passed": true
+    },
+    {
+      "name": "loose-tag removal does not strip effect-owned tags",
+      "passed": true
+    },
+    {
+      "name": "source snapshots, levels and SetByCaller",
+      "passed": true
+    },
+    {
+      "name": "invalid specification has no partial side effects",
+      "passed": true
+    },
+    {
+      "name": "expired max-health buff cannot retain hidden resource",
+      "passed": true
+    },
+    {
+      "name": "failed multi-resource cost commits nothing",
+      "passed": true
+    },
+    {
+      "name": "valid activation commits cost and cooldown once",
+      "passed": true
+    },
+    {
+      "name": "cast delay and owned tags",
+      "passed": true
+    },
+    {
+      "name": "stun interrupts an active task",
+      "passed": true
+    },
+    {
+      "name": "explicit cancel refund policy",
+      "passed": true
+    },
+    {
+      "name": "target validation occurs before commit",
+      "passed": true
+    },
+    {
+      "name": "wait gameplay-event task and cancellation unsubscribe",
+      "passed": true
+    },
+    {
+      "name": "wait event completes and resumes ability",
+      "passed": true
+    },
+    {
+      "name": "sequence task waits in order",
+      "passed": true
+    },
+    {
+      "name": "gameplay event can trigger a passive ability",
+      "passed": true
+    },
+    {
+      "name": "ability revoke cancels owned tasks",
+      "passed": true
+    },
+    {
+      "name": "execution failure releases task tags",
+      "passed": true
+    },
+    {
+      "name": "damage armor shield and cues",
+      "passed": true
+    },
+    {
+      "name": "invulnerability prevents damage",
+      "passed": true
+    },
+    {
+      "name": "death cancels casting and revival releases dead tag",
+      "passed": true
+    },
+    {
+      "name": "reentrant effect removal is safe",
+      "passed": true
+    },
+    {
+      "name": "negative and non-finite input rejected",
+      "passed": true
+    },
+    {
+      "name": "disposing releases effects and tasks",
+      "passed": true
+    },
+    {
+      "name": "effect spec copies caller magnitudes",
+      "passed": true
+    },
+    {
+      "name": "active ability can block a category",
+      "passed": true
+    },
+    {
+      "name": "ability category cancellation releases activation tags",
+      "passed": true
+    },
+    {
+      "name": "sword level one defaults",
+      "passed": true
+    },
+    {
+      "name": "sword level ten reach and interval",
+      "passed": true
+    },
+    {
+      "name": "sword progression monotonic through level 100",
+      "passed": true
+    },
+    {
+      "name": "sword progression has reach and attack-rate caps",
+      "passed": true
+    },
+    {
+      "name": "sword out-of-range levels clamped",
+      "passed": true
+    },
+    {
+      "name": "sword invalid scaling rejected",
+      "passed": true
+    },
+    {
+      "name": "sword next activation captures new level interval",
+      "passed": true
+    },
+    {
+      "name": "straight cut hits aligned victim",
+      "passed": true
+    },
+    {
+      "name": "straight cut excludes old sector side victim",
+      "passed": true
+    },
+    {
+      "name": "straight cut excludes behind and distant victims",
+      "passed": true
+    },
+    {
+      "name": "straight cut respects victim radius and symmetrical sides",
+      "passed": true
+    },
+    {
+      "name": "straight cut growth extends length only",
+      "passed": true
+    },
+    {
+      "name": "straight cut rejects invalid geometry",
+      "passed": true
+    },
+    {
+      "name": "experience threshold requires accumulation",
+      "passed": true
+    },
+    {
+      "name": "experience overflow carried into next level",
+      "passed": true
+    },
+    {
+      "name": "one pickup may queue multiple level choices",
+      "passed": true
+    },
+    {
+      "name": "upgrade consumes exactly one pending point",
+      "passed": true
+    },
+    {
+      "name": "upgrade directions have independent ranks",
+      "passed": true
+    },
+    {
+      "name": "experience rejects invalid values without mutation",
+      "passed": true
+    },
+    {
+      "name": "experience level cap handles large rewards",
+      "passed": true
+    },
+    {
+      "name": "zero experience produces no changes",
+      "passed": true
+    },
+    {
+      "name": "experience threshold grows with level",
+      "passed": true
+    },
+    {
+      "name": "experience queues preserve one choice per level",
+      "passed": true
+    },
+    {
+      "name": "survival opening wave",
+      "passed": true
+    },
+    {
+      "name": "survival sixty-second progression",
+      "passed": true
+    },
+    {
+      "name": "survival curve grows monotonically",
+      "passed": true
+    },
+    {
+      "name": "survival scaling is bounded",
+      "passed": true
+    },
+    {
+      "name": "survival invalid clock rejected",
+      "passed": true
+    },
+    {
+      "name": "arc baseline range and cooldown",
+      "passed": true
+    },
+    {
+      "name": "arc range upgrade changes its reach",
+      "passed": true
+    },
+    {
+      "name": "arc frequency upgrade shortens cooldown",
+      "passed": true
+    },
+    {
+      "name": "arc progression caps and finite parameters",
+      "passed": true
+    },
+    {
+      "name": "arc frontal sector includes flanks but excludes rear",
+      "passed": true
+    },
+    {
+      "name": "arc range limits respect victim radius",
+      "passed": true
+    },
+    {
+      "name": "warrior catalog contains nine basic and eleven skill routes",
+      "passed": true
+    },
+    {
+      "name": "basic selection capped at five distinct slots",
+      "passed": true
+    },
+    {
+      "name": "skill selection capped separately at five slots",
+      "passed": true
+    },
+    {
+      "name": "owned routes may level while slots are full",
+      "passed": true
+    },
+    {
+      "name": "all cards capped at rank five",
+      "passed": true
+    },
+    {
+      "name": "offers are eligible unique and contain both categories",
+      "passed": true
+    },
+    {
+      "name": "full build cannot roll invalid new routes",
+      "passed": true
+    },
+    {
+      "name": "spending new card choice does not grant legacy range or speed",
+      "passed": true
+    },
+    {
+      "name": "maxed loadout can clear pending choices",
+      "passed": true
+    },
+    {
+      "name": "cooldown reduction affects every warrior action",
+      "passed": true
+    },
+    {
+      "name": "rage speed shortens basic cadence only",
+      "passed": true
+    },
+    {
+      "name": "charge card scales speed radius and damage",
+      "passed": true
+    },
+    {
+      "name": "max arc card unlocks range bonus",
+      "passed": true
+    },
+    {
+      "name": "dash card halves cooldown at rank five",
+      "passed": true
+    },
+    {
+      "name": "rage and invulnerability upgrades extend durations",
+      "passed": true
+    },
+    {
+      "name": "charged refund grows with targets with bounded floor",
+      "passed": true
+    },
+    {
+      "name": "cooldown reset and hit refund preserve tag lifecycle",
+      "passed": true
+    },
+    {
+      "name": "cooldown timer rejects invalid values",
+      "passed": true
+    }
+  ]
+}

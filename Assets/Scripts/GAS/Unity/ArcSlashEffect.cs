@@ -24,7 +24,7 @@ namespace RogueLike25D.GAS
             slash.mesh.vertices=slash.vertices;slash.mesh.triangles=indices;item.GetComponent<MeshFilter>().sharedMesh=slash.mesh;
             slash.material=new Material(Resources.Load<Material>("Gameplay/SwordSlash"));item.GetComponent<MeshRenderer>().sharedMaterial=slash.material;
             item.GetComponent<MeshRenderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;item.GetComponent<MeshRenderer>().receiveShadows=false;
-            slash.Render(0);slash.Hit(damage);return slash;
+            slash.Render(0);if(damage>0)slash.Hit(damage);return slash;
         }
         private void Hit(float damage)
         {

@@ -41,7 +41,7 @@ namespace RogueLike25D.GAS
             slash.state=owner.Model.ApplyEffect(new GameplayEffectDefinition{Id="Effect.SwordSwing",Duration=EffectDuration.Timed,
                 DurationSeconds=duration,GrantedTags=new[]{"State.Attacking"}},owner.Model);
             slash.RenderShape(0);
-            slash.ResolveHits();
+            if(damage>0)slash.ResolveHits();
             return slash;
         }
         private float UnblockedReach(Vector3 from,float requested)

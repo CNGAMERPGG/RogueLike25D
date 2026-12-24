@@ -51,6 +51,11 @@ namespace RogueLike25D.GAS
             if (renderer) bodyColor = renderer.material.color;
         }
 
+        public void ReplaceAbilities(GameplayAbilityAsset[] incoming)
+        {
+            foreach(var grant in new List<GrantedAbility>(Model.Abilities))Model.Revoke(grant.Handle);
+            abilities=incoming;foreach(var asset in incoming)if(asset)Model.Grant(asset.Build(this));
+        }
         public void GrantAdditionalAbilities(GameplayAbilityAsset[] incoming)
         {
             if(Model==null||incoming==null)return;
@@ -86,6 +91,7 @@ namespace RogueLike25D.GAS
             foreach(var asset in abilities)
             {
                 if(!asset||asset.abilityId!=id)continue;
+                if(asset.executionKind==AbilityExecutionKind.Warrior){var warrior=GetComponent<WarriorCombatController>();if(warrior)foreach(var grant in Model.Abilities)if(grant.Definition.Id==id){warrior.Configure(asset.warriorAction,grant.Definition);break;}break;}
                 if(asset.executionKind==AbilityExecutionKind.ArcSlash)
                 {
                     var arc=GetComponent<ArcSlashCombat>();if(!arc)arc=gameObject.AddComponent<ArcSlashCombat>();
@@ -101,6 +107,7 @@ namespace RogueLike25D.GAS
 
         public bool ValidateTarget(GameplayAbilityAsset asset, AbilityContext context)
         {
+            if(asset.executionKind==AbilityExecutionKind.Warrior){var warrior=GetComponent<WarriorCombatController>();return warrior&&warrior.CanPerform(asset.warriorAction);}
             if (asset.executionKind == AbilityExecutionKind.Melee)
             {
                 var target = Find(context.Target);
@@ -120,6 +127,8 @@ namespace RogueLike25D.GAS
             if(Model.Attributes.Contains("DamageMultiplier"))magnitude*=Model.Attributes.Get("DamageMultiplier");
             switch (asset.executionKind)
             {
+                case AbilityExecutionKind.Warrior:
+                    GetComponent<WarriorCombatController>().Execute(asset.warriorAction,aim);return;
                 case AbilityExecutionKind.ArcSlash:
                     var arc=GetComponent<ArcSlashCombat>();if(!arc)arc=gameObject.AddComponent<ArcSlashCombat>();arc.Release(asset,magnitude);break;
                 case AbilityExecutionKind.SwordSlash:

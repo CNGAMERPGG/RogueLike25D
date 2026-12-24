@@ -1,108 +1,92 @@
 using System.Text;
 using UnityEngine;
 using UnityEngine.InputSystem;
-
+using RogueLike25D.GAS.Core;
 namespace RogueLike25D.GAS
 {
-    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup] // ResetDebug resets this state on entering Play.
-    public sealed class GASHud : MonoBehaviour
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+    public sealed class GASHud:MonoBehaviour
     {
-        public static bool ShowDebug;
-        private AbilitySystemComponent player;
-        private GUIStyle title, label, small;
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetDebug() {ShowDebug = false;}
+        public static bool ShowDebug;private AbilitySystemComponent actor;private WarriorCombatController combat;private PlayerProgression progression;
+        private GUIStyle title,text,small;private Font font;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]private static void ResetDebug(){ShowDebug=false;}
         public static bool PointerOverHud()
         {
-            if(PlayerProgression.ChoiceOpen)return true;
-            if (Mouse.current == null) return false;
-            Vector2 point = Mouse.current.position.ReadValue();
-            return point.y < 106 || (point.x < 350 && point.y > Screen.height - 224) || (ShowDebug && point.x > Screen.width - 370);
+            if(PlayerProgression.ChoiceOpen)return true;if(Mouse.current==null)return false;var p=Mouse.current.position.ReadValue();
+            return p.y<160||(p.x<315&&p.y<300)||(p.x<345&&p.y>Screen.height-220)||(p.x>Screen.width-330&&p.y>Screen.height-120)||(ShowDebug&&p.x>Screen.width-375);
+        }
+        private void Styles()
+        {
+            if(title!=null)return;font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei UI","Microsoft YaHei","Arial"},18);
+            title=new GUIStyle(GUI.skin.label){font=font,fontSize=18,fontStyle=FontStyle.Bold};text=new GUIStyle(GUI.skin.label){font=font,fontSize=14};small=new GUIStyle(GUI.skin.label){font=font,fontSize=12,wordWrap=true};
         }
         private void OnGUI()
         {
-            if (!player) player = AbilitySystemComponent.Actors.Find(actor => actor && actor.isPlayer);
-            if (!player || player.Model == null||PlayerProgression.ChoiceOpen) return;
-            if (title == null)
+            if(PlayerProgression.ChoiceOpen)return;
+            if(!actor)actor=AbilitySystemComponent.Actors.Find(a=>a&&a.isPlayer);if(!actor||actor.Model==null)return;
+            if(!combat)combat=actor.GetComponent<WarriorCombatController>();if(!progression)progression=actor.GetComponent<PlayerProgression>();if(!combat||!progression||progression.State==null)return;
+            Styles();GUI.skin.font=font;var a=actor.Model.Attributes;
+            Panel(new Rect(16,16,310,198));GUI.Label(new Rect(30,24,290,30),"煤球战士  Lv."+progression.State.Level,title);
+            Bar(new Rect(30,59,282,22),a.Get("Health"),a.Get("MaxHealth"),new Color(0.8f,0.23f,0.22f),"生命");
+            GUI.Label(new Rect(30,84,282,22),"护盾 "+a.Get("Shield").ToString("0")+"  ·  吸血 "+(a.Get("Lifesteal")*100).ToString("0")+"%",small);
+            Bar(new Rect(30,110,282,17),progression.State.Experience,progression.State.ExperienceNeeded,new Color(0.25f,0.8f,0.5f),progression.State.ExperienceNeeded==0?"满级":"XP");
+            GUI.Label(new Rect(30,135,282,26),"1 / 2 / 3 切换  ·  左键普通 / 右键特殊",small);
+            GUI.Label(new Rect(30,164,282,36),Buffs(),small);
+            var waves=FindAnyObjectByType<EnemyWaveDirector>();
+            if(waves&&!ShowDebug){Panel(new Rect(Screen.width-296,16,280,85));int sec=Mathf.FloorToInt(waves.Elapsed);GUI.Label(new Rect(Screen.width-282,24,260,25),"生存 "+(sec/60).ToString("00")+":"+(sec%60).ToString("00")+"  难度 "+waves.Difficulty.Tier,title);GUI.Label(new Rect(Screen.width-282,57,260,24),"敌人 "+waves.AliveCount+" / "+waves.maximumAlive+" · 波次 "+waves.WavesSpawned,text);}
+            Slots();
+            string[] names={"踏风斩","弧光斩","疾风突袭"};float left=(Screen.width-3*174-174)*0.5f;
+            for(int i=0;i<3;i++)
             {
-                title = new GUIStyle(GUI.skin.label) {fontSize = 19, fontStyle = FontStyle.Bold};
-                label = new GUIStyle(GUI.skin.label) {fontSize = 14};
-                small = new GUIStyle(GUI.skin.label) {fontSize = 12, wordWrap = true};
+                var rect=new Rect(left+i*174,Screen.height-104,166,86);Panel(rect);
+                if(combat.SelectedSkill==i+1)Fill(new Rect(rect.x,rect.y,rect.width,3),new Color(1,0.78f,0.32f));
+                var l=(WarriorAction)(i*2);var r=(WarriorAction)(i*2+1);
+                string label=(i+1)+"  "+names[i]+"\n左 "+Ready(combat.Remaining(l))+"  右 "+Ready(combat.Remaining(r));
+                if(GUI.Button(new Rect(rect.x+5,rect.y+6,156,74),label,new GUIStyle(GUI.skin.button){font=font,fontSize=13}))combat.SelectSkill(i+1);
             }
-            var director=FindAnyObjectByType<EnemyWaveDirector>();
-            if(director&&!ShowDebug){Panel(new Rect(Screen.width-310,16,294,98));int time=Mathf.FloorToInt(director.Elapsed);GUI.Label(new Rect(Screen.width-296,25,275,25),"SURVIVAL  "+(time/60).ToString("00")+":"+(time%60).ToString("00")+"  /  TIER "+director.Difficulty.Tier,label);GUI.Label(new Rect(Screen.width-296,52,275,22),"Enemies "+director.AliveCount+"/"+director.maximumAlive+"  |  Wave "+director.WavesSpawned,small);var arc=player.GetComponent<ArcSlashCombat>();if(arc)GUI.Label(new Rect(Screen.width-296,78,275,22),"F  ARC  "+arc.Stats.Reach.ToString("0.0")+"m / "+arc.Stats.Cooldown.ToString("0.0")+"s CD",small);}
-            var sword=player.GetComponent<SwordCombat>();
-            Panel(new Rect(16,16,322,200));
-            GUI.Label(new Rect(30,25,300,28), "SOOT  /  WARRIOR"+(sword?"  Lv."+sword.Level:""), title);
-            Bar(new Rect(30,58,270,22), player.Model.Attributes.Get("Health"), player.Model.Attributes.Get("MaxHealth"), new Color(0.72f,0.27f,0.25f), "HP");
-            Bar(new Rect(30,85,270,22), player.Model.Attributes.Get("Energy"), player.Model.Attributes.Get("MaxEnergy"), new Color(0.25f,0.56f,0.70f), "ENERGY");
-            var progression=player.GetComponent<PlayerProgression>();
-            if(progression&&progression.State!=null)Bar(new Rect(30,112,270,18),progression.State.Experience,progression.State.ExperienceNeeded,new Color(0.25f,0.77f,0.48f),progression.State.ExperienceNeeded==0?"MAX LEVEL":"XP");
-            GUI.Label(new Rect(30,141,275,35), "WASD: move  |  Shift: run\nT: restore vitals  |  F1: inspect", small);
-            if(sword)GUI.Label(new Rect(30,179,295,24),"Sword "+sword.Stats.Reach.ToString("0.00")+" m  /  "+sword.Stats.Interval.ToString("0.00")+" s  |  Hold LMB",small);
-            int visibleCount = 0; foreach (var entry in player.abilities) if (entry.showInHud) visibleCount++;
-            int visibleIndex = 0;
-            float width = 126, startX = (Screen.width - visibleCount * (width + 8)) * 0.5f;
-            for (int i = 0; i < player.abilities.Length; i++)
+            var ult=new Rect(left+3*174,Screen.height-104,166,86);Panel(ult);GUI.enabled=!actor.Model.Tags.Has("State.Dead")&&combat.Remaining(WarriorAction.Ultimate)<=0;
+            if(GUI.Button(new Rect(ult.x+5,ult.y+6,156,74),"R 环月终斩\n"+Ready(combat.Remaining(WarriorAction.Ultimate)),new GUIStyle(GUI.skin.button){font=font,fontSize=13}))combat.TryUltimate();GUI.enabled=true;
+            GUI.Label(new Rect(left,Screen.height-134,700,25),"当前技能 "+combat.SelectedSkill+"  ·  三斩旋风 "+combat.BladeCombo+"/3  ·  T 测试复活  F1 属性",small);
+            if(combat.IsCharging){Bar(new Rect(Screen.width/2f-210,Screen.height-177,420,20),combat.ChargeFraction,1,new Color(1,0.7f,0.22f),"蓄力");GUI.Label(new Rect(Screen.width/2f-210,Screen.height-202,420,24),combat.ChargeFraction>=0.999f?"已蓄满 · 松开右键释放强化斩":"长按右键蓄力，松开释放",text);}
+            foreach(var enemy in AbilitySystemComponent.Actors)
             {
-                var ability = player.abilities[i];
-                if (!ability.showInHud) continue;
-                var rect = new Rect(startX + visibleIndex++ * (width + 8), Screen.height - 98, width, 78);
-                Panel(rect);
-                double cooldown = player.Model.CooldownRemaining(ability.abilityId);
-                string status = cooldown > 0 ? cooldown.ToString("0.0") + "s" : ability.executionKind==AbilityExecutionKind.SwordSlash?"Hold to attack":ability.executionKind==AbilityExecutionKind.ArcSlash?"Facing slash":ability.energyCost.ToString("0") + " energy";
-                bool old = GUI.enabled;
-                GUI.enabled = cooldown <= 0 && player.Model.Attributes.Get("Energy") >= ability.energyCost && !player.Model.Tags.Has("State.Dead");
-                if (GUI.Button(new Rect(rect.x+5,rect.y+5,width-10,68), ability.keyLabel + "  " + ability.displayName + "\n" + status))
-                    player.GetComponent<GASPlayerInput>().Activate(i);
-                GUI.enabled = old;
+                if(!enemy||enemy.isPlayer||enemy.Model==null||enemy.Model.Tags.Has("State.Dead")||!Camera.main)continue;var p=Camera.main.WorldToScreenPoint(enemy.transform.position+Vector3.up*1.4f);if(p.z<=0||p.x<0||p.x>Screen.width||p.y<0||p.y>Screen.height)continue;
+                float y=Screen.height-p.y;Bar(new Rect(p.x-33,y,66,7),enemy.Model.Attributes.Get("Health"),enemy.Model.Attributes.Get("MaxHealth"),new Color(0.8f,0.3f,0.2f),null);
+                if(enemy.Model.Tags.Has("Debuff.Bleeding"))GUI.Label(new Rect(p.x-30,y-23,90,22),"流血",small);
+                if(enemy.Model.Tags.Has("State.Airborne"))GUI.Label(new Rect(p.x-30,y+10,90,22),"击飞",small);
             }
-            GUI.Label(new Rect(startX,Screen.height-123,720,24), player.LastMessage ?? "", small);
-            foreach (var actor in AbilitySystemComponent.Actors)
-            {
-                if (!actor || actor == player || actor.Model == null || actor.Model.Tags.Has("State.Dead") || !Camera.main) continue;
-                var screen = Camera.main.WorldToScreenPoint(actor.transform.position + Vector3.up * 2.15f);
-                if (screen.z <= 0) continue;
-                float y = Screen.height - screen.y;
-                Bar(new Rect(screen.x-40,y,80,9), actor.Model.Attributes.Get("Health"),actor.Model.Attributes.Get("MaxHealth"),new Color(0.75f,0.32f,0.22f),null);
-                GUI.Label(new Rect(screen.x-55,y-23,130,22), actor.name, small);
-                if (actor.Model.Tags.Has("Debuff.Burning")) GUI.Label(new Rect(screen.x-30,y+10,100,22), "BURN x" + BurningStacks(actor), small);
-            }
-            if (player.Model.Tags.Has("State.Dead"))
-                GUI.Box(new Rect(Screen.width/2f-180,Screen.height/2f-40,360,80), "SOOT HAS FALLEN\nPress T to return to the test.");
-            if (ShowDebug) DrawDebug();
+            if(actor.Model.Tags.Has("State.Dead")){Panel(new Rect(Screen.width/2f-180,Screen.height/2f-45,360,90));GUI.Label(new Rect(Screen.width/2f-160,Screen.height/2f-26,320,70),"煤球已倒下\n按 T 测试恢复，保留本局强化",title);}
+            if(ShowDebug)DebugPanel();
         }
-        private static int BurningStacks(AbilitySystemComponent actor)
-        {int stacks = 0; foreach (var effect in actor.Model.ActiveEffects) if (effect.Id == "Effect.Burning") stacks += effect.Stacks; return stacks;}
-        private void DrawDebug()
+        private string Buffs()
         {
-            var text = new StringBuilder("ATTRIBUTES\n");
-            foreach (var name in player.Model.Attributes.Names) text.Append(name).Append(": ").Append(player.Model.Attributes.Get(name).ToString("0.##")).Append('\n');
-            text.Append("\nTAGS\n"); foreach (var tag in player.Model.Tags.ExplicitTags) text.Append(tag).Append('\n');
-            text.Append("\nACTIVE EFFECTS\n"); foreach (var effect in player.Model.ActiveEffects)
-                text.Append(effect.Id).Append(" x").Append(effect.Stacks).Append(" / ").Append(effect.IsInfinite ? "infinite" : effect.Remaining(player.Model.Time).ToString("0.0") + "s").Append('\n');
-            Panel(new Rect(Screen.width-350,16,334,Screen.height-140));
-            var director=FindAnyObjectByType<EnemyWaveDirector>();
-            if(director&&!ShowDebug){Panel(new Rect(Screen.width-310,16,294,98));int time=Mathf.FloorToInt(director.Elapsed);GUI.Label(new Rect(Screen.width-296,25,275,25),"SURVIVAL  "+(time/60).ToString("00")+":"+(time%60).ToString("00")+"  /  TIER "+director.Difficulty.Tier,label);GUI.Label(new Rect(Screen.width-296,52,275,22),"Enemies "+director.AliveCount+"/"+director.maximumAlive+"  |  Wave "+director.WavesSpawned,small);var arc=player.GetComponent<ArcSlashCombat>();if(arc)GUI.Label(new Rect(Screen.width-296,78,275,22),"F  ARC  "+arc.Stats.Reach.ToString("0.0")+"m / "+arc.Stats.Cooldown.ToString("0.0")+"s CD",small);}
-            var sword=player.GetComponent<SwordCombat>();
-            if(sword)
-            {
-                GUI.Label(new Rect(Screen.width-335,25,300,24),"PROGRESSION TEST  /  Lv."+sword.Level,small);
-                var progression=player.GetComponent<PlayerProgression>();
-                if(GUI.Button(new Rect(Screen.width-335,51,85,25),"XP +20")&&progression)progression.AddExperience(20);
-                if(GUI.Button(new Rect(Screen.width-242,51,85,25),"XP +100")&&progression)progression.AddExperience(100);
-                if(GUI.Button(new Rect(Screen.width-149,51,118,25),"Restore vitals"))player.ResetVitals();
-            }
-            GUI.Label(new Rect(Screen.width-335,88,304,Screen.height-225),text.ToString(),small);
+            var s=new StringBuilder();foreach(var effect in actor.Model.ActiveEffects)foreach(var tag in effect.GrantedTags)
+            {if(tag=="Buff.Warrior.Rage")s.Append("血怒 ").Append(effect.Remaining(actor.Model.Time).ToString("0.0")).Append("s  ");if(tag=="Buff.Warrior.Invulnerability")s.Append("无敌 ").Append(effect.Remaining(actor.Model.Time).ToString("0.0")).Append("s  ");if(tag=="Buff.Warrior.Ultimate")s.Append("战意 ").Append(effect.Remaining(actor.Model.Time).ToString("0.0")).Append("s");}
+            return s.ToString();
         }
-        private void Bar(Rect rect, float value, float maximum, Color color, string caption)
+        private void Slots()
         {
-            Fill(rect, new Color(0.08f,0.10f,0.11f,0.94f));
-            Fill(new Rect(rect.x+2,rect.y+2,(rect.width-4)*(maximum<=0?1:Mathf.Clamp01(value/Mathf.Max(1,maximum))),rect.height-4),color);
-            if (caption != null) GUI.Label(new Rect(rect.x+7,rect.y-1,rect.width,rect.height+4),caption=="MAX LEVEL"?caption:caption + "  " + value.ToString("0") + " / " + maximum.ToString("0"),small);
+            Panel(new Rect(16,Screen.height-290,278,174));
+            GUI.Label(new Rect(28,Screen.height-284,255,25),"基础 "+progression.Book.BasicSlots+"/5 · 技能 "+progression.Book.SkillSlots+"/5",text);
+            var basic=new StringBuilder("基础属性\n");var skill=new StringBuilder("技能强化\n");
+            foreach(var id in WarriorCards.All)if(progression.Book.Rank(id)>0)(WarriorCards.IsBasic(id)?basic:skill).Append(WarriorCards.Name(id)).Append(" ").Append(progression.Book.Rank(id)).Append("/5  ");
+            GUI.Label(new Rect(28,Screen.height-256,250,60),basic.ToString(),small);GUI.Label(new Rect(28,Screen.height-194,250,74),skill.ToString(),small);
         }
-        private static void Panel(Rect rect) {Fill(rect,new Color(0.07f,0.09f,0.10f,0.91f));}
-        private static void Fill(Rect rect, Color color)
-        {Color before = GUI.color; GUI.color = color; GUI.DrawTexture(rect,Texture2D.whiteTexture); GUI.color = before;}
+        private void DebugPanel()
+        {
+            Panel(new Rect(Screen.width-362,112,346,Screen.height-240));
+            float x=Screen.width-348;
+            if(GUI.Button(new Rect(x,123,94,28),"XP +100"))progression.AddExperience(100);
+            if(GUI.Button(new Rect(x+100,123,108,28),"XP +1000"))progression.AddExperience(1000);
+            if(GUI.Button(new Rect(x+214,123,102,28),"技能就绪"))foreach(WarriorAction action in System.Enum.GetValues(typeof(WarriorAction)))actor.Model.SetCooldownRemaining(WarriorRules.Id(action),0);
+            var s=new StringBuilder();foreach(var name in new[]{"MoveSpeed","HealthRegen","MaxHealth","Armor","Attack","Lifesteal","CritChance","CritDamage","CooldownReduction","AttackSpeed"})s.Append(name).Append(": ").Append(actor.Model.Attributes.Get(name).ToString("0.##")).Append('\n');
+            s.Append("\n左 / 右冷却独立\n切换不清除强化、流血或无敌\n全槽位满级后不再出现无效卡牌");
+            GUI.Label(new Rect(x,166,316,Screen.height-320),s.ToString(),small);
+        }
+        private static string Ready(double seconds)=>seconds<=0?"就绪":seconds.ToString("0.0")+"s";
+        private void Bar(Rect rect,float value,float max,Color color,string caption){Fill(rect,new Color(0.035f,0.05f,0.06f));Fill(new Rect(rect.x+1,rect.y+1,(rect.width-2)*(max<=0?1:Mathf.Clamp01(value/Mathf.Max(1,max))),rect.height-2),color);if(caption!=null)GUI.Label(rect,caption+(max>0?"  "+value.ToString("0")+"/"+max.ToString("0"):""),small);}
+        private static void Panel(Rect rect)=>Fill(rect,new Color(0.025f,0.04f,0.05f,0.91f));
+        private static void Fill(Rect rect,Color color){var old=GUI.color;GUI.color=color;GUI.DrawTexture(rect,Texture2D.whiteTexture);GUI.color=old;}
+        private void OnDestroy(){if(font)Destroy(font);}
     }
 }

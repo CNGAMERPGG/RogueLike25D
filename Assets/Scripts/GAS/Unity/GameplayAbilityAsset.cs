@@ -5,7 +5,7 @@ using RogueLike25D.GAS.Core;
 
 namespace RogueLike25D.GAS
 {
-    public enum AbilityExecutionKind { Melee, Projectile, Dash, Heal, SelfEffects, SwordSlash, ArcSlash }
+    public enum AbilityExecutionKind { Melee, Projectile, Dash, Heal, SelfEffects, SwordSlash, ArcSlash, Warrior }
 
     [CreateAssetMenu(menuName = "RogueLike25D/GAS/Gameplay Ability")]
     public sealed class GameplayAbilityAsset : ScriptableObject
@@ -14,6 +14,7 @@ namespace RogueLike25D.GAS
         public string triggerEventTag;
         public bool showInHud = true;
         public AbilityExecutionKind executionKind;
+        public WarriorAction warriorAction;
         [Min(0)] public float energyCost = 10, cooldown = 2, castTime;
         [Min(0)] public float power = 20, attackCoefficient = 1, range = 2.2f;
         [Min(0.01f)] public float projectileSpeed = 10, dashDuration = 0.18f, dashDistance = 3.2f;

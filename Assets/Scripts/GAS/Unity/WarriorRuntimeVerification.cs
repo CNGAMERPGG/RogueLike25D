@@ -1,0 +1,160 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using RogueLike25D.GAS.Core;
+namespace RogueLike25D.GAS
+{
+    public sealed class WarriorRuntimeVerification:MonoBehaviour
+    {
+        [Serializable]private sealed class Report{public bool passed;public int checks;public string[] results,errors;}
+        private readonly List<string> results=new List<string>(),errors=new List<string>();
+        private string output;private bool finished;private float deadline;
+        private AbilitySystemComponent actor;private WarriorCombatController combat;private PlayerProgression progress;private List<AbilitySystemComponent> targets;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void Begin()
+        {
+            var args=Environment.GetCommandLineArgs();int index=Array.IndexOf(args,"-warrior-verify");if(index<0)return;
+            var test=new GameObject("Warrior integration verification").AddComponent<WarriorRuntimeVerification>();test.output=index+1<args.Length?args[index+1]:Path.Combine(Application.persistentDataPath,"WarriorVerification");test.deadline=Time.realtimeSinceStartup+90;test.StartCoroutine(test.Run());
+        }
+        private void Check(bool value,string text){results.Add((value?"PASS ":"FAIL ")+text);if(!value)errors.Add(text);Debug.Log("[WARRIOR VERIFY] "+results[results.Count-1]);}
+        private void Update(){if(!finished&&Time.realtimeSinceStartup>deadline){errors.Add("Timed out");Finish();}}
+        private void Ready()
+        {
+            foreach(WarriorAction action in Enum.GetValues(typeof(WarriorAction)))actor.Model.SetCooldownRemaining(WarriorRules.Id(action),0);
+            actor.Model.Attributes.SetBase("CritChance",0);actor.Model.Attributes.SetBase("HealthRegen",0);
+        }
+        private void ResetBuild()
+        {
+            combat.CancelCharge();progress.SetDebugLevel(1);actor.Model.RemoveEffectsWithTag("Buff");actor.ResetVitals();Ready();
+        }
+        private void Rank(WarriorCard card,int rank=5){for(int i=0;i<rank;i++)Check(progress.DebugUpgrade(card),"upgrade "+card+" rank "+(i+1));Ready();}
+        private void Probes()
+        {foreach(var target in targets){target.trainingDummy=true;target.experienceReward=0;target.Model.Attributes.SetBase("MaxHealth",10000);target.Model.Attributes.SetBase("Health",10000);Place(target,new Vector3(30,0.8f,30));}}
+        private IEnumerator Run()
+        {
+            Directory.CreateDirectory(output);Application.logMessageReceived+=Log;yield return null;yield return null;
+            actor=AbilitySystemComponent.Actors.Find(a=>a&&a.isPlayer);combat=actor?actor.GetComponent<WarriorCombatController>():null;progress=actor?actor.GetComponent<PlayerProgression>():null;
+            Check(actor&&combat&&progress,"warrior and capped progression installed");if(!actor||!combat||!progress){Finish();yield break;}
+            actor.GetComponent<GASPlayerInput>().enabled=false;actor.GetComponent<PlayerController25D>().enabled=false;
+            var waves=FindAnyObjectByType<EnemyWaveDirector>();waves.autoTick=false;waves.ClearEnemies();yield return null;
+            FindAnyObjectByType<GASDemoBootstrap>().CreateTrainingTargets();targets=AbilitySystemComponent.Actors.FindAll(a=>a&&!a.isPlayer);Probes();Ready();
+            Check(actor.Model.Abilities.Count==7&&Array.TrueForAll(actor.abilities,a=>a.executionKind==AbilityExecutionKind.Warrior),"exactly seven new actions granted without old passive heal");
+            Check(combat.SelectedSkill==1,"starts in skill one");
+            actor.Model.Attributes.SetBase("Health",100);
+            Check(combat.TrySpecial(Vector3.right),"skill one special activates");
+            Check(Mathf.Abs(actor.Model.Attributes.Get("Health")-50)<0.01f,"rage costs half current health");
+            Check(actor.Model.Attributes.Get("MoveSpeed")>=6.7f&&actor.Model.Attributes.Get("AttackSpeed")>=2&&actor.Model.Attributes.Get("Lifesteal")>=0.3f,"rage grants large speed attack-speed and lifesteal bonuses");
+            Place(targets[0],actor.transform.position+new Vector3(1.4f,0.77f,0));Physics.SyncTransforms();
+            Check(combat.TryPrimary(Vector3.right),"left attack available during special cooldown");
+            Check(Mathf.Abs(actor.Model.Attributes.Get("Health")-59)<0.1f,"actual dealt damage restores life through lifesteal");
+            Check(!combat.TryPrimary(Vector3.right)&&!combat.TrySpecial(Vector3.right),"both mouse actions respect independent cooldowns");
+            combat.SelectSkill(2);
+            Check(actor.Model.Tags.Has("Buff.Warrior.Rage")&&actor.Model.Attributes.Get("AttackSpeed")>=2,"rage persists after switching mode");
+            Check(combat.Remaining(WarriorAction.Rage)>0,"switch does not reset right cooldown");
+            actor.Model.RemoveEffectsWithTag("Buff");Ready();combat.SelectSkill(1);Probes();Place(targets[0],actor.transform.position+new Vector3(3.5f,0.77f,0));Physics.SyncTransforms();
+            int winds=combat.TornadoCount;
+            for(int i=0;i<3;i++){actor.Model.SetCooldownRemaining(WarriorRules.Id(WarriorAction.Blade),0);combat.TryPrimary(Vector3.right);}
+            Check(combat.TornadoCount==winds+1,"each third successful slash creates one forward whirlwind");
+            yield return new WaitForSecondsRealtime(0.4f);
+            Check(targets[0].Model.Attributes.Get("Health")<10000&&targets[0].Model.Tags.Has("State.Airborne"),"whirlwind damages and applies airborne control");
+            Check(targets[0].transform.position.y>0.95f,"knockup visibly lifts AI");
+            Capture("whirlwind.png");yield return new WaitForSecondsRealtime(0.6f);
+            ResetBuild();Rank(WarriorCard.BladeDirections);combat.SelectSkill(1);Probes();
+            Place(targets[0],actor.transform.position+new Vector3(1.4f,0.77f,0));Place(targets[1],actor.transform.position+new Vector3(-1.4f,0.77f,0));Physics.SyncTransforms();
+            combat.TryPrimary(Vector3.right);
+            Check(targets[0].Model.Attributes.Get("Health")<10000&&targets[1].Model.Attributes.Get("Health")<10000,"multi-direction card covers additional directions");
+            Check(Mathf.Abs(targets[0].Model.Attributes.Get("Health")-9970)<0.1f,"multi-direction cast deduplicates each target");
+            yield return new WaitForSecondsRealtime(0.16f);
+            ResetBuild();Rank(WarriorCard.ArcDamage);Rank(WarriorCard.Charge);Rank(WarriorCard.Bleed);Probes();combat.SelectSkill(2);
+            Place(targets[0],actor.transform.position+new Vector3(2,0.77f,0));Place(targets[1],actor.transform.position+new Vector3(2,0.77f,0.7f));Physics.SyncTransforms();
+            float move=actor.Model.Attributes.Get("MoveSpeed");
+            Check(combat.TrySpecial(Vector3.right)&&combat.IsCharging,"skill two right starts charging");
+            Check(actor.Model.Attributes.Get("MoveSpeed")<move*0.5f,"charge slows movement");
+            Check(!combat.TryPrimary(Vector3.right),"normal cast blocked while charging");
+            yield return new WaitForSecondsRealtime(WarriorRules.ChargeTime(progress.Book)+0.06f);
+            Check(combat.ChargeFraction>=0.999f,"charge card reaches full faster");
+            Check(combat.ReleaseCharge(),"releasing right fires charged slash");
+            Check(targets[0].Model.Tags.Has("Debuff.Bleeding")&&targets[1].Model.Tags.Has("Debuff.Bleeding"),"full charge applies persistent bleed to hit enemies");
+            Check(targets[0].Model.Attributes.Get("Health")<9500,"charged damage includes arc and charge upgrade ranks");
+            Check(combat.Remaining(WarriorAction.ChargedArc)<combat.Cooldown(WarriorAction.ChargedArc)-0.8f,"multiple hit enemies refund charged cooldown");
+            Check(Mathf.Abs(actor.Model.Attributes.Get("MoveSpeed")-move)<0.01f,"release restores charge movement");
+            Capture("charged-arc.png");
+            combat.SelectSkill(3);float bleedingHealth=targets[0].Model.Attributes.Get("Health");
+            yield return new WaitForSecondsRealtime(0.56f);
+            Check(targets[0].Model.Attributes.Get("Health")<bleedingHealth&&targets[0].Model.Tags.Has("Debuff.Bleeding"),"bleed continues after switching to another mode");
+            Ready();combat.SelectSkill(2);combat.TrySpecial(Vector3.right);combat.SelectSkill(1);
+            Check(!combat.IsCharging&&!actor.Model.Tags.Has("State.Charging")&&Mathf.Abs(actor.Model.Attributes.Get("MoveSpeed")-4)<0.01f,"switch cancels unfinished charge without leaving movement penalty");
+            foreach(var bleed in FindObjectsByType<WarriorBleed>())Destroy(bleed);yield return null;
+            ResetBuild();Rank(WarriorCard.DashCooldown);Rank(WarriorCard.DashBlast);Rank(WarriorCard.Invulnerability);Probes();Place(actor,new Vector3(0,0.03f,0));combat.SelectSkill(3);
+            Check(Mathf.Abs(combat.Cooldown(WarriorAction.Dash)-2)<0.01f,"max dash cooldown card halves displacement cooldown");
+            Check(combat.TrySpecial(Vector3.right)&&actor.Model.Tags.Has("State.Invulnerable"),"skill three right grants invulnerability");
+            combat.SelectSkill(1);float hp=actor.Model.Attributes.Get("Health");
+            DamageExecution.Apply(targets[0].Model,actor.Model,100);
+            Check(actor.Model.Attributes.Get("Health")==hp&&actor.Model.Tags.Has("State.Invulnerable"),"invulnerability persists across mode switch and blocks actual damage");
+            actor.Model.Tick(5);Check(!actor.Model.Tags.Has("State.Invulnerable"),"upgraded invulnerability expires cleanly");
+            combat.SelectSkill(3);Ready();actor.Model.Attributes.SetBase("Shield",0);
+            Place(targets[0],new Vector3(3.5f,0.8f,0));Place(targets[1],new Vector3(3.5f,0.8f,0.9f));Physics.SyncTransforms();var before=actor.transform.position;
+            Check(combat.TryPrimary(Vector3.right),"skill three left starts displacement");
+            yield return new WaitForSecondsRealtime(0.25f);
+            Check(Vector3.Distance(before,actor.transform.position)>2,"displacement moves character controller");
+            Check(targets[0].Model.Attributes.Get("Health")<9900&&targets[0].Model.Tags.Has("State.Airborne"),"landing AOE damages and knocks up units");
+            Check(actor.Model.Attributes.Get("Shield")>15,"max dash card grants shield per hit");
+            Capture("dash-blast.png");yield return new WaitForSecondsRealtime(0.8f);
+            ResetBuild();Rank(WarriorCard.UltimateDamage);Rank(WarriorCard.UltimateBuff);Probes();Place(actor,new Vector3(0,0.03f,0));combat.SelectSkill(2);
+            Place(targets[0],new Vector3(2,0.8f,0));Place(targets[1],new Vector3(-2,0.8f,0));Physics.SyncTransforms();
+            combat.TrySpecial(Vector3.right);float attack=actor.Model.Attributes.Get("Attack"),armor=actor.Model.Attributes.Get("Armor"),max=actor.Model.Attributes.Get("MaxHealth");
+            int count=combat.UltimateWaves;
+            Check(combat.TryUltimate()&&combat.IsCharging,"ultimate is independent of selected mode and charging");
+            Check(actor.Model.Attributes.Get("Attack")>attack&&actor.Model.Attributes.Get("Armor")>armor&&actor.Model.Attributes.Get("MaxHealth")>max,"ultimate card buffs multiple real attributes");
+            yield return new WaitForSecondsRealtime(0.27f);
+            Check(combat.UltimateWaves==count+2,"max ultimate damage card releases two rings");
+            Check(targets[0].Model.Attributes.Get("Health")<9000&&targets[1].Model.Attributes.Get("Health")<9000,"ultimate deals massive 360-degree damage");
+            Capture("ultimate.png");combat.CancelCharge();
+            for(int mode=1;mode<=3;mode++){combat.SelectSkill(mode);actor.Model.SetCooldownRemaining(WarriorRules.Id(WarriorAction.Ultimate),0);Check(combat.TryUltimate(),"ultimate available from mode "+mode);}
+            yield return new WaitForSecondsRealtime(0.4f);
+            ResetBuild();Rank(WarriorCard.MoveSpeed,1);Rank(WarriorCard.Regeneration,1);Rank(WarriorCard.MaxHealth,1);Rank(WarriorCard.Armor,1);Rank(WarriorCard.Attack,1);
+            Check(!progress.DebugUpgrade(WarriorCard.Lifesteal)&&progress.Book.BasicSlots==5,"runtime rejects sixth basic stat slot");
+            Check(actor.Model.Attributes.Get("MaxHealth")==145&&actor.Model.Attributes.Get("Armor")==14&&actor.Model.Attributes.Get("Attack")==20,"basic cards modify actual max-health defense and attack");
+            progress.ApplyBuild();actor.Model.Attributes.SetBase("CritChance",0);actor.Model.Attributes.SetBase("Health",50);yield return new WaitForSecondsRealtime(0.56f);
+            Check(actor.Model.Attributes.Get("Health")>50.8f,"health regeneration restores health over time");
+            ResetBuild();Probes();actor.Model.Attributes.SetBase("Lifesteal",0.2f);actor.Model.Attributes.SetBase("CritChance",0.5f);actor.Model.Attributes.SetBase("CritDamage",2);actor.Model.Attributes.SetBase("Health",50);
+            WarriorDamage.Deal(actor,targets[0],20,true,0);
+            Check(Mathf.Abs(targets[0].Model.Attributes.Get("Health")-9960)<0.1f&&Mathf.Abs(actor.Model.Attributes.Get("Health")-58)<0.1f,"critical damage and lifesteal use effective dealt health");
+            ResetBuild();progress.AddExperience(100);yield return new WaitForSecondsRealtime(0.08f);
+            var ui=FindAnyObjectByType<UpgradeSelectionUI>();
+            Check(PlayerProgression.ChoiceOpen&&Time.timeScale==0&&ui.Visible,"experience opens redesigned choice UI");
+            Check(progress.Offers.Length==3&&Array.TrueForAll(progress.Offers,progress.Book.CanUpgrade),"UI offers valid new stat and skill cards");
+            Check(!combat.TryUltimate(),"upgrade modal gates combat");
+            Capture("warrior-upgrades.png");
+            var pointer=new PointerEventData(EventSystem.current);pointer.position=RectTransformUtility.WorldToScreenPoint(Camera.main,ui.GetButton(0).transform.position);
+            var hits=new List<RaycastResult>();EventSystem.current.RaycastAll(pointer,hits);
+            Check(hits.Exists(hit=>hit.gameObject==ui.GetButton(0).gameObject||hit.gameObject.transform.IsChildOf(ui.GetButton(0).transform)),"new cards have working UI raycasts");
+            int pending=progress.State.PendingChoices;
+            Check(ui.Select(0)&&progress.State.PendingChoices==pending-1,"selecting an offer spends exactly one point");
+            while(progress.State.PendingChoices>0)ui.Select(0);
+            Check(!PlayerProgression.ChoiceOpen&&Time.timeScale==1,"queued selections resume world");
+            foreach(var target in targets)if(target)Destroy(target.gameObject);yield return null;
+            waves.SpawnBatch();bool outside=true;var planes=GeometryUtility.CalculateFrustumPlanes(Camera.main);foreach(var enemy in waves.Enemies)outside&=!GeometryUtility.TestPlanesAABB(planes,enemy.GetComponent<Renderer>().bounds);
+            Check(outside&&waves.AliveCount==2,"off-screen survival spawning retained");
+            waves.ClearEnemies();yield return null;float clock=waves.Elapsed;waves.Tick(60);
+            Check(waves.Elapsed>=clock+59.99f&&waves.Difficulty.Batch==4&&waves.AliveCount==4,"survival difficulty and growing batch retained");
+            var monster=waves.Enemies[0].actor;DamageExecution.Apply(actor.Model,monster.Model,100000);
+            Check(ExperienceOrb.Active.Count>0,"new skill system retains monster experience drops");
+            Finish();
+        }
+        private void Capture(string name)
+        {
+            var rt=new RenderTexture(1440,900,24);var texture=new Texture2D(1440,900,TextureFormat.RGB24,false);var previous=RenderTexture.active;
+            try{rt.Create();Canvas.ForceUpdateCanvases();RenderPipeline.SubmitRenderRequest(Camera.main,new UniversalRenderPipeline.SingleCameraRequest{destination=rt});RenderTexture.active=rt;texture.ReadPixels(new Rect(0,0,1440,900),0,0);texture.Apply();File.WriteAllBytes(Path.Combine(output,name),texture.EncodeToPNG());}
+            catch(Exception error){errors.Add(error.ToString());}finally{RenderTexture.active=previous;rt.Release();Destroy(rt);Destroy(texture);}
+        }
+        private static void Place(AbilitySystemComponent target,Vector3 point){var cc=target.GetComponent<CharacterController>();if(cc)cc.enabled=false;target.transform.position=point;if(cc)cc.enabled=true;}
+        private void Log(string text,string trace,LogType type){if(type==LogType.Error||type==LogType.Exception||type==LogType.Assert)errors.Add(text+"\n"+trace);}
+        private void Finish(){if(finished)return;finished=true;Application.logMessageReceived-=Log;File.WriteAllText(Path.Combine(output,"warrior-result.json"),JsonUtility.ToJson(new Report{passed=errors.Count==0,checks=results.Count,results=results.ToArray(),errors=errors.ToArray()},true));Application.Quit(errors.Count==0?0:1);}
+    }
+}
