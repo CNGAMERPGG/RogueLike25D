@@ -19,7 +19,7 @@ Shader "RogueLike25D/WoodlandPaper"
    struct A {float4 positionOS:POSITION;float2 uv:TEXCOORD0;};
    struct V {float4 positionCS:SV_POSITION;float2 uv:TEXCOORD0;};
    V Vert(A input){V output;output.positionCS=TransformObjectToHClip(input.positionOS.xyz);output.uv=input.uv;return output;}
-   half4 Frag(V input):SV_Target{half4 color=SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,input.uv);clip(color.a-0.5);color.a*=_Fade;return color;}
+   half4 Frag(V input):SV_Target{half4 color=SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,input.uv);half coverage=saturate((color.a-0.5)/max(fwidth(color.a),0.0039)+0.5);clip(coverage-0.001);color.a=coverage*_Fade;return color;}
    ENDHLSL
   }
  }

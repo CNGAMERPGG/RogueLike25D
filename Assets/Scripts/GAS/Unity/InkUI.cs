@@ -44,7 +44,7 @@ namespace RogueLike25D.GAS
         }
         public static Text Text(Transform parent,Font font,string value,int size,Vector2 pos,Vector2 dimensions,Color? color=null,TextAnchor align=TextAnchor.MiddleCenter)
         {
-            var r=Rect(parent,"Label",pos,dimensions);var t=r.gameObject.AddComponent<Text>();t.font=font;t.fontSize=size;t.text=value;t.color=color??Cream;t.alignment=align;t.raycastTarget=false;t.horizontalOverflow=HorizontalWrapMode.Wrap;t.verticalOverflow=VerticalWrapMode.Truncate;return t;
+            var r=Rect(parent,"Label",pos,dimensions);var t=r.gameObject.AddComponent<InkText>();t.font=font;t.fontSize=size;t.text=value;t.color=color??Cream;t.alignment=align;t.raycastTarget=false;t.horizontalOverflow=HorizontalWrapMode.Wrap;t.verticalOverflow=VerticalWrapMode.Truncate;return t;
         }
         public static Image Picture(Transform parent,int index,Vector2 pos,Vector2 size)
         {var r=Rect(parent,"Icon "+index,pos,size);var i=r.gameObject.AddComponent<Image>();i.sprite=Icon(index);i.preserveAspect=true;i.raycastTarget=false;return i;}

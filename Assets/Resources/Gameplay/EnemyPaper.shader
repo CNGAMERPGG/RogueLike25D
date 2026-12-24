@@ -10,8 +10,8 @@ Shader "RogueLike25D/EnemyPaper"
     }
     SubShader
     {
-        Tags {"RenderPipeline"="UniversalPipeline" "RenderType"="TransparentCutout" "Queue"="AlphaTest"}
-        Cull Off ZWrite On AlphaToMask Off
+        Tags {"RenderPipeline"="UniversalPipeline" "RenderType"="Transparent" "Queue"="Transparent"}
+        Cull Off ZWrite Off Blend SrcAlpha OneMinusSrcAlpha
         Pass
         {
             Tags {"LightMode"="SRPDefaultUnlit"}
@@ -29,14 +29,15 @@ Shader "RogueLike25D/EnemyPaper"
             half4 Frag(Varyings i):SV_Target
             {
                 half4 art=SAMPLE_TEXTURE2D(_BaseMap,sampler_BaseMap,i.uv)*_BaseColor*i.color;
-                clip(art.a-_Cutoff);
+                half coverage=saturate((art.a-_Cutoff)/max(fwidth(art.a),0.0039)+0.5);
+                clip(coverage-0.001);
                 float2 cell=floor(i.uv*512);
                 float noise=frac(sin(dot(cell,float2(12.9898,78.233)))*43758.5453);
                 float mask=i.uv.y*0.65+noise*0.35;
                 clip(mask-_Dissolve);
                 half edge=(1-smoothstep(0,0.05,mask-_Dissolve))*step(0.001,_Dissolve);
                 half3 color=lerp(art.rgb,half3(1,0.61,0.14),edge*0.8);
-                return half4(lerp(color,half3(1,1,1),saturate(_HitFlash)*0.95),1);
+                return half4(lerp(color,half3(1,1,1),saturate(_HitFlash)*0.95),coverage);
             }
             ENDHLSL
         }

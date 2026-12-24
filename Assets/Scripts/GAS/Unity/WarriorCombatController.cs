@@ -70,7 +70,7 @@ namespace RogueLike25D.GAS
                 case WarriorAction.Dash:StartCoroutine(Dash(aim));break;
                 case WarriorAction.Invulnerability:
                     UnitPhasing.Begin(actor);
-                    actor.Model.ApplyEffect(new GameplayEffectDefinition{Id="Effect.Warrior.Invulnerability",Duration=EffectDuration.Timed,DurationSeconds=WarriorRules.InvulnerableDuration(Book),GrantedTags=new[]{"State.Invulnerable","Buff.Warrior.Invulnerability"}},actor.Model);GASVisuals.Ring(transform.position,new Color(0.4f,0.8f,1),0.8f);break;
+                    actor.Model.ApplyEffect(new GameplayEffectDefinition{Id="Effect.Warrior.Invulnerability",Duration=EffectDuration.Timed,DurationSeconds=WarriorRules.InvulnerableDuration(Book),GrantedTags=new[]{"State.Invulnerable","Buff.Warrior.Invulnerability"}},actor.Model);WarriorRingEffect.Spawn(transform.position,.8f,InkCombatStyle.Gold);break;
                 case WarriorAction.Ultimate:Ultimate();break;
             }
         }
@@ -105,7 +105,7 @@ namespace RogueLike25D.GAS
                     new GameplayModifier("MoveSpeed",ModifierOperation.Multiply,1.7f+0.12f*rank),
                     new GameplayModifier("AttackSpeed",ModifierOperation.Multiply,2+0.2f*rank),
                     new GameplayModifier("Lifesteal",ModifierOperation.Add,0.3f+0.05f*rank)}},actor.Model);
-            GASVisuals.Ring(transform.position,new Color(1,0.25f,0.2f),0.9f);
+            WarriorRingEffect.Spawn(transform.position,.9f,InkCombatStyle.Rust);
         }
         public void UpdateChargeAim(Vector3 aim){if(!IsCharging)return;aim.y=0;if(aim.sqrMagnitude>0.001f){chargeAim=aim.normalized;Face(chargeAim);}}
         public bool ReleaseCharge()
@@ -124,7 +124,7 @@ namespace RogueLike25D.GAS
         {
             float reach=ArcReach*(charged?Mathf.Lerp(1,WarriorRules.ChargeRange(Book),fraction):1);
             float damage=ArcDamage*(charged?Mathf.Lerp(1,WarriorRules.ChargeDamage(Book),fraction):1);
-            ArcSlashEffect.Spawn(actor,aim,reach,140,0.28f,0);
+            var visual=ArcSlashEffect.Spawn(actor,aim,reach,140,.28f,0);visual.SetCharged(charged,fraction);
             var targets=Targets(transform.position,aim,reach,140,false);LastHitCount=targets.Count;
             foreach(var enemy in targets)
             {
@@ -143,7 +143,7 @@ namespace RogueLike25D.GAS
             actor.Model.RemoveEffect(handle);if(elapsed<0.179f)yield break;
             var animation=GetComponent<PlayerCombatAnimator>();if(animation)animation.DashLanding();
             int rank=Book.Rank(WarriorCard.DashBlast);float radius=WarriorRules.DashBlastRadius*(1+0.2f*rank),damage=(40+1.2f*Attribute("Attack"))*(1+0.25f*rank);
-            WarriorRingEffect.Spawn(transform.position,radius,new Color(0.3f,0.8f,1));
+            WarriorRingEffect.Spawn(transform.position,radius,InkCombatStyle.Bone);
             var targets=Targets(transform.position,Vector3.forward,radius,360,false);LastHitCount=targets.Count;
             foreach(var enemy in targets){WarriorDamage.Deal(actor,enemy,damage);WarriorAirborne.Apply(enemy,0.8f);}
             if(Book.Rank(WarriorCard.DashCooldown)==5&&targets.Count>0)actor.Model.Attributes.SetBase("Shield",actor.Model.Attributes.GetBase("Shield")+(15+Attribute("Attack")*0.15f)*targets.Count);
@@ -168,7 +168,7 @@ namespace RogueLike25D.GAS
         {
             var animation=GetComponent<PlayerCombatAnimator>();if(animation)animation.UltimatePulse();
             UltimateWaves++;float damage=(180+4*Attribute("Attack"))*(1+0.3f*Book.Rank(WarriorCard.UltimateDamage));
-            WarriorRingEffect.Spawn(transform.position,WarriorRules.UltimateRadius,new Color(1,0.48f,0.2f),true);
+            WarriorRingEffect.Spawn(transform.position,WarriorRules.UltimateRadius,InkCombatStyle.Gold,true);
             var targets=Targets(transform.position,Vector3.forward,WarriorRules.UltimateRadius,360,false);LastHitCount=targets.Count;
             foreach(var enemy in targets)WarriorDamage.Deal(actor,enemy,damage);
         }

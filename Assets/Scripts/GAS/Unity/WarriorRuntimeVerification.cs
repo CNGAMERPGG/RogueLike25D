@@ -45,6 +45,13 @@ namespace RogueLike25D.GAS
             var waves=FindAnyObjectByType<EnemyWaveDirector>();waves.autoTick=false;waves.ClearEnemies();
             var woodland=FindAnyObjectByType<WoodlandEnvironment>();if(woodland){woodland.streaming=false;woodland.SetFixtureHidden(true);}yield return null;
             FindAnyObjectByType<GASDemoBootstrap>().CreateTrainingTargets();targets=AbilitySystemComponent.Actors.FindAll(a=>a&&!a.isPlayer);Probes();Ready();
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-presentation-verify-only")>=0)
+            {
+                if(woodland)woodland.SetFixtureHidden(false);
+                yield return InkVFXVerification.Run(actor,combat,progress,waves,Check,name=>{Capture(name);});
+                yield return HudRuntimeVerification.Run(actor,combat,progress,Check,(name,w,h)=>{Capture(name,false,w,h);});
+                Finish();yield break;
+            }
             Check(actor.Model.Abilities.Count==7&&Array.TrueForAll(actor.abilities,a=>a.executionKind==AbilityExecutionKind.Warrior),"exactly seven new actions granted without old passive heal");
             Check(combat.SelectedSkill==1,"starts in skill one");
             actor.Model.Attributes.SetBase("Health",100);
@@ -154,6 +161,7 @@ namespace RogueLike25D.GAS
             yield return VerifySelectedEnemyAnimation(waves);
             yield return VerifyPlayerSkillActions(waves);
             yield return VerifyWoodland(waves);
+            yield return InkVFXVerification.Run(actor,combat,progress,waves,Check,name=>{Capture(name);});
             yield return HudRuntimeVerification.Run(actor,combat,progress,Check,(name,w,h)=>{Capture(name,false,w,h);});
             Finish();
         }

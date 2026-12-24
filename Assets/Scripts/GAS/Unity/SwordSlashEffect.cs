@@ -88,9 +88,9 @@ namespace RogueLike25D.GAS
                 for(int band=0;band<Bands;band++)
                 {
                     int index=i*Bands+band;
-                    vertices[index]=center+side*(Across[band]*glowWidth*taper*(1+0.35f*t));
-                    Color color=band==3?Color.white:band==2||band==4?new Color(1,0.97f,0.86f):new Color(0.85f,0.91f,1);
-                    color.a=opacity*(band==0||band==6?0:band==1||band==5?0.16f:1);
+                    vertices[index]=center+side*(Across[band]*glowWidth*taper*(.92f+.08f*Mathf.Sin(u*19))*(1+.12f*t));
+                    Color color=band==3||band==2||band==4?InkCombatStyle.Bone:band==5?InkCombatStyle.Rust:InkCombatStyle.Ink;
+                    color.a=opacity*(band==0||band==6?0:band==1||band==5?.85f:1);
                     colors[index]=color;
                 }
             }

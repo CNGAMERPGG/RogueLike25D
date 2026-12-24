@@ -6,6 +6,7 @@ using RogueLike25D.GAS.Core;
 namespace RogueLike25D.GAS
 {
     [DefaultExecutionOrder(100)]
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public sealed class UpgradeSelectionUI:MonoBehaviour
     {
         private Canvas canvas;private RectTransform root,window;private GameObject overlay;private Font font;
@@ -14,6 +15,10 @@ namespace RogueLike25D.GAS
         private readonly Text[] labels=new Text[3],kinds=new Text[3],levels=new Text[3],descriptions=new Text[3],bonuses=new Text[3],ownership=new Text[3];
         private readonly Image[] icons=new Image[3];private readonly Image[,] slots=new Image[2,5];
         private readonly InkGraphic[,] diamonds=new InkGraphic[3,5],centres=new InkGraphic[3,5];
+        private readonly InputAction[] shortcuts=new InputAction[3];
+        private static int consumedFrame=-1;
+        public static bool ConsumedInputThisFrame=>consumedFrame==Time.frameCount;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]private static void ResetInput(){consumedFrame=-1;}
         private bool openBefore;private int snapshot=-1;private PlayerProgression bound;
         public bool Visible=>overlay&&overlay.activeSelf;
         public RectTransform WindowRect=>window;
@@ -68,6 +73,7 @@ namespace RogueLike25D.GAS
             }
             hint=InkUI.Text(window,font,"选择后继续战斗",18,new Vector2(0,-286),new Vector2(700,32));
             overlay.SetActive(false);
+            for(int i=0;i<3;i++){int index=i;shortcuts[i]=new InputAction("Upgrade choice "+i,InputActionType.Button,"<Keyboard>/"+(i+1));shortcuts[i].performed+=context=>{if(PlayerProgression.ChoiceOpen)Select(index);};shortcuts[i].Enable();}
         }
         private void Update()
         {
@@ -77,8 +83,7 @@ namespace RogueLike25D.GAS
             if(!openBefore&&EventSystem.current)EventSystem.current.SetSelectedGameObject(null);openBefore=true;
             var p=PlayerProgression.ModalOwner;
             if(bound!=p||snapshot!=p.State.PendingChoices){Refresh(p);snapshot=p.State.PendingChoices;bound=p;}
-            var k=Keyboard.current;if(k==null)return;
-            if(k.digit1Key.wasPressedThisFrame)Select(0);else if(k.digit2Key.wasPressedThisFrame)Select(1);else if(k.digit3Key.wasPressedThisFrame)Select(2);
+
         }
         private void Refresh(PlayerProgression p)
         {
@@ -139,9 +144,11 @@ namespace RogueLike25D.GAS
         {
             if(!PlayerProgression.ChoiceOpen)return false;var p=PlayerProgression.ModalOwner;
             bool chosen=index>=0&&index<p.Offers.Length&&p.ChooseCard(p.Offers[index]);
-            if(chosen){if(PlayerProgression.ChoiceOpen){Refresh(p);snapshot=p.State.PendingChoices;}else{overlay.SetActive(false);openBefore=false;}}
+            if(chosen){consumedFrame=Time.frameCount;if(PlayerProgression.ChoiceOpen){Refresh(p);snapshot=p.State.PendingChoices;}else{overlay.SetActive(false);openBefore=false;}}
             return chosen;
         }
-        private void OnDestroy(){if(root)Destroy(root.gameObject);if(font)Destroy(font);}
+        private void OnEnable(){foreach(var action in shortcuts)action?.Enable();}
+        private void OnDisable(){foreach(var action in shortcuts)action?.Disable();}
+        private void OnDestroy(){foreach(var action in shortcuts)action?.Dispose();if(root)Destroy(root.gameObject);if(font)Destroy(font);}
     }
 }

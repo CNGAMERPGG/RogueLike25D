@@ -30,8 +30,10 @@ namespace RogueLike25D.GAS
             player.GetComponent<PlayerProgression>().EnsureState();
             player.ReplaceAbilities(catalog.playerAbilities);
             if(!player.GetComponent<PlayerCombatAnimator>())player.gameObject.AddComponent<PlayerCombatAnimator>();
+            if(!player.GetComponent<InkPlayerVFX>())player.gameObject.AddComponent<InkPlayerVFX>();
             if(!player.GetComponent<PlayerDamageFeedback>())player.gameObject.AddComponent<PlayerDamageFeedback>();
             movement.SetCameraFraming(6.4f,14f,55f);
+            RenderQuality.Configure(movement.followCamera);
             WoodlandEnvironment.Ensure(movement);
             if(!movement.GetComponent<WoodlandActorSorting>())movement.gameObject.AddComponent<WoodlandActorSorting>();
             if(!Object.FindAnyObjectByType<UpgradeSelectionUI>())new GameObject("Level Up UI").AddComponent<UpgradeSelectionUI>();

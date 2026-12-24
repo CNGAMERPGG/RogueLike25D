@@ -4,15 +4,17 @@ namespace RogueLike25D.GAS
 {
     public sealed class ArcSlashEffect:MonoBehaviour
     {
-        private const int Segments=56,Bands=5;
+        private const int Segments=56,Bands=9;
         private AbilitySystemComponent owner;
         private Vector3 direction,origin;
         private float reach,angle,duration,age;
         private Mesh mesh;
         private Material material;
+        public bool Charged{get;private set;}private float charge;
+        public void SetCharged(bool charged,float fraction){Charged=charged;charge=fraction;Render(Mathf.Clamp01(age/duration));}
         private readonly Vector3[] vertices=new Vector3[(Segments+1)*Bands];
         private readonly Color[] colors=new Color[(Segments+1)*Bands];
-        private static readonly float[] Radial={0,0.3f,0.78f,0.94f,1};
+        private static readonly float[] Radial={0,.035f,.22f,.245f,.76f,.785f,.93f,.965f,1};
         public static ArcSlashEffect Spawn(AbilitySystemComponent owner,Vector3 direction,float reach,float angle,float duration,float damage)
         {
             var item=new GameObject("Crescent Slash",typeof(MeshFilter),typeof(MeshRenderer));
@@ -56,12 +58,12 @@ namespace RogueLike25D.GAS
                 float u=(float)i/Segments;
                 Vector3 radial=Quaternion.AngleAxis((u-0.5f)*angle,Vector3.up)*direction;
                 float taper=Mathf.Pow(Mathf.Max(0,Mathf.Sin(u*Mathf.PI)),0.6f);
-                float width=reach*0.42f*taper;
+                float width=reach*.19f*taper*(.94f+.06f*Mathf.Sin(u*23));
                 for(int b=0;b<Bands;b++)
                 {
                     int index=i*Bands+b;vertices[index]=radial*(reach-width+width*Radial[b])*scale;
-                    Color color=b>=2?new Color(1,0.97f,0.79f):new Color(1,0.47f,0.16f);
-                    if(b==3)color=Color.white;color.a=opacity*(b==0||b==4?0:b==1?0.22f:1)*taper;colors[index]=color;
+                    Color color=b<=2||b>=7?InkCombatStyle.Ink:b<=4?Color.Lerp(InkCombatStyle.Bone,InkCombatStyle.Gold,Charged?charge*.7f:0):InkCombatStyle.Rust;
+                    color.a=opacity*(b==0||b==8?0:1)*taper;colors[index]=color;
                 }
             }
             mesh.vertices=vertices;mesh.colors=colors;mesh.RecalculateBounds();

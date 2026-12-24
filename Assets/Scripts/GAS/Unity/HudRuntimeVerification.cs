@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
@@ -16,10 +17,13 @@ namespace RogueLike25D.GAS
             progress.SetDebugLevel(12);actor.Model.RemoveEffectsWithTag("Buff");actor.ResetVitals();
             foreach(WarriorAction action in Enum.GetValues(typeof(WarriorAction)))actor.Model.SetCooldownRemaining(WarriorRules.Id(action),0);
             actor.Model.Attributes.SetBase("HealthRegen",0);actor.Model.Attributes.SetBase("Health",87);actor.Model.Attributes.SetBase("Shield",24);
-            progress.AddExperience(7);combat.SelectSkill(1);yield return null;
+            progress.AddExperience(7);combat.SelectSkill(1);yield return new WaitForEndOfFrame();
             var native=UnityEngine.Object.FindObjectsByType<InkGraphic>(FindObjectsSortMode.None);bool rendered=native.Length>20;
             foreach(var g in native)rendered&=g.TryGetComponent<CanvasRenderer>(out _);
             check(rendered,"all HUD panels fills and cooldown clocks own explicit CanvasRenderers");
+            var cameraData=Camera.main.GetUniversalAdditionalCameraData();
+            check(cameraData.renderPostProcessing&&cameraData.antialiasing==AntialiasingMode.SubpixelMorphologicalAntiAliasing,"runtime camera uses spatial antialiasing");
+            check(hud.GetComponentsInChildren<InkText>(true).Length>5&&InkGraphic.FeatherPixels>.5f,"HUD uses oversampled glyphs and subpixel shape fringes");
             check(hud.Visible&&hud.HealthText=="87 / 120"&&Mathf.Abs(hud.HealthFraction-87f/120)<.001f,"HUD binds actual health instead of concept values");
             check(Mathf.Abs(hud.ExperienceFraction-(float)progress.State.Experience/progress.State.ExperienceNeeded)<.001f,"XP is bound to integrated player information bar");
             check(SortingLayer.GetLayerValueFromID(hud.GetButton(0).GetComponentInParent<Canvas>().sortingLayerID)>SortingLayer.GetLayerValueFromID(0),"HUD sorting layer stays above foreground trees at any world coordinate");
@@ -74,14 +78,17 @@ namespace RogueLike25D.GAS
             {
                 // Use an isolated keyboard and one explicit input update per state;
                 // background hardware and focus changes must not race this fixture.
-                var mode=InputSystem.settings.updateMode;var virtualKeyboard=InputSystem.AddDevice<Keyboard>("HUD verification keyboard");
+                var mode=InputSystem.settings.updateMode;var background=InputSystem.settings.backgroundBehavior;var virtualKeyboard=InputSystem.AddDevice<Keyboard>("HUD verification keyboard");
                 try
                 {
-                    InputSystem.settings.updateMode=InputSettings.UpdateMode.ProcessEventsManually;
-                    InputSystem.QueueStateEvent(virtualKeyboard,new KeyboardState(Key.Digit1));InputSystem.Update();virtualKeyboard.MakeCurrent();yield return null;
-                    InputSystem.QueueStateEvent(virtualKeyboard,new KeyboardState());InputSystem.Update();virtualKeyboard.MakeCurrent();yield return null;
+                    InputSystem.settings.updateMode=InputSettings.UpdateMode.ProcessEventsManually;InputSystem.settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;InputSystem.EnableDevice(virtualKeyboard);
+                    Action poll=()=>{InputState.Change(virtualKeyboard,new KeyboardState(Key.Digit1));virtualKeyboard.MakeCurrent();};
+                    InputSystem.onAfterUpdate+=poll;
+                    try{InputSystem.Update();}
+                    finally{InputSystem.onAfterUpdate-=poll;}
+                    InputState.Change(virtualKeyboard,new KeyboardState());
                 }
-                finally{InputSystem.RemoveDevice(virtualKeyboard);InputSystem.settings.updateMode=mode;keyboard.MakeCurrent();}
+                finally{InputSystem.RemoveDevice(virtualKeyboard);InputSystem.settings.updateMode=mode;InputSystem.settings.backgroundBehavior=background;keyboard.MakeCurrent();}
             }
             check(progress.State.PendingChoices==pending-1,"numeric shortcut selects one pending card without extra confirmation ("+pending+" -> "+progress.State.PendingChoices+")");
             while(PlayerProgression.ChoiceOpen)ui.Select(0);yield return null;

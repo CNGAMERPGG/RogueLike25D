@@ -12,7 +12,7 @@ namespace RogueLike25D.GAS
             var root=new GameObject("Third-cut whirlwind");root.transform.position=owner.transform.position+direction*0.4f;
             var wind=root.AddComponent<WarriorTornado>();wind.owner=owner;wind.direction=direction;wind.damage=damage;
             wind.material=new Material(Resources.Load<Material>("Gameplay/SwordSlash"));
-            for(int j=0;j<3;j++){var part=new GameObject("Wind spiral "+j,typeof(LineRenderer));part.transform.SetParent(root.transform,false);var line=part.GetComponent<LineRenderer>();line.useWorldSpace=false;line.positionCount=33;line.widthMultiplier=0.065f;line.sharedMaterial=wind.material;line.startColor=new Color(0.55f,0.9f,1);line.endColor=new Color(1,1,1,0.1f);wind.rings[j]=line;}
+            for(int j=0;j<3;j++){var part=new GameObject("Wind spiral "+j,typeof(LineRenderer));part.transform.SetParent(root.transform,false);var line=part.GetComponent<LineRenderer>();line.useWorldSpace=false;line.positionCount=49;line.widthMultiplier=.075f;line.numCapVertices=2;line.numCornerVertices=2;line.sharedMaterial=wind.material;line.startColor=j==0?InkCombatStyle.Ink:j==1?InkCombatStyle.Bone:InkCombatStyle.Dust;var end=line.startColor;end.a=0;line.endColor=end;line.widthCurve=new AnimationCurve(new Keyframe(0,.1f),new Keyframe(.35f,1),new Keyframe(1,.2f));wind.rings[j]=line;}
             return wind;
         }
         private void Update()
@@ -30,7 +30,7 @@ namespace RogueLike25D.GAS
                 hit.Add(victim);WarriorDamage.Deal(owner,victim,damage);WarriorAirborne.Apply(victim,0.85f);
             }
             transform.position+=direction*step;travel+=step;
-            for(int j=0;j<3;j++)for(int i=0;i<=32;i++){float u=(float)i/32,a=u*Mathf.PI*3+age*18+j*2.094f;float r=0.18f+u*0.5f;rings[j].SetPosition(i,new Vector3(Mathf.Cos(a)*r,u*1.5f+0.1f,Mathf.Sin(a)*r));}
+            for(int j=0;j<3;j++)for(int i=0;i<=48;i++){float u=(float)i/48,a=u*Mathf.PI*3+age*18+j*2.094f;float r=0.18f+u*0.5f;rings[j].SetPosition(i,new Vector3(Mathf.Cos(a)*r,u*1.5f+0.1f,Mathf.Sin(a)*r));}
             if(travel>=6.99f||step<0.00001f&&Time.deltaTime>0)Destroy(gameObject);
         }
         private void OnDestroy(){if(material)Destroy(material);}

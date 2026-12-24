@@ -57,7 +57,7 @@ namespace RogueLike25D.GAS
 
         private Popup CreatePopup()
         {
-            var item = new GameObject("Damage number", typeof(RectTransform), typeof(Text), typeof(Outline));
+            var item = new GameObject("Damage number", typeof(RectTransform), typeof(InkText), typeof(Outline));
             item.transform.SetParent(transform, false);
             var rect = item.GetComponent<RectTransform>();
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);

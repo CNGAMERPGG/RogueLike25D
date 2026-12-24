@@ -60,6 +60,7 @@ namespace RogueLike25D.Editor
                     Canvas.ForceUpdateCanvases();var pixel=Capture("editor-renderer-probe.png",true);
                     Check(pixel.r>.65f&&pixel.r>pixel.g+.25f&&pixel.r>pixel.b+.25f,"editor actually renders native graphic pixels");
                     root.gameObject.SetActive(false);UnityEngine.Object.DestroyImmediate(root.gameObject);
+                    AntialiasingVerification.Verify(Check);
                     Capture("editor-hud-first-play.png");
                     var player=AbilitySystemComponent.Actors.Find(a=>a&&a.isPlayer);var progress=player.GetComponent<PlayerProgression>();progress.AddExperience(progress.State.ExperienceNeeded);
                     waitFrame=Time.frameCount+3;SessionState.SetInt(Key,2);
