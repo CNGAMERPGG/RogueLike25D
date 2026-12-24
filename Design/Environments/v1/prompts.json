@@ -1,0 +1,50 @@
+[
+  {
+    "id": "A",
+    "name": "幽暗松林",
+    "file": "background-A-pine-clearing.png",
+    "mode": "built-in image_gen.imagegen",
+    "reference": "Design/Concepts/cat-A.png",
+    "referenceRole": "style and character reference",
+    "prompt": "Use case: stylized-concept. Asset type: background art-direction screenshot mockup for an existing 2.5D top-down survival roguelike, one full landscape image, 16:9 composition. The attached cat-A image is a STYLE AND CHARACTER REFERENCE ONLY, not an edit target: match its original angular storybook paper-cutout shapes, irregular bold charcoal ink outlines, restrained low-saturation flat colors, but with clean fills and very sparse deliberate hatching, no paper-grain overlay or speckled noise. Camera is a fixed orthographic gameplay camera tilted down approximately 55 degrees: show the ground plane and upright flat illustrated props, NO horizon, NO sky, NO cinematic vanishing point, NO isometric grid. This must look like a readable hand-illustrated game level rather than a landscape painting. Keep the middle 60 percent open and traversable for combat, with low-contrast terrain patches and scattered tiny grass tufts; cluster tall props near the frame perimeter, leave gaps between them. Put the SAME small black cat warrior from the reference in the middle for scale, facing diagonally right, cream eyes, rust-red scarf, gray patched waistcoat, slender legs and tail, sheathed katana at hip, only about 8 percent of frame height. The environment is the focus, preserve generous breathing space. No enemies, attacks, damage numbers, UI, labels, letters, watermark, borders, chessboard pattern, pixel art, realistic 3D rendering, depth-of-field blur, heavy fog, excessive glow, or noisy texture. Scene: an eerie but readable woodland clearing, muted sage and gray-olive ground with irregular dusty earth patches; crooked dark evergreen pines, a few slender leafless birches, mossy charcoal rocks, gnarled stumps, a few rust-colored thorn bushes around the edges. A subtle broken footpath skirts one side, no central road dominating the arena. Slightly strange fairy-tale silhouettes, soft neutral afternoon light and simple short ground shadows. Ground values should be lighter than the cat so its silhouette reads clearly. Strong survival-game atmosphere, sparse modular environmental prop language.",
+    "width": 1672,
+    "height": 941,
+    "sha256": "22943AC8FE6A47296511B09C5CA56E03CD563BAB32DFD52E507DFB585DBE4E2D"
+  },
+  {
+    "id": "B",
+    "name": "秋色荒野",
+    "file": "background-B-autumn-wilds.png",
+    "mode": "built-in image_gen.imagegen",
+    "reference": "Design/Concepts/cat-A.png",
+    "referenceRole": "style and character reference",
+    "prompt": "Use case: stylized-concept. Asset type: background art-direction screenshot mockup for an existing 2.5D top-down survival roguelike, one full landscape image, 16:9 composition. The attached cat-A image is a STYLE AND CHARACTER REFERENCE ONLY, not an edit target: match its original angular storybook paper-cutout shapes, irregular bold charcoal ink outlines, restrained low-saturation flat colors, but with clean fills and very sparse deliberate hatching, no paper-grain overlay or speckled noise. Camera is a fixed orthographic gameplay camera tilted down approximately 55 degrees: show the ground plane and upright flat illustrated props, NO horizon, NO sky, NO cinematic vanishing point, NO isometric grid. This must look like a readable hand-illustrated game level rather than a landscape painting. Keep the middle 60 percent open and traversable for combat, with low-contrast terrain patches and scattered tiny grass tufts; cluster tall props near the frame perimeter, leave gaps between them. Put the SAME small black cat warrior from the reference in the middle for scale, facing diagonally right, cream eyes, rust-red scarf, gray patched waistcoat, slender legs and tail, sheathed katana at hip, only about 8 percent of frame height. The environment is the focus, preserve generous breathing space. No enemies, attacks, damage numbers, UI, labels, letters, watermark, borders, chessboard pattern, pixel art, realistic 3D rendering, depth-of-field blur, heavy fog, excessive glow, or noisy texture. Scene: a dry autumn wilderness clearing, dusty ochre and faded straw-beige ground, ragged islands of dull brown grass and sparse red-brown fallen leaves. Bent bare trees and a few crooked golden-leaved trees, splintered stumps, low russet shrubs, layered flat shale rocks at the margins. Warm muted late-afternoon light, no orange cinematic filter. Broad open central dirt-and-grass combat space; visually light terrain makes the black cat very readable. Lonely, brittle, gently uncanny storybook mood; clean flat drawn assets and restrained surface details.",
+    "width": 1672,
+    "height": 941,
+    "sha256": "3AB70D617C1A4ADE579EFF9EEFA8C263B32FD7BCA83804FF1F279ADB68EC070C"
+  },
+  {
+    "id": "C",
+    "name": "苔石遗迹",
+    "file": "background-C-moss-ruins.png",
+    "mode": "built-in image_gen.imagegen",
+    "reference": "Design/Concepts/cat-A.png",
+    "referenceRole": "style and character reference",
+    "prompt": "Use case: stylized-concept. Asset type: background art-direction screenshot mockup for an existing 2.5D top-down survival roguelike, one full landscape image, 16:9 composition. The attached cat-A image is a STYLE AND CHARACTER REFERENCE ONLY, not an edit target: match its original angular storybook paper-cutout shapes, irregular bold charcoal ink outlines, restrained low-saturation flat colors, but with clean fills and very sparse deliberate hatching, no paper-grain overlay or speckled noise. Camera is a fixed orthographic gameplay camera tilted down approximately 55 degrees: show the ground plane and upright flat illustrated props, NO horizon, NO sky, NO cinematic vanishing point, NO isometric grid. This must look like a readable hand-illustrated game level rather than a landscape painting. Keep the middle 60 percent open and traversable for combat, with low-contrast terrain patches and scattered tiny grass tufts; cluster tall props near the frame perimeter, leave gaps between them. Put the SAME small black cat warrior from the reference in the middle for scale, facing diagonally right, cream eyes, rust-red scarf, gray patched waistcoat, slender legs and tail, sheathed katana at hip, only about 8 percent of frame height. The environment is the focus, preserve generous breathing space. No enemies, attacks, damage numbers, UI, labels, letters, watermark, borders, chessboard pattern, pixel art, realistic 3D rendering, depth-of-field blur, heavy fog, excessive glow, or noisy texture. Scene: a forgotten woodland ruin used as an open courtyard arena. Broken irregular slate paving pieces sink into cool gray-beige dirt and muted sage moss. At the edges: a few crumbled waist-high stone walls, two broken slender stone arches, worn leaning pillars, sparse ivy and thin grass, charcoal rubble piles. No readable inscriptions or magical symbols. Central paving is broken and understated with enough plain ground between patches, no solid tiled grid and no huge centerpiece. Cool overcast daylight, blue-gray stone, subdued moss green and tiny rusty brown leaf accents, strong clean silhouettes and quiet melancholy.",
+    "width": 1672,
+    "height": 941,
+    "sha256": "0BF3CCE34C3206E61CEB701FD4599B5C7882C249C20E897E7FAF2F4F258D5326"
+  },
+  {
+    "id": "D",
+    "name": "月下菌林",
+    "file": "background-D-moonlit-fungi.png",
+    "mode": "built-in image_gen.imagegen",
+    "reference": "Design/Concepts/cat-A.png",
+    "referenceRole": "style and character reference",
+    "prompt": "Use case: stylized-concept. Asset type: background art-direction screenshot mockup for an existing 2.5D top-down survival roguelike, one full landscape image, 16:9 composition. The attached cat-A image is a STYLE AND CHARACTER REFERENCE ONLY, not an edit target: match its original angular storybook paper-cutout shapes, irregular bold charcoal ink outlines, restrained low-saturation flat colors, but with clean fills and very sparse deliberate hatching, no paper-grain overlay or speckled noise. Camera is a fixed orthographic gameplay camera tilted down approximately 55 degrees: show the ground plane and upright flat illustrated props, NO horizon, NO sky, NO cinematic vanishing point, NO isometric grid. This must look like a readable hand-illustrated game level rather than a landscape painting. Keep the middle 60 percent open and traversable for combat, with low-contrast terrain patches and scattered tiny grass tufts; cluster tall props near the frame perimeter, leave gaps between them. Put the SAME small black cat warrior from the reference in the middle for scale, facing diagonally right, cream eyes, rust-red scarf, gray patched waistcoat, slender legs and tail, sheathed katana at hip, only about 8 percent of frame height. The environment is the focus, preserve generous breathing space. No enemies, attacks, damage numbers, UI, labels, letters, watermark, borders, chessboard pattern, pixel art, realistic 3D rendering, depth-of-field blur, heavy fog, excessive glow, or noisy texture. Scene: a night woodland clearing with a restrained fungal fantasy theme. Muted blue-gray and dusty violet ground with irregular pale dirt patches. Edge props include crooked dark trees, slate rocks and small clusters of angular umbrella mushrooms, a few taller muted indigo mushroom caps. Tiny desaturated turquoise bioluminescent accents only on some mushroom undersides, no neon bloom. Even soft moonlight comes from outside the view, NO moon or sky visible. Lift the ground midtones enough to see every walkable area and the black cat clearly; no black vignette, no deep crushed shadows. Cool, mysterious but readable, sparse clean ink-and-flat-color storybook level.",
+    "width": 1672,
+    "height": 941,
+    "sha256": "AECDBCA0729E3A7E1C6FE63654225491FFA876C4B569E4CE9ACCBFE1C3931AFA"
+  }
+]

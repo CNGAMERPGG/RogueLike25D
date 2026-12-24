@@ -39,6 +39,8 @@ Unity 6000.7.1f1 / URP，俯视角 2.5D 猫猫战士生存原型。
 
 ## 开发与验证
 
+- [背景场景概念 A/B/C/D（待选择）](Design/Environments/v1/README.md)
+
 - [玩家技能分件与旋身检查](Design/Animation/PlayerSkills/v2-pose-audit/README.md)
 - [首版玩家技能动作](Design/Animation/PlayerSkills/v1/README.md)
 - [当前M1/R1多方向动画与游戏形象](Design/Animation/Enemies/v1/README.md)
