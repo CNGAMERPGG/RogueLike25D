@@ -25,6 +25,8 @@ namespace RogueLike25D.GAS
             var player = movement.GetComponent<AbilitySystemComponent>();
             if (!player) player = movement.gameObject.AddComponent<AbilitySystemComponent>();
             if (player.Model == null) player.Initialize(catalog.playerAttributes,catalog.playerAbilities,true,false);
+            player.GrantAdditionalAbilities(catalog.playerAbilities);
+            if(!player.GetComponent<ArcSlashCombat>())player.gameObject.AddComponent<ArcSlashCombat>();
             if(!player.GetComponent<SwordCombat>())player.gameObject.AddComponent<SwordCombat>();
             if(!player.GetComponent<PlayerProgression>())player.gameObject.AddComponent<PlayerProgression>();
             player.GetComponent<PlayerProgression>().EnsureState();
@@ -33,16 +35,18 @@ namespace RogueLike25D.GAS
             if (!movement.GetComponent<GASPlayerInput>()) movement.gameObject.AddComponent<GASPlayerInput>();
             if (catalog.energyRegeneration) player.Model.ApplyEffect(catalog.energyRegeneration.Build(),player.Model);
             if (!Object.FindAnyObjectByType<GASHud>()) gameObject.AddComponent<GASHud>();
-            bool hasEnemies = AbilitySystemComponent.Actors.Exists(actor => actor && !actor.isPlayer);
-            if (!hasEnemies)
-            {
-                SpawnEnemy("Training Dummy A",new Vector3(3,0,2.5f),true);
-                SpawnEnemy("Training Dummy B",new Vector3(-3,0,2.5f),true);
-                SpawnEnemy("Training Dummy C",new Vector3(0,0,6),true);
-                SpawnEnemy("Woodland Hunter",new Vector3(-5,0,6),false);
-            }
+            if(!Object.FindAnyObjectByType<EnemyWaveDirector>())
+                new GameObject("Enemy Waves").AddComponent<EnemyWaveDirector>().Initialize(player,catalog);
             installed = true;
-            Debug.Log("[GAS] Demo ready: five player abilities, timed effects, training targets and one hostile actor.");
+            Debug.Log("[GAS] Survival ready: off-screen enemy waves, progression and facing-based arc slash.");
+        }
+        public void CreateTrainingTargets()
+        {
+            if(AbilitySystemComponent.Actors.Exists(actor=>actor&&!actor.isPlayer))return;
+            SpawnEnemy("Training Dummy A",new Vector3(3,0,2.5f),true);
+            SpawnEnemy("Training Dummy B",new Vector3(-3,0,2.5f),true);
+            SpawnEnemy("Training Dummy C",new Vector3(0,0,6),true);
+            SpawnEnemy("Woodland Hunter",new Vector3(-5,0,6),false);
         }
         private void SpawnEnemy(string actorName, Vector3 point, bool dummy)
         {

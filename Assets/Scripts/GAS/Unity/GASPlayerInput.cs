@@ -3,6 +3,7 @@ using UnityEngine.InputSystem;
 
 namespace RogueLike25D.GAS
 {
+    [DefaultExecutionOrder(20)]
     public sealed class GASPlayerInput : MonoBehaviour
     {
         private AbilitySystemComponent actor;
@@ -13,6 +14,7 @@ namespace RogueLike25D.GAS
             var keyboard = Keyboard.current;
             if (keyboard != null)
             {
+                if(keyboard.fKey.wasPressedThisFrame)ActivateArc();
                 if (keyboard.qKey.wasPressedThisFrame) Activate(1);
                 if (keyboard.spaceKey.wasPressedThisFrame) Activate(2);
                 if (keyboard.eKey.wasPressedThisFrame) Activate(3);
@@ -29,10 +31,15 @@ namespace RogueLike25D.GAS
             if(!actor.CanActivate(ability.abilityId,null,aim).Succeeded)return false;
             return actor.TryActivate(ability.abilityId,null,aim).Succeeded;
         }
+        public bool ActivateArc()
+        {
+            return !PlayerProgression.ChoiceOpen&&actor&&actor.Model!=null&&actor.TryActivate("CrescentSlash").Succeeded;
+        }
         public void Activate(int index)
         {
             if (PlayerProgression.ChoiceOpen||!actor || actor.Model == null || index < 0 || index >= actor.abilities.Length) return;
             var asset = actor.abilities[index];
+            if(asset.executionKind==AbilityExecutionKind.ArcSlash){ActivateArc();return;}
             var aim = Aim(asset.executionKind==AbilityExecutionKind.SwordSlash?SwordAimHeight():0);
             AbilitySystemComponent target = null;
             float best = float.PositiveInfinity;

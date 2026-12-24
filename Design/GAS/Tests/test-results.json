@@ -1,6 +1,6 @@
 {
-  "total": 65,
-  "passed": 65,
+  "total": 76,
+  "passed": 76,
   "failures": 0,
   "results": [
     {
@@ -261,6 +261,50 @@
     },
     {
       "name": "experience queues preserve one choice per level",
+      "passed": true
+    },
+    {
+      "name": "survival opening wave",
+      "passed": true
+    },
+    {
+      "name": "survival sixty-second progression",
+      "passed": true
+    },
+    {
+      "name": "survival curve grows monotonically",
+      "passed": true
+    },
+    {
+      "name": "survival scaling is bounded",
+      "passed": true
+    },
+    {
+      "name": "survival invalid clock rejected",
+      "passed": true
+    },
+    {
+      "name": "arc baseline range and cooldown",
+      "passed": true
+    },
+    {
+      "name": "arc range upgrade changes its reach",
+      "passed": true
+    },
+    {
+      "name": "arc frequency upgrade shortens cooldown",
+      "passed": true
+    },
+    {
+      "name": "arc progression caps and finite parameters",
+      "passed": true
+    },
+    {
+      "name": "arc frontal sector includes flanks but excludes rear",
+      "passed": true
+    },
+    {
+      "name": "arc range limits respect victim radius",
       "passed": true
     }
   ]

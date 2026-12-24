@@ -1,0 +1,33 @@
+{
+    "passed": true,
+    "checks": 26,
+    "results": [
+        "PASS player initialized",
+        "PASS seven granted abilities including event passive and arc",
+        "PASS ScriptableObject catalog resolved",
+        "PASS clean directional character ready",
+        "PASS sword starts swing and commits",
+        "PASS repeated activation gated",
+        "PASS melee damages target after cast",
+        "PASS sword state released",
+        "PASS projectile ability starts",
+        "PASS projectile collision deals damage",
+        "PASS projectile applies burning effect",
+        "PASS burning periodic tick damages",
+        "PASS dash grants temporary invulnerability",
+        "PASS dash moves CharacterController",
+        "PASS dash tags expire",
+        "PASS healing starts",
+        "PASS healing restores clamped health",
+        "PASS focus activates",
+        "PASS focus modifies attributes",
+        "PASS focus grants shield",
+        "PASS rendered scene capture saved",
+        "PASS focus expiry reverses modifiers",
+        "PASS interruptible cast starts",
+        "PASS stun interrupts cast in Unity",
+        "PASS death gates abilities",
+        "PASS test revive restores life"
+    ],
+    "errors": []
+}

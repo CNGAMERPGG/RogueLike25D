@@ -34,6 +34,7 @@ namespace RogueLike25D.GAS
         {
             Directory.CreateDirectory(output);Application.logMessageReceived+=OnLog;
             yield return null;yield return null;
+            SurvivalVerificationSupport.PrepareSandbox();
             player=AbilitySystemComponent.Actors.Find(a=>a&&a.isPlayer);
             Check(player&&player.Model!=null,"player initialized");if(!player||player.Model==null){Finish();yield break;}
             input=player.GetComponent<GASPlayerInput>();input.enabled=false;

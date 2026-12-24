@@ -29,6 +29,7 @@ namespace RogueLike25D.GAS
         {
             Directory.CreateDirectory(output);Application.logMessageReceived+=Log;
             yield return null;yield return null;
+            SurvivalVerificationSupport.PrepareSandbox();
             var player=AbilitySystemComponent.Actors.Find(a=>a&&a.isPlayer);
             var progression=player?player.GetComponent<PlayerProgression>():null;
             var ui=FindAnyObjectByType<UpgradeSelectionUI>();

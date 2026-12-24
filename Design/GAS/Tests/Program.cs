@@ -248,6 +248,18 @@ internal static class Program
         Test("experience threshold grows with level",()=>{for(int i=1;i<100;i++)Near(new ExperienceProgression(i).ExperienceNeeded,20+(i-1)*10);});
         Test("experience queues preserve one choice per level",()=>{var p=new ExperienceProgression();p.AddExperience(100);for(int i=0;i<3;i++)Check(p.Choose(UpgradeKind.Damage));Check(!p.Choose(UpgradeKind.Damage));Near(p.DamageRanks,3);Near(p.Experience,10);});
 
+        Test("survival opening wave",()=>{var p=SurvivalRules.Evaluate(0);Near(p.Batch,2);Near(p.Interval,5);Near(p.HealthMultiplier,1);Near(p.DamageMultiplier,1);Near(p.Experience,20);});
+        Test("survival sixty-second progression",()=>{var p=SurvivalRules.Evaluate(60);Near(p.Tier,3);Near(p.Batch,4);Near(p.Interval,4.5);Near(p.HealthMultiplier,1.4);Near(p.DamageMultiplier,1.3);Near(p.SpeedMultiplier,1.05);});
+        Test("survival curve grows monotonically",()=>{var previous=SurvivalRules.Evaluate(0);for(int s=1;s<3600;s++){var p=SurvivalRules.Evaluate(s);Check(p.Batch>=previous.Batch&&p.Interval<=previous.Interval&&p.HealthMultiplier>=previous.HealthMultiplier&&p.DamageMultiplier>=previous.DamageMultiplier);previous=p;}});
+        Test("survival scaling is bounded",()=>{var p=SurvivalRules.Evaluate(float.MaxValue);Near(p.Batch,12);Near(p.Interval,1.5);Near(p.HealthMultiplier,20);Near(p.DamageMultiplier,12);Near(p.SpeedMultiplier,1.75);});
+        Test("survival invalid clock rejected",()=>{Throws<ArgumentOutOfRangeException>(()=>SurvivalRules.Evaluate(float.NaN));Near(SurvivalRules.Evaluate(-1).Batch,2);});
+        Test("arc baseline range and cooldown",()=>{var a=ArcSlashRules.Evaluate(1);Near(a.Reach,3.2);Near(a.Cooldown,6);});
+        Test("arc range upgrade changes its reach",()=>{var a=ArcSlashRules.Evaluate(1,1.15f,1);Near(a.Reach,3.68);Near(a.Cooldown,6);});
+        Test("arc frequency upgrade shortens cooldown",()=>{var a=ArcSlashRules.Evaluate(1,1,1.15f);Near(a.Reach,3.2);Near(a.Cooldown,6/1.15);});
+        Test("arc progression caps and finite parameters",()=>{var a=ArcSlashRules.Evaluate(100,100,100);Near(a.Reach,15);Near(a.Cooldown,0.8);Throws<ArgumentOutOfRangeException>(()=>ArcSlashRules.Evaluate(1,float.NaN,1));});
+        Test("arc frontal sector includes flanks but excludes rear",()=>{Check(ArcSlashRules.InSector(2,0,0.3f,3.2f));Check(ArcSlashRules.InSector(1.4f,1.7f,0.3f,3.2f));Check(!ArcSlashRules.InSector(-2,0,0.3f,3.2f));Check(!ArcSlashRules.InSector(0.5f,3,0.1f,3.2f));});
+        Test("arc range limits respect victim radius",()=>{Check(ArcSlashRules.InSector(3.4f,0,0.3f,3.2f));Check(!ArcSlashRules.InSector(3.6f,0,0.3f,3.2f));});
+
         Console.WriteLine("RESULT: " + (Results.Count - failures) + "/" + Results.Count + " passed");
         string path = args.Length > 0 ? args[0] : "test-results.json";
         File.WriteAllText(path, JsonSerializer.Serialize(new {total = Results.Count, passed = Results.Count - failures, failures, results = Results}, new JsonSerializerOptions {WriteIndented = true}));

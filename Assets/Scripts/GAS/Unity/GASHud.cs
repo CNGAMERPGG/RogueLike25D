@@ -29,6 +29,8 @@ namespace RogueLike25D.GAS
                 label = new GUIStyle(GUI.skin.label) {fontSize = 14};
                 small = new GUIStyle(GUI.skin.label) {fontSize = 12, wordWrap = true};
             }
+            var director=FindAnyObjectByType<EnemyWaveDirector>();
+            if(director&&!ShowDebug){Panel(new Rect(Screen.width-310,16,294,98));int time=Mathf.FloorToInt(director.Elapsed);GUI.Label(new Rect(Screen.width-296,25,275,25),"SURVIVAL  "+(time/60).ToString("00")+":"+(time%60).ToString("00")+"  /  TIER "+director.Difficulty.Tier,label);GUI.Label(new Rect(Screen.width-296,52,275,22),"Enemies "+director.AliveCount+"/"+director.maximumAlive+"  |  Wave "+director.WavesSpawned,small);var arc=player.GetComponent<ArcSlashCombat>();if(arc)GUI.Label(new Rect(Screen.width-296,78,275,22),"F  ARC  "+arc.Stats.Reach.ToString("0.0")+"m / "+arc.Stats.Cooldown.ToString("0.0")+"s CD",small);}
             var sword=player.GetComponent<SwordCombat>();
             Panel(new Rect(16,16,322,200));
             GUI.Label(new Rect(30,25,300,28), "SOOT  /  WARRIOR"+(sword?"  Lv."+sword.Level:""), title);
@@ -48,7 +50,7 @@ namespace RogueLike25D.GAS
                 var rect = new Rect(startX + visibleIndex++ * (width + 8), Screen.height - 98, width, 78);
                 Panel(rect);
                 double cooldown = player.Model.CooldownRemaining(ability.abilityId);
-                string status = cooldown > 0 ? cooldown.ToString("0.0") + "s" : ability.executionKind==AbilityExecutionKind.SwordSlash?"Hold to attack":ability.energyCost.ToString("0") + " energy";
+                string status = cooldown > 0 ? cooldown.ToString("0.0") + "s" : ability.executionKind==AbilityExecutionKind.SwordSlash?"Hold to attack":ability.executionKind==AbilityExecutionKind.ArcSlash?"Facing slash":ability.energyCost.ToString("0") + " energy";
                 bool old = GUI.enabled;
                 GUI.enabled = cooldown <= 0 && player.Model.Attributes.Get("Energy") >= ability.energyCost && !player.Model.Tags.Has("State.Dead");
                 if (GUI.Button(new Rect(rect.x+5,rect.y+5,width-10,68), ability.keyLabel + "  " + ability.displayName + "\n" + status))
@@ -80,6 +82,8 @@ namespace RogueLike25D.GAS
             text.Append("\nACTIVE EFFECTS\n"); foreach (var effect in player.Model.ActiveEffects)
                 text.Append(effect.Id).Append(" x").Append(effect.Stacks).Append(" / ").Append(effect.IsInfinite ? "infinite" : effect.Remaining(player.Model.Time).ToString("0.0") + "s").Append('\n');
             Panel(new Rect(Screen.width-350,16,334,Screen.height-140));
+            var director=FindAnyObjectByType<EnemyWaveDirector>();
+            if(director&&!ShowDebug){Panel(new Rect(Screen.width-310,16,294,98));int time=Mathf.FloorToInt(director.Elapsed);GUI.Label(new Rect(Screen.width-296,25,275,25),"SURVIVAL  "+(time/60).ToString("00")+":"+(time%60).ToString("00")+"  /  TIER "+director.Difficulty.Tier,label);GUI.Label(new Rect(Screen.width-296,52,275,22),"Enemies "+director.AliveCount+"/"+director.maximumAlive+"  |  Wave "+director.WavesSpawned,small);var arc=player.GetComponent<ArcSlashCombat>();if(arc)GUI.Label(new Rect(Screen.width-296,78,275,22),"F  ARC  "+arc.Stats.Reach.ToString("0.0")+"m / "+arc.Stats.Cooldown.ToString("0.0")+"s CD",small);}
             var sword=player.GetComponent<SwordCombat>();
             if(sword)
             {

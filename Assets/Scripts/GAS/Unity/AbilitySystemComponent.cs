@@ -15,6 +15,8 @@ namespace RogueLike25D.GAS
         public bool isPlayer, trainingDummy;
         public bool autoTick = true;
         public float respawnDelay = 6f;
+        public bool respawnWhenDead=true;
+        public float aggroRange=11f;
         [Min(0)] public int experienceReward=20;
         public AbilitySystem Model {get; private set;}
         public string LastMessage {get; private set;}
@@ -49,6 +51,19 @@ namespace RogueLike25D.GAS
             if (renderer) bodyColor = renderer.material.color;
         }
 
+        public void GrantAdditionalAbilities(GameplayAbilityAsset[] incoming)
+        {
+            if(Model==null||incoming==null)return;
+            var combined=new List<GameplayAbilityAsset>(abilities);
+            foreach(var asset in incoming)
+            {
+                if(!asset)continue;
+                if(!combined.Exists(entry=>entry&&entry.abilityId==asset.abilityId))combined.Add(asset);
+                bool granted=false;foreach(var grant in Model.Abilities)if(grant.Definition.Id==asset.abilityId){granted=true;break;}
+                if(!granted)Model.Grant(asset.Build(this));
+            }
+            abilities=combined.ToArray();
+        }
         public ActivationResult TryActivate(string id, AbilitySystemComponent target = null, AbilityTargetData data = null)
         {
             if(PlayerProgression.ChoiceOpen)return ActivationResult.Reject(ActivationFailure.Busy);
@@ -70,7 +85,14 @@ namespace RogueLike25D.GAS
         {
             foreach(var asset in abilities)
             {
-                if(!asset||asset.abilityId!=id||asset.executionKind!=AbilityExecutionKind.SwordSlash)continue;
+                if(!asset||asset.abilityId!=id)continue;
+                if(asset.executionKind==AbilityExecutionKind.ArcSlash)
+                {
+                    var arc=GetComponent<ArcSlashCombat>();if(!arc)arc=gameObject.AddComponent<ArcSlashCombat>();
+                    foreach(var grant in Model.Abilities)if(grant.Definition.Id==id){arc.Configure(grant.Definition);break;}
+                    break;
+                }
+                if(asset.executionKind!=AbilityExecutionKind.SwordSlash)continue;
                 var sword=GetComponent<SwordCombat>();if(!sword)sword=gameObject.AddComponent<SwordCombat>();
                 foreach(var grant in Model.Abilities)if(grant.Definition.Id==id){sword.Configure(grant.Definition);break;}
                 break;
@@ -98,6 +120,8 @@ namespace RogueLike25D.GAS
             if(Model.Attributes.Contains("DamageMultiplier"))magnitude*=Model.Attributes.Get("DamageMultiplier");
             switch (asset.executionKind)
             {
+                case AbilityExecutionKind.ArcSlash:
+                    var arc=GetComponent<ArcSlashCombat>();if(!arc)arc=gameObject.AddComponent<ArcSlashCombat>();arc.Release(asset,magnitude);break;
                 case AbilityExecutionKind.SwordSlash:
                     var sword=GetComponent<SwordCombat>();if(!sword)sword=gameObject.AddComponent<SwordCombat>();
                     sword.Swing(asset,aim,magnitude);
@@ -174,7 +198,8 @@ namespace RogueLike25D.GAS
             if (dead)
             {
                 deadFor += Time.deltaTime;
-                if (!isPlayer && deadFor >= respawnDelay) ResetVitals();
+                if(!isPlayer&&!respawnWhenDead&&deadFor>=1f)Destroy(gameObject);
+                else if (!isPlayer && respawnWhenDead&&deadFor >= respawnDelay) ResetVitals();
                 return;
             }
             deadFor = 0;
@@ -186,7 +211,7 @@ namespace RogueLike25D.GAS
             var player = Actors.Find(actor => actor && actor.isPlayer && actor.Model != null && !actor.Model.Tags.Has("State.Dead"));
             if (!player || Model.Tags.Has("State.Stunned")) return;
             Vector3 direction = player.transform.position - transform.position; direction.y = 0;
-            if (direction.magnitude > 11f) return;
+            if (direction.magnitude > aggroRange) return;
             if (direction.magnitude > 1.7f)
             {
                 var controller = GetComponent<CharacterController>();

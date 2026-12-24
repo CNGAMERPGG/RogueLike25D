@@ -34,6 +34,7 @@ namespace RogueLike25D.GAS
             Application.logMessageReceived+=OnLog;
             Directory.CreateDirectory(output);
             yield return null;yield return null;
+            SurvivalVerificationSupport.PrepareSandbox();
             var player=AbilitySystemComponent.Actors.Find(a=>a&&a.isPlayer);
             Check(player&&player.Model!=null,"player initialized");
             if(!player||player.Model==null){Finish();yield break;}
@@ -41,9 +42,9 @@ namespace RogueLike25D.GAS
             var movement=player.GetComponent<PlayerController25D>();if(movement)movement.enabled=false;
             var targets=AbilitySystemComponent.Actors.FindAll(a=>a&&!a.isPlayer);
             foreach(var actor in targets)actor.trainingDummy=true;
-            Check(player.Model.Abilities.Count==6,"six granted abilities including event passive");
+            Check(player.Model.Abilities.Count==7,"seven granted abilities including event passive and arc");
             var catalog=Resources.Load<GASDemoCatalog>("Gameplay/DemoCatalog");
-            Check(catalog&&catalog.playerAbilities.Length==6,"ScriptableObject catalog resolved");
+            Check(catalog&&catalog.playerAbilities.Length==7,"ScriptableObject catalog resolved");
             var animator=player.GetComponentInChildren<SootPaperAnimator>();
             Check(animator&&animator.enabled&&Resources.Load<SootAnimationLibrary>("Characters/Soot/Clean/SootLibrary"),"clean directional character ready");
             if(targets.Count==0){Check(false,"training targets exist");Finish();yield break;}

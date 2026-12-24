@@ -56,10 +56,9 @@ namespace RogueLike25D.GAS
         {
             EnsureState();if(State==null||State.PendingChoices==0)return false;
             if(kind==UpgradeKind.Damage)return true;
-            var sword=GetComponent<SwordCombat>();if(!sword)return false;
-            var stats=sword.Stats;
-            if(kind==UpgradeKind.Range)return stats.Reach<sword.maximumUpgradedReach-0.001f;
-            if(kind==UpgradeKind.AttackSpeed)return stats.Interval>sword.minimumInterval+0.0001f;
+            var sword=GetComponent<SwordCombat>();var arc=GetComponent<ArcSlashCombat>();
+            if(kind==UpgradeKind.Range)return (sword&&sword.Stats.Reach<sword.maximumUpgradedReach-0.001f)||(arc&&arc.Stats.Reach<arc.maximumReach-0.001f);
+            if(kind==UpgradeKind.AttackSpeed)return (sword&&sword.Stats.Interval>sword.minimumInterval+0.0001f)||(arc&&arc.Stats.Cooldown>arc.minimumCooldown+0.0001f);
             return false;
         }
         public bool Choose(UpgradeKind kind){if(!CanChoose(kind))return false;return State.Choose(kind);}
@@ -71,6 +70,13 @@ namespace RogueLike25D.GAS
         public float SwordDamage
         {
             get{var basic=actor.abilities[0];return (basic.power+actor.Model.Attributes.Get("Attack")*basic.attackCoefficient)*actor.Model.Attributes.Get("DamageMultiplier");}
+        }
+        public float NextArcValue(UpgradeKind kind)
+        {
+            var arc=GetComponent<ArcSlashCombat>();if(!arc)return 0;
+            if(kind==UpgradeKind.Damage)return arc.Damage*(State.DamageMultiplier+0.2f)/State.DamageMultiplier;
+            if(kind==UpgradeKind.Range)return Mathf.Min(arc.maximumReach,arc.Stats.Reach*(State.RangeMultiplier+0.15f)/State.RangeMultiplier);
+            return Mathf.Max(arc.minimumCooldown,arc.Stats.Cooldown*State.RateMultiplier/(State.RateMultiplier+0.15f));
         }
         public float NextValue(UpgradeKind kind)
         {

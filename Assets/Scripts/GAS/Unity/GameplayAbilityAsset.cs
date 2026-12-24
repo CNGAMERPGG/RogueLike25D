@@ -5,7 +5,7 @@ using RogueLike25D.GAS.Core;
 
 namespace RogueLike25D.GAS
 {
-    public enum AbilityExecutionKind { Melee, Projectile, Dash, Heal, SelfEffects, SwordSlash }
+    public enum AbilityExecutionKind { Melee, Projectile, Dash, Heal, SelfEffects, SwordSlash, ArcSlash }
 
     [CreateAssetMenu(menuName = "RogueLike25D/GAS/Gameplay Ability")]
     public sealed class GameplayAbilityAsset : ScriptableObject
