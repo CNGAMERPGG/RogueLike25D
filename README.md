@@ -41,7 +41,8 @@ Unity 6000.7.1f1 / URP，俯视角 2.5D 猫猫战士生存原型。
 
 ## 开发与验证
 
-- [HUD改版效果图 A/B/C/D（待选择）](Design/HUD/Concepts/v1/README.md)
+- [精简HUD效果图：图标双CD](Design/HUD/Concepts/v2-compact/README.md)
+- [首轮HUD效果图 A/B/C/D](Design/HUD/Concepts/v1/README.md)
 
 - [A松林场景与物件实装](Design/Environments/Pine-v1/README.md)
 - [四版背景概念（A已选择，B/C/D保留）](Design/Environments/v1/README.md)
