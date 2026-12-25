@@ -11,7 +11,7 @@ namespace RogueLike25D.GAS
         private float reach,angle,duration,age;
         private Mesh mesh;
         private Material material;
-        public bool PersistentFlight;public void MoveOrigin(Vector3 point){origin=point;transform.position=point+Vector3.up*1.05f;}public bool Charged{get;private set;}private float charge;public int ProjectilesCut{get;private set;}
+        public void MoveDirection(Vector3 value){direction=value.normalized;Render(Mathf.Clamp01(age/duration));}public bool PersistentFlight;public void MoveOrigin(Vector3 point){origin=point;transform.position=point+Vector3.up*1.05f;}public bool Charged{get;private set;}private float charge;public int ProjectilesCut{get;private set;}
         public void SetCharged(bool charged,float fraction){Charged=charged;charge=fraction;if(Charged)ProjectilesCut+=GASProjectile.CutInSector(owner,origin,direction,reach,angle);Render(Mathf.Clamp01(age/duration));}
         private readonly Vector3[] vertices=new Vector3[(Segments+1)*Bands];
         private readonly Color[] colors=new Color[(Segments+1)*Bands];

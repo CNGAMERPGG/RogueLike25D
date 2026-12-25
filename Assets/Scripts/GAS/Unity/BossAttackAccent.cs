@@ -1,0 +1,5 @@
+using UnityEngine;
+namespace RogueLike25D.GAS{public sealed class BossAttackAccent:MonoBehaviour{
+LineRenderer[] lines;Vector3 center;float radius,age;public static void Spawn(Vector3 point,float size){var fx=new GameObject("Spider ink impact").AddComponent<BossAttackAccent>();fx.center=point;fx.radius=size;fx.lines=new LineRenderer[8];for(int i=0;i<8;i++){fx.lines[i]=InkCombatStyle.Line(fx.transform,"Impact paper ray",i%2==0?InkCombatStyle.Bone:new Color(.71f,.27f,.18f),.09f,3);fx.lines[i].sharedMaterial=Resources.Load<Material>("Gameplay/SwordSlash");}}
+void Update(){if(PlayerProgression.ChoiceOpen||Time.deltaTime<=0)return;age+=Time.deltaTime;for(int j=0;j<8;j++){var d=Quaternion.AngleAxis(j*45,Vector3.up)*Vector3.forward;var color=j%2==0?InkCombatStyle.Bone:new Color(.71f,.27f,.18f);color.a=Mathf.Clamp01(1-age/.4f);lines[j].startColor=lines[j].endColor=color;for(int i=0;i<3;i++)lines[j].SetPosition(i,center+d*radius*(.25f+age*2+i*.2f)+Vector3.up*(i==1?.2f:0));}if(age>.4f)Destroy(gameObject);}
+}}

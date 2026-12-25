@@ -1,0 +1,7 @@
+using UnityEngine;
+namespace RogueLike25D.GAS{
+[DefaultExecutionOrder(50)]public sealed class BossProjectileInk:MonoBehaviour{
+LineRenderer edge,core,tail;GASProjectile shot;float age;public bool Visible=>core&&core.enabled;
+void Awake(){shot=GetComponent<GASProjectile>();var body=GetComponent<MeshRenderer>();if(body)body.enabled=false;edge=InkCombatStyle.Line(transform,"Moon bolt black edge",InkCombatStyle.Ink,.13f,25);core=InkCombatStyle.Line(transform,"Moon bolt ivory core",InkCombatStyle.Bone,.075f,25);tail=InkCombatStyle.Line(transform,"Moon bolt ink tail",new Color(.77f,.33f,.22f),.11f,4);foreach(var line in new[]{edge,core,tail}){line.sharedMaterial=Resources.Load<Material>("Gameplay/SwordSlash");line.sortingOrder=15;}var trail=GetComponent<TrailRenderer>();if(trail){trail.startWidth=.22f;trail.time=.22f;trail.startColor=InkCombatStyle.Bone;}}
+void LateUpdate(){if(!shot||shot.Disarmed)return;if(!PlayerProgression.ChoiceOpen)age+=Time.deltaTime;var camera=Camera.main;var right=camera?camera.transform.right:Vector3.right;var up=camera?camera.transform.up:Vector3.up;var p=transform.position;for(int i=0;i<25;i++){float a=i/24f*Mathf.PI*2;var v=p+(right*Mathf.Cos(a)+up*Mathf.Sin(a))*(.20f+.02f*Mathf.Sin(age*12));edge.SetPosition(i,v);core.SetPosition(i,v);}for(int i=0;i<4;i++)tail.SetPosition(i,p-shot.Direction*(i*.18f));}
+}}

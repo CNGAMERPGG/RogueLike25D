@@ -55,6 +55,8 @@ HUD已替换为精简图标布局：普通冷却使用内扇形，特殊冷却�
 
 ## 开发与验证
 
+- [v37：Move boss above arena focus and make its attacks visible and frequent](Design/Warrior/v12-boss-pressure/README.md)
+
 - [v36：Fix cross-skill rage speed and retain heavy-arc bleeding empowerment](Design/Warrior/v11-cross-skill-buffs/README.md)
 
 - [v35：Accelerate pre-boss growth and cap basic routes at three ranks](Design/Warrior/v10-preboss-growth/README.md)

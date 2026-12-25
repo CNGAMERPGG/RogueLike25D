@@ -14,7 +14,7 @@ namespace RogueLike25D.GAS
         public void Initialize(BossEncounter owner)
         {
             boss=owner;player=AbilitySystemComponent.Actors.Find(a=>a&&a.isPlayer);if(!player){enabled=false;return;}movement=player.GetComponent<PlayerController25D>();view=Camera.main;world=WoodlandEnvironment.Current;oldSize=movement.cameraSize;oldHeight=movement.cameraHeight;oldPitch=movement.cameraPitch;
-            movement.LockArenaCamera(owner.Center,CameraSize,22,55);root=new GameObject("Boss arena thorn boundary");
+            movement.LockArenaCamera(owner.ArenaCenter,CameraSize,22,55);root=new GameObject("Boss arena thorn boundary");
             for(int i=0;i<4;i++){var go=new GameObject("Solid arena edge "+i,typeof(BoxCollider));go.transform.SetParent(root.transform,false);walls.Add(go.GetComponent<BoxCollider>());dark[i]=Line("Dry ink thorns "+i,.16f);glow[i]=Line("Boundary warning "+i,.035f);}
             RefreshBounds(true);ConstrainPlayer();
         }
@@ -37,7 +37,7 @@ namespace RogueLike25D.GAS
         {
             if(Released||!boss||!player)return;if(boss.Defeated){Release();return;}RefreshBounds();ConstrainPlayer();age+=Time.deltaTime;var p=player.transform.position;float distance=Mathf.Min(p.x-Bounds.MinX,Bounds.MaxX-p.x,p.z-Bounds.MinZ,Bounds.MaxZ-p.z);BoundaryGlow=Mathf.Lerp(.25f,.95f,1-Mathf.Clamp01((distance-PlayerInset)/2));
             Vector3[] corners={new Vector3(Bounds.MinX,0,Bounds.MinZ),new Vector3(Bounds.MinX,0,Bounds.MaxZ),new Vector3(Bounds.MaxX,0,Bounds.MaxZ),new Vector3(Bounds.MaxX,0,Bounds.MinZ)};
-            for(int edge=0;edge<4;edge++){var a=corners[edge];var b=corners[(edge+1)%4];var inward=(boss.Center-(a+b)*.5f).normalized;dark[edge].startColor=dark[edge].endColor=new Color(.13f,.11f,.09f,.96f);glow[edge].startColor=glow[edge].endColor=new Color(.78f,.37f,.19f,BoundaryGlow);for(int i=0;i<65;i++){float thorn=i%4==1?.34f:i%4==3?-.12f:0;var point=Vector3.Lerp(a,b,i/64f)+inward*(thorn+Mathf.Sin(i*2.3f+age*.8f)*.055f)+Vector3.up*(.08f+Mathf.Abs(Mathf.Sin(i*1.7f+age*.6f))*.16f);dark[edge].SetPosition(i,point);glow[edge].SetPosition(i,point+Vector3.up*.025f);}}
+            for(int edge=0;edge<4;edge++){var a=corners[edge];var b=corners[(edge+1)%4];var inward=(boss.ArenaCenter-(a+b)*.5f).normalized;dark[edge].startColor=dark[edge].endColor=new Color(.13f,.11f,.09f,.96f);glow[edge].startColor=glow[edge].endColor=new Color(.78f,.37f,.19f,BoundaryGlow);for(int i=0;i<65;i++){float thorn=i%4==1?.34f:i%4==3?-.12f:0;var point=Vector3.Lerp(a,b,i/64f)+inward*(thorn+Mathf.Sin(i*2.3f+age*.8f)*.055f)+Vector3.up*(.08f+Mathf.Abs(Mathf.Sin(i*1.7f+age*.6f))*.16f);dark[edge].SetPosition(i,point);glow[edge].SetPosition(i,point+Vector3.up*.025f);}}
         }
         public void Release(){if(Released)return;Released=true;if(root){root.SetActive(false);Destroy(root);}foreach(var prop in cleared)if(prop)prop.SetActive(true);cleared.Clear();if(movement)movement.SetCameraFraming(oldSize,oldHeight,oldPitch);if(boss)boss.RestoreWorldStreaming();}
         private void OnDestroy(){Release();}
