@@ -1,0 +1,33 @@
+{
+  "status": "design_only_not_runtime_measurement",
+  "baselineCommit": "f96f6c1c900e1f2fe001f74a31c3a418a5761880",
+  "assumptions": [
+    "No upgrades or special cards",
+    "Full accuracy for both firing modes",
+    "Starts with a loaded magazine",
+    "Includes reload time after last shot",
+    "Excludes secondary effects, movement, frame quantization and accuracy differences"
+  ],
+  "current": {
+    "clip": 40,
+    "normalRate": 10,
+    "specialRate": 13.5,
+    "specialCost": 2,
+    "reload": 2.4,
+    "damage": 2,
+    "normalAttackPerSecond": 12.6984126984127,
+    "braceAttackPerSecond": 10.505836575875486,
+    "braceRelativeChangePercent": -17.26653696498055
+  },
+  "proposal": {
+    "clip": 40,
+    "normalRate": 10,
+    "specialRate": 12,
+    "specialCost": 1,
+    "reload": 1.8,
+    "damage": 2,
+    "normalAttackPerSecond": 14.035087719298245,
+    "braceAttackPerSecond": 15.841584158415841,
+    "braceRelativeChangePercent": 12.871287128712883
+  }
+}

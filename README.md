@@ -180,3 +180,5 @@ SootGAS.exe -warrior-verify <报告目录> -logFile <日志>
 枪手已应用 [v2 数值与操作反馈更新](Design/Characters/Gunner/v2/README.md)：提高伤害、稳定移动步态、霰弹滑退、独立发射音效、放大并实体化炸药桶。本次未发布新安装包。
 
 枪手伤害已再次提高，当前系数与验证见 [v3 数值更新](Design/Characters/Gunner/v3/README.md)。
+
+枪手另有 [火药游侠重设计提案](Design/Characters/Gunner/Redesign-v1/README.md)：基础破片、接力装填、轰退突围、快投回枪与可靠炮击。该提案尚未接入，当前运行时仍为 v3。
