@@ -1,0 +1,11 @@
+[
+  "Assets\\Scripts\\GAS\\Unity\\PaperGroundShadow.cs",
+  "Assets\\Scripts\\GAS\\Unity\\PresentationVerification.cs",
+  "Assets\\Scripts\\GAS\\Unity\\AbilitySystemComponent.cs",
+  "Assets\\Scripts\\GAS\\Unity\\EnemyHitReaction.cs",
+  "Assets\\Scripts\\GAS\\Unity\\EnemyShadowVerification.cs",
+  "Assets\\Scripts\\GAS\\Unity\\EnemyShadowVerification.cs.meta",
+  "Assets\\Editor\\GAS\\DryInkAssetUpgrade.cs",
+  "Assets\\Shaders\\PaperGroundShadow.shader",
+  "Assets\\Resources\\Gameplay\\PaperGroundShadow.mat"
+]

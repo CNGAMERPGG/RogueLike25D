@@ -1,66 +1,78 @@
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 namespace RogueLike25D.GAS
 {
-    // Reprojects the actual animated cutout parts along the scene's directional light.
-    // No duplicate animator, collision shape or stretched oval is used.
-    [DefaultExecutionOrder(150)]
+    // C: an art-directed, camera-aligned soft ink footprint, anchored to the ground.
+    // Independent of the character rig and scene light; no anatomical cast geometry.
+    [DefaultExecutionOrder(160)]
     public sealed class PaperGroundShadow:MonoBehaviour
     {
-        private sealed class Part {public SpriteRenderer source;public MeshRenderer renderer;public MeshFilter filter;}
-        private readonly List<Part> parts=new List<Part>();private readonly Dictionary<Sprite,Mesh> meshes=new Dictionary<Sprite,Mesh>();
-        private Material material;private MaterialPropertyBlock properties;private Light sun;private AbilitySystemComponent actor;private float refresh;
-        public Vector3 LightDirection{get;private set;}
+        private AbilitySystemComponent actor;private Transform footprint;private MeshRenderer footprintRenderer;private Mesh mesh;
+        private MaterialPropertyBlock properties;private float groundHeight,sampleIn;private CharacterController controller;private EnemyPaperAnimator enemyVisual;private EnemyHitReaction reaction;
+        private readonly RaycastHit[] hits=new RaycastHit[24];
+        private readonly Vector2 BaseSize=new Vector2(1.16f,.46f);
+        public Vector3 Center=>footprint?footprint.position:transform.position;
         public float GroundY{get;private set;}
-        public int VisibleParts{get;private set;}
+        public float HeightAboveGround{get;private set;}
+        public Vector2 FootprintSize{get;private set;}
         public float Opacity{get;private set;}
-        public static Vector3 Project(Vector3 point,float ground,Vector3 direction)
-        {float h=Mathf.Max(0,point.y-ground);return new Vector3(point.x-direction.x*h/direction.y,ground+.024f,point.z-direction.z*h/direction.y);}
-        private void Start()
+        public bool Visible=>footprintRenderer&&footprintRenderer.enabled;
+        private void OnEnable(){if(Application.isPlaying)EnsureFootprint();}
+        private void Start(){EnsureFootprint();LateUpdate();}
+        private void EnsureFootprint()
         {
-            actor=GetComponent<AbilitySystemComponent>();var template=Resources.Load<Material>("Gameplay/PaperGroundShadow");
-            if(!template){enabled=false;return;}material=new Material(template);properties=new MaterialPropertyBlock();Discover();
-        }
-        private void Discover()
-        {
-            sun=RenderSettings.sun;
-            if(!sun)foreach(var light in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))if(light.type==LightType.Directional&&light.enabled){sun=light;break;}
-            foreach(var source in GetComponentsInChildren<SpriteRenderer>(true))
+            actor=GetComponent<AbilitySystemComponent>();controller=GetComponent<CharacterController>();enemyVisual=GetComponent<EnemyPaperAnimator>();reaction=GetComponent<EnemyHitReaction>();sampleIn=0;
+            foreach(var old in GetComponentsInChildren<MeshRenderer>(true))
+                if(old.gameObject.name=="Projected ground shadow"&&old.sharedMaterial&&old.sharedMaterial.shader.name=="RogueLike25D/PaperGroundShadow")
+                {old.enabled=false;Destroy(old.gameObject);}
+            if(footprint&&footprintRenderer)return;
+            var material=Resources.Load<Material>("Gameplay/PaperGroundShadow");
+            if(!material){Debug.LogError("Soft ink footprint material missing.",this);enabled=false;return;}
+            footprint=transform.Find("C soft ink contact shadow");
+            if(!footprint){footprint=new GameObject("C soft ink contact shadow",typeof(MeshFilter),typeof(MeshRenderer)).transform;footprint.SetParent(transform,false);}
+            var filter=footprint.GetComponent<MeshFilter>();mesh=filter.sharedMesh;
+            if(!mesh)
             {
-                if(parts.Exists(p=>p.source==source))continue;
-                var go=new GameObject("Projected ground shadow",typeof(MeshFilter),typeof(MeshRenderer));go.transform.SetParent(source.transform,false);
-                var renderer=go.GetComponent<MeshRenderer>();renderer.sharedMaterial=material;renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;
-                parts.Add(new Part{source=source,filter=go.GetComponent<MeshFilter>(),renderer=renderer});
+                mesh=new Mesh{name="Single soft ink footprint quad"};
+                mesh.vertices=new[]{new Vector3(-.5f,0,-.5f),new Vector3(.5f,0,-.5f),new Vector3(.5f,0,.5f),new Vector3(-.5f,0,.5f)};
+                mesh.uv=new[]{new Vector2(0,0),new Vector2(1,0),new Vector2(1,1),new Vector2(0,1)};mesh.triangles=new[]{0,2,1,0,3,2};mesh.RecalculateBounds();filter.sharedMesh=mesh;
             }
+            footprintRenderer=footprint.GetComponent<MeshRenderer>();footprintRenderer.sharedMaterial=material;
+            footprintRenderer.shadowCastingMode=ShadowCastingMode.Off;footprintRenderer.receiveShadows=false;footprintRenderer.sortingOrder=-30000;
+            properties=new MaterialPropertyBlock();
         }
         private void LateUpdate()
         {
-            if(!material)return;if((refresh-=Time.unscaledDeltaTime)<=0){refresh=1;Discover();}
-            bool alive=actor&&actor.Model!=null&&!actor.Model.Tags.Has("State.Dead");
-            bool lit=sun&&sun.enabled&&sun.gameObject.activeInHierarchy&&sun.type==LightType.Directional&&sun.intensity>.01f;
-            var direction=lit?sun.transform.forward:Vector3.down;direction.y=Mathf.Min(-.22f,direction.y);direction.Normalize();LightDirection=direction;
-            GroundY=transform.position.y;
-            float nearest=float.PositiveInfinity;
-            foreach(var hit in Physics.RaycastAll(transform.position+Vector3.up*2,Vector3.down,6,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
-            {if(!hit.collider||hit.collider.GetComponentInParent<AbilitySystemComponent>()||hit.normal.y<.75f||hit.distance>=nearest)continue;nearest=hit.distance;GroundY=hit.point.y;}
-            Opacity=lit?Mathf.Clamp(.16f+.12f*sun.intensity,.16f,.34f)*sun.shadowStrength:0;VisibleParts=0;
-            foreach(var part in parts)
+            if(!footprint||!footprintRenderer){EnsureFootprint();if(!footprint||!footprintRenderer)return;}
+            bool valid=actor&&actor.Model!=null,dead=valid&&actor.Model.Tags.Has("State.Dead");
+            float life=dead&&!actor.isPlayer&&reaction&&reaction.Dying?1-Mathf.Clamp01(reaction.DissolveAmount):1;
+            bool visible=valid&&(!dead||(!actor.isPlayer&&reaction&&reaction.Dying&&life>.001f));footprintRenderer.enabled=visible;
+            if(!visible){Opacity=0;return;}
+            // AI roots are at capsule centres; use the transformed capsule bottom even when disabled on death.
+            var position=controller?transform.TransformPoint(controller.center+Vector3.down*(controller.height*.5f)):transform.position;
+            sampleIn-=Time.unscaledDeltaTime;
+            if(actor.isPlayer||sampleIn<=0)
             {
-                if(!part.source||!part.renderer)continue;var source=part.source;bool show=alive&&lit&&Opacity>.001f&&source.enabled&&source.gameObject.activeInHierarchy&&source.sprite;
-                part.renderer.enabled=show;if(!show)continue;VisibleParts++;
-                if(!meshes.TryGetValue(source.sprite,out var mesh))
+                sampleIn=.12f;float nearest=float.PositiveInfinity;
+                int count=Physics.RaycastNonAlloc(position+Vector3.up*2,Vector3.down,hits,7,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+                for(int i=0;i<count;i++)
                 {
-                    var sprite=source.sprite;var v=sprite.vertices;var verts=new Vector3[v.Length];for(int i=0;i<v.Length;i++)verts[i]=v[i];
-                    var triangle=sprite.triangles;var indices=new int[triangle.Length];for(int i=0;i<indices.Length;i++)indices[i]=triangle[i];
-                    mesh=new Mesh{name="Ground shadow sprite "+sprite.name};mesh.vertices=verts;mesh.uv=sprite.uv;mesh.triangles=indices;mesh.bounds=new Bounds(Vector3.zero,Vector3.one*20);meshes.Add(sprite,mesh);
+                    var hit=hits[i];if(!hit.collider||hit.collider.GetComponentInParent<AbilitySystemComponent>()||hit.normal.y<.75f||hit.distance>=nearest)continue;
+                    nearest=hit.distance;groundHeight=hit.point.y;
                 }
-                part.filter.sharedMesh=mesh;properties.Clear();properties.SetTexture("_MainTex",source.sprite.texture);
-                properties.SetVector("_LightDirection",direction);properties.SetFloat("_GroundY",GroundY);properties.SetFloat("_Opacity",Opacity*source.color.a);
-                properties.SetVector("_Flip",new Vector4(source.flipX?-1:1,source.flipY?-1:1,0,0));part.renderer.SetPropertyBlock(properties);
             }
+            GroundY=groundHeight;HeightAboveGround=Mathf.Max(0,position.y-GroundY-.10f);
+            float visualScale=enemyVisual&&enemyVisual.Visual?Mathf.Abs(enemyVisual.Visual.lossyScale.x):Mathf.Abs(transform.lossyScale.x);
+            float lift=Mathf.Clamp01(HeightAboveGround/1.5f),scale=Mathf.Lerp(1,.82f,lift)*Mathf.Max(.1f,visualScale);
+            float width=enemyVisual&&enemyVisual.Library&&enemyVisual.Library.ranged?.88f:1;
+            FootprintSize=new Vector2(BaseSize.x*scale*width,BaseSize.y*scale);Opacity=Mathf.Lerp(.38f,.14f,lift)*life;
+            footprint.position=new Vector3(position.x,GroundY+.024f,position.z);
+            var camera=Camera.main;var forward=camera?camera.transform.forward:Vector3.forward;forward.y=0;
+            if(forward.sqrMagnitude<.001f)forward=Vector3.forward;footprint.rotation=Quaternion.LookRotation(forward.normalized,Vector3.up);
+            var parentScale=transform.lossyScale;footprint.localScale=new Vector3(FootprintSize.x/Mathf.Max(.001f,Mathf.Abs(parentScale.x)),1/Mathf.Max(.001f,Mathf.Abs(parentScale.y)),FootprintSize.y/Mathf.Max(.001f,Mathf.Abs(parentScale.z)));
+            properties.SetFloat("_Opacity",Opacity);properties.SetFloat("_ContactStrength",Mathf.Clamp01(1-HeightAboveGround/.6f));footprintRenderer.SetPropertyBlock(properties);
         }
-        private void OnDisable(){foreach(var part in parts)if(part.renderer)part.renderer.enabled=false;}
-        private void OnDestroy(){foreach(var part in parts)if(part.renderer)Destroy(part.renderer.gameObject);foreach(var mesh in meshes.Values)if(mesh)Destroy(mesh);if(material)Destroy(material);}
+        private void OnDisable(){if(footprintRenderer)footprintRenderer.enabled=false;}
+        private void OnDestroy(){if(footprint)Destroy(footprint.gameObject);if(mesh)Destroy(mesh);}
     }
 }

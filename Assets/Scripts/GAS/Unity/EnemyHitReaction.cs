@@ -52,7 +52,7 @@ namespace RogueLike25D.GAS
             foreach(var renderer in GetComponentsInChildren<Renderer>(true))
             {
                 if(GetComponent<EnemyPaperAnimator>()&&renderer==GetComponent<Renderer>())continue;
-                if(renderer is LineRenderer||renderer is TrailRenderer||!renderer.sharedMaterial)continue;
+                if(renderer is LineRenderer||renderer is TrailRenderer||!renderer.sharedMaterial)continue;if(renderer.sharedMaterial.shader.name=="RogueLike25D/PaperGroundShadow")continue;
                 var entry=new Surface{renderer=renderer,original=renderer.sharedMaterial};
                 if(!entry.original.HasProperty("_Dissolve"))
                 {

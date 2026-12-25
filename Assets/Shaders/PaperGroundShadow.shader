@@ -1,27 +1,38 @@
 Shader "RogueLike25D/PaperGroundShadow"
 {
-    Properties {_MainTex("Cutout alpha",2D)="white"{} _Opacity("Opacity",Float)=.3 _GroundY("Ground",Float)=0 _LightDirection("Light ray",Vector)=(.3,-.8,.4,0) _Flip("Sprite flip",Vector)=(1,1,0,0)}
+    Properties {
+        _Opacity("Soft ink opacity",Range(0,1))=.38
+        _ContactStrength("Foot contact strength",Range(0,1))=1
+        _ShadowColor("Warm charcoal ink",Color)=(.10,.095,.08,1)
+    }
     SubShader {
         Tags {"RenderPipeline"="UniversalPipeline" "RenderType"="Transparent" "Queue"="Transparent-100"}
         Blend SrcAlpha OneMinusSrcAlpha
         ZWrite Off
         Cull Off
-        // A shared stencil bit prevents overlapping paper limbs from darkening twice.
-        Stencil {Ref 32 ReadMask 32 WriteMask 32 Comp NotEqual Pass Replace}
         Pass {
             Tags {"LightMode"="SRPDefaultUnlit"}
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            TEXTURE2D(_MainTex);SAMPLER(sampler_MainTex);
             CBUFFER_START(UnityPerMaterial)
-            float4 _LightDirection;float4 _Flip;float _GroundY;float _Opacity;
+            half4 _ShadowColor;float _Opacity;float _ContactStrength;
             CBUFFER_END
             struct Input {float4 positionOS:POSITION;float2 uv:TEXCOORD0;};
             struct Output {float4 positionCS:SV_POSITION;float2 uv:TEXCOORD0;};
-            Output Vert(Input v){Output o;v.positionOS.xy*=_Flip.xy;float3 p=TransformObjectToWorld(v.positionOS.xyz);float h=max(0,p.y-_GroundY);p.xz-=_LightDirection.xz*h/min(-.15,_LightDirection.y);p.y=_GroundY+.024;o.positionCS=TransformWorldToHClip(p);o.uv=v.uv;return o;}
-            half4 Frag(Output i):SV_Target {half a=SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,i.uv).a;clip(a-.015);return half4(.055,.052,.045,a*_Opacity);}
+            Output Vert(Input v){Output o;o.positionCS=TransformObjectToHClip(v.positionOS.xyz);o.uv=v.uv;return o;}
+            half4 Frag(Output i):SV_Target {
+                float2 p=i.uv*2-1;float r=length(p);
+                // Low-amplitude edge breakup gives soft dry-brush feathering; the fill stays clean.
+                float wobble=(sin(p.x*23+p.y*4)*.014+sin(p.x*41-p.y*7)*.007)*smoothstep(.3,.85,r);
+                float body=pow(saturate(1-smoothstep(.20,1.0,r+wobble)),1.55)*.42;
+                float stroke=.86+.14*(.5+.5*sin(p.y*73+sin(p.x*11)*1.7));body*=lerp(1,stroke,smoothstep(.4,.9,r));
+                float2 sole=(p-float2(0,-.025))/float2(.46,.20);
+                float contact=exp(-dot(sole,sole)*2.6)*.92*_ContactStrength;
+                float alpha=max(body,contact)*_Opacity;
+                return half4(_ShadowColor.rgb,alpha*_ShadowColor.a);
+            }
             ENDHLSL
         }
     }
