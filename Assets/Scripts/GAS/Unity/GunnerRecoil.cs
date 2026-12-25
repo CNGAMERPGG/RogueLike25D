@@ -12,7 +12,7 @@ namespace RogueLike25D.GAS
         private void Update()
         {
             LastStep=Vector3.zero;if(!Active||Time.deltaTime<=0||PlayerProgression.ChoiceOpen||CharacterSelection.IsOpen)return;
-            if(!gun||!body||!body.enabled||VictoryScreen.IsOpen||gun.Actor.Model.Tags.Has("State.Dead")){Active=false;return;}
+            if(!gun||!body||!body.enabled||VictoryScreen.IsOpen||gun.Actor.Model.Tags.Has("State.Dead")||gun.Actor.Model.Tags.Has("State.Stunned")||gun.Actor.Model.Tags.Has("State.Rooted")){Active=false;return;}
             float before=Ease(age/duration);age=Mathf.Min(duration,age+Time.deltaTime);var start=transform.position;body.Move(direction*distance*(Ease(age/duration)-before));foreach(var arena in FindObjectsByType<BossArenaController>())arena.ConstrainPlayer();LastStep=transform.position-start;Active=age<duration;
         }
         private void OnDisable(){Active=false;LastStep=Vector3.zero;}

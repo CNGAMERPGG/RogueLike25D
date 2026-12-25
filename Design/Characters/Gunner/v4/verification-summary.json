@@ -1,0 +1,12 @@
+{
+  "version": "Gunner v4",
+  "verifiedAtUtc": "2026-12-25T19:05:15.740926+00:00",
+  "core": 200,
+  "gunner": 133,
+  "sword": 848,
+  "editor": 82,
+  "hurt": 11,
+  "buildErrors": 0,
+  "releasePackage": false,
+  "sourceFiles": 24
+}

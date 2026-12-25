@@ -14,7 +14,7 @@ namespace RogueLike25D.GAS
         private AbilitySystemComponent actor;private WarriorCombatController combat;private PlayerProgression progression;
         public string StatusText=>difficulty?difficulty.text:"";private EnemyWaveDirector waves;private Font font;private GUIStyle title,text,small;
         private Canvas canvas;private RectTransform root,content,vitals,dock,charge,summary;
-        private Text nameLabel,hpLabel,shieldLabel,timer,difficulty,slotLabel;private Image portraitImage;private readonly Image[] dockPictures=new Image[4];private readonly Text[] ammoLabels=new Text[3];
+        private Text nameLabel,hpLabel,shieldLabel,timer,difficulty,slotLabel;private Image portraitImage;private readonly Image[] dockPictures=new Image[4];private readonly Text[] ammoLabels=new Text[3];private InkGraphic relayMarker,coreMarker;
         private InkGraphic healthFill,xpFill,chargeFill,shieldFill;private RectTransform hpTrack,buffBar,shieldTrack;
         private readonly InkGraphic[] primary=new InkGraphic[3],special=new InkGraphic[4],buffClock=new InkGraphic[5];
         private readonly RectTransform[] buffs=new RectTransform[5];private readonly float[] buffRemaining=new float[5];
@@ -110,7 +110,7 @@ namespace RogueLike25D.GAS
             int shown=0;
             for(int i=0;i<buffTags.Length;i++)
             {
-                float f=0;foreach(var effect in actor.Model.ActiveEffects)foreach(var tag in effect.GrantedTags)if(tag==buffTags[i])f=Mathf.Max(f,effect.IsInfinite?1:(float)(effect.Remaining(actor.Model.Time)/Mathf.Max(.001f,effect.DurationSeconds)));
+                float f=0;foreach(var effect in actor.Model.ActiveEffects)foreach(var tag in effect.GrantedTags)if(tag==(CharacterSession.IsGunner?(i==0?"Buff.Gunner.Relay":i==1?"Buff.Gunner.EmptySprint":""):buffTags[i]))f=Mathf.Max(f,effect.IsInfinite?1:(float)(effect.Remaining(actor.Model.Time)/Mathf.Max(.001f,effect.DurationSeconds)));
                 buffs[i].gameObject.SetActive(f>0);buffRemaining[i]=f;buffClock[i].Fraction=1-f;
                 if(f>0)buffs[i].anchoredPosition=new Vector2(-112+shown++*55,0);
             }
@@ -123,7 +123,9 @@ namespace RogueLike25D.GAS
         {
             var gun=actor.GetComponent<GunnerCombat>();if(!gun)return;var lib=Resources.Load<GunnerArtLibrary>("Characters/Gunner/MG/ArtLibrary");if(lib)portraitImage.sprite=lib.portrait;
             for(int i=0;i<4;i++)GunnerIconGraphic.Replace(dockPictures[i],true,i);
-            for(int i=0;i<2;i++){var mag=i==0?gun.Machine:gun.Shotgun;ammoLabels[i].gameObject.SetActive(true);ammoLabels[i].text=mag.Reloading?"↻ "+mag.Remaining.ToString("0.0"):mag.Ammo+"/"+mag.Capacity;primary[i].Fraction=1-(float)mag.Ammo/mag.Capacity;special[i].Fraction=mag.Reloading?mag.Remaining/mag.Duration:0;}
+            if(!relayMarker){relayMarker=InkUI.Shape(buttons[0].transform,"Relay qualification",new Vector2(31,31),new Vector2(10,10),InkUI.Gold,InkGraphic.Form.Diamond);coreMarker=InkUI.Shape(buttons[1].transform,"Stored tight core",new Vector2(-31,31),new Vector2(9,9),InkUI.Cream,InkGraphic.Form.Diamond);}
+            relayMarker.gameObject.SetActive(gun.RelayReady);if(gun.Mode<3)relayMarker.transform.SetParent(buttons[gun.Mode-1].transform,false);coreMarker.gameObject.SetActive(gun.ExtraCoreReady);
+            for(int i=0;i<2;i++){var mag=i==0?gun.Machine:gun.Shotgun;ammoLabels[i].gameObject.SetActive(true);ammoLabels[i].text=mag.Reloading?"↻ "+mag.Remaining.ToString("0.0"):mag.Ammo+"/"+mag.Capacity;primary[i].Fraction=mag.Reloading?mag.Remaining/mag.Duration:1-(float)mag.Ammo/mag.Capacity;special[i].Fraction=i==1?gun.SpecialRemaining/Mathf.Max(.01f,gun.SpecialDuration):0;}
             ammoLabels[2].gameObject.SetActive(true);ammoLabels[2].text=gun.Charges+"/"+GunnerRules.BarrelCapacity(gun.Book);primary[2].Fraction=1-(float)gun.Charges/GunnerRules.BarrelCapacity(gun.Book);special[2].Fraction=gun.Charges<GunnerRules.BarrelCapacity(gun.Book)?1-gun.ChargeProgress:0;special[3].Fraction=gun.ArtilleryRemaining/(35*(1-actor.Model.Attributes.Get("CooldownReduction")));buttons[3].interactable=gun.ArtilleryRemaining<=0&&!VictoryScreen.IsOpen;
         }
         private void Styles()

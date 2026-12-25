@@ -46,10 +46,27 @@ namespace RogueLike25D.GAS
             foreach(var c in actor.GetComponentsInChildren<Collider>())if(Owned(c,actor)){Shape(c,out var h,out float r);d=Mathf.Min(d,Distance(Flat(point),h,r));}return d;
         }
         public static bool Circle(AbilitySystemComponent actor,Vector3 point,float radius)=>DistanceXZ(actor,point)<=radius+.0001f;
+        private static Vector2 ClosestSegment(Vector2 p,Vector2 a,Vector2 b){var d=b-a;return a+d*Mathf.Clamp01(Vector2.Dot(p-a,d)/Mathf.Max(.000001f,d.sqrMagnitude));}
         public static Vector3 ClosestGroundPoint(AbilitySystemComponent actor,Vector3 point)
         {
-            var centre=actor.transform.position;var cc=actor.GetComponent<CharacterController>();if(cc)centre=cc.transform.TransformPoint(cc.center);centre.y=point.y;
-            var d=centre-point;return d.sqrMagnitude<.0001f?point:point+d.normalized*DistanceXZ(actor,point);
+            var p=Flat(point);var best=p;float nearest=float.PositiveInfinity;
+            foreach(var body in actor.GetComponentsInChildren<Collider>())if(Owned(body,actor))
+            {
+                Shape(body,out var h,out float r);float distance=Distance(p,h,r);if(distance>=nearest)continue;nearest=distance;if(distance==0)return point;
+                Vector2 q=h[0];float edge=float.PositiveInfinity;for(int i=0;i<h.Count;i++){var v=ClosestSegment(p,h[i],h[(i+1)%h.Count]);float d=(v-p).sqrMagnitude;if(d<edge){edge=d;q=v;}}
+                best=q+(p-q).normalized*r;
+            }return new Vector3(best.x,point.y,best.y);
+        }
+        private static float SegmentDistance(Vector2 a,Vector2 b,Vector2 c,Vector2 d)
+        {
+            var ab=b-a;var cd=d-c;float cross=Cross(ab,cd);
+            if(Mathf.Abs(cross)>.00001f){float t=Cross(c-a,cd)/cross,u=Cross(c-a,ab)/cross;if(t>=0&&t<=1&&u>=0&&u<=1)return 0;}
+            return Mathf.Min(Mathf.Min(Segment(a,c,d),Segment(b,c,d)),Mathf.Min(Segment(c,a,b),Segment(d,a,b)));
+        }
+        private static bool ArcCrossing(Vector2 a,Vector2 b,Vector2 origin,Vector2 aim,float radius,float cosine)
+        {
+            var d=b-a;var p=a-origin;float aa=d.sqrMagnitude;if(aa<.0000001f)return false;float bb=2*Vector2.Dot(p,d),cc=p.sqrMagnitude-radius*radius,discriminant=bb*bb-4*aa*cc;if(discriminant<0)return false;
+            float root=Mathf.Sqrt(discriminant);foreach(float t in new[]{(-bb-root)/(2*aa),(-bb+root)/(2*aa)})if(t>=0&&t<=1&&Vector2.Dot((p+d*t).normalized,aim)>=cosine)return true;return false;
         }
         private static float SectorDistance(Vector2 p,Vector2 origin,Vector2 aim,float reach,float cosine)
         {
@@ -64,9 +81,14 @@ namespace RogueLike25D.GAS
             foreach(var body in actor.GetComponentsInChildren<Collider>())if(Owned(body,actor))
             {
                 Shape(body,out var h,out float round);foreach(var q in h)if(SectorDistance(q,o,aim,reach,c)<=round+.0001f)return true;
-                // Test the wedge boundary against the convex footprint, including wide compound boxes.
-                for(int i=0;i<=64;i++){float a=(-degrees*.5f+degrees*i/64)*Mathf.Deg2Rad;var ray=new Vector2(aim.x*Mathf.Cos(a)-aim.y*Mathf.Sin(a),aim.x*Mathf.Sin(a)+aim.y*Mathf.Cos(a));
-                    for(int j=0;j<=12;j++)if(Distance(o+ray*(reach*j/12),h,round)<.0001f)return true;}
+                if(Distance(o,h,round)<.0001f)return true;
+                float sine=Mathf.Sqrt(1-c*c);var side=new Vector2(-aim.y,aim.x);var left=o+(aim*c+side*sine)*reach;var right=o+(aim*c-side*sine)*reach;
+                for(int i=0;i<h.Count;i++)
+                {
+                    var a=h[i];var b=h[(i+1)%h.Count];
+                    if(SegmentDistance(a,b,o,left)<=round||SegmentDistance(a,b,o,right)<=round||ArcCrossing(a,b,o,aim,reach,c))return true;
+                    var q=ClosestSegment(o,a,b);var d=q-o;if(d.sqrMagnitude>0&&Vector2.Dot(d.normalized,aim)>=c&&Mathf.Abs(d.magnitude-reach)<=round)return true;
+                }
             }return false;
         }
         public static bool ClearTerrain(Vector3 origin,Vector3 target)

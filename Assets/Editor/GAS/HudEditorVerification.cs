@@ -26,6 +26,15 @@ namespace RogueLike25D.Editor
             Directory.CreateDirectory("Verification/HudEditor");
             EditorSceneManager.OpenScene("Assets/Scenes/GASDemo.unity",OpenSceneMode.Single);
         }
+        private static void CheckGunnerCardText()
+        {
+            var go=new GameObject("Card text measurement",typeof(RectTransform),typeof(UnityEngine.UI.Text));var label=go.GetComponent<UnityEngine.UI.Text>();var font=InkUI.Font();label.font=font;
+            try
+            {
+                foreach(var id in GunnerRules.Specials){bool fit=true;var setting=label.GetGenerationSettings(Vector2.zero);setting.fontSize=14;setting.horizontalOverflow=HorizontalWrapMode.Overflow;foreach(var line in SpecialCards.Description(id).Split('\n'))fit&=new TextGenerator().GetPreferredWidth(line,setting)<=202.5f;Check(fit,"gunner special card text fits: "+SpecialCards.Name(id));}
+                foreach(var id in GunnerRules.Cards)if((int)id>=20)for(int rank=0;rank<3;rank++){var setting=label.GetGenerationSettings(new Vector2(202,52));setting.fontSize=16;setting.horizontalOverflow=HorizontalWrapMode.Wrap;setting.verticalOverflow=VerticalWrapMode.Overflow;float height=new TextGenerator().GetPreferredHeight(GunnerRules.Description(id,rank),setting);Check(height<=52.5f,"gunner normal card text fits: "+GunnerRules.Names[(int)id-20]+" rank "+(rank+1)+" (height="+height+")");}
+            }finally{UnityEngine.Object.DestroyImmediate(go);UnityEngine.Object.DestroyImmediate(font);}
+        }
         private static void Check(bool ok,string message){results.Add((ok?"PASS ":"FAIL ")+message);if(!ok)errors.Add(message);Debug.Log("[HUD EDITOR] "+results[results.Count-1]);}
         private static void Log(string text,string trace,LogType type){if(type==LogType.Error||type==LogType.Exception||type==LogType.Assert)errors.Add(text);}
         private static void Tick()
@@ -101,7 +110,7 @@ namespace RogueLike25D.Editor
                 }
                 else if(phase==12&&EditorApplication.isPlaying&&Time.frameCount>=waitFrame)
                 {
-                    var player=AbilitySystemComponent.Actors.Find(a=>a&&a.isPlayer);var waves=UnityEngine.Object.FindAnyObjectByType<EnemyWaveDirector>();waves.autoTick=false;waves.ClearEnemies();var gun=player.GetComponent<GunnerCombat>();Check(gun&&player.GetComponent<PlayerProgression>().Book.IsGunner,"editor selection installs gunner runtime and loadout");Check(gun.Machine.Ammo==40&&gun.Shotgun.Ammo==4,"editor gunner starts with independent full magazines");CheckRenderers("editor gunner HUD");var icons=UnityEngine.Object.FindObjectsByType<GunnerIconGraphic>();Check(icons.Length>=4,"editor gunner HUD has four distinct weapon icons");Check(player.GetComponent<GunnerAnimator>().MainSprite.sprite,"editor gunner renders a direction sprite");Capture("editor-gunner-hud.png");player.GetComponent<PlayerProgression>().AddExperience(150);waitFrame=Time.frameCount+3;SessionState.SetInt(Key,13);
+                    var player=AbilitySystemComponent.Actors.Find(a=>a&&a.isPlayer);var waves=UnityEngine.Object.FindAnyObjectByType<EnemyWaveDirector>();waves.autoTick=false;waves.ClearEnemies();var gun=player.GetComponent<GunnerCombat>();Check(gun&&player.GetComponent<PlayerProgression>().Book.IsGunner,"editor selection installs gunner runtime and loadout");Check(gun.Machine.Ammo==40&&gun.Shotgun.Ammo==4,"editor gunner starts with independent full magazines");CheckRenderers("editor gunner HUD");var icons=UnityEngine.Object.FindObjectsByType<GunnerIconGraphic>();Check(icons.Length>=4,"editor gunner HUD has four distinct weapon icons");CheckGunnerCardText();Check(player.GetComponent<GunnerAnimator>().MainSprite.sprite,"editor gunner renders a direction sprite");Capture("editor-gunner-hud.png");player.GetComponent<PlayerProgression>().AddExperience(150);waitFrame=Time.frameCount+3;SessionState.SetInt(Key,13);
                 }
                 else if(phase==13&&EditorApplication.isPlaying&&Time.frameCount>=waitFrame)
                 {

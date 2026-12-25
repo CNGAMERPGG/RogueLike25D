@@ -38,8 +38,9 @@ namespace RogueLike25D.GAS
             if(mouse!=null&&Camera.main){var ray=Camera.main.ScreenPointToRay(mouse.position.ReadValue());float t;if(new Plane(Vector3.up,transform.position+Vector3.up*1.05f).Raycast(ray,out t)){point=ray.GetPoint(t);aim=point-transform.position;aim.y=0;}}
             gun.SetAim(aim,point);if(keys!=null){if(keys.digit1Key.wasPressedThisFrame)gun.Select(1);if(keys.digit2Key.wasPressedThisFrame)gun.Select(2);if(keys.digit3Key.wasPressedThisFrame)gun.Select(3);if(keys.fKey.wasPressedThisFrame)gun.Reload();if(keys.rKey.wasPressedThisFrame)gun.TryUltimate();if(keys.tKey.wasPressedThisFrame)actor.ResetVitals();if(keys.f1Key.wasPressedThisFrame)GASHud.ShowDebug=!GASHud.ShowDebug;}
             bool active=Application.isFocused&&mouse!=null&&!GASHud.PointerOverHud()&&!PlayerProgression.ChoiceOpen;
-            gun.SetBrace(active&&mouse.rightButton.isPressed&&gun.Mode==1);
-            if(!active)return;if(gun.Mode==1&&mouse.rightButton.isPressed)gun.TryFire(true);else if(mouse.rightButton.wasPressedThisFrame)gun.TryFire(true);else if(mouse.leftButton.isPressed&&(gun.Mode<3||mouse.leftButton.wasPressedThisFrame))gun.TryFire();
+            if(mouse==null||!mouse.rightButton.isPressed)gun.RightReleased();
+            gun.SetBrace(active&&!gun.SuppressRight&&mouse.rightButton.isPressed&&gun.Mode==1);
+            if(!active)return;if(!gun.SuppressRight&&gun.Mode==1&&mouse.rightButton.isPressed)gun.TryFire(true);else if(!gun.SuppressRight&&mouse.rightButton.wasPressedThisFrame)gun.TryFire(true);else if(mouse.leftButton.isPressed&&(gun.Mode<3||mouse.leftButton.wasPressedThisFrame))gun.TryFire();
         }
         private Vector3 Aim()
         {

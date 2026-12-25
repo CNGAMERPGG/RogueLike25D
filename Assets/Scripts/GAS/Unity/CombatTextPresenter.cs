@@ -15,7 +15,7 @@ namespace RogueLike25D.GAS
             public Vector3 point;
             public Color color;
             public float age, lifetime, horizontal;
-            public bool critical;
+            public bool critical;public int groupCast;public AbilitySystemComponent groupVictim;public float damageTotal;
         }
 
         private const int MaximumVisible = 96;
@@ -36,6 +36,14 @@ namespace RogueLike25D.GAS
             if (!presenter)
                 presenter = new GameObject("Combat text UI").AddComponent<CombatTextPresenter>();
             return presenter.Emit(point, value, color, critical);
+        }
+
+        public static Text GroupedDamage(AbilitySystemComponent victim,int cast,Vector3 point,float amount,Color color,bool critical)
+        {
+            var presenter=FindAnyObjectByType<CombatTextPresenter>();if(!presenter)presenter=new GameObject("Combat text UI").AddComponent<CombatTextPresenter>();
+            Popup group=null;foreach(var popup in presenter.visible)if(popup.groupCast==cast&&popup.groupVictim==victim&&popup.age<.35f){group=popup;break;}
+            if(group==null){presenter.Emit(point,"",color,critical);group=presenter.visible[presenter.visible.Count-1];group.groupCast=cast;group.groupVictim=victim;}
+            group.damageTotal+=amount;group.critical|=critical;group.label.text="-"+Mathf.RoundToInt(group.damageTotal).ToString("N0",System.Globalization.CultureInfo.InvariantCulture)+(group.critical?"!":"");return group.label;
         }
 
         private void Awake()
@@ -81,6 +89,7 @@ namespace RogueLike25D.GAS
         {
             if (visible.Count >= MaximumVisible) Recycle(0);
             var popup = available.Count > 0 ? available.Pop() : CreatePopup();
+            popup.groupCast=0;popup.groupVictim=null;popup.damageTotal=0;
             popup.point = point;
             popup.color = color;
             popup.age = 0;

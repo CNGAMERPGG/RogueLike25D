@@ -9,6 +9,7 @@ namespace RogueLike25D
         public Camera followCamera;
         public Transform paperVisual;
         public float moveSpeed = 4f;
+        public Vector3 InputDirection{get;private set;}
         public Vector3 LocomotionDelta{get;private set;}
         [Header("Camera framing"), Range(2.5f, 12f)]
         public float cameraSize = 6.4f;
@@ -84,7 +85,7 @@ namespace RogueLike25D
             }
             if (sootAnimator) sootAnimator.SetMotion(input, sprint);
             var velocity = new Vector3(input.x, 0f, input.y) * effectiveSpeed * (sprint ? 1.6f : 1f);
-            var recoil=GetComponent<GAS.GunnerRecoil>();if(recoil&&recoil.Active)velocity*=.2f;
+            InputDirection=new Vector3(input.x,0,input.y);
             velocity.y = -2f;
             var before=transform.position;controller.Move(velocity * Time.deltaTime);LocomotionDelta=transform.position-before;LocomotionDelta=new Vector3(LocomotionDelta.x,0,LocomotionDelta.z);
         }
