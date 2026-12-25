@@ -11,7 +11,7 @@ namespace RogueLike25D.GAS.Core
         public int DamageRanks{get;private set;}
         public int RangeRanks{get;private set;}
         public int SpeedRanks{get;private set;}
-        public int ExperienceNeeded=>Level>=100?0:60+24*(Level-1)+4*(Level-1)*(Level-1);
+        public int ExperienceNeeded=>Level>=100?0:(int)Math.Ceiling(30+6d*(Level-1)+.2d*(Level-1)*(Level-1));
         public float DamageMultiplier=>1+DamageRanks*0.2f;
         public float RangeMultiplier=>1+RangeRanks*0.15f;
         public float RateMultiplier=>1+SpeedRanks*0.15f;

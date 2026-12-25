@@ -45,7 +45,7 @@ namespace RogueLike25D.GAS
             var waves=FindAnyObjectByType<EnemyWaveDirector>();waves.autoTick=false;waves.specialEncounters=false;waves.ClearEnemies();
             var woodland=FindAnyObjectByType<WoodlandEnvironment>();if(woodland){woodland.streaming=false;woodland.SetFixtureHidden(true);}yield return null;
             FindAnyObjectByType<GASDemoBootstrap>().CreateTrainingTargets();targets=AbilitySystemComponent.Actors.FindAll(a=>a&&!a.isPlayer);Probes();Ready();
-            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-barrier-verify-only")>=0){yield return BarrierPresentationVerification.Run(actor,combat,progress,waves,Check,name=>Capture(name));Finish();yield break;}if(Array.IndexOf(Environment.GetCommandLineArgs(),"-guard-verify-only")>=0){yield return WindGuardRuntimeVerification.Run(actor,combat,progress,waves,Check,name=>Capture(name));Finish();yield break;}if(Array.IndexOf(Environment.GetCommandLineArgs(),"-special-verify-only")>=0){yield return SpecialRuntimeVerification.Run(actor,combat,progress,waves,Check,name=>Capture(name));Finish();yield break;}if(Array.IndexOf(Environment.GetCommandLineArgs(),"-boss-flow-verify-only")>=0)
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-growth-verify-only")>=0){yield return GrowthRevisionVerification.Run(actor,combat,progress,waves,Check,name=>Capture(name));yield return HudRuntimeVerification.Run(actor,combat,progress,Check,(name,w,h)=>{Capture(name,false,w,h);});Finish();yield break;}if(Array.IndexOf(Environment.GetCommandLineArgs(),"-barrier-verify-only")>=0){yield return BarrierPresentationVerification.Run(actor,combat,progress,waves,Check,name=>Capture(name));Finish();yield break;}if(Array.IndexOf(Environment.GetCommandLineArgs(),"-guard-verify-only")>=0){yield return WindGuardRuntimeVerification.Run(actor,combat,progress,waves,Check,name=>Capture(name));Finish();yield break;}if(Array.IndexOf(Environment.GetCommandLineArgs(),"-special-verify-only")>=0){yield return SpecialRuntimeVerification.Run(actor,combat,progress,waves,Check,name=>Capture(name));Finish();yield break;}if(Array.IndexOf(Environment.GetCommandLineArgs(),"-boss-flow-verify-only")>=0)
             {yield return BossFlowVerification.Run(actor,progress,waves,Check,name=>Capture(name));Finish();yield break;}
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-siege-verify-only")>=0)
             {yield return SiegeRuntimeVerification.Run(actor,combat,progress,waves,Check,name=>Capture(name));Finish();yield break;}
@@ -160,9 +160,9 @@ namespace RogueLike25D.GAS
             yield return VerifyInjuryAndBalance();
             foreach(var target in targets)if(target)Destroy(target.gameObject);yield return null;
             waves.SpawnBatch();bool outside=true;var planes=GeometryUtility.CalculateFrustumPlanes(Camera.main);foreach(var enemy in waves.Enemies)outside&=!GeometryUtility.TestPlanesAABB(planes,enemy.GetComponent<Renderer>().bounds);
-            Check(outside&&waves.AliveCount==2,"off-screen survival spawning retained");
+            Check(outside&&waves.AliveCount==3,"off-screen survival spawning retained");
             waves.ClearEnemies();yield return null;float clock=waves.Elapsed;waves.Tick(60);
-            Check(waves.Elapsed>=clock+59.99f&&waves.Difficulty.Batch==4&&waves.AliveCount==4,"survival difficulty and growing batch retained");
+            Check(waves.Elapsed>=clock+59.99f&&waves.Difficulty.Batch==5&&waves.AliveCount==5,"survival difficulty and growing batch retained");
             var monster=waves.Enemies[0].actor;DamageExecution.Apply(actor.Model,monster.Model,100000);
             Check(ExperienceOrb.Active.Count>0,"new skill system retains monster experience drops");
             yield return VerifyEnemyFeedbackAndRanged(waves);
@@ -366,7 +366,7 @@ namespace RogueLike25D.GAS
             var victim=waves.CreateEnemy(new Vector3(5,0,0),profile,true);victim.actor.trainingDummy=true;
             var reaction=victim.actor.GetComponent<EnemyHitReaction>();var body=victim.GetComponent<EnemyPaperAnimator>().MainSprite;
             Check(reaction&&body.sharedMaterial.shader.name=="RogueLike25D/EnemyPaper","ranged enemy has the hit/dissolve surface and distinct silhouette");
-            Check(victim.actor.Model.Attributes.Get("MaxHealth")==80&&victim.actor.experienceReward==15,"ranged archetype has its intended health and experience reward");
+            Check(victim.actor.Model.Attributes.Get("MaxHealth")==80&&victim.actor.experienceReward==35,"ranged archetype has its intended health and experience reward");
             var origin=victim.transform.position;
             WarriorDamage.Deal(actor,victim.actor,20,true,1);
             var block=new MaterialPropertyBlock();body.GetPropertyBlock(block);

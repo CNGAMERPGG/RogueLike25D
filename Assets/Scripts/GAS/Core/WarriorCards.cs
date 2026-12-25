@@ -15,7 +15,7 @@ namespace RogueLike25D.GAS.Core
         public const int BasicCount=9;
         public static readonly WarriorCard[] All={WarriorCard.MoveSpeed,WarriorCard.Regeneration,WarriorCard.MaxHealth,WarriorCard.Armor,WarriorCard.Attack,WarriorCard.Lifesteal,WarriorCard.CritChance,WarriorCard.CritDamage,WarriorCard.CooldownReduction,WarriorCard.BladeDirections,WarriorCard.Rage,WarriorCard.ArcDamage,WarriorCard.Charge,WarriorCard.DashCooldown,WarriorCard.Invulnerability,WarriorCard.UltimateDamage,WarriorCard.UltimateBuff};
         public static WarriorCard Normalize(WarriorCard id){Skill(id);return id==WarriorCard.BladeReach?WarriorCard.BladeDirections:id==WarriorCard.Bleed?WarriorCard.ArcDamage:id==WarriorCard.DashBlast?WarriorCard.DashCooldown:id;}
-        public static int MaxRank(WarriorCard id){int skill=Skill(id);return skill>=1&&skill<=3?3:5;}
+        public static int MaxRank(WarriorCard id){int skill=Skill(id);return skill==4?5:3;}
         public static bool IsBasic(WarriorCard id)=>Skill(id)==0;
         public static int Skill(WarriorCard id)
         {

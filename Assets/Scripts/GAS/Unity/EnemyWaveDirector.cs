@@ -7,7 +7,7 @@ namespace RogueLike25D.GAS
     public sealed partial class EnemyWaveDirector:MonoBehaviour
     {
         public bool autoTick=true,specialEncounters=true;
-        [Min(1)]public int maximumAlive=90;
+        [Min(1)]public int maximumAlive=140;
         public float initialDelay=1.5f,despawnDistance=65;
         public float Elapsed{get;private set;}public int WavesSpawned{get;private set;}public int TotalSpawned{get;private set;}
         public int RushGroupsSpawned{get;private set;}public int ElitesSpawned{get;private set;}

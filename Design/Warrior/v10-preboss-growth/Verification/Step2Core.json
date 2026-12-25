@@ -1,0 +1,615 @@
+{
+  "total": 152,
+  "passed": 152,
+  "failures": 0,
+  "results": [
+    {
+      "name": "effect duration snapshot remains stable while clock drains",
+      "passed": true
+    },
+    {
+      "name": "refreshed effect updates duration snapshot with its new deadline",
+      "passed": true
+    },
+    {
+      "name": "hierarchical tags respect segment boundaries",
+      "passed": true
+    },
+    {
+      "name": "tag counts cannot underflow",
+      "passed": true
+    },
+    {
+      "name": "invalid tags rejected",
+      "passed": true
+    },
+    {
+      "name": "attribute resources clamp",
+      "passed": true
+    },
+    {
+      "name": "additive then multiplicative aggregation is reversible",
+      "passed": true
+    },
+    {
+      "name": "override priority then latest application wins",
+      "passed": true
+    },
+    {
+      "name": "instant modifier changes base permanently",
+      "passed": true
+    },
+    {
+      "name": "timed modifiers and tags expire together",
+      "passed": true
+    },
+    {
+      "name": "periodic catch-up includes duration boundary",
+      "passed": true
+    },
+    {
+      "name": "coarse and fine effect ticks agree",
+      "passed": true
+    },
+    {
+      "name": "periodic execute-on-apply",
+      "passed": true
+    },
+    {
+      "name": "stack cap and tag ownership",
+      "passed": true
+    },
+    {
+      "name": "stack duration refresh",
+      "passed": true
+    },
+    {
+      "name": "source stacking separates actors",
+      "passed": true
+    },
+    {
+      "name": "target stacking merges actors",
+      "passed": true
+    },
+    {
+      "name": "infinite effect manual removal",
+      "passed": true
+    },
+    {
+      "name": "effect application tag immunity",
+      "passed": true
+    },
+    {
+      "name": "loose-tag removal does not strip effect-owned tags",
+      "passed": true
+    },
+    {
+      "name": "source snapshots, levels and SetByCaller",
+      "passed": true
+    },
+    {
+      "name": "invalid specification has no partial side effects",
+      "passed": true
+    },
+    {
+      "name": "expired max-health buff cannot retain hidden resource",
+      "passed": true
+    },
+    {
+      "name": "failed multi-resource cost commits nothing",
+      "passed": true
+    },
+    {
+      "name": "valid activation commits cost and cooldown once",
+      "passed": true
+    },
+    {
+      "name": "cast delay and owned tags",
+      "passed": true
+    },
+    {
+      "name": "stun interrupts an active task",
+      "passed": true
+    },
+    {
+      "name": "explicit cancel refund policy",
+      "passed": true
+    },
+    {
+      "name": "target validation occurs before commit",
+      "passed": true
+    },
+    {
+      "name": "wait gameplay-event task and cancellation unsubscribe",
+      "passed": true
+    },
+    {
+      "name": "wait event completes and resumes ability",
+      "passed": true
+    },
+    {
+      "name": "sequence task waits in order",
+      "passed": true
+    },
+    {
+      "name": "gameplay event can trigger a passive ability",
+      "passed": true
+    },
+    {
+      "name": "ability revoke cancels owned tasks",
+      "passed": true
+    },
+    {
+      "name": "execution failure releases task tags",
+      "passed": true
+    },
+    {
+      "name": "damage armor shield and cues",
+      "passed": true
+    },
+    {
+      "name": "invulnerability prevents damage",
+      "passed": true
+    },
+    {
+      "name": "death cancels casting and revival releases dead tag",
+      "passed": true
+    },
+    {
+      "name": "reentrant effect removal is safe",
+      "passed": true
+    },
+    {
+      "name": "negative and non-finite input rejected",
+      "passed": true
+    },
+    {
+      "name": "disposing releases effects and tasks",
+      "passed": true
+    },
+    {
+      "name": "effect spec copies caller magnitudes",
+      "passed": true
+    },
+    {
+      "name": "active ability can block a category",
+      "passed": true
+    },
+    {
+      "name": "ability category cancellation releases activation tags",
+      "passed": true
+    },
+    {
+      "name": "sword level one defaults",
+      "passed": true
+    },
+    {
+      "name": "sword level ten reach and interval",
+      "passed": true
+    },
+    {
+      "name": "sword progression monotonic through level 100",
+      "passed": true
+    },
+    {
+      "name": "sword progression has reach and attack-rate caps",
+      "passed": true
+    },
+    {
+      "name": "sword out-of-range levels clamped",
+      "passed": true
+    },
+    {
+      "name": "sword invalid scaling rejected",
+      "passed": true
+    },
+    {
+      "name": "sword next activation captures new level interval",
+      "passed": true
+    },
+    {
+      "name": "straight cut hits aligned victim",
+      "passed": true
+    },
+    {
+      "name": "straight cut excludes old sector side victim",
+      "passed": true
+    },
+    {
+      "name": "straight cut excludes behind and distant victims",
+      "passed": true
+    },
+    {
+      "name": "straight cut respects victim radius and symmetrical sides",
+      "passed": true
+    },
+    {
+      "name": "straight cut growth extends length only",
+      "passed": true
+    },
+    {
+      "name": "straight cut rejects invalid geometry",
+      "passed": true
+    },
+    {
+      "name": "experience threshold requires accumulation",
+      "passed": true
+    },
+    {
+      "name": "experience overflow carried into next level",
+      "passed": true
+    },
+    {
+      "name": "one pickup may queue multiple level choices",
+      "passed": true
+    },
+    {
+      "name": "upgrade consumes exactly one pending point",
+      "passed": true
+    },
+    {
+      "name": "upgrade directions have independent ranks",
+      "passed": true
+    },
+    {
+      "name": "experience rejects invalid values without mutation",
+      "passed": true
+    },
+    {
+      "name": "experience level cap handles large rewards",
+      "passed": true
+    },
+    {
+      "name": "zero experience produces no changes",
+      "passed": true
+    },
+    {
+      "name": "experience threshold grows with level",
+      "passed": true
+    },
+    {
+      "name": "experience queues preserve one choice per level",
+      "passed": true
+    },
+    {
+      "name": "two opening melee rewards reach the first upgrade",
+      "passed": true
+    },
+    {
+      "name": "XP rewards stay bounded as waves accelerate",
+      "passed": true
+    },
+    {
+      "name": "ranged schedule remains slower than ordinary waves",
+      "passed": true
+    },
+    {
+      "name": "rushes are numerous low health and fast without unbounded growth",
+      "passed": true
+    },
+    {
+      "name": "one rush group cannot flood early progression",
+      "passed": true
+    },
+    {
+      "name": "special encounter intervals and elite counts are bounded",
+      "passed": true
+    },
+    {
+      "name": "encounter clocks reject invalid numeric values",
+      "passed": true
+    },
+    {
+      "name": "ring cadence never accelerates beyond its population budget",
+      "passed": true
+    },
+    {
+      "name": "ring tanks remain high health and slower than ordinary enemies",
+      "passed": true
+    },
+    {
+      "name": "encirclement contraction is bounded monotonic and time partition independent",
+      "passed": true
+    },
+    {
+      "name": "ring rules handle early clocks and small starting radii",
+      "passed": true
+    },
+    {
+      "name": "ring rules reject invalid simulation data",
+      "passed": true
+    },
+    {
+      "name": "tracking hysteresis leaves an offscreen margin and longer recycle cooldown",
+      "passed": true
+    },
+    {
+      "name": "wardens hold their initial circle before any contraction",
+      "passed": true
+    },
+    {
+      "name": "slow wardens have enough lifetime to close a standard initial circle",
+      "passed": true
+    },
+    {
+      "name": "distance driven gait is independent of rendering frame rate",
+      "passed": true
+    },
+    {
+      "name": "tiny collision jitter does not become a walking pose",
+      "passed": true
+    },
+    {
+      "name": "slow walking has long pose holds instead of frame flicker",
+      "passed": true
+    },
+    {
+      "name": "brief movement gaps preserve the current gait pose",
+      "passed": true
+    },
+    {
+      "name": "paused and externally displaced gait does not advance footsteps",
+      "passed": true
+    },
+    {
+      "name": "gait rejects invalid time or displacement",
+      "passed": true
+    },
+    {
+      "name": "elite schedule has four two-minute beats before boss transition",
+      "passed": true
+    },
+    {
+      "name": "elite interval remains fixed as survival difficulty rises",
+      "passed": true
+    },
+    {
+      "name": "fixed elite schedule still rejects invalid simulation clocks",
+      "passed": true
+    },
+    {
+      "name": "arena bounds clamp all four sides including corners",
+      "passed": true
+    },
+    {
+      "name": "larger player radius moves the legal arena edge inward",
+      "passed": true
+    },
+    {
+      "name": "oversized containment margins safely collapse to arena center",
+      "passed": true
+    },
+    {
+      "name": "arena bounds work away from the world origin",
+      "passed": true
+    },
+    {
+      "name": "safe arena coordinates are unchanged",
+      "passed": true
+    },
+    {
+      "name": "invalid arena inputs cannot produce inverted or nonfinite bounds",
+      "passed": true
+    },
+    {
+      "name": "spider phases switch at explicit health thresholds",
+      "passed": true
+    },
+    {
+      "name": "spider final phase adds lanes without unbounded shot counts",
+      "passed": true
+    },
+    {
+      "name": "spider phase math rejects invalid health",
+      "passed": true
+    },
+    {
+      "name": "each normal skill has exactly two active upgrade routes",
+      "passed": true
+    },
+    {
+      "name": "merged legacy route ids share ranks without duplicate slots",
+      "passed": true
+    },
+    {
+      "name": "basic and normal routes stop at three while ultimate retains five",
+      "passed": true
+    },
+    {
+      "name": "maxed blade route supplies eight directions and its full merged reach",
+      "passed": true
+    },
+    {
+      "name": "a skill becomes mastered only when both merged routes are full",
+      "passed": true
+    },
+    {
+      "name": "survival opening wave",
+      "passed": true
+    },
+    {
+      "name": "survival sixty-second progression",
+      "passed": true
+    },
+    {
+      "name": "survival curve grows monotonically",
+      "passed": true
+    },
+    {
+      "name": "survival scaling is bounded",
+      "passed": true
+    },
+    {
+      "name": "survival invalid clock rejected",
+      "passed": true
+    },
+    {
+      "name": "arc baseline range and cooldown",
+      "passed": true
+    },
+    {
+      "name": "arc range upgrade changes its reach",
+      "passed": true
+    },
+    {
+      "name": "arc frequency upgrade shortens cooldown",
+      "passed": true
+    },
+    {
+      "name": "arc progression caps and finite parameters",
+      "passed": true
+    },
+    {
+      "name": "arc frontal sector includes flanks but excludes rear",
+      "passed": true
+    },
+    {
+      "name": "arc range limits respect victim radius",
+      "passed": true
+    },
+    {
+      "name": "warrior catalog contains nine basic and eight active skill routes",
+      "passed": true
+    },
+    {
+      "name": "basic selection capped at five distinct slots",
+      "passed": true
+    },
+    {
+      "name": "skill selection capped separately at five slots",
+      "passed": true
+    },
+    {
+      "name": "owned routes may level while slots are full",
+      "passed": true
+    },
+    {
+      "name": "all cards respect their individual rank caps",
+      "passed": true
+    },
+    {
+      "name": "offers are eligible unique and contain both categories",
+      "passed": true
+    },
+    {
+      "name": "full build cannot roll invalid new routes",
+      "passed": true
+    },
+    {
+      "name": "spending new card choice does not grant legacy range or speed",
+      "passed": true
+    },
+    {
+      "name": "maxed loadout can clear pending choices",
+      "passed": true
+    },
+    {
+      "name": "cooldown reduction affects every warrior action",
+      "passed": true
+    },
+    {
+      "name": "rage speed shortens basic cadence only",
+      "passed": true
+    },
+    {
+      "name": "charge card scales speed radius and damage",
+      "passed": true
+    },
+    {
+      "name": "max arc card unlocks range bonus",
+      "passed": true
+    },
+    {
+      "name": "dash card halves cooldown at rank five",
+      "passed": true
+    },
+    {
+      "name": "blade baseline reaches beyond three metres while cards extend it further",
+      "passed": true
+    },
+    {
+      "name": "skill three revised cooldowns retain reduction and bounded floors",
+      "passed": true
+    },
+    {
+      "name": "dash impact buff scales with actual attack and upgrade rank",
+      "passed": true
+    },
+    {
+      "name": "rage and invulnerability upgrades extend durations",
+      "passed": true
+    },
+    {
+      "name": "charged refund grows with targets with bounded floor",
+      "passed": true
+    },
+    {
+      "name": "cooldown reset and hit refund preserve tag lifecycle",
+      "passed": true
+    },
+    {
+      "name": "cooldown timer rejects invalid values",
+      "passed": true
+    },
+    {
+      "name": "elite level preserves XP and ordinary queued choices without minting XP",
+      "passed": true
+    },
+    {
+      "name": "elite level cap cannot store negative experience",
+      "passed": true
+    },
+    {
+      "name": "special catalog supplies three evolutions and eight unique general cards",
+      "passed": true
+    },
+    {
+      "name": "unmastered skills cannot receive an evolution",
+      "passed": true
+    },
+    {
+      "name": "mastered evolution is guaranteed across randomized elite offers",
+      "passed": true
+    },
+    {
+      "name": "specials are unique and do not consume ordinary route slots",
+      "passed": true
+    },
+    {
+      "name": "back to basics removes ultimate routes from ordinary offerings",
+      "passed": true
+    },
+    {
+      "name": "two mastered skill evolutions are both included in an elite choice",
+      "passed": true
+    },
+    {
+      "name": "damage reduction multiplier applies before shield and health",
+      "passed": true
+    },
+    {
+      "name": "exhausted special pool yields no duplicate choices",
+      "passed": true
+    },
+    {
+      "name": "wind guard gives eight percent per target with a five-target ceiling",
+      "passed": true
+    },
+    {
+      "name": "wind guard expires without removing another source of damage reduction",
+      "passed": true
+    },
+    {
+      "name": "wind guard reduces the hit before the shield absorbs it",
+      "passed": true
+    },
+    {
+      "name": "ten-minute conservative kill and pickup budget completes at least eight routes",
+      "passed": true
+    },
+    {
+      "name": "every basic route can finish at rank three without using a sixth slot",
+      "passed": true
+    }
+  ]
+}

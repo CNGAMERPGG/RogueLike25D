@@ -13,7 +13,7 @@ namespace RogueLike25D.GAS
         private Vector3 landing;
         private Mesh mesh;
         private Material fallbackMaterial;
-        private const float MagnetRadius=2.2f,PickupRadius=0.42f;
+        private const float MagnetRadius=4f,PickupRadius=0.42f;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetOrbs(){active.Clear();}
         public static ExperienceOrb Spawn(Vector3 point,int value)

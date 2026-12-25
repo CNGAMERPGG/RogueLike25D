@@ -13,8 +13,8 @@ namespace RogueLike25D.GAS.Core
             GameplayAttributeSet.RequireFinite(seconds,nameof(seconds));
             seconds=Math.Max(0,seconds);
             int tier=(int)Math.Min(100,Math.Floor(seconds/30d));
-            return new SurvivalStats{Tier=tier+1,Batch=2+Math.Min(10,tier),Experience=12+Math.Min(6,tier/4),
-                Interval=Math.Max(1.5f,5-tier*0.25f),HealthMultiplier=Math.Min(20,1+seconds/150),
+            return new SurvivalStats{Tier=tier+1,Batch=3+Math.Min(11,tier),Experience=28+Math.Min(8,tier/4*2),
+                Interval=Math.Max(1.25f,4.5f-tier*.2f),HealthMultiplier=Math.Min(20,1+seconds/150),
                 DamageMultiplier=Math.Min(12,1+seconds/200),SpeedMultiplier=Math.Min(1.75f,1+seconds/1200)};
         }
         public const float FirstRanged=18,FirstRush=45,FirstElite=120,BossStart=600,RushWarning=1.3f;
