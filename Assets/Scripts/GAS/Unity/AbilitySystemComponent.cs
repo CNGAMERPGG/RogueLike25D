@@ -145,7 +145,7 @@ namespace RogueLike25D.GAS
                         GASVisuals.Ring(target.transform.position, asset.cueColor, 0.7f);
                     }
                     break;
-                case AbilityExecutionKind.Projectile:
+                case AbilityExecutionKind.Projectile:var spiderCombat=GetComponent<SpiderBossCombat>();if(spiderCombat&&spiderCombat.Owns(asset.abilityId)){spiderCombat.Release(asset.abilityId,aim!=null?aim.direction:LastMoveDirection,magnitude);break;}
                     var barrage=GetComponent<EliteBarrage>();if(barrage&&asset.abilityId==EliteBarrage.AbilityId){barrage.Release(aim!=null?aim.direction:LastMoveDirection,magnitude);break;}
                     Vector3 direction = target ? target.transform.position - transform.position : (aim != null ? aim.direction : LastMoveDirection);
                     direction.y = 0; if (direction.sqrMagnitude < 0.01f) direction = Vector3.forward;

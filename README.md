@@ -49,6 +49,8 @@ HUD已替换为精简图标布局：普通冷却使用内扇形，特殊冷却�
 
 ## 开发与验证
 
+- [v29：蚀月蛛母五类攻击与三阶段](Design/Bosses/MoonSpider-Skills-v1/README.md)
+
 - [v28：已选择B版蚀月蛛母，六姿态实装](Design/Bosses/MoonSpider-v1/README.md)
 
 - [v27：Boss固定镜头、封锁边界与防越界](Design/Survival/v6-boss-arena/README.md)
@@ -101,7 +103,7 @@ HUD已替换为精简图标布局：普通冷却使用内扇形，特殊冷却�
 
 ![新版升级界面](Design/HUD/Implementation/v1/hud-upgrade-menu.png)
 
-核心逻辑：129项测试。Windows完整战斗回归（v27）：558项检查；涵盖原有玩法、两分钟精英、无经验清场、Boss固定镜头与封锁边界。另通过32项Boss转场/场地专项、19项Editor Play检查与4800组人物姿态采样。最新报告位于 Design/Survival/v6-boss-arena/Verification。Boss正式外观与技能正在按后续设计步骤推进。
+核心逻辑132项；Windows完整战斗回归（v29）585项，Boss专项59项，4800组人物姿态采样通过。最新报告位于 Design/Bosses/MoonSpider-Skills-v1/Verification。Boss已实装选定B版、四种常规攻击与阶段扩散波。
 
 ```powershell
 dotnet run --project Design/GAS/Tests/AbilitySystem.Tests.csproj --configuration Release
