@@ -1,0 +1,28 @@
+{
+    "passed": true,
+    "checks": 21,
+    "results": [
+        "PASS warrior and capped progression installed",
+        "PASS blood shield starts hidden without real shield points",
+        "PASS real overflow lifesteal enables the blood barrier envelope",
+        "PASS health bar shows unchanged health together with exact shield points and shield layer",
+        "PASS both shield number and shield layer are children of the health bar",
+        "PASS visible barrier uses finite layered dry-ink strokes rather than a placeholder primitive",
+        "PASS shield absorption flashes the rim and updates its in-bar number without losing health",
+        "PASS shield depletion removes the envelope and HP layer and emits a brief torn-ink break",
+        "PASS broken shield fragments clean up after their short lifespan",
+        "PASS a newly generated shield restores the envelope after break",
+        "PASS barrier size follows the player's increased physical scale",
+        "PASS upgrade pause freezes the barrier animation",
+        "PASS guard presentation fixture activates the real rank-three dash",
+        "PASS real skill-three damage reduction appears as its own timed buff icon",
+        "PASS guard icon is structurally attached beneath the player health information",
+        "PASS blood shield points and guard duration remain visible together",
+        "PASS blood barrier stays distinct and coexists with right-button invulnerability and wind guard",
+        "PASS guard duration shutter drains with its actual GAS clock",
+        "PASS guard expiry hides only its buff while a real blood shield stays visible",
+        "PASS death hides shield presentation even if a debugging fixture left shield points",
+        "PASS removing the blood-barrier card clears its visuals without a false break"
+    ],
+    "errors": []
+}
