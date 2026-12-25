@@ -8,7 +8,7 @@ namespace RogueLike25D.GAS
         private static readonly List<ExperienceOrb> active=new List<ExperienceOrb>();
         public static IReadOnlyList<ExperienceOrb> Active=>active;
         public int Value{get;private set;}
-        public bool Collected{get;private set;}
+        public bool Collected{get;private set;}public int GrantedValue{get;private set;}
         private float age,phase;
         private Vector3 landing;
         private Mesh mesh;
@@ -68,8 +68,8 @@ namespace RogueLike25D.GAS
             var actor=receiver.GetComponent<AbilitySystemComponent>();
             if(actor.Model==null||actor.Model.Tags.Has("State.Dead"))return false;
             Collected=true;
-            if(!receiver.AddExperience(Value)){Collected=false;return false;}
-            GASVisuals.Text(receiver.transform.position+Vector3.up*2.2f,"+"+Value+" XP",new Color(0.35f,1,0.65f));
+            if(!receiver.TryAddLootExperience(Value,out int granted)){Collected=false;return false;}GrantedValue=granted;
+            if(GrantedValue>0)GASVisuals.Text(receiver.transform.position+Vector3.up*2.2f,"+"+GrantedValue+" XP",new Color(0.35f,1,0.65f));
             gameObject.SetActive(false);Destroy(gameObject);return true;
         }
         private void OnDestroy(){active.Remove(this);if(mesh)Destroy(mesh);if(fallbackMaterial)Destroy(fallbackMaterial);}

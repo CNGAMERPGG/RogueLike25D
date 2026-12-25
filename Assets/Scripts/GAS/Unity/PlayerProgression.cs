@@ -15,7 +15,7 @@ namespace RogueLike25D.GAS
         public bool HasPending=>State!=null&&(State.PendingChoices>0||elitePending>0);
         public static PlayerProgression ModalOwner{get;private set;}
         public static bool ChoiceOpen=>ModalOwner&&ModalOwner.HasPending;
-        private AbilitySystemComponent actor;
+        private AbilitySystemComponent actor;private EnemyWaveDirector lootClock;public ExperiencePacing LootPacing{get;}=new ExperiencePacing();private double LootTime{get{if(!lootClock)lootClock=FindAnyObjectByType<EnemyWaveDirector>();return lootClock?lootClock.Elapsed:0;}}
         private bool ownsPause,syncing;
         private float previousScale=1;
         private int offerSeed=Environment.TickCount;
@@ -81,6 +81,13 @@ namespace RogueLike25D.GAS
         private void OnDisable(){ReleasePause();}
         private void OnEnable(){if(State!=null)Sync();}
         private void OnDestroy(){if(State!=null)State.Changed-=Sync;ReleasePause();}
+        // Direct grants are for the existing debug panel and controlled fixtures. Gameplay loot uses the paced path.
+        public bool TryAddLootExperience(int rawValue,out int granted)
+        {
+            granted=0;EnsureState();if(rawValue<0)throw new ArgumentOutOfRangeException(nameof(rawValue));
+            if(State==null||PlayerProgression.ChoiceOpen||actor.Model.Tags.Has("State.Dead"))return false;
+            granted=LootPacing.Claim(rawValue,LootTime);if(granted>0)State.AddExperience(granted);return true;
+        }
         public bool AddExperience(int value){EnsureState();if(State==null||actor.Model.Tags.Has("State.Dead"))return false;State.AddExperience(value);return true;}
         public bool ChooseCard(WarriorCard id)
         {
@@ -93,7 +100,7 @@ namespace RogueLike25D.GAS
         public void SetDebugLevel(int level)
         {
             EnsureState();ReleasePause();elitePending=0;SpecialOffers=Array.Empty<SpecialCard>();ChoiceRevision++;State.Changed-=Sync;Book=new WarriorLoadout();Offers=Array.Empty<WarriorCard>();
-            State=new ExperienceProgression(Mathf.Clamp(level,1,100));State.Changed+=Sync;Sync();
+            State=new ExperienceProgression(Mathf.Clamp(level,1,100));LootPacing.Reset(LootTime);State.Changed+=Sync;Sync();
         }
         public bool DebugUpgrade(WarriorCard id){EnsureState();if(!Book.Upgrade(id))return false;ApplyBuild();return true;}
     }

@@ -1,0 +1,72 @@
+[
+  {
+    "minute": 1,
+    "kills": 12,
+    "picked": 10,
+    "granted": 480,
+    "upgrades": 3
+  },
+  {
+    "minute": 2,
+    "kills": 18,
+    "picked": 15,
+    "granted": 495,
+    "upgrades": 3
+  },
+  {
+    "minute": 3,
+    "kills": 30,
+    "picked": 24,
+    "granted": 478,
+    "upgrades": 3
+  },
+  {
+    "minute": 4,
+    "kills": 45,
+    "picked": 36,
+    "granted": 501,
+    "upgrades": 4
+  },
+  {
+    "minute": 5,
+    "kills": 70,
+    "picked": 56,
+    "granted": 498,
+    "upgrades": 3
+  },
+  {
+    "minute": 6,
+    "kills": 100,
+    "picked": 80,
+    "granted": 498,
+    "upgrades": 3
+  },
+  {
+    "minute": 7,
+    "kills": 140,
+    "picked": 112,
+    "granted": 496,
+    "upgrades": 3
+  },
+  {
+    "minute": 8,
+    "kills": 190,
+    "picked": 152,
+    "granted": 496,
+    "upgrades": 4
+  },
+  {
+    "minute": 9,
+    "kills": 240,
+    "picked": 192,
+    "granted": 495,
+    "upgrades": 3
+  },
+  {
+    "minute": 10,
+    "kills": 300,
+    "picked": 240,
+    "granted": 496,
+    "upgrades": 3
+  }
+]
