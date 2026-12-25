@@ -123,7 +123,7 @@ namespace RogueLike25D.GAS
                 case WarriorCard.CritDamage:return "暴击伤害 "+Step(150+25*rank,150+25*n,"%");
                 case WarriorCard.CooldownReduction:return "技能冷却缩减\n"+Step(6*rank,6*n,"%");
                 case WarriorCard.BladeDirections:return "斩击方向 "+Step(rank+1,n+1)+"\n每个方向均可触发旋风";
-                case WarriorCard.BladeReach:return "拔刀距离 "+Step(2.1f+.45f*rank,2.1f+.45f*n,"米","0.00");
+                case WarriorCard.BladeReach:return "拔刀距离 "+Step(WarriorRules.BladeBaseReach+.45f*rank,WarriorRules.BladeBaseReach+.45f*n,"米","0.00");
                 case WarriorCard.Rage:return "血怒持续 "+Step(6+rank,6+n,"秒")+"\n移速、吸血、攻速提升";
                 case WarriorCard.ArcDamage:return "弧光伤害加成\n"+Step(20*rank,20*n,"%");
                 case WarriorCard.Charge:return "蓄力时间 "+Step(1.4f/(1+.22f*rank),1.4f/(1+.22f*n),"秒","0.00")+"\n满蓄力范围、伤害提升";

@@ -106,7 +106,7 @@ namespace RogueLike25D.GAS
             Check(!combat.IsCharging&&!actor.Model.Tags.Has("State.Charging")&&Mathf.Abs(actor.Model.Attributes.Get("MoveSpeed")-4)<0.01f,"switch cancels unfinished charge without leaving movement penalty");
             foreach(var bleed in FindObjectsByType<WarriorBleed>())Destroy(bleed);yield return null;
             ResetBuild();Rank(WarriorCard.DashCooldown);Rank(WarriorCard.DashBlast);Rank(WarriorCard.Invulnerability);Probes();Place(actor,new Vector3(0,0.03f,0));combat.SelectSkill(3);
-            Check(Mathf.Abs(combat.Cooldown(WarriorAction.Dash)-2)<0.01f,"max dash cooldown card halves displacement cooldown");
+            Check(Mathf.Abs(combat.Cooldown(WarriorAction.Dash)-1.25f)<0.01f,"max dash cooldown card halves displacement cooldown");
             Check(combat.TrySpecial(Vector3.right)&&actor.Model.Tags.Has("State.Invulnerable"),"skill three right grants invulnerability");
             Check(actor.GetComponent<UnitPhasing>()&&actor.GetComponent<UnitPhasing>().Active,"skill three special also grants brief unit phasing");
             combat.SelectSkill(1);float hp=actor.Model.Attributes.Get("Health");
@@ -347,6 +347,9 @@ namespace RogueLike25D.GAS
             Check(Array.Exists(FindObjectsByType<WarriorRingEffect>(),ring=>ring.Ultimate&&Mathf.Abs(ring.Radius-7.5f)<0.001f&&ring.Duration>=0.6f),"ultimate visual uses its enlarged radius and longer impact duration");
             yield return new WaitForSecondsRealtime(0.18f);Capture("expanded-ultimate.png");
             yield return new WaitForSecondsRealtime(0.7f);
+            ResetBuild();Probes();Place(actor,new Vector3(0,.03f,0));combat.SelectSkill(1);Place(targets[0],new Vector3(3,.8f,0));Place(targets[1],new Vector3(4.1f,.8f,0));Place(targets[2],new Vector3(-2.8f,.8f,0));Physics.SyncTransforms();
+            Check(Mathf.Abs(WarriorRules.BladeReach(combat.Book)-3.2f)<.001f,"skill one unupgraded reach is now 3.2 metres");combat.TryPrimary(Vector3.right);Check(targets[0].Model.Attributes.Get("Health")<10000&&targets[1].Model.Attributes.Get("Health")==10000&&targets[2].Model.Attributes.Get("Health")==10000,"longer baseline blade hits a three-metre target while retaining front-only and range limits");
+            ResetBuild();Probes();Place(actor,new Vector3(0,.03f,0));combat.SelectSkill(3);Place(targets[0],new Vector3(3.5f,.8f,1.6f));targets[0].Model.Attributes.SetBase("Armor",0);targets[0].Model.Attributes.SetBase("Shield",0);Physics.SyncTransforms();Check(Mathf.Abs(combat.Cooldown(WarriorAction.Dash)-2.5f)<.001f,"skill three baseline dash cooldown is 2.5 seconds");Check(combat.TryPrimary(Vector3.right)&&combat.Remaining(WarriorAction.Dash)>2.4,"real dash activation commits its revised cooldown");yield return new WaitForSecondsRealtime(.25f);Check(Mathf.Abs(10000-targets[0].Model.Attributes.Get("Health")-WarriorRules.DashDamage(combat.Book,combat.Attribute("Attack")))<.05f&&targets[0].Model.Tags.Has("State.Airborne"),"unupgraded dash landing deals the increased attack-scaled damage and retains knockup");Check(combat.TrySpecial(Vector3.right)&&combat.Remaining(WarriorAction.Invulnerability)>9.9,"skill three right action commits its reduced ten-second cooldown");yield return new WaitForSecondsRealtime(.85f);
         }
 
 
@@ -708,6 +711,7 @@ namespace RogueLike25D.GAS
                 var cover=world.CreateProp(index,Vector3.zero,1,false,fixtures);Physics.SyncTransforms();yield return null;
                 float health=actor.Model.Attributes.Get("Health");var shot=GASProjectile.Spawn(source,catalog.enemyBolt,Vector3.right,25);
                 yield return new WaitForSecondsRealtime(0.7f);
+
                 Check(!shot&&Mathf.Abs(actor.Model.Attributes.Get("Health")-health)<0.01f,"enemy projectile is stopped by woodland cover "+world.library.props[index].id);
                 cover.gameObject.SetActive(false);Destroy(cover.gameObject);yield return null;
             }

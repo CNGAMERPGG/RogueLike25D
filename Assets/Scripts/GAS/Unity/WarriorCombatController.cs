@@ -142,7 +142,7 @@ namespace RogueLike25D.GAS
             {float step=Mathf.Min(Time.deltaTime,0.18f-elapsed);controller.Move(aim*(3.5f/0.18f)*step);elapsed+=step;yield return null;}
             actor.Model.RemoveEffect(handle);if(elapsed<0.179f)yield break;
             var animation=GetComponent<PlayerCombatAnimator>();if(animation)animation.DashLanding();
-            int rank=Book.Rank(WarriorCard.DashBlast);float radius=WarriorRules.DashBlastRadius*(1+0.2f*rank),damage=(40+1.2f*Attribute("Attack"))*(1+0.25f*rank);
+            int rank=Book.Rank(WarriorCard.DashBlast);float radius=WarriorRules.DashBlastRadius*(1+0.2f*rank),damage=WarriorRules.DashDamage(Book,Attribute("Attack"));
             WarriorRingEffect.Spawn(transform.position,radius,InkCombatStyle.Bone);
             var targets=Targets(transform.position,Vector3.forward,radius,360,false);LastHitCount=targets.Count;
             foreach(var enemy in targets){WarriorDamage.Deal(actor,enemy,damage);WarriorAirborne.Apply(enemy,0.8f);}

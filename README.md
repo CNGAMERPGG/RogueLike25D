@@ -49,6 +49,8 @@ HUD已替换为精简图标布局：普通冷却使用内扇形，特殊冷却�
 
 ## 开发与验证
 
+- [v25：1技能初始距离与3技能冷却/伤害](Design/Warrior/v4-baseline-balance/README.md)
+
 - [v24：盾卫慢步、生成后停留与抗击退](Design/Survival/v4-warden-pacing/README.md)
 
 - [v23：追踪怪离屏迁移与枯木盾卫包围圈](Design/Survival/v3-tracking-encirclement/README.md)
