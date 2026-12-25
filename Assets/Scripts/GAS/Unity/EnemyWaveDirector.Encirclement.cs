@@ -57,17 +57,15 @@ namespace RogueLike25D.GAS
         }
         public int SpawnEncirclement(Vector3 center)
         {
-            if(!player||!catalog)return 0;center.y=0;int requested=Mathf.Min(EncirclementRules.Members,maximumAlive-AliveCount);if(requested<16)return 0;
-            var wave=new GameObject("Hollowbark encirclement").AddComponent<EncirclementWave>();float radius=CorridorRadius(center)+4;wave.Initialize(center,radius);rings.Add(wave);
-            float offset=UnityEngine.Random.Range(0,360f);int made=0;var planes=GeometryUtility.CalculateFrustumPlanes(view);
+            if(!player||!catalog)return 0;center.y=0;Vector3 min,max;if(!GroundViewBounds(out min,out max))return 0;var shift=center-(min+max)*.5f;min+=shift;max+=shift;float width=max.x-min.x,depth=max.z-min.z;min.x+=width*.025f;max.x-=width*.025f;min.z+=depth*.025f;max.z-=depth*.22f;var bounds=new BossArenaBounds(min.x,max.x,min.z,max.z);float phase=UnityEngine.Random.value;var layout=new ScreenPerimeterLayout(bounds,phase);int requested=layout.Count;if(maximumAlive-AliveCount<requested){nextRing=Elapsed+5;return 0;}
+            var wave=new GameObject("Screen perimeter encirclement").AddComponent<EncirclementWave>();wave.Initialize(center,1);wave.ConfigureScreen(bounds,phase);rings.Add(wave);int made=0;var planes=GeometryUtility.CalculateFrustumPlanes(view);
             for(int i=0;i<requested;i++)
             {
-                Vector3 outward=Vector3.forward,point=Vector3.zero;bool clear=false;
-                for(int attempt=0;attempt<12;attempt++){float jitter=attempt==0?0:(attempt%2==0?1:-1)*(attempt/2+1)*.6f;outward=Quaternion.AngleAxis(offset+360f*i/requested+jitter,Vector3.up)*Vector3.forward;point=center+outward*(radius+(attempt/6)*1.1f);if(SpawnClear(point,1.12f)&&!GeometryUtility.TestPlanesAABB(planes,new Bounds(point+Vector3.up*1.5f,new Vector3(2.5f,3.5f,2.5f)))){clear=true;break;}}
-                if(!clear)continue;var marker=CreateEnemy(point,Difficulty,false,1.12f,true);marker.name="Hollowbark Warden #"+TotalSpawned;var a=marker.actor.Model.Attributes;a.SetBase("MaxHealth",EncirclementRules.Health(Elapsed));a.SetBase("Health",a.Get("MaxHealth"));a.SetBase("MoveSpeed",EncirclementRules.Speed);marker.actor.experienceReward=Mathf.Min(30,18+Difficulty.Tier/5);
-                marker.gameObject.AddComponent<EncirclementAgent>().Initialize(wave,outward);wave.Register(marker);made++;
+                Vector3 point=Vector3.zero,outward=Vector3.forward;bool clear=false;
+                for(int attempt=0;attempt<32;attempt++){var slot=layout.Slot(i,requested,4+attempt*.85f);point=new Vector3(slot.X,0,slot.Z);outward=new Vector3(slot.OutX,0,slot.OutZ);if(SpawnClear(point,1.12f)&&!GeometryUtility.TestPlanesAABB(planes,new Bounds(point+Vector3.up*2.1f,new Vector3(5,5,5)))){clear=true;break;}}
+                if(!clear)continue;var marker=CreateEnemy(point,Difficulty,false,1.12f,true);marker.name="Hollowbark Warden #"+TotalSpawned;var a=marker.actor.Model.Attributes;a.SetBase("MaxHealth",EncirclementRules.Health(Elapsed));a.SetBase("Health",a.Get("MaxHealth"));a.SetBase("MoveSpeed",EncirclementRules.Speed);marker.actor.experienceReward=Mathf.Min(30,18+Difficulty.Tier/5);marker.gameObject.AddComponent<EncirclementAgent>().Initialize(wave,outward,i,requested);wave.Register(marker);made++;
             }
-            if(made>0)EncirclementsSpawned++;else wave.Retire();return made;
+            if(made!=requested){wave.Retire();rings.Remove(wave);nextRing=Elapsed+5;return 0;}EncirclementsSpawned++;return made;
         }
         private void ShowRingWarning()
         {

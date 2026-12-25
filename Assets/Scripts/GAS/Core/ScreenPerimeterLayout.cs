@@ -1,0 +1,9 @@
+using System;
+namespace RogueLike25D.GAS.Core{
+public readonly struct PerimeterSlot{public readonly float X,Z,OutX,OutZ;public PerimeterSlot(float x,float z,float ox,float oz){X=x;Z=z;OutX=ox;OutZ=oz;}}
+public sealed class ScreenPerimeterLayout{
+public BossArenaBounds Bounds{get;}public float Phase{get;}public int Count{get;}
+public ScreenPerimeterLayout(BossArenaBounds bounds,float phase=0){GameplayAttributeSet.RequireFinite(phase,nameof(phase));Bounds=bounds;Phase=phase-(float)Math.Floor(phase);double perimeter=2*((double)bounds.MaxX-bounds.MinX+bounds.MaxZ-bounds.MinZ);int count=(int)Math.Min(128,Math.Ceiling(perimeter/.8));Count=Math.Max(bounds.MaxX-bounds.MinX>=16?96:64,Math.Min(128,(count+7)/8*8));}
+public PerimeterSlot Slot(int index,int count,float outside=0){if(count<1||index<0||index>=count)throw new ArgumentOutOfRangeException(nameof(index));GameplayAttributeSet.RequireFinite(outside,nameof(outside));if(outside<0)throw new ArgumentOutOfRangeException(nameof(outside));float minX=Bounds.MinX-outside,maxX=Bounds.MaxX+outside,minZ=Bounds.MinZ-outside,maxZ=Bounds.MaxZ+outside;double w=(double)maxX-minX,d=(double)maxZ-minZ,u=(index+.5)/count+Phase;u-=Math.Floor(u);double along=u*2*(w+d);if(along<w)return new PerimeterSlot(minX+(float)along,minZ,0,-1);along-=w;if(along<d)return new PerimeterSlot(maxX,minZ+(float)along,1,0);along-=d;if(along<w)return new PerimeterSlot(maxX-(float)along,maxZ,0,1);along-=w;return new PerimeterSlot(minX,maxZ-(float)along,-1,0);}
+public static float OutsideOffset(float age){GameplayAttributeSet.RequireFinite(age,nameof(age));return Math.Max(0,4-Math.Max(0,age-EncirclementRules.Hold)*EncirclementRules.ShrinkSpeed);}
+}}

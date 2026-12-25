@@ -5,7 +5,7 @@ namespace RogueLike25D.GAS.Core
     {
         public const float TrackingMargin=7,TrackingDelay=.6f,RecycleCooldown=8;
         public const float FirstRing=75,Warning=1.6f,Lifetime=85,Hold=5,Speed=.45f,ShrinkSpeed=.28f,MinimumRadius=2.2f;
-        public const int Members=24;
+        public const int Members=96;
         private static float Time(float seconds){GameplayAttributeSet.RequireFinite(seconds,nameof(seconds));return Math.Max(0,seconds);}
         public static float Interval(float seconds)=>Math.Max(65,100-Time(seconds)/60);
         public static float Health(float seconds)=>Math.Min(1800,220*(1+Time(seconds)/150));

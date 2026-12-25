@@ -1,0 +1,18 @@
+{
+    "passed": true,
+    "checks": 11,
+    "results": [
+        "PASS warrior and capped progression installed",
+        "PASS normal viewport spawns a complete dense ring with at least 96 wardens",
+        "PASS formation size matches its closed screen-perimeter layout",
+        "PASS contraction reaches its screen edge stop",
+        "PASS ring targets stop moving after reaching the viewport perimeter",
+        "PASS slow controllers actually reach the stopped perimeter rather than continuing toward the center",
+        "PASS real player walking collides with the dense bodies on every side",
+        "PASS intentional unit phasing remains an escape option instead of an invisible unbreakable wall",
+        "PASS dense screen wardens retain knockback immunity and non-tracking behavior",
+        "PASS moving the player does not move the locked perimeter",
+        "PASS formation retirement removes bodies without granting experience"
+    ],
+    "errors": []
+}

@@ -7,7 +7,7 @@ namespace RogueLike25D.GAS
     public sealed partial class EnemyWaveDirector:MonoBehaviour
     {
         public bool autoTick=true,specialEncounters=true;
-        [Min(1)]public int maximumAlive=140;
+        [Min(1)]public int maximumAlive=240;
         public float initialDelay=1.5f,despawnDistance=65;
         public float Elapsed{get;private set;}public int WavesSpawned{get;private set;}public int TotalSpawned{get;private set;}
         public int RushGroupsSpawned{get;private set;}public int ElitesSpawned{get;private set;}
@@ -39,7 +39,7 @@ namespace RogueLike25D.GAS
         public int SpawnBatch()
         {
             if(bossStarted||!player||player.Model==null||player.Model.Tags.Has("State.Dead")||PlayerProgression.ChoiceOpen||!catalog)return 0;
-            int ordinary=AliveCount-RushAlive-EliteAlive-RingAlive,cap=specialEncounters?Mathf.Max(1,maximumAlive-(encirclementsEnabled?56:30)):maximumAlive;
+            int ordinary=AliveCount-RushAlive-EliteAlive-RingAlive,cap=specialEncounters?Mathf.Max(1,maximumAlive-(encirclementsEnabled?144:30)):maximumAlive;
             var profile=Difficulty;int requested=Mathf.Max(0,Mathf.Min(profile.Batch,Mathf.Min(cap-ordinary,maximumAlive-AliveCount))),made=0;
             for(int i=0;i<requested;i++){Vector3 p;if(!TryFindSpawnPoint(out p))continue;bool ranged=catalog.enemyBolt&&Elapsed>=nextRanged&&RangedAlive<SurvivalRules.RangedLimit(Elapsed);CreateEnemy(p,profile,ranged);if(ranged)nextRanged=Elapsed+SurvivalRules.RangedInterval(Elapsed);made++;}
             if(made>0)WavesSpawned++;return made;

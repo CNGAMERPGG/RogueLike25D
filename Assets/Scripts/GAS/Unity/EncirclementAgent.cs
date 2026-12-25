@@ -4,9 +4,9 @@ namespace RogueLike25D.GAS
     public sealed class EncirclementAgent:MonoBehaviour
     {
         public EncirclementWave Wave{get;private set;}public Vector3 InwardDirection{get;private set;}
-        public Vector3 Slot=>Wave?Wave.Center-InwardDirection*Wave.Radius:transform.position;
+        private int slotIndex,slotCount;public Vector3 Slot=>Wave?(Wave.Layout!=null&&slotCount>0?Wave.Slot(slotIndex,slotCount):Wave.Center-InwardDirection*Wave.Radius):transform.position;
         private AbilitySystemComponent actor;private CharacterController body;private float attackIn;
-        public void Initialize(EncirclementWave wave,Vector3 outward){Wave=wave;InwardDirection=-outward.normalized;actor=GetComponent<AbilitySystemComponent>();body=GetComponent<CharacterController>();GetComponent<WardenPaperAnimator>().SetFacing(InwardDirection);}
+        public void Initialize(EncirclementWave wave,Vector3 outward,int index=-1,int count=0){Wave=wave;slotIndex=index;slotCount=count;InwardDirection=-outward.normalized;actor=GetComponent<AbilitySystemComponent>();body=GetComponent<CharacterController>();GetComponent<WardenPaperAnimator>().SetFacing(InwardDirection);}
         private void Update(){Step(Time.deltaTime);}
         public void Step(float seconds)
         {

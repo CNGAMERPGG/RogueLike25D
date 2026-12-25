@@ -1,0 +1,14 @@
+{
+    "passed": true,
+    "directions": 8,
+    "poses": 12,
+    "phases": 25,
+    "motionStates": 2,
+    "samples": 4800,
+    "maxPrimaryGripGap": 0.0,
+    "maxOffhandGap": 2.4978896817628993e-7,
+    "maxShoulderDrift": 0.06668022274971008,
+    "maxNeckDrift": 5.36648713023169e-7,
+    "maxOrbitStep": 0.10954514145851135,
+    "failures": []
+}

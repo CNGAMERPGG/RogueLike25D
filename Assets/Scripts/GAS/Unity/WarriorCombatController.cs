@@ -184,7 +184,7 @@ namespace RogueLike25D.GAS
             var list=new List<AbilitySystemComponent>();Vector3 side=Vector3.Cross(Vector3.up,aim);
             foreach(var enemy in AbilitySystemComponent.Actors.ToArray())
             {
-                if(!enemy||enemy.isPlayer||enemy.Model==null||enemy.Model.Tags.Has("State.Dead"))continue;
+                if(!enemy||!enemy.gameObject.activeInHierarchy||enemy.isPlayer||enemy.Model==null||enemy.Model.Tags.Has("State.Dead"))continue;
                 var delta=enemy.transform.position-origin;delta.y=0;
                 var cc=enemy.GetComponent<CharacterController>();float radius=cc?cc.radius*Mathf.Max(enemy.transform.lossyScale.x,enemy.transform.lossyScale.z):0.3f;
                 bool hit=line?SwordAttackGeometry.Intersects(Vector3.Dot(delta,aim),Vector3.Dot(delta,side),radius,reach,0.2f):
