@@ -49,6 +49,8 @@ HUD已替换为精简图标布局：普通冷却使用内扇形，特殊冷却�
 
 ## 开发与验证
 
+- [v28：已选择B版蚀月蛛母，六姿态实装](Design/Bosses/MoonSpider-v1/README.md)
+
 - [v27：Boss固定镜头、封锁边界与防越界](Design/Survival/v6-boss-arena/README.md)
 
 - [v26：两分钟精英与十分钟Boss转场](Design/Survival/v5-boss-transition/README.md)

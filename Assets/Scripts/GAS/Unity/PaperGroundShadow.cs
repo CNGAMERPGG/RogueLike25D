@@ -9,7 +9,7 @@ namespace RogueLike25D.GAS
     {
         private AbilitySystemComponent actor;private Transform footprint;private MeshRenderer footprintRenderer;private Mesh mesh;
         private MaterialPropertyBlock properties;private float groundHeight,sampleIn;private CharacterController controller;private EnemyPaperAnimator enemyVisual;private EnemyHitReaction reaction;
-        private WardenPaperAnimator wardenVisual;private readonly RaycastHit[] hits=new RaycastHit[24];
+        private SpiderBossPaper bossVisual;private WardenPaperAnimator wardenVisual;private readonly RaycastHit[] hits=new RaycastHit[24];
         private readonly Vector2 BaseSize=new Vector2(1.16f,.46f);
         public Vector3 Center=>footprint?footprint.position:transform.position;
         public float GroundY{get;private set;}
@@ -21,7 +21,7 @@ namespace RogueLike25D.GAS
         private void Start(){EnsureFootprint();LateUpdate();}
         private void EnsureFootprint()
         {
-            actor=GetComponent<AbilitySystemComponent>();controller=GetComponent<CharacterController>();enemyVisual=GetComponent<EnemyPaperAnimator>();wardenVisual=GetComponent<WardenPaperAnimator>();reaction=GetComponent<EnemyHitReaction>();sampleIn=0;
+            actor=GetComponent<AbilitySystemComponent>();controller=GetComponent<CharacterController>();enemyVisual=GetComponent<EnemyPaperAnimator>();wardenVisual=GetComponent<WardenPaperAnimator>();bossVisual=GetComponent<SpiderBossPaper>();reaction=GetComponent<EnemyHitReaction>();sampleIn=0;
             foreach(var old in GetComponentsInChildren<MeshRenderer>(true))
                 if(old.gameObject.name=="Projected ground shadow"&&old.sharedMaterial&&old.sharedMaterial.shader.name=="RogueLike25D/PaperGroundShadow")
                 {old.enabled=false;Destroy(old.gameObject);}
@@ -62,7 +62,7 @@ namespace RogueLike25D.GAS
                 }
             }
             GroundY=groundHeight;HeightAboveGround=Mathf.Max(0,position.y-GroundY-.10f);
-            float visualScale=enemyVisual&&enemyVisual.Visual?Mathf.Abs(enemyVisual.Visual.lossyScale.x):wardenVisual&&wardenVisual.Visual?Mathf.Abs(wardenVisual.Visual.lossyScale.x)*1.4f:Mathf.Abs(transform.lossyScale.x);
+            float visualScale=bossVisual&&bossVisual.Visual?3.3f*Mathf.Abs(bossVisual.Visual.lossyScale.x):enemyVisual&&enemyVisual.Visual?Mathf.Abs(enemyVisual.Visual.lossyScale.x):wardenVisual&&wardenVisual.Visual?Mathf.Abs(wardenVisual.Visual.lossyScale.x)*1.4f:Mathf.Abs(transform.lossyScale.x);
             float lift=Mathf.Clamp01(HeightAboveGround/1.5f),scale=Mathf.Lerp(1,.82f,lift)*Mathf.Max(.1f,visualScale);
             float width=enemyVisual&&enemyVisual.Library&&enemyVisual.Library.ranged?.88f:1;
             FootprintSize=new Vector2(BaseSize.x*scale*width,BaseSize.y*scale);Opacity=Mathf.Lerp(.58f,.22f,lift)*life;

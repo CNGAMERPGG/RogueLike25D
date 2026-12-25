@@ -92,7 +92,7 @@ namespace RogueLike25D.GAS
             foreach(var surface in surfaces)if(surface.renderer)surface.renderer.enabled=true;
             var body=GetComponent<Renderer>();Color tint=body&&body.sharedMaterial?body.sharedMaterial.GetColor("_BaseColor"):Color.gray;
             var paper=GetComponent<EnemyPaperAnimator>();
-            var warden=GetComponent<WardenPaperAnimator>();EnemyDeathBurst.Spawn(paper?paper.BurstPoint:warden?warden.BurstPoint:transform.position+Vector3.up*0.35f,tint);
+            var warden=GetComponent<WardenPaperAnimator>();var spider=GetComponent<SpiderBossPaper>();EnemyDeathBurst.Spawn(paper?paper.BurstPoint:warden?warden.BurstPoint:spider?spider.BurstPoint:transform.position+Vector3.up*0.35f,tint);
             Apply(1,0);
         }
 

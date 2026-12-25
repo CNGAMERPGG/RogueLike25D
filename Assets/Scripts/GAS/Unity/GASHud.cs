@@ -12,7 +12,7 @@ namespace RogueLike25D.GAS
         public static bool ShowDebug;
         private static GASHud instance;
         private AbilitySystemComponent actor;private WarriorCombatController combat;private PlayerProgression progression;
-        private EnemyWaveDirector waves;private Font font;private GUIStyle title,text,small;
+        public string StatusText=>difficulty?difficulty.text:"";private EnemyWaveDirector waves;private Font font;private GUIStyle title,text,small;
         private Canvas canvas;private RectTransform root,content,vitals,dock,charge,summary;
         private Text nameLabel,hpLabel,shieldLabel,timer,difficulty,slotLabel;
         private InkGraphic healthFill,xpFill,chargeFill;
@@ -102,7 +102,7 @@ namespace RogueLike25D.GAS
             hpLabel.text=a.Get("Health").ToString("0")+" / "+a.Get("MaxHealth").ToString("0");FillBar(healthFill,a.Get("Health")/Mathf.Max(1,a.Get("MaxHealth")),264);
             shieldLabel.text=a.Get("Shield")>0?"◇ "+a.Get("Shield").ToString("0"):"";
             FillBar(xpFill,progression.State.ExperienceNeeded>0?(float)progression.State.Experience/progression.State.ExperienceNeeded:1,274);
-            if(!waves)waves=FindAnyObjectByType<EnemyWaveDirector>();if(waves){int s=Mathf.FloorToInt(waves.Elapsed);timer.text=(s/60).ToString("00")+":"+(s%60).ToString("00");difficulty.text="难度 "+waves.Difficulty.Tier+"   |   敌人 "+waves.AliveCount;}
+            if(!waves)waves=FindAnyObjectByType<EnemyWaveDirector>();if(waves){int s=Mathf.FloorToInt(waves.Elapsed);timer.text=(s/60).ToString("00")+":"+(s%60).ToString("00");difficulty.text=waves.BossPhaseStarted?BossEncounter.DisplayName+(waves.BossDefeated?" · 已击败":" · 区域封锁"):"难度 "+waves.Difficulty.Tier+"   |   敌人 "+waves.AliveCount;}
             bool alive=!actor.Model.Tags.Has("State.Dead");
             for(int i=0;i<3;i++){primary[i].Fraction=Clock((WarriorAction)(i*2));special[i].Fraction=Clock((WarriorAction)(i*2+1));selection[i].selected=combat.SelectedSkill==i+1;selection[i].Refresh();buttons[i].interactable=alive;}
             special[3].Fraction=Clock(WarriorAction.Ultimate);buttons[3].interactable=alive&&combat.Remaining(WarriorAction.Ultimate)<=0;

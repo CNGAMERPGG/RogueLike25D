@@ -268,7 +268,7 @@ namespace RogueLike25D.GAS
                 var color = critical ? new Color(1f, 0.79f, 0.15f) : isPlayer ? new Color(1f, 0.35f, 0.3f) : new Color(1f, 0.96f, 0.84f);
                 string value = "-" + Mathf.RoundToInt(cue.Magnitude).ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + (critical ? "!" : "");
                 var paper=GetComponent<EnemyPaperAnimator>();
-                var warden=GetComponent<WardenPaperAnimator>();CombatTextPresenter.Spawn(paper?paper.OverheadPoint:warden?warden.OverheadPoint:transform.position + Vector3.up * 1.9f, value, color, critical);
+                var warden=GetComponent<WardenPaperAnimator>();var spider=GetComponent<SpiderBossPaper>();CombatTextPresenter.Spawn(paper?paper.OverheadPoint:warden?warden.OverheadPoint:spider?spider.OverheadPoint:transform.position + Vector3.up * 1.9f, value, color, critical);
                 var source = Find(cue.Source);
                 if (critical && source && source.isPlayer) CombatCameraShake.CriticalHit();
             }

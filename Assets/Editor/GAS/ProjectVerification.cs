@@ -21,7 +21,7 @@ namespace RogueLike25D.Editor
                 SurvivalAssetUpgrade.Apply();
                 WarriorAssetUpgrade.Apply();
                 EnemyAssetUpgrade.Apply();
-                EnemyAnimationBuilder.Build();WardenArtBuilder.Build();
+                EnemyAnimationBuilder.Build();WardenArtBuilder.Build();SpiderBossArtBuilder.Build();
                 PlayerWeaponBuilder.Build();
                 WoodlandAssetBuilder.Build();
                 HudAssetUpgrade.Apply();

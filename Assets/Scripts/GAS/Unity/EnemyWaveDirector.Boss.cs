@@ -5,7 +5,7 @@ namespace RogueLike25D.GAS
     public sealed partial class EnemyWaveDirector
     {
         private bool bossStarted;private BossEncounter boss;private float nextEliteRetry;
-        public bool BossPhaseStarted=>bossStarted;public BossEncounter Boss=>boss;
+        public bool BossPhaseStarted=>bossStarted;public bool BossDefeated=>bossStarted&&(!boss||boss.Defeated);public BossEncounter Boss=>boss;
         private void ResetBossFlow(){bossStarted=false;nextEliteRetry=0;if(boss)Destroy(boss.gameObject);boss=null;}
         private void BeginBoss()
         {
@@ -17,7 +17,7 @@ namespace RogueLike25D.GAS
             if(playerBody)playerBody.enabled=false;player.transform.position=new Vector3(entry.x,.03f,entry.z);if(playerBody)playerBody.enabled=true;
             var item=GameObject.CreatePrimitive(PrimitiveType.Capsule);item.name="Boss anchor";item.transform.position=center;var primitive=item.GetComponent<Collider>();primitive.enabled=false;Destroy(primitive);item.GetComponent<Renderer>().sharedMaterial=EnemyHitReaction.CreateMaterial(new Color(.18f,.16f,.14f));item.GetComponent<Renderer>().enabled=false;
             var body=item.AddComponent<CharacterController>();body.height=3.2f;body.radius=1.05f;body.center=Vector3.up*1.6f;
-            boss=item.AddComponent<BossEncounter>();var actor=item.AddComponent<AbilitySystemComponent>();actor.Initialize(catalog.enemyAttributes,System.Array.Empty<GameplayAbilityAsset>(),false,true);actor.respawnWhenDead=false;actor.experienceReward=0;
+            boss=item.AddComponent<BossEncounter>();var actor=item.AddComponent<AbilitySystemComponent>();SpiderBossPaper.Attach(actor);actor.Initialize(catalog.enemyAttributes,System.Array.Empty<GameplayAbilityAsset>(),false,true);actor.respawnWhenDead=false;actor.experienceReward=0;
             actor.Model.Attributes.SetBase("MaxHealth",12000);actor.Model.Attributes.SetBase("Health",12000);actor.Model.Attributes.SetBase("MoveSpeed",0);
             actor.Model.ApplyEffect(new GameplayEffectDefinition{Id="Boss.Anchor",Duration=EffectDuration.Infinite,GrantedTags=new[]{"Enemy.Boss","State.Rooted","State.KnockbackImmune","State.KnockupImmune"}},actor.Model);
             actor.Model.ApplyEffect(new GameplayEffectDefinition{Id="Boss.Entrance",Duration=EffectDuration.Timed,DurationSeconds=1.5f,GrantedTags=new[]{"State.Invulnerable"}},actor.Model);boss.Initialize(actor,center);
