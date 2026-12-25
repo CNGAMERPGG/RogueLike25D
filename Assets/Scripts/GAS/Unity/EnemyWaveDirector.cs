@@ -21,7 +21,7 @@ namespace RogueLike25D.GAS
         public void Initialize(AbilitySystemComponent player,GASDemoCatalog catalog)
         {
             this.player=player;this.catalog=catalog;view=Camera.main;countdown=initialDelay;Elapsed=0;nextRanged=SurvivalRules.FirstRanged;nextRush=SurvivalRules.FirstRush;nextElite=SurvivalRules.FirstElite;nextRushHit=0;CancelWarning();
-            WavesSpawned=TotalSpawned=RushGroupsSpawned=ElitesSpawned=0;ResetEncirclements();var ground=GameObject.Find("Arena Ground")??GameObject.Find("Ground");if(ground){floor=ground.transform;floor.localScale=new Vector3(256,ground.transform.localScale.y,256);}
+            WavesSpawned=TotalSpawned=RushGroupsSpawned=ElitesSpawned=0;ResetEncirclements();ResetBossFlow();var ground=GameObject.Find("Arena Ground")??GameObject.Find("Ground");if(ground){floor=ground.transform;floor.localScale=new Vector3(256,ground.transform.localScale.y,256);}
         }
         private void Update(){if(autoTick&&Time.deltaTime>0)Tick(Time.deltaTime);}
         private void LateUpdate(){if(floor&&player){var p=floor.position;p.x=Mathf.Round(player.transform.position.x/32)*32;p.z=Mathf.Round(player.transform.position.z/32)*32;floor.position=p;}}
@@ -29,17 +29,17 @@ namespace RogueLike25D.GAS
         {
             if(float.IsNaN(seconds)||float.IsInfinity(seconds)||seconds<0)throw new ArgumentOutOfRangeException(nameof(seconds));
             if(seconds==0||!player||player.Model==null||player.Model.Tags.Has("State.Dead")||PlayerProgression.ChoiceOpen)return;
-            Elapsed=Mathf.Min(86400,Elapsed+seconds);UpdateTracking(seconds);
+            if(bossStarted)return;if(specialEncounters&&Elapsed+seconds>=SurvivalRules.BossStart-.0001f){Elapsed=SurvivalRules.BossStart;BeginBoss();return;}Elapsed=Mathf.Min(86400,Elapsed+seconds);UpdateTracking(seconds);
             countdown-=seconds;if(countdown<=0){SpawnBatch();countdown=Difficulty.Interval;}
             if(!specialEncounters)return;TickEncirclements(seconds);
             if(rushWarningLeft>0){rushWarningLeft-=seconds;if(rushWarningLeft<=0){SpawnRush(rushDirection,rushTarget);CancelWarning();}}
             if(rushWarningLeft<=0&&Elapsed>=nextRush){rushTarget=player.transform.position;rushTarget.y=0;rushDirection=Quaternion.AngleAxis(UnityEngine.Random.Range(0,360f),Vector3.up)*Vector3.forward;rushWarningLeft=SurvivalRules.RushWarning;nextRush=Elapsed+SurvivalRules.RushInterval(Elapsed);ShowWarning();}
-            if(Elapsed>=nextElite){if(EliteAlive<SurvivalRules.EliteLimit(Elapsed)){Vector3 point;if(TryFindSpawnPoint(out point,1.6f)){CreateElite(point,Difficulty);nextElite=Elapsed+SurvivalRules.EliteInterval(Elapsed);}else nextElite=Elapsed+5;}else nextElite=Elapsed+5;}
+            if(Elapsed>=nextElite&&Elapsed>=nextEliteRetry&&AliveCount<maximumAlive){Vector3 point;if(TryFindSpawnPoint(out point,1.6f)){CreateElite(point,Difficulty);nextElite+=120;nextEliteRetry=0;}else nextEliteRetry=Elapsed+2;}
         }
         public int SpawnBatch()
         {
-            if(!player||player.Model==null||player.Model.Tags.Has("State.Dead")||PlayerProgression.ChoiceOpen||!catalog)return 0;
-            int ordinary=AliveCount-RushAlive-EliteAlive-RingAlive,cap=specialEncounters?Mathf.Max(1,maximumAlive-(encirclementsEnabled?54:28)):maximumAlive;
+            if(bossStarted||!player||player.Model==null||player.Model.Tags.Has("State.Dead")||PlayerProgression.ChoiceOpen||!catalog)return 0;
+            int ordinary=AliveCount-RushAlive-EliteAlive-RingAlive,cap=specialEncounters?Mathf.Max(1,maximumAlive-(encirclementsEnabled?56:30)):maximumAlive;
             var profile=Difficulty;int requested=Mathf.Max(0,Mathf.Min(profile.Batch,Mathf.Min(cap-ordinary,maximumAlive-AliveCount))),made=0;
             for(int i=0;i<requested;i++){Vector3 p;if(!TryFindSpawnPoint(out p))continue;bool ranged=catalog.enemyBolt&&Elapsed>=nextRanged&&RangedAlive<SurvivalRules.RangedLimit(Elapsed);CreateEnemy(p,profile,ranged);if(ranged)nextRanged=Elapsed+SurvivalRules.RangedInterval(Elapsed);made++;}
             if(made>0)WavesSpawned++;return made;
@@ -102,6 +102,6 @@ namespace RogueLike25D.GAS
         private void CancelWarning(){rushWarningLeft=0;if(warning)Destroy(warning);warning=null;}
         public void Unregister(WaveEnemy enemy){enemies.Remove(enemy);}
         public void ClearEnemies(){CancelWarning();ClearRings();foreach(var enemy in enemies.ToArray())if(enemy)Destroy(enemy.gameObject);enemies.Clear();}
-        private void OnDestroy(){ClearEnemies();}
+        private void OnDestroy(){ClearEnemies();ResetBossFlow();}
     }
 }

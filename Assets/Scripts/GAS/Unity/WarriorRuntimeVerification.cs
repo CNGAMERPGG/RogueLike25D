@@ -45,6 +45,8 @@ namespace RogueLike25D.GAS
             var waves=FindAnyObjectByType<EnemyWaveDirector>();waves.autoTick=false;waves.specialEncounters=false;waves.ClearEnemies();
             var woodland=FindAnyObjectByType<WoodlandEnvironment>();if(woodland){woodland.streaming=false;woodland.SetFixtureHidden(true);}yield return null;
             FindAnyObjectByType<GASDemoBootstrap>().CreateTrainingTargets();targets=AbilitySystemComponent.Actors.FindAll(a=>a&&!a.isPlayer);Probes();Ready();
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-boss-flow-verify-only")>=0)
+            {yield return BossFlowVerification.Run(actor,progress,waves,Check,name=>Capture(name));Finish();yield break;}
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-siege-verify-only")>=0)
             {yield return SiegeRuntimeVerification.Run(actor,combat,progress,waves,Check,name=>Capture(name));Finish();yield break;}
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-encounter-verify-only")>=0)
@@ -52,7 +54,7 @@ namespace RogueLike25D.GAS
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-presentation-verify-only")>=0)
             {
                 if(woodland)woodland.SetFixtureHidden(false);
-                yield return EncounterRuntimeVerification.Run(actor,combat,progress,waves,Check,name=>Capture(name));yield return SiegeRuntimeVerification.Run(actor,combat,progress,waves,Check,name=>Capture(name));yield return InkVFXVerification.Run(actor,combat,progress,waves,Check,name=>{Capture(name);});
+                yield return EncounterRuntimeVerification.Run(actor,combat,progress,waves,Check,name=>Capture(name));yield return SiegeRuntimeVerification.Run(actor,combat,progress,waves,Check,name=>Capture(name));yield return BossFlowVerification.Run(actor,progress,waves,Check,name=>Capture(name));yield return InkVFXVerification.Run(actor,combat,progress,waves,Check,name=>{Capture(name);});
                 yield return PresentationVerification.Run(actor,Check,name=>Capture(name,true));
                 yield return AudioPlaybackVerification.Run(actor,Check);
                 yield return HudRuntimeVerification.Run(actor,combat,progress,Check,(name,w,h)=>{Capture(name,false,w,h);});
@@ -167,7 +169,7 @@ namespace RogueLike25D.GAS
             yield return VerifySelectedEnemyAnimation(waves);
             yield return VerifyPlayerSkillActions(waves);
             yield return VerifyWoodland(waves);
-            yield return EncounterRuntimeVerification.Run(actor,combat,progress,waves,Check,name=>Capture(name));yield return SiegeRuntimeVerification.Run(actor,combat,progress,waves,Check,name=>Capture(name));yield return InkVFXVerification.Run(actor,combat,progress,waves,Check,name=>{Capture(name);});
+            yield return EncounterRuntimeVerification.Run(actor,combat,progress,waves,Check,name=>Capture(name));yield return SiegeRuntimeVerification.Run(actor,combat,progress,waves,Check,name=>Capture(name));yield return BossFlowVerification.Run(actor,progress,waves,Check,name=>Capture(name));yield return InkVFXVerification.Run(actor,combat,progress,waves,Check,name=>{Capture(name);});
             yield return PresentationVerification.Run(actor,Check,name=>Capture(name,true));
                 yield return AudioPlaybackVerification.Run(actor,Check);
                 yield return HudRuntimeVerification.Run(actor,combat,progress,Check,(name,w,h)=>{Capture(name,false,w,h);});

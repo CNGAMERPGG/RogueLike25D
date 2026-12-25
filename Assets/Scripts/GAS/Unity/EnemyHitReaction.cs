@@ -17,7 +17,7 @@ namespace RogueLike25D.GAS
         private readonly List<Surface> surfaces=new List<Surface>();
         private readonly List<Collider> deathColliders=new List<Collider>();
         private MaterialPropertyBlock block;
-        private AbilitySystemComponent actor;private WaveEnemy waveEnemy;public bool KnockbackImmune=>waveEnemy&&waveEnemy.encircler;
+        private AbilitySystemComponent actor;private WaveEnemy waveEnemy;public bool KnockbackImmune=>(waveEnemy&&waveEnemy.encircler)||(actor&&actor.Model!=null&&actor.Model.Tags.Has("State.KnockbackImmune"));
         private CharacterController controller;
         private Vector3 originalScale, pushDirection;
         private float flashLeft, pushLeft, pushBudget, deathAge;
@@ -51,7 +51,7 @@ namespace RogueLike25D.GAS
             block=new MaterialPropertyBlock();originalScale=transform.localScale;
             foreach(var renderer in GetComponentsInChildren<Renderer>(true))
             {
-                if((GetComponent<EnemyPaperAnimator>()||GetComponent<WardenPaperAnimator>())&&renderer==GetComponent<Renderer>())continue;
+                if((GetComponent<EnemyPaperAnimator>()||GetComponent<WardenPaperAnimator>()||GetComponent<BossEncounter>())&&renderer==GetComponent<Renderer>())continue;
                 if(renderer is LineRenderer||renderer is TrailRenderer||!renderer.sharedMaterial)continue;if(renderer.sharedMaterial.shader.name=="RogueLike25D/PaperGroundShadow")continue;
                 var entry=new Surface{renderer=renderer,original=renderer.sharedMaterial};
                 if(!entry.original.HasProperty("_Dissolve"))

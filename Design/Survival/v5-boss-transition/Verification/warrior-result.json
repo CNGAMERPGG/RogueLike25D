@@ -1,0 +1,27 @@
+{
+    "passed": true,
+    "checks": 20,
+    "results": [
+        "PASS warrior and capped progression installed",
+        "PASS timed elite does not appear before two minutes",
+        "PASS first timed elite appears at exactly 120 seconds",
+        "PASS ordinary waves and clock advances do not accelerate the second elite",
+        "PASS second elite arrives at 240 seconds even if the first remains alive",
+        "PASS third elite arrives at 360 seconds",
+        "PASS fourth elite arrives at 480 seconds without replacing earlier survivors",
+        "PASS boss phase does not begin early",
+        "PASS ten-minute threshold enters boss phase exactly once",
+        "PASS boss transition immediately deactivates all waves and unregistered NPCs",
+        "PASS hostile bullets lose activity immediately during boss transition",
+        "PASS transition cleanup awards no XP and leaves already dropped XP unchanged",
+        "PASS boss transition takes priority over a fifth elite at minute ten",
+        "PASS boss has a dedicated high-health gameplay identity",
+        "PASS boss stays at the entry scene center and player starts clear of its capsule",
+        "PASS boss phase suppresses all subsequent survival spawning and duplicate bosses",
+        "PASS purged NPCs are actually destroyed after their immediate deactivation",
+        "PASS boss core is damageable once its short entrance protection ends",
+        "PASS the boss anchor resists both displacement and knockup",
+        "PASS a new survival run resets the completed boss transition state"
+    ],
+    "errors": []
+}

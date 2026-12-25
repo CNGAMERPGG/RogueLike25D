@@ -7,7 +7,7 @@ namespace RogueLike25D.GAS
         private AbilitySystemComponent actor;private EffectHandle effect;private float elapsed,duration,ground;
         public static void Apply(AbilitySystemComponent target,float seconds)
         {
-            if(!target||target.Model==null||target.Model.Tags.Has("State.Dead"))return;
+            if(!target||target.Model==null||target.Model.Tags.Has("State.Dead")||target.Model.Tags.Has("State.KnockupImmune"))return;
             var lift=target.GetComponent<WarriorAirborne>();if(!lift)lift=target.gameObject.AddComponent<WarriorAirborne>();
             if(lift.actor==null){lift.actor=target;lift.ground=target.transform.position.y;}
             else target.Model.RemoveEffect(lift.effect);
