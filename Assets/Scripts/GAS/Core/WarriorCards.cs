@@ -86,7 +86,7 @@ namespace RogueLike25D.GAS.Core
         {
             reduction=Math.Max(0,Math.Min(0.65f,reduction));speed=Math.Max(0.1f,speed);
             float basic=action==WarriorAction.Blade?BladeInterval:action==WarriorAction.Rage?12:action==WarriorAction.Arc?ArcInterval:action==WarriorAction.ChargedArc?8:action==WarriorAction.Dash?DashInterval:action==WarriorAction.Invulnerability?InvulnerabilityInterval:20;
-            if(action==WarriorAction.Blade)basic/=speed;
+            if(action==WarriorAction.Blade||action==WarriorAction.Arc||action==WarriorAction.Dash)basic/=speed;
             if(action==WarriorAction.Dash)basic*=1-0.1f*UpgradePower(book,WarriorCard.DashCooldown);
             return Math.Max(action==WarriorAction.Blade?MinimumBladeInterval:0.5f,basic*(1-reduction));
         }
@@ -94,7 +94,7 @@ namespace RogueLike25D.GAS.Core
         public static float UpgradePower(WarriorLoadout book,WarriorCard id)=>book.Rank(id)*(WarriorCards.MaxRank(id)==3?5f/3:1);
         public static float BladeReach(WarriorLoadout book)=>BladeBaseReach+.75f*book.Rank(WarriorCard.BladeDirections);
         public const float WindGuardDuration=3;public static float WindGuardReduction(int hits)=>.08f*Math.Max(0,Math.Min(5,hits));public static float DashDamage(WarriorLoadout book,float attack)=>(75+1.8f*attack)*(1+.25f*UpgradePower(book,WarriorCard.DashCooldown));public static float ArcReach(WarriorLoadout book)=>3.2f*(book.Rank(WarriorCard.ArcDamage)==3?1.2f:1);
-        public static float ChargeTime(WarriorLoadout book)=>1.4f/(1+0.22f*UpgradePower(book,WarriorCard.Charge));
+        public static float ChargeTime(WarriorLoadout book,float attackSpeed=1)=>Math.Max(.14f,1.4f/(1+.22f*UpgradePower(book,WarriorCard.Charge))/Math.Max(.1f,attackSpeed));
         public static float ChargeDamage(WarriorLoadout book)=>2+0.25f*UpgradePower(book,WarriorCard.Charge);
         public static float ChargeRange(WarriorLoadout book)=>1.6f+0.12f*UpgradePower(book,WarriorCard.Charge);
         public static float RageDuration(WarriorLoadout book)=>new float[]{6,7,9,11}[Math.Max(0,Math.Min(3,book.Rank(WarriorCard.Rage)))];

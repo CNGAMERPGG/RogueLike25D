@@ -16,10 +16,10 @@ namespace RogueLike25D.GAS
         private Canvas canvas;private RectTransform root,content,vitals,dock,charge,summary;
         private Text nameLabel,hpLabel,shieldLabel,timer,difficulty,slotLabel;
         private InkGraphic healthFill,xpFill,chargeFill,shieldFill;private RectTransform hpTrack,buffBar,shieldTrack;
-        private readonly InkGraphic[] primary=new InkGraphic[3],special=new InkGraphic[4],buffClock=new InkGraphic[4];
-        private readonly RectTransform[] buffs=new RectTransform[4];private readonly float[] buffRemaining=new float[4];
+        private readonly InkGraphic[] primary=new InkGraphic[3],special=new InkGraphic[4],buffClock=new InkGraphic[5];
+        private readonly RectTransform[] buffs=new RectTransform[5];private readonly float[] buffRemaining=new float[5];
         private readonly Button[] buttons=new Button[4];private readonly InkFocus[] selection=new InkFocus[3];
-        private readonly string[] buffTags={"Buff.Warrior.Rage","Buff.Warrior.Invulnerability","Buff.Warrior.Ultimate","Buff.Warrior.WindGuard"};
+        private readonly string[] buffTags={"Buff.Warrior.Rage","Buff.Warrior.Invulnerability","Buff.Warrior.Ultimate","Buff.Warrior.WindGuard","Buff.Warrior.BloodEdge"};
         public bool Visible=>content&&content.gameObject.activeSelf;
         public RectTransform ChargeRect=>charge;
         public float HealthFraction=>healthFill?healthFill.Fraction:0;
@@ -56,8 +56,8 @@ namespace RogueLike25D.GAS
             shieldLabel=InkUI.Text(shieldTrack,font,"",18,Vector2.zero,new Vector2(260,22),InkUI.Cream);shieldLabel.fontStyle=FontStyle.Bold;var shieldShadow=shieldLabel.gameObject.AddComponent<Shadow>();shieldShadow.effectColor=new Color(.05f,.02f,.015f,.95f);shieldShadow.effectDistance=new Vector2(1,-1);buffBar=InkUI.Rect(vitals,"Buff strip below vitals",new Vector2(48,-99),new Vector2(280,46));
             for(int i=0;i<buffTags.Length;i++)
             {
-                buffs[i]=InkUI.Frame(buffBar,"Buff "+i,new Vector2(-112+i*55,0),new Vector2(46,46),out var buffBorder,true);if(i==3)buffBorder.color=InkUI.Gold;
-                InkUI.Picture(buffs[i],i==3?3:20+i,Vector2.zero,new Vector2(54,54));
+                buffs[i]=InkUI.Frame(buffBar,"Buff "+i,new Vector2(-112+i*55,0),new Vector2(46,46),out var buffBorder,true);if(i==3)buffBorder.color=InkUI.Gold;else if(i==4)buffBorder.color=InkUI.Rust;
+                InkUI.Picture(buffs[i],i==3?3:i==4?14:20+i,Vector2.zero,new Vector2(54,54));
                 buffClock[i]=InkUI.Shape(buffs[i],"Remaining duration",Vector2.zero,new Vector2(40,40),new Color(.06f,.04f,.03f,.69f),InkGraphic.Form.Sector);
             }
             var clock=InkUI.Anchor(InkUI.Frame(content,"Survival time",new Vector2(0,-35),new Vector2(156,46),out _),new Vector2(.5f,1));

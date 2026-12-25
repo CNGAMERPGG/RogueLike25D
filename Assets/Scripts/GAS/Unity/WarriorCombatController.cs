@@ -14,12 +14,12 @@ namespace RogueLike25D.GAS
         public int UltimateWaves{get;private set;}
         public int LastHitCount{get;private set;}
         public bool IsCharging{get;private set;}
-        public float ChargeFraction=>Mathf.Clamp01(chargeAge/WarriorRules.ChargeTime(Book));
+        public float ChargeFraction=>Mathf.Clamp01(chargeAge/Mathf.Max(.01f,chargeDuration));
         public Vector3 LastAim{get;private set;}=Vector3.back;
         public WarriorLoadout Book{get{if(!progression)progression=GetComponent<PlayerProgression>();return progression&&progression.Book!=null?progression.Book:fallback;}}
         private readonly WarriorLoadout fallback=new WarriorLoadout();
         private AbilitySystemComponent actor;private PlayerProgression progression;
-        private float chargeAge;private Vector3 chargeAim;
+        private float chargeAge,chargeDuration=1.4f;public float ChargeDuration=>chargeDuration;private Vector3 chargeAim;
         private EffectHandle chargeSlow;
         private void Awake(){actor=GetComponent<AbilitySystemComponent>();EnsureAttributes();}
         public void EnsureAttributes()
@@ -64,7 +64,7 @@ namespace RogueLike25D.GAS
                 case WarriorAction.Rage:Rage();break;
                 case WarriorAction.Arc:Arc(aim,0,false);break;
                 case WarriorAction.ChargedArc:
-                    IsCharging=true;chargeAge=0;chargeAim=aim;
+                    IsCharging=true;chargeAge=0;chargeDuration=WarriorRules.ChargeTime(Book,Attribute("AttackSpeed"));chargeAim=aim;
                     chargeSlow=actor.Model.ApplyEffect(new GameplayEffectDefinition{Id="Effect.Warrior.ChargeSlow",Duration=EffectDuration.Infinite,GrantedTags=new[]{"State.Charging"},
                         Modifiers=new[]{new GameplayModifier("MoveSpeed",ModifierOperation.Multiply,0.45f)}},actor.Model);break;
                 case WarriorAction.Dash:StartCoroutine(Dash(aim,ConsumeForm()));break;
@@ -115,7 +115,7 @@ namespace RogueLike25D.GAS
             CancelCharge();if(actor.Model.Tags.Has("State.Dead")||actor.Model.Tags.Has("State.Stunned"))return false;
             float cooldown=Cooldown(WarriorAction.ChargedArc);actor.Model.SetCooldownRemaining(WarriorRules.Id(WarriorAction.ChargedArc),cooldown);
             var animation=GetComponent<PlayerCombatAnimator>();if(animation)animation.ReleaseCharge(fraction,aim);
-            Arc(aim,fraction,true);
+            if(fraction>=.999f){actor.Model.RemoveEffectsWithTag("Buff.Warrior.BloodEdge");actor.Model.ApplyEffect(new GameplayEffectDefinition{Id="Effect.Warrior.BloodEdge",Duration=EffectDuration.Timed,DurationSeconds=6,GrantedTags=new[]{"Buff.Warrior.BloodEdge"}},actor.Model);}Arc(aim,fraction,true);
             actor.Model.SetCooldownRemaining(WarriorRules.Id(WarriorAction.ChargedArc),Mathf.Max(0,cooldown-WarriorRules.Refund(cooldown,LastHitCount)));
             return true;
         }

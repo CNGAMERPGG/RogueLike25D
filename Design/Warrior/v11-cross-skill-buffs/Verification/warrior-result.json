@@ -1,0 +1,26 @@
+{
+    "passed": true,
+    "checks": 19,
+    "results": [
+        "PASS warrior and capped progression installed",
+        "PASS blood rage activates before switching",
+        "PASS rage movement and lifesteal persist in arc mode",
+        "PASS rage attack speed now halves the ordinary arc cooldown",
+        "PASS arc can be released during the retained rage buff",
+        "PASS actual arc damage lifesteals through the retained rage",
+        "PASS rage also shortens the charge preparation duration",
+        "PASS fully charged release grants a six-second player blood-edge buff",
+        "PASS switching from heavy arc to blade preserves attack-applied bleeding",
+        "PASS rage also speeds the ordinary dash without changing its right-button cooldown",
+        "PASS dash landing applies the retained heavy-arc bleeding effect",
+        "PASS the retained blood-edge also applies to the independent ultimate",
+        "PASS rapid bleed refreshes do not postpone damage ticks forever",
+        "PASS third mode right invulnerability activates alongside retained buffs",
+        "PASS third-mode invulnerability protects arc mode after switching",
+        "PASS rage invulnerability and blood-edge have independent duration icons",
+        "PASS uncharged right input can start a new charge",
+        "PASS a tap or partial charge does not grant the full-charge blood-edge buff",
+        "PASS switching an unfinished charge removes only the charge state"
+    ],
+    "errors": []
+}

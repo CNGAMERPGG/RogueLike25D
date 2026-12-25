@@ -9,11 +9,11 @@ namespace RogueLike25D.GAS
         {
             if(!target||target.Model.Tags.Has("State.Dead"))return;
             var bleed=target.GetComponent<WarriorBleed>();if(!bleed)bleed=target.gameObject.AddComponent<WarriorBleed>();
-            if(bleed.target&&bleed.target.Model!=null)bleed.target.Model.RemoveEffect(bleed.effect);
-            bleed.source=source;bleed.target=target;bleed.damage=damagePerSecond*0.5f;
+            bool refreshing=bleed.target&&bleed.source==source&&bleed.end>target.Model.Time;float priorTick=bleed.next,priorEnd=bleed.end,priorDamage=bleed.damage;if(bleed.target&&bleed.target.Model!=null)bleed.target.Model.RemoveEffect(bleed.effect);
+            bleed.source=source;bleed.target=target;bleed.damage=refreshing?Mathf.Max(priorDamage,damagePerSecond*.5f):damagePerSecond*.5f;
             bleed.end=target.Model.Time+(double)seconds>float.MaxValue?float.MaxValue:(float)(target.Model.Time+seconds);
-            bleed.next=(float)target.Model.Time+0.5f;
-            bleed.effect=target.Model.ApplyEffect(new GameplayEffectDefinition{Id="Effect.Warrior.Bleed",Duration=EffectDuration.Timed,DurationSeconds=seconds,GrantedTags=new[]{"Debuff.Bleeding"}},source.Model);
+            if(refreshing)bleed.end=Mathf.Max(priorEnd,bleed.end);bleed.next=refreshing?Mathf.Min(priorTick,(float)target.Model.Time+.5f):(float)target.Model.Time+.5f;
+            bleed.effect=target.Model.ApplyEffect(new GameplayEffectDefinition{Id="Effect.Warrior.Bleed",Duration=EffectDuration.Timed,DurationSeconds=Mathf.Max(seconds,bleed.end-(float)target.Model.Time),GrantedTags=new[]{"Debuff.Bleeding"}},source.Model);
         }
         private void Update()
         {
