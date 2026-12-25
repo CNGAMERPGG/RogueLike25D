@@ -4,9 +4,9 @@ namespace RogueLike25D.GAS
 {
     public sealed partial class EnemyWaveDirector
     {
-        private bool bossStarted;private BossEncounter boss;private float nextEliteRetry;
+        private bool bossStarted;private BossEncounter boss;private float nextEliteRetry;private BossArrivalSchedule bossArrival=new BossArrivalSchedule();public int ScheduledElitesDefeated=>bossArrival.DefeatedCount;public float? BossArrivalTime=>bossArrival.ArrivalTime;public void NotifyScheduledEliteDefeated(int ordinal){if(!bossStarted)bossArrival.RecordDefeat(ordinal,Elapsed);}
         public bool BossPhaseStarted=>bossStarted;public bool BossDefeated=>bossStarted&&(!boss||boss.Defeated);public BossEncounter Boss=>boss;
-        private void ResetBossFlow(){bossStarted=false;nextEliteRetry=0;if(boss)Destroy(boss.gameObject);boss=null;}
+        private void ResetBossFlow(){bossStarted=false;nextEliteRetry=0;bossArrival=new BossArrivalSchedule();if(boss)Destroy(boss.gameObject);boss=null;}
         private void BeginBoss()
         {
             if(bossStarted)return;bossStarted=true;Vector3 center=player.transform.position;center.y=0;if(!view)view=Camera.main;if(view){var ray=view.ViewportPointToRay(new Vector3(.5f,.5f,0));float t;if(new Plane(Vector3.up,Vector3.zero).Raycast(ray,out t))center=ray.GetPoint(t);}

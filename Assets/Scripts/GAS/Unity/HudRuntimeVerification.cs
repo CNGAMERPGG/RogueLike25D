@@ -71,7 +71,7 @@ namespace RogueLike25D.GAS
             // The same pointer event path used by a real click commits exactly one upgrade.
             ExecuteEvents.Execute(ui.GetButton(1).gameObject,new PointerEventData(EventSystem.current),ExecuteEvents.pointerClickHandler);yield return new WaitForEndOfFrame();
             check(progress.Book.Rank(WarriorCard.ArcDamage)==3&&!PlayerProgression.ChoiceOpen&&hud.Visible,"card mouse click applies max rank and resumes combat");
-            progress.SetDebugLevel(1);Time.timeScale=.5f;progress.AddExperience(100);yield return null;
+            progress.SetDebugLevel(1);Time.timeScale=.5f;progress.AddExperience(progress.State.ExperienceNeeded);yield return null;
             int pending=progress.State.PendingChoices;
             var keyboard=Keyboard.current;check(keyboard!=null,"keyboard is available for card shortcuts");
             if(keyboard!=null)

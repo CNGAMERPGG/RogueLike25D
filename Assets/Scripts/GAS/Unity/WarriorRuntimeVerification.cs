@@ -143,7 +143,7 @@ namespace RogueLike25D.GAS
             ResetBuild();Probes();actor.Model.Attributes.SetBase("Lifesteal",0.2f);actor.Model.Attributes.SetBase("CritChance",0.5f);actor.Model.Attributes.SetBase("CritDamage",2);actor.Model.Attributes.SetBase("Health",50);
             WarriorDamage.Deal(actor,targets[0],20,true,0);
             Check(Mathf.Abs(targets[0].Model.Attributes.Get("Health")-9960)<0.1f&&Mathf.Abs(actor.Model.Attributes.Get("Health")-58)<0.1f,"critical damage and lifesteal use effective dealt health");
-            ResetBuild();progress.AddExperience(100);yield return new WaitForSecondsRealtime(0.08f);
+            ResetBuild();progress.AddExperience(progress.State.ExperienceNeeded);yield return new WaitForSecondsRealtime(0.08f);
             var ui=FindAnyObjectByType<UpgradeSelectionUI>();
             Check(PlayerProgression.ChoiceOpen&&Time.timeScale==0&&ui.Visible,"experience opens redesigned choice UI");
             Check(progress.Offers.Length==3&&Array.TrueForAll(progress.Offers,progress.Book.CanUpgrade),"UI offers valid new stat and skill cards");
@@ -366,7 +366,7 @@ namespace RogueLike25D.GAS
             var victim=waves.CreateEnemy(new Vector3(5,0,0),profile,true);victim.actor.trainingDummy=true;
             var reaction=victim.actor.GetComponent<EnemyHitReaction>();var body=victim.GetComponent<EnemyPaperAnimator>().MainSprite;
             Check(reaction&&body.sharedMaterial.shader.name=="RogueLike25D/EnemyPaper","ranged enemy has the hit/dissolve surface and distinct silhouette");
-            Check(victim.actor.Model.Attributes.Get("MaxHealth")==80&&victim.actor.experienceReward==35,"ranged archetype has its intended health and experience reward");
+            Check(victim.actor.Model.Attributes.Get("MaxHealth")==80&&victim.actor.experienceReward==25,"ranged archetype has its intended health and experience reward");
             var origin=victim.transform.position;
             WarriorDamage.Deal(actor,victim.actor,20,true,1);
             var block=new MaterialPropertyBlock();body.GetPropertyBlock(block);

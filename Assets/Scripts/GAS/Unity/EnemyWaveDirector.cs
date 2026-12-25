@@ -7,7 +7,7 @@ namespace RogueLike25D.GAS
     public sealed partial class EnemyWaveDirector:MonoBehaviour
     {
         public bool autoTick=true,specialEncounters=true;
-        [Min(1)]public int maximumAlive=240;
+        [Min(1)]public int maximumAlive=320;
         public float initialDelay=1.5f,despawnDistance=65;
         public float Elapsed{get;private set;}public int WavesSpawned{get;private set;}public int TotalSpawned{get;private set;}
         public int RushGroupsSpawned{get;private set;}public int ElitesSpawned{get;private set;}
@@ -29,17 +29,17 @@ namespace RogueLike25D.GAS
         {
             if(float.IsNaN(seconds)||float.IsInfinity(seconds)||seconds<0)throw new ArgumentOutOfRangeException(nameof(seconds));
             if(seconds==0||!player||player.Model==null||player.Model.Tags.Has("State.Dead")||PlayerProgression.ChoiceOpen)return;
-            if(bossStarted)return;if(specialEncounters&&Elapsed+seconds>=SurvivalRules.BossStart-.0001f){Elapsed=SurvivalRules.BossStart;BeginBoss();return;}Elapsed=Mathf.Min(86400,Elapsed+seconds);UpdateTracking(seconds);
+            Elapsed=Mathf.Min(86400,Elapsed+seconds);if(bossStarted)return;if(specialEncounters&&bossArrival.Due(Elapsed)){BeginBoss();return;}UpdateTracking(seconds);
             countdown-=seconds;if(countdown<=0){SpawnBatch();countdown=Difficulty.Interval;}
             if(!specialEncounters)return;TickEncirclements(seconds);
             if(rushWarningLeft>0){rushWarningLeft-=seconds;if(rushWarningLeft<=0){SpawnRush(rushDirection,rushTarget);CancelWarning();}}
             if(rushWarningLeft<=0&&Elapsed>=nextRush){rushTarget=player.transform.position;rushTarget.y=0;rushDirection=Quaternion.AngleAxis(UnityEngine.Random.Range(0,360f),Vector3.up)*Vector3.forward;rushWarningLeft=SurvivalRules.RushWarning;nextRush=Elapsed+SurvivalRules.RushInterval(Elapsed);ShowWarning();}
-            if(Elapsed>=nextElite&&Elapsed>=nextEliteRetry&&AliveCount<maximumAlive){Vector3 point;if(TryFindSpawnPoint(out point,1.6f)){CreateElite(point,Difficulty);nextElite+=120;nextEliteRetry=0;}else nextEliteRetry=Elapsed+2;}
+            if(ElitesSpawned<BossArrivalSchedule.EliteCount&&Elapsed>=nextElite&&Elapsed>=nextEliteRetry&&AliveCount<maximumAlive){Vector3 point;if(TryFindSpawnPoint(out point,1.6f)){var elite=CreateElite(point,Difficulty);elite.GetComponent<EliteLevelReward>().TrackScheduledWave(this,ElitesSpawned);nextElite+=120;nextEliteRetry=0;}else nextEliteRetry=Elapsed+2;}
         }
         public int SpawnBatch()
         {
             if(bossStarted||!player||player.Model==null||player.Model.Tags.Has("State.Dead")||PlayerProgression.ChoiceOpen||!catalog)return 0;
-            int ordinary=AliveCount-RushAlive-EliteAlive-RingAlive,cap=specialEncounters?Mathf.Max(1,maximumAlive-(encirclementsEnabled?144:30)):maximumAlive;
+            int ordinary=AliveCount-RushAlive-EliteAlive-RingAlive,cap=specialEncounters?Mathf.Max(1,maximumAlive-(encirclementsEnabled?224:30)):maximumAlive;
             var profile=Difficulty;int requested=Mathf.Max(0,Mathf.Min(profile.Batch,Mathf.Min(cap-ordinary,maximumAlive-AliveCount))),made=0;
             for(int i=0;i<requested;i++){Vector3 p;if(!TryFindSpawnPoint(out p))continue;bool ranged=catalog.enemyBolt&&Elapsed>=nextRanged&&RangedAlive<SurvivalRules.RangedLimit(Elapsed);CreateEnemy(p,profile,ranged);if(ranged)nextRanged=Elapsed+SurvivalRules.RangedInterval(Elapsed);made++;}
             if(made>0)WavesSpawned++;return made;

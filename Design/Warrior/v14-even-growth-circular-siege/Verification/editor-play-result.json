@@ -1,0 +1,29 @@
+{
+    "passed": true,
+    "checks": 22,
+    "results": [
+        "PASS cold editor startup parses HUD sorting and woodland layers",
+        "PASS direct AddComponent declares CanvasRenderer before UI rebuild",
+        "PASS custom graphic has a matching serializable MonoScript",
+        "PASS focus handler has a matching serializable MonoScript",
+        "PASS first editor Play: all panels, fills and clocks have renderers",
+        "PASS first editor Play: native graphics submit materials to canvas",
+        "PASS editor HUD raycast works without MissingComponentException",
+        "PASS editor actually renders native graphic pixels",
+        "PASS camera uses high-quality spatial antialiasing",
+        "PASS PC renders at 125 percent with four MSAA samples",
+        "PASS native edge mesh creates subpixel coverage: 0 -> 244 edge pixels",
+        "PASS edge antialiasing preserves opaque centres and clear outer background",
+        "PASS smoothed ring retains its transparent centre",
+        "PASS Chinese glyph is rasterized at twice output size with linear filtering",
+        "PASS editor Play renders the actual blood-barrier shield",
+        "PASS editor HP bar embeds shield number and shield layer",
+        "PASS editor guard buff renders in the strip below player vitals",
+        "PASS upgrade modal also renders inside editor Play",
+        "PASS editor upgrade menu: all panels, fills and clocks have renderers",
+        "PASS editor upgrade menu: native graphics submit materials to canvas",
+        "PASS second editor Play with domain reload disabled: all panels, fills and clocks have renderers",
+        "PASS second editor Play with domain reload disabled: native graphics submit materials to canvas"
+    ],
+    "errors": []
+}
