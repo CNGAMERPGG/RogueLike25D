@@ -82,7 +82,15 @@ namespace RogueLike25D.Editor
                 }
                 else if(phase==9&&EditorApplication.isPlaying&&Time.frameCount>=waitFrame)
                 {
-                    var pointers=UnityEngine.Object.FindAnyObjectByType<EliteDirectionIndicators>();Check(pointers&&pointers.VisibleCount==1,"editor Play renders a surviving offscreen elite pointer");var shape=UnityEngine.Object.FindAnyObjectByType<ElitePointerGraphic>();Check(shape&&shape.TryGetComponent<CanvasRenderer>(out _)&&MonoScript.FromMonoBehaviour(shape)?.GetClass()==typeof(ElitePointerGraphic),"elite arrow has a serializable script and native canvas renderer");Capture("editor-elite-pointer.png");UnityEngine.Object.FindAnyObjectByType<EnemyWaveDirector>().ClearEnemies();SessionState.SetInt(Key,3);EditorApplication.ExitPlaymode();
+                    var pointers=UnityEngine.Object.FindAnyObjectByType<EliteDirectionIndicators>();Check(pointers&&pointers.VisibleCount==1,"editor Play renders a surviving offscreen elite pointer");var shape=UnityEngine.Object.FindAnyObjectByType<ElitePointerGraphic>();Check(shape&&shape.TryGetComponent<CanvasRenderer>(out _)&&MonoScript.FromMonoBehaviour(shape)?.GetClass()==typeof(ElitePointerGraphic),"elite arrow has a serializable script and native canvas renderer");Capture("editor-elite-pointer.png");var waves=UnityEngine.Object.FindAnyObjectByType<EnemyWaveDirector>();waves.ClearEnemies();typeof(EnemyWaveDirector).GetMethod("BeginBoss",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).Invoke(waves,null);SessionState.SetInt(Key,10);
+                }
+                else if(phase==10&&EditorApplication.isPlaying)
+                {
+                    var waves=UnityEngine.Object.FindAnyObjectByType<EnemyWaveDirector>();if(!waves.Boss||waves.BossEntranceActive)return;waves.Boss.GetComponent<SpiderBossCombat>().autoTick=false;waves.Boss.Actor.Model.RemoveEffectsWithTag("State.Invulnerable");RogueLike25D.GAS.Core.DamageExecution.Apply(AbilitySystemComponent.Actors.Find(a=>a&&a.isPlayer).Model,waves.Boss.Actor.Model,100000);startAt=EditorApplication.timeSinceStartup+1;SessionState.SetInt(Key,11);
+                }
+                else if(phase==11&&EditorApplication.isPlaying&&VictoryScreen.IsOpen)
+                {
+                    var victory=UnityEngine.Object.FindAnyObjectByType<VictoryScreen>();Check(VictoryScreen.IsOpen&&victory.RestartButton.interactable,"editor boss defeat shows restart button");CheckRenderers("editor victory screen");var pointer=new PointerEventData(EventSystem.current){position=RectTransformUtility.WorldToScreenPoint(Camera.main,victory.RestartButton.transform.position)};var hits=new List<RaycastResult>();EventSystem.current.RaycastAll(pointer,hits);Check(hits.Exists(h=>h.gameObject==victory.RestartButton.gameObject||h.gameObject.transform.IsChildOf(victory.RestartButton.transform)),"editor victory button receives real UI raycasts");Capture("editor-victory.png");SessionState.SetInt(Key,3);EditorApplication.ExitPlaymode();
                 }
                 else if(phase==3&&!EditorApplication.isPlayingOrWillChangePlaymode)
                 {SessionState.SetInt(Key,4);EditorApplication.EnterPlaymode();}

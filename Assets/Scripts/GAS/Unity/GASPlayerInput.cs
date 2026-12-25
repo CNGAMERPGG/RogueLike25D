@@ -11,7 +11,7 @@ namespace RogueLike25D.GAS
         private void Update()
         {
             if(!combat)combat=GetComponent<WarriorCombatController>();if(!combat||!actor||actor.Model==null)return;
-            if(UpgradeSelectionUI.ConsumedInputThisFrame)return;
+            if(VictoryScreen.IsOpen||UpgradeSelectionUI.ConsumedInputThisFrame)return;
             bool right=Application.isFocused&&Mouse.current!=null&&Mouse.current.rightButton.isPressed;
             if(PlayerProgression.ChoiceOpen){if(combat.IsCharging&&!right)combat.CancelCharge();return;}
             if(!Application.isFocused){combat.CancelCharge();return;}

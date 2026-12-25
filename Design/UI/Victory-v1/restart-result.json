@@ -1,0 +1,27 @@
+{
+    "passed": true,
+    "checks": 20,
+    "results": [
+        "PASS victory panel stays hidden during survival cycle 0",
+        "PASS live boss does not show restart",
+        "PASS boss defeat shows the real restart button",
+        "PASS victory button receives real UI raycasts",
+        "PASS restart replaces the old scene and player",
+        "PASS restart clears XP upgrades and special cards",
+        "PASS restart resets survival clock boss and elite schedule",
+        "PASS restart restores normal time and exactly one hidden victory UI",
+        "PASS new run restores movement input and normal camera",
+        "PASS restart removes old boss projectiles and threats",
+        "PASS victory panel stays hidden during survival cycle 1",
+        "PASS live boss does not show restart",
+        "PASS boss defeat shows the real restart button",
+        "PASS victory button receives real UI raycasts",
+        "PASS restart replaces the old scene and player",
+        "PASS restart clears XP upgrades and special cards",
+        "PASS restart resets survival clock boss and elite schedule",
+        "PASS restart restores normal time and exactly one hidden victory UI",
+        "PASS new run restores movement input and normal camera",
+        "PASS restart removes old boss projectiles and threats"
+    ],
+    "errors": []
+}

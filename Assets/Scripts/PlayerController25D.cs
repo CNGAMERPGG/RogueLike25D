@@ -57,7 +57,7 @@ namespace RogueLike25D
         }
         private void Update()
         {
-            if(GAS.PlayerProgression.ChoiceOpen){if(sootAnimator)sootAnimator.SetMotion(Vector2.zero,false);return;}
+            if(GAS.VictoryScreen.IsOpen||GAS.PlayerProgression.ChoiceOpen){if(sootAnimator)sootAnimator.SetMotion(Vector2.zero,false);return;}
             var keyboard = Keyboard.current;
             Vector2 input = Vector2.zero;
             bool sprint = false;
