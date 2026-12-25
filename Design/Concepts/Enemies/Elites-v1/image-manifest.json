@@ -1,0 +1,37 @@
+{
+  "images": [
+    {
+      "id": "E1",
+      "sha256": "6C45B1B00A3E491ABF70A4F98BCF70D3E7D3FB23AC0122C686673823A581D47C",
+      "width": 1536,
+      "method": "built-in image_gen",
+      "height": 1024,
+      "name": "灰烬鹿祭司",
+      "file": "E1-ash-antler-priest.png",
+      "visuallyReviewed": true
+    },
+    {
+      "id": "E2",
+      "sha256": "76D485392BD2A5E6040B79B53F7F2A072D623A1264415E94B70F4FE2F6791CC0",
+      "width": 1536,
+      "method": "built-in image_gen",
+      "height": 1024,
+      "name": "荒钟行者",
+      "file": "E2-hollow-bell-warden.png",
+      "visuallyReviewed": true
+    },
+    {
+      "id": "E3",
+      "sha256": "9C92D2EB558B9C4363C030F44F446800678D64F98E256F13F89DF0AC8CF55FE4",
+      "width": 1536,
+      "method": "built-in image_gen",
+      "height": 1024,
+      "name": "缚灯蛾后",
+      "file": "E3-lantern-moth-matron.png",
+      "visuallyReviewed": true
+    }
+  ],
+  "runtimeChanged": false,
+  "passed": true,
+  "imageCount": 3
+}

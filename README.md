@@ -57,6 +57,8 @@ HUD已替换为精简图标布局：普通冷却使用内扇形，特殊冷却�
 
 ## 开发与验证
 
+- [精英怪独立外观 E1 / E2 / E3（待选择）](Design/Concepts/Enemies/Elites-v1/README.md)
+
 - [v41：重装怪、精英方向与稀有卡牌、技能平衡](Design/Warrior/v16-heavy-enemies-elite-guidance/README.md)
 
 - [v40：按战斗时间平衡每分钟升级次数](Design/Warrior/v15-time-paced-experience/README.md)
