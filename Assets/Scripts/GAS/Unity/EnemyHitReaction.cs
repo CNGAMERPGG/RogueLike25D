@@ -17,7 +17,7 @@ namespace RogueLike25D.GAS
         private readonly List<Surface> surfaces=new List<Surface>();
         private readonly List<Collider> deathColliders=new List<Collider>();
         private MaterialPropertyBlock block;
-        private AbilitySystemComponent actor;
+        private AbilitySystemComponent actor;private WaveEnemy waveEnemy;public bool KnockbackImmune=>waveEnemy&&waveEnemy.encircler;
         private CharacterController controller;
         private Vector3 originalScale, pushDirection;
         private float flashLeft, pushLeft, pushBudget, deathAge;
@@ -47,7 +47,7 @@ namespace RogueLike25D.GAS
 
         private void Awake()
         {
-            actor=GetComponent<AbilitySystemComponent>();controller=GetComponent<CharacterController>();
+            actor=GetComponent<AbilitySystemComponent>();waveEnemy=GetComponent<WaveEnemy>();controller=GetComponent<CharacterController>();
             block=new MaterialPropertyBlock();originalScale=transform.localScale;
             foreach(var renderer in GetComponentsInChildren<Renderer>(true))
             {
@@ -73,7 +73,7 @@ namespace RogueLike25D.GAS
             pushDirection=transform.position-source.transform.position;pushDirection.y=0;
             if(pushDirection.sqrMagnitude<0.001f)pushDirection=source.LastMoveDirection;
             pushDirection.y=0;pushDirection.Normalize();
-            pushLeft=PushSeconds;pushBudget=PushDistance;
+            pushLeft=KnockbackImmune?0:PushSeconds;pushBudget=KnockbackImmune?0:PushDistance;
             if(impact.IsValid)actor.Model.RemoveEffect(impact);
             impact=actor.Model.ApplyEffect(new GameplayEffectDefinition{
                 Id="Effect.Enemy.HitReact",Duration=EffectDuration.Timed,DurationSeconds=PushSeconds,

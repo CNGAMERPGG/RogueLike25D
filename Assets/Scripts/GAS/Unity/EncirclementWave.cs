@@ -6,7 +6,7 @@ namespace RogueLike25D.GAS
     [DefaultExecutionOrder(-75)]
     public sealed class EncirclementWave:MonoBehaviour
     {
-        public bool autoTick=true;public Vector3 Center{get;private set;}public float InitialRadius{get;private set;}public float Radius=>EncirclementRules.Radius(InitialRadius,Age);public float Age{get;private set;}public bool Retired{get;private set;}
+        public bool autoTick=true;public Vector3 Center{get;private set;}public float InitialRadius{get;private set;}public float Radius=>EncirclementRules.Radius(InitialRadius,Age);public float Age{get;private set;}public bool Retired{get;private set;}public bool IsHolding=>Age<EncirclementRules.Hold;
         private readonly List<WaveEnemy> members=new List<WaveEnemy>();public IReadOnlyList<WaveEnemy> Members=>members;
         public void Initialize(Vector3 center,float radius){Center=center;InitialRadius=radius;}
         public void Register(WaveEnemy member){members.Add(member);}

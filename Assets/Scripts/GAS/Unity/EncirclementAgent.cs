@@ -11,7 +11,7 @@ namespace RogueLike25D.GAS
         public void Step(float seconds)
         {
             if(seconds<=0||PlayerProgression.ChoiceOpen||!actor||actor.Model==null||!Wave||Wave.Retired||!body.enabled||actor.Model.Tags.Has("State.Dead")||actor.Model.Tags.Has("State.Stunned")||actor.Model.Tags.Has("State.Rooted")||actor.Model.Tags.Has("State.HitReact")||actor.Model.Tags.Has("State.Airborne")||actor.Model.Tags.Has("State.Casting"))return;
-            var delta=Slot-transform.position;delta.y=0;float distance=delta.magnitude;if(distance>.07f){var direction=WoodlandNavigation.Steer(actor,body,delta.normalized);body.Move(direction*Mathf.Min(distance,actor.Model.Attributes.Get("MoveSpeed")*seconds)+Vector3.down*seconds);actor.LastMoveDirection=direction;}
+            var delta=Slot-transform.position;delta.y=0;float distance=delta.magnitude;if(!Wave.IsHolding&&distance>.07f){var direction=WoodlandNavigation.Steer(actor,body,delta.normalized);body.Move(direction*Mathf.Min(distance,actor.Model.Attributes.Get("MoveSpeed")*seconds)+Vector3.down*seconds);actor.LastMoveDirection=direction;}
             attackIn-=seconds;if(attackIn>0)return;var player=AbilitySystemComponent.Actors.Find(a=>a&&a.isPlayer&&a.Model!=null&&!a.Model.Tags.Has("State.Dead"));if(!player)return;
             if(Vector3.Distance(player.transform.position,transform.position)<=3.4f){actor.TryActivate(actor.abilities[0].abilityId,player);attackIn=.2f;}
         }
