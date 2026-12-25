@@ -13,7 +13,7 @@ namespace RogueLike25D
         public float cameraSize = 6.4f;
         public float cameraHeight=14f,cameraPitch=55f;
         private CharacterController controller;
-        private Vector3 cameraOffset;
+        private Vector3 cameraOffset;private Vector3 arenaFocus;public bool ArenaCameraLocked{get;private set;}
         private SootPaperAnimator sootAnimator;
         private GAS.AbilitySystemComponent abilitySystem;
 
@@ -41,7 +41,7 @@ namespace RogueLike25D
 
         public void SetCameraFraming(float size,float height,float pitch)
         {
-            cameraSize=size;cameraHeight=height;cameraPitch=pitch;
+            ArenaCameraLocked=false;cameraSize=size;cameraHeight=height;cameraPitch=pitch;
             if(!followCamera)followCamera=Camera.main;if(!followCamera)return;
             cameraOffset=new Vector3(0,height,-height/Mathf.Tan(pitch*Mathf.Deg2Rad));
             followCamera.orthographicSize=size;followCamera.transform.SetPositionAndRotation(transform.position+cameraOffset,Quaternion.Euler(pitch,0,0));
@@ -77,10 +77,12 @@ namespace RogueLike25D
             controller.Move(velocity * Time.deltaTime);
         }
 
-        private void LateUpdate()
+        public void LockArenaCamera(Vector3 center,float size,float height,float pitch){SetCameraFraming(size,height,pitch);arenaFocus=center;ArenaCameraLocked=true;if(followCamera)followCamera.transform.position=arenaFocus+cameraOffset;}
+        private void LateUpdate(){RefreshFollowCamera();}
+        public void RefreshFollowCamera()
         {
             if (!followCamera) return;
-            followCamera.transform.position = Vector3.Lerp(followCamera.transform.position,
+            followCamera.transform.position = ArenaCameraLocked?arenaFocus+cameraOffset:Vector3.Lerp(followCamera.transform.position,
                 transform.position + cameraOffset, 1f - Mathf.Exp(-9f * Time.deltaTime));
             if (paperVisual) paperVisual.rotation = followCamera.transform.rotation;
         }

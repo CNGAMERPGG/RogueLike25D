@@ -49,6 +49,8 @@ HUD已替换为精简图标布局：普通冷却使用内扇形，特殊冷却�
 
 ## 开发与验证
 
+- [v27：Boss固定镜头、封锁边界与防越界](Design/Survival/v6-boss-arena/README.md)
+
 - [v26：两分钟精英与十分钟Boss转场](Design/Survival/v5-boss-transition/README.md)
 
 - [v25：1技能初始距离与3技能冷却/伤害](Design/Warrior/v4-baseline-balance/README.md)
@@ -97,7 +99,7 @@ HUD已替换为精简图标布局：普通冷却使用内扇形，特殊冷却�
 
 ![新版升级界面](Design/HUD/Implementation/v1/hud-upgrade-menu.png)
 
-核心逻辑：117项测试。Windows完整战斗回归（v24）：521项检查；包括伤害、增益、控制、切换、UI、经验、刷怪、追踪迁移、包围圈和本轮步伐/抗击退调整。包围与追踪专项50项、4800组人物姿态采样通过，构建零错误。最新报告位于 `Design/Survival/v4-warden-pacing/Verification`。
+核心逻辑：129项测试。Windows完整战斗回归（v27）：558项检查；涵盖原有玩法、两分钟精英、无经验清场、Boss固定镜头与封锁边界。另通过32项Boss转场/场地专项、19项Editor Play检查与4800组人物姿态采样。最新报告位于 Design/Survival/v6-boss-arena/Verification。Boss正式外观与技能正在按后续设计步骤推进。
 
 ```powershell
 dotnet run --project Design/GAS/Tests/AbilitySystem.Tests.csproj --configuration Release
