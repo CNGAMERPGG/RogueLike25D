@@ -1,7 +1,7 @@
 Shader "RogueLike25D/PaperGroundShadow"
 {
     Properties {
-        _Opacity("Soft ink opacity",Range(0,1))=.38
+        _Opacity("Soft ink opacity",Range(0,1))=.58
         _ContactStrength("Foot contact strength",Range(0,1))=1
         _ShadowColor("Warm charcoal ink",Color)=(.10,.095,.08,1)
     }
@@ -26,7 +26,7 @@ Shader "RogueLike25D/PaperGroundShadow"
                 float2 p=i.uv*2-1;float r=length(p);
                 // Low-amplitude edge breakup gives soft dry-brush feathering; the fill stays clean.
                 float wobble=(sin(p.x*23+p.y*4)*.014+sin(p.x*41-p.y*7)*.007)*smoothstep(.3,.85,r);
-                float body=pow(saturate(1-smoothstep(.20,1.0,r+wobble)),1.55)*.42;
+                float body=pow(saturate(1-smoothstep(.20,1.0,r+wobble)),1.55)*.50;
                 float stroke=.86+.14*(.5+.5*sin(p.y*73+sin(p.x*11)*1.7));body*=lerp(1,stroke,smoothstep(.4,.9,r));
                 float2 sole=(p-float2(0,-.025))/float2(.46,.20);
                 float contact=exp(-dot(sole,sole)*2.6)*.92*_ContactStrength;

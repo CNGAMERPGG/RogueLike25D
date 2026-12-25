@@ -45,6 +45,8 @@ HUD已替换为精简图标布局：普通冷却使用内扇形，特殊冷却�
 
 ## 开发与验证
 
+- [v21：玩家与AI阴影加深](Design/Rendering/Shadow-C-v2/README.md)
+
 - [C柔墨接触影：玩家与AI实装](Design/Rendering/Shadow-C-v1/README.md)
 
 - [风格化脚下阴影三版效果图（C已实装，A/B保留）](Design/Rendering/Shadow-Concepts/v1/README.md)
@@ -81,7 +83,7 @@ HUD已替换为精简图标布局：普通冷却使用内扇形，特殊冷却�
 
 ![新版升级界面](Design/HUD/Implementation/v1/hud-upgrade-menu.png)
 
-核心逻辑：96项测试。当前 Windows 实机整合：435项检查；包括伤害、增益、控制、切换、UI、经验和刷怪。最新完整报告位于 `Design/Rendering/Shadow-C-v1/Verification`；另通过81项显示专项检查与19项Editor Play检查。
+核心逻辑：96项测试。Windows完整战斗回归（v20）：435项检查；包括伤害、增益、控制、切换、UI、经验和刷怪。最新完整报告位于 `Design/Rendering/Shadow-C-v1/Verification`；另通过81项显示专项检查与19项Editor Play检查。
 
 ```powershell
 dotnet run --project Design/GAS/Tests/AbilitySystem.Tests.csproj --configuration Release

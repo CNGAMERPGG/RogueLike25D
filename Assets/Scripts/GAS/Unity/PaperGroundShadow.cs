@@ -65,7 +65,7 @@ namespace RogueLike25D.GAS
             float visualScale=enemyVisual&&enemyVisual.Visual?Mathf.Abs(enemyVisual.Visual.lossyScale.x):Mathf.Abs(transform.lossyScale.x);
             float lift=Mathf.Clamp01(HeightAboveGround/1.5f),scale=Mathf.Lerp(1,.82f,lift)*Mathf.Max(.1f,visualScale);
             float width=enemyVisual&&enemyVisual.Library&&enemyVisual.Library.ranged?.88f:1;
-            FootprintSize=new Vector2(BaseSize.x*scale*width,BaseSize.y*scale);Opacity=Mathf.Lerp(.38f,.14f,lift)*life;
+            FootprintSize=new Vector2(BaseSize.x*scale*width,BaseSize.y*scale);Opacity=Mathf.Lerp(.58f,.22f,lift)*life;
             footprint.position=new Vector3(position.x,GroundY+.024f,position.z);
             var camera=Camera.main;var forward=camera?camera.transform.forward:Vector3.forward;forward.y=0;
             if(forward.sqrMagnitude<.001f)forward=Vector3.forward;footprint.rotation=Quaternion.LookRotation(forward.normalized,Vector3.up);

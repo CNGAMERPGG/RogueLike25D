@@ -26,7 +26,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _ContactStrength: 1
-    - _Opacity: 0.38
+    - _Opacity: 0.58
     m_Colors:
     - _ShadowColor: {r: 0.1, g: 0.095, b: 0.08, a: 1}
   m_BuildTextureStacks: []
