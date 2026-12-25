@@ -1,0 +1,16 @@
+{
+    "passed": true,
+    "checks": [
+        "Boss body edge overlaps even when root is outside blast",
+        "outside Boss body is not damaged",
+        "distance measures physical edge",
+        "scaled Boss body participates",
+        "disabled hurt bodies excluded",
+        "compound body uses collider offset and size",
+        "trigger FX cannot become hurt volume",
+        "nested actors are not counted in parent hurt volume",
+        "sector can reach large target body edge",
+        "rear target is excluded from forward sector",
+        "terrain occludes explosion"
+    ]
+}

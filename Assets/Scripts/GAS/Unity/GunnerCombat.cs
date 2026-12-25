@@ -108,7 +108,7 @@ namespace RogueLike25D.GAS
         public void Explode(Vector3 point,float damage,float radius,int depth,bool terminal=false)
         {
             Explosions++;lastExplosionKills=0;GunnerInkFX.Blast(point,radius);float roll=UnityEngine.Random.value;
-            foreach(var e in AbilitySystemComponent.Actors.ToArray())if(e&&!e.isPlayer&&e.Model!=null&&!e.Model.Tags.Has("State.Dead")){var d=e.transform.position-point;d.y=0;if(d.sqrMagnitude<=(radius+.35f)*(radius+.35f))Damage(e,damage,true,roll,true);}
+            foreach(var e in AbilitySystemComponent.Actors.ToArray())if(e&&!e.isPlayer&&e.Model!=null&&!e.Model.Tags.Has("State.Dead")){var d=e.transform.position-point;d.y=0;if(CombatHurtVolume.Circle(e,point,radius)&&CombatHurtVolume.Visible(e,point))Damage(e,damage,true,roll,true);}
             if(Book.Has(SpecialCard.PowderRecycle)){barrelKills+=Mathf.Min(4,lastExplosionKills);if(barrelKills>=8){barrelKills-=8;Charges=Mathf.Min(GunnerRules.BarrelCapacity(Book),Charges+1);}}
             bool linked=false;foreach(var b in FindObjectsByType<GunnerBarrel>())if(b.Owner==this&&!b.Exploded&&!b.Ignited&&Vector3.Distance(b.transform.position,point)<=radius){b.Ignite(depth+1,true);linked=true;}
             if(!linked&&Book.Has(SpecialCard.GunBarrel)&&!terminal)StartCoroutine(Finale(point,radius,damage));
@@ -133,7 +133,7 @@ namespace RogueLike25D.GAS
         private IEnumerator Shell(Vector3 point,float damage,float radius,float slow)
         {
             GunnerInkFX.Zone(point,radius,.4f);GunnerInkFX.FallingShell(point);yield return new WaitForSeconds(.4f);if(!this||actor.Model.Tags.Has("State.Dead"))yield break;Shells++;GunnerInkFX.Blast(point,radius);
-            float roll=UnityEngine.Random.value;foreach(var e in AbilitySystemComponent.Actors.ToArray())if(e&&!e.isPlayer&&e.Model!=null&&!e.Model.Tags.Has("State.Dead")){var d=e.transform.position-point;d.y=0;if(d.magnitude<=radius+.35f){Damage(e,damage,true,roll);e.Model.RemoveEffectsWithTag("Debuff.GunnerSlow");e.Model.ApplyEffect(new GameplayEffectDefinition{Id="Gunner.ShellSlow",Duration=EffectDuration.Timed,DurationSeconds=1,GrantedTags=new[]{"Debuff.GunnerSlow"},Modifiers=new[]{new GameplayModifier("MoveSpeed",ModifierOperation.Multiply,1-slow)}},actor.Model);}}
+            float roll=UnityEngine.Random.value;foreach(var e in AbilitySystemComponent.Actors.ToArray())if(e&&!e.isPlayer&&e.Model!=null&&!e.Model.Tags.Has("State.Dead")){var d=e.transform.position-point;d.y=0;if(CombatHurtVolume.Circle(e,point,radius)&&CombatHurtVolume.Visible(e,point)){Damage(e,damage,true,roll);e.Model.RemoveEffectsWithTag("Debuff.GunnerSlow");e.Model.ApplyEffect(new GameplayEffectDefinition{Id="Gunner.ShellSlow",Duration=EffectDuration.Timed,DurationSeconds=1,GrantedTags=new[]{"Debuff.GunnerSlow"},Modifiers=new[]{new GameplayModifier("MoveSpeed",ModifierOperation.Multiply,1-slow)}},actor.Model);}}
             foreach(var b in FindObjectsByType<GunnerBarrel>())if(b.Owner==this&&Vector3.Distance(b.transform.position,point)<radius)b.Ignite(0,false);
         }
         private void BuffSpeed(string id,float scale,float seconds){actor.Model.RemoveEffectsWithTag("Buff.Gunner."+id);actor.Model.ApplyEffect(new GameplayEffectDefinition{Id="Gunner."+id,Duration=EffectDuration.Timed,DurationSeconds=seconds,GrantedTags=new[]{"Buff.Gunner."+id},Modifiers=new[]{new GameplayModifier("MoveSpeed",ModifierOperation.Multiply,scale)}},actor.Model);}
