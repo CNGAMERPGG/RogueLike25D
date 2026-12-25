@@ -45,6 +45,8 @@ HUD已替换为精简图标布局：普通冷却使用内扇形，特殊冷却�
 
 ## 开发与验证
 
+- [风格化脚下阴影三版效果图（待选择）](Design/Rendering/Shadow-Concepts/v1/README.md)
+
 - [A枯墨纸刃攻击特效与灯光方向地面阴影](Design/VFX/Implementation/A-v1/README.md)
 - [初版音效/BGM实装与试听](Design/Audio/v1/README.md)
 
