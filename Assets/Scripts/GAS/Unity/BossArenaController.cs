@@ -18,7 +18,8 @@ namespace RogueLike25D.GAS
             for(int i=0;i<4;i++){var go=new GameObject("Solid arena edge "+i,typeof(BoxCollider));go.transform.SetParent(root.transform,false);walls.Add(go.GetComponent<BoxCollider>());dark[i]=Line("Dry ink thorns "+i,.16f);glow[i]=Line("Boundary warning "+i,.035f);}
             RefreshBounds(true);ConstrainPlayer();
         }
-        private LineRenderer Line(string label,float width){var go=new GameObject(label,typeof(LineRenderer));go.transform.SetParent(root.transform,false);var line=go.GetComponent<LineRenderer>();line.sharedMaterial=Resources.Load<Material>("Gameplay/SwordSlash");line.widthMultiplier=width;line.positionCount=65;line.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;return line;}
+        public void SetRestoreFraming(float size,float height,float pitch){oldSize=size;oldHeight=height;oldPitch=pitch;}
+        private LineRenderer Line(string label,float width){var go=new GameObject(label,typeof(LineRenderer));go.transform.SetParent(root.transform,false);var line=go.GetComponent<LineRenderer>();line.sharedMaterial=Resources.Load<Material>("Gameplay/SwordSlash");line.widthMultiplier=width;line.positionCount=65;line.sortingOrder=-20000;line.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;return line;}
         public void RefreshBounds(bool force=false)
         {
             if(Released||!view||!root)return;if(!force&&Mathf.Abs(lastAspect-view.aspect)<.00001f)return;lastAspect=view.aspect;Vector3 min=Vector3.one*float.PositiveInfinity,max=Vector3.one*float.NegativeInfinity;

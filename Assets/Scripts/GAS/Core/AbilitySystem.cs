@@ -85,6 +85,7 @@ namespace RogueLike25D.GAS.Core
                 throw new ArgumentException("Invalid gameplay effect timing or stacking.");
             ValidateTags(definition.GrantedTags); ValidateTags(definition.RequiredTags); ValidateTags(definition.BlockedTags);
             if (!Tags.HasAll(definition.RequiredTags) || Tags.HasAny(definition.BlockedTags)) return default(EffectHandle);
+            if(Tags.Has("State.ControlImmune")&&ControlImmunity.Blocks(definition))return default(EffectHandle);
             source = source ?? this;
             var resolved = ResolveModifiers(definition.Modifiers, source, level, setByCaller);
             if (definition.Duration == EffectDuration.Instant)

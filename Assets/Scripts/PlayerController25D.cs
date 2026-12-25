@@ -14,6 +14,15 @@ namespace RogueLike25D
         public float cameraHeight=14f,cameraPitch=55f;
         private CharacterController controller;
         private Vector3 cameraOffset;private Vector3 arenaFocus;public bool ArenaCameraLocked{get;private set;}
+        private bool easingArena;private float easeAge,easeDuration,easeSize;private Vector3 easePosition;private Quaternion easeRotation;
+        public bool ArenaCameraTransitioning=>easingArena;
+        public void EaseArenaCamera(Vector3 center,float size,float height,float pitch,float seconds)
+        {
+            if(!followCamera)followCamera=Camera.main;if(!followCamera)return;
+            easePosition=followCamera.transform.position;easeRotation=followCamera.transform.rotation;easeSize=followCamera.orthographicSize;
+            arenaFocus=center;cameraSize=size;cameraHeight=height;cameraPitch=pitch;cameraOffset=new Vector3(0,height,-height/Mathf.Tan(pitch*Mathf.Deg2Rad));
+            ArenaCameraLocked=true;easingArena=true;easeAge=0;easeDuration=Mathf.Max(.01f,seconds);
+        }
         private SootPaperAnimator sootAnimator;
         private GAS.AbilitySystemComponent abilitySystem;
 
@@ -41,7 +50,7 @@ namespace RogueLike25D
 
         public void SetCameraFraming(float size,float height,float pitch)
         {
-            ArenaCameraLocked=false;cameraSize=size;cameraHeight=height;cameraPitch=pitch;
+            easingArena=false;ArenaCameraLocked=false;cameraSize=size;cameraHeight=height;cameraPitch=pitch;
             if(!followCamera)followCamera=Camera.main;if(!followCamera)return;
             cameraOffset=new Vector3(0,height,-height/Mathf.Tan(pitch*Mathf.Deg2Rad));
             followCamera.orthographicSize=size;followCamera.transform.SetPositionAndRotation(transform.position+cameraOffset,Quaternion.Euler(pitch,0,0));
@@ -82,6 +91,14 @@ namespace RogueLike25D
         public void RefreshFollowCamera()
         {
             if (!followCamera) return;
+            if(easingArena)
+            {
+                if(Time.timeScale>0&&!GAS.PlayerProgression.ChoiceOpen)easeAge+=Time.deltaTime;
+                float t=Mathf.SmoothStep(0,1,Mathf.Clamp01(easeAge/easeDuration));
+                followCamera.transform.SetPositionAndRotation(Vector3.Lerp(easePosition,arenaFocus+cameraOffset,t),Quaternion.Slerp(easeRotation,Quaternion.Euler(cameraPitch,0,0),t));
+                followCamera.orthographicSize=Mathf.Lerp(easeSize,cameraSize,t);if(easeAge>=easeDuration)easingArena=false;
+                if(paperVisual)paperVisual.rotation=followCamera.transform.rotation;return;
+            }
             followCamera.transform.position = ArenaCameraLocked?arenaFocus+cameraOffset:Vector3.Lerp(followCamera.transform.position,
                 transform.position + cameraOffset, 1f - Mathf.Exp(-9f * Time.deltaTime));
             if (paperVisual) paperVisual.rotation = followCamera.transform.rotation;
