@@ -57,6 +57,8 @@ HUD已替换为精简图标布局：普通冷却使用内扇形，特殊冷却�
 
 ## 开发与验证
 
+- [v43：朽木与盾卫格挡飓风、延迟回响、连续暴击震动节流](Design/Combat/EliteControlEcho-v1/README.md)
+
 - [v42：E1 / E2 / E3三种精英多方向实装](Design/Animation/Elites/v1/README.md)
 
 - [精英怪独立外观 E1 / E2 / E3（全部已选择）](Design/Concepts/Enemies/Elites-v1/README.md)
@@ -139,7 +141,7 @@ HUD已替换为精简图标布局：普通冷却使用内扇形，特殊冷却�
 
 ![新版升级界面](Design/HUD/Implementation/v1/hud-upgrade-menu.png)
 
-核心逻辑177项；Windows完整战斗回归（v42）811项、Editor Play 27项通过。最新报告位于 Design/Animation/Elites/v1/Verification。三种精英独立素材已接入，普通远程仍使用R1鸦巫。
+核心逻辑183项；Windows完整战斗回归（v43）836项、Editor Play 27项通过。最新报告位于 Design/Combat/EliteControlEcho-v1/Verification。
 
 ```powershell
 dotnet run --project Design/GAS/Tests/AbilitySystem.Tests.csproj --configuration Release

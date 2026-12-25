@@ -50,15 +50,22 @@ namespace RogueLike25D.GAS
         }
         private void QueueEcho(int kind,Vector3 aim,float reach,float damage,int rays=1,bool windOrCharged=false,float windDamage=0,bool bleed=false,bool flight=false)
         {
-            if(!Book.Has(SpecialCard.Echo))return;Vector3 origin=transform.position;Vector3 shift=aim.normalized*2.4f;float length=shift.magnitude;
+            if(!Book.Has(SpecialCard.Echo))return;aim.y=0;aim=aim.sqrMagnitude>.0001f?aim.normalized:Vector3.forward;Vector3 start=transform.position,origin=start;float length=2.4f;
             foreach(var hit in Physics.RaycastAll(origin+Vector3.up,aim,length,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))if(hit.collider&&!hit.collider.GetComponentInParent<AbilitySystemComponent>())length=Mathf.Min(length,Mathf.Max(0,hit.distance-.5f));origin+=aim*length;
             foreach(var arena in FindObjectsByType<BossArenaController>())if(!arena.Released){origin.x=arena.Bounds.ClampX(origin.x,.8f);origin.z=arena.Bounds.ClampZ(origin.z,.8f);}
-            StartCoroutine(Echo(kind,origin,aim,reach,damage*.5f,rays,windOrCharged,windDamage*.5f,bleed,flight));
+            StartCoroutine(Echo(kind,start,origin,aim,reach,damage*.5f,rays,windOrCharged,windDamage*.5f,bleed,flight));
         }
-        private IEnumerator Echo(int kind,Vector3 point,Vector3 aim,float reach,float damage,int rays,bool wind,float windDamage,bool bleed,bool flight)
+        private bool EchoAllowed(int kind)=>actor&&actor.gameObject.activeInHierarchy&&actor.Model!=null&&!actor.Model.Tags.Has("State.Dead")&&Book.Has(SpecialCard.Echo)&&!(kind==3&&Book.Has(SpecialCard.BackToBasics));
+        private IEnumerator Echo(int kind,Vector3 start,Vector3 point,Vector3 aim,float reach,float damage,int rays,bool wind,float windDamage,bool bleed,bool flight)
         {
-            yield return new WaitForEndOfFrame();var ghost=CombatEchoVisual.Spawn(actor,point);yield return new WaitForSeconds(.18f);
-            if(!actor||actor.Model==null||actor.Model.Tags.Has("State.Dead")||!Book.Has(SpecialCard.Echo)||(kind==3&&Book.Has(SpecialCard.BackToBasics))){if(ghost)Destroy(ghost.gameObject);yield break;}
+            yield return new WaitForEndOfFrame();
+            if(!EchoAllowed(kind))yield break;
+            var ghost=CombatEchoVisual.Spawn(actor,start);ghost.MoveTo(point);
+            while(ghost&&!ghost.Arrived){if(!EchoAllowed(kind)){Destroy(ghost.gameObject);yield break;}yield return null;}
+            float windup=0;
+            while(ghost&&windup<CombatEchoVisual.WindupSeconds){if(!EchoAllowed(kind)){Destroy(ghost.gameObject);yield break;}if(!PlayerProgression.ChoiceOpen)windup+=Time.deltaTime;yield return null;}
+            if(!ghost)yield break;
+            if(!EchoAllowed(kind)){Destroy(ghost.gameObject);yield break;}
             EchoesReleased++;if(ghost)ghost.Release();
             if(kind==0){var victims=new System.Collections.Generic.HashSet<AbilitySystemComponent>();for(int i=0;i<rays;i++){var d=Quaternion.AngleAxis(360f*i/rays,Vector3.up)*aim;SwordSlashEffect.Spawn(actor,null,d,reach,.2f,1.05f,.14f,.14f,0,point);if(wind)WarriorTornado.Spawn(actor,d,windDamage,point);foreach(var e in Targets(point,d,reach,0,true))if(victims.Add(e))WarriorDamage.Deal(actor,e,damage);}}
             else{if(kind==1){var visual=ArcSlashEffect.Spawn(actor,aim,reach,140,.28f,0,point);visual.SetCharged(wind,wind?1:0);if(flight)FlyingCrescent.Spawn(this,actor,point,aim,reach,damage*.45f);}else WarriorRingEffect.Spawn(point,reach,InkCombatStyle.Bone,kind==3);foreach(var e in Targets(point,aim,reach,kind==1?140:360,false)){WarriorDamage.Deal(actor,e,damage,SkillCrit);if(bleed)ApplyBleed(e,.5f);if(kind==2)WarriorAirborne.Apply(e,.8f);}}

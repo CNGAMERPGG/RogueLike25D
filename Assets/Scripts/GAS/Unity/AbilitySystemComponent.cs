@@ -47,7 +47,7 @@ namespace RogueLike25D.GAS
             Model.AbilityEnded += activation => LastMessage = activation.Context.Definition.Id + " " + activation.State;
             Owners[Model] = this;
             if (!Actors.Contains(this)) Actors.Add(this);
-            UnitPhasing.NotifySpawned(this);
+            WardenUnitPassage.NotifySpawned(this);UnitPhasing.NotifySpawned(this);
             var renderer = GetComponent<Renderer>();
             if (renderer&&renderer.sharedMaterial) bodyColor = renderer.sharedMaterial.color;
             if(!isPlayer){var marker=GetComponent<WaveEnemy>();if(marker){if(marker.elite)ElitePaperAnimator.Attach(this,marker.eliteAppearance);else if(marker.encircler||marker.heavy)WardenPaperAnimator.Attach(this);else EnemyPaperAnimator.Attach(this,marker.ranged);}EnemyHitReaction.Ensure(this);if(!GetComponent<PaperGroundShadow>())gameObject.AddComponent<PaperGroundShadow>();}

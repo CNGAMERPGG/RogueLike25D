@@ -102,6 +102,7 @@ namespace RogueLike25D.GAS
             transform.localScale=originalScale;
             foreach(var collider in deathColliders)if(collider)collider.enabled=true;
             deathColliders.Clear();
+            WardenUnitPassage.NotifySpawned(actor);UnitPhasing.NotifySpawned(actor);
             foreach(var surface in surfaces)if(surface.renderer)surface.renderer.enabled=true;
             if(actor&&actor.Model!=null&&impact.IsValid)actor.Model.RemoveEffect(impact);
             impact=default;
