@@ -13,7 +13,7 @@ namespace RogueLike25D.GAS
         private double aerialUntil=-1,formReadyAt;private bool formPrimed;private GameplayAbilityDefinition aerialDefinition;private int aerialGrant;private EffectHandle aerialEffect;private float groundY;
         public void RefreshSpecialAbilities()
         {
-            if(!actor||actor.Model==null)return;
+            if(!actor||actor.Model==null)return;if(Book.Rank(WarriorCard.DashCooldown)<3)ClearWindGuard();
             if(Book.Has(SpecialCard.DashEvolution))
             {
                 if(aerialDefinition==null){aerialDefinition=new GameplayAbilityDefinition{Id=AerialId,BlockedTags=new[]{"State.Dead","State.Stunned","State.Dashing","State.Charging"},ValidateTarget=context=>AerialReady&&SelectedSkill==3&&!PlayerProgression.ChoiceOpen,Execute=context=>StartCoroutine(Aerial(ConsumeForm()))};aerialGrant=actor.Model.Grant(aerialDefinition).Handle;}

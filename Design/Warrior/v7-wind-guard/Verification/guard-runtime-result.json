@@ -1,0 +1,27 @@
+{
+    "passed": true,
+    "checks": 20,
+    "results": [
+        "PASS warrior and capped progression installed",
+        "PASS rank two dash has neither the retired shield nor the rank-three guard",
+        "PASS rank-three dash still activates through GAS",
+        "PASS single landing hit grants eight percent reduction instead of shield",
+        "PASS ordinary incoming damage is actually reduced by the guard multiplier",
+        "PASS switching skill modes preserves the timed landing guard",
+        "PASS wind guard has its own icon and duration shutter in the HUD",
+        "PASS multi-target guard dash activation succeeds",
+        "PASS six landing victims cap the guard at forty percent [hits=6, reduction=0.4, multiplier=0.6, position=(3.50, 0.05, 0.00)]",
+        "PASS guard refresh owns one GAS effect instead of multiplying an unlimited stack",
+        "PASS a weaker repeat hit refreshes duration while retaining the stronger active guard [hits=1, reduction=0.4, remaining=2.933211, prior=1.766421]",
+        "PASS a missed dash cannot refresh the defensive effect",
+        "PASS upgrade pause freezes the remaining guard lifetime",
+        "PASS blood barrier can build its full overflow shield while wind guard is active",
+        "PASS wind guard reduces a hit before blood barrier absorbs it so both defenses cooperate",
+        "PASS last stand and wind guard combine multiplicatively without overwriting each other",
+        "PASS expiry removes guard and its icon while retaining independent low-health reduction",
+        "PASS guard can be acquired again after expiry",
+        "PASS new-run reset removes the timed guard and old special reduction cleanly",
+        "PASS skill-three upgrade description no longer promises the retired shield"
+    ],
+    "errors": []
+}

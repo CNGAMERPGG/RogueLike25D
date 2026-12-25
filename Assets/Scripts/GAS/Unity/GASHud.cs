@@ -16,10 +16,10 @@ namespace RogueLike25D.GAS
         private Canvas canvas;private RectTransform root,content,vitals,dock,charge,summary;
         private Text nameLabel,hpLabel,shieldLabel,timer,difficulty,slotLabel;
         private InkGraphic healthFill,xpFill,chargeFill;
-        private readonly InkGraphic[] primary=new InkGraphic[3],special=new InkGraphic[4],buffClock=new InkGraphic[3];
-        private readonly RectTransform[] buffs=new RectTransform[3];private readonly float[] buffRemaining=new float[3];
+        private readonly InkGraphic[] primary=new InkGraphic[3],special=new InkGraphic[4],buffClock=new InkGraphic[4];
+        private readonly RectTransform[] buffs=new RectTransform[4];private readonly float[] buffRemaining=new float[4];
         private readonly Button[] buttons=new Button[4];private readonly InkFocus[] selection=new InkFocus[3];
-        private readonly string[] buffTags={"Buff.Warrior.Rage","Buff.Warrior.Invulnerability","Buff.Warrior.Ultimate"};
+        private readonly string[] buffTags={"Buff.Warrior.Rage","Buff.Warrior.Invulnerability","Buff.Warrior.Ultimate","Buff.Warrior.WindGuard"};
         public bool Visible=>content&&content.gameObject.activeSelf;
         public RectTransform ChargeRect=>charge;
         public float HealthFraction=>healthFill?healthFill.Fraction:0;
@@ -54,10 +54,10 @@ namespace RogueLike25D.GAS
             var xp=InkUI.Shape(vitals,"XP track",new Vector2(48,-37),new Vector2(280,10),InkUI.Charcoal);
             xpFill=InkUI.Shape(xp.transform,"Actual experience",Vector2.zero,new Vector2(274,5),new Color(.34f,.68f,.55f));
             shieldLabel=InkUI.Text(vitals,font,"",15,new Vector2(230,-7),new Vector2(78,29),new Color(.61f,.81f,.86f));
-            for(int i=0;i<3;i++)
+            for(int i=0;i<buffTags.Length;i++)
             {
                 buffs[i]=InkUI.Anchor(InkUI.Frame(content,"Buff "+i,new Vector2(151+i*55,-157),new Vector2(46,46),out _,true),new Vector2(0,1));
-                InkUI.Picture(buffs[i],20+i,Vector2.zero,new Vector2(54,54));
+                InkUI.Picture(buffs[i],i==3?3:20+i,Vector2.zero,new Vector2(54,54));
                 buffClock[i]=InkUI.Shape(buffs[i],"Remaining duration",Vector2.zero,new Vector2(40,40),new Color(.06f,.04f,.03f,.69f),InkGraphic.Form.Sector);
             }
             var clock=InkUI.Anchor(InkUI.Frame(content,"Survival time",new Vector2(0,-35),new Vector2(156,46),out _),new Vector2(.5f,1));
@@ -107,7 +107,7 @@ namespace RogueLike25D.GAS
             for(int i=0;i<3;i++){primary[i].Fraction=i==2&&combat.AerialReady?0:Clock((WarriorAction)(i*2));special[i].Fraction=Clock((WarriorAction)(i*2+1));selection[i].selected=combat.SelectedSkill==i+1;selection[i].Refresh();buttons[i].interactable=alive;}
             bool ultimateSealed=combat.Book.Has(SpecialCard.BackToBasics);special[3].Fraction=ultimateSealed?1:Clock(WarriorAction.Ultimate);buttons[3].interactable=alive&&!ultimateSealed&&combat.Remaining(WarriorAction.Ultimate)<=0;
             int shown=0;
-            for(int i=0;i<3;i++)
+            for(int i=0;i<buffTags.Length;i++)
             {
                 float f=0;foreach(var effect in actor.Model.ActiveEffects)foreach(var tag in effect.GrantedTags)if(tag==buffTags[i])f=Mathf.Max(f,effect.IsInfinite?1:(float)(effect.Remaining(actor.Model.Time)/Mathf.Max(.001f,effect.DurationSeconds)));
                 buffs[i].gameObject.SetActive(f>0);buffRemaining[i]=f;buffClock[i].Fraction=1-f;

@@ -26,7 +26,7 @@ namespace RogueLike25D.GAS
         public Button GetButton(int index)=>buttons[index];
         public string CardTitle(int index)=>specialTitles[index].gameObject.activeSelf?specialTitles[index].text:labels[index].text;
         public string CardDescription(int index)=>descriptions[index].gameObject.activeSelf?descriptions[index].text:string.Join("\n",new[]{specialLines[index,0].text,specialLines[index,1].text,specialLines[index,2].text}).TrimEnd();
-        public string CardOwnership(int index)=>ownership[index].text;
+        public string CardMilestone(int index)=>bonuses[index].text;public string CardOwnership(int index)=>ownership[index].text;
         public bool SlotOccupied(int category,int index)=>slots[category,index].enabled;
         public bool RankMarkerVisible(int card,int rank)=>diamonds[card,rank].gameObject.activeInHierarchy;public Color RankColor(int card,int rank)=>diamonds[card,rank].color;
         private void Awake()
@@ -138,7 +138,7 @@ namespace RogueLike25D.GAS
         }
         private static string Milestone(WarriorCard id,int rank)
         {
-            id=WarriorCards.Normalize(id);string value=id==WarriorCard.ArcDamage?"斩击范围 +20%":id==WarriorCard.DashCooldown?"每命中一名敌人获得护盾":id==WarriorCard.UltimateDamage?"连续释放两次环形斩":"";
+            id=WarriorCards.Normalize(id);string value=id==WarriorCard.ArcDamage?"斩击范围 +20%":id==WarriorCard.DashCooldown?"减伤8%/敌·最多40%·3秒":id==WarriorCard.UltimateDamage?"连续释放两次环形斩":"";
             return value==""?"":(rank==WarriorCards.MaxRank(id)-1?"满级：":"Lv."+WarriorCards.MaxRank(id)+"：")+value;
         }
         public bool SpecialDescriptionFits(SpecialCard id){var lines=SpecialCards.Description(id).Split('\n');if(lines.Length>3)return false;var settings=specialLines[0,0].GetGenerationSettings(Vector2.zero);settings.fontSize=14;settings.horizontalOverflow=HorizontalWrapMode.Overflow;settings.verticalOverflow=VerticalWrapMode.Overflow;foreach(var line in lines)if(new TextGenerator().GetPreferredWidth(line,settings)/specialLines[0,0].pixelsPerUnit>202.5f)return false;return true;}public bool SpecialRowsSeparated(){for(int i=0;i<3;i++)for(int row=0;row<3;row++)if(Mathf.Abs(specialLines[i,row].rectTransform.anchoredPosition.y-(-17-20*row))>.01f||specialLines[i,row].text.Contains("\n"))return false;return true;}public bool Select(int index)

@@ -25,7 +25,7 @@ namespace RogueLike25D.GAS
         public void EnsureAttributes()
         {
             if(!actor)actor=GetComponent<AbilitySystemComponent>();if(actor.Model==null)return;
-            Define("AttackSpeed",1,0.1f,10);Define("Lifesteal",0,0,0.85f);Define("CritChance",0.05f,0,0.95f);
+            Define("DamageTakenMultiplier",1,0,10);Define("AttackSpeed",1,0.1f,10);Define("Lifesteal",0,0,0.85f);Define("CritChance",0.05f,0,0.95f);
             Define("CritDamage",1.5f,1,10);Define("CooldownReduction",0,0,0.65f);Define("HealthRegen",0.5f,0,1000);
             if(!actor.Model.Attributes.Contains("Level"))Define("Level",1,1,100);
         }
@@ -152,7 +152,7 @@ namespace RogueLike25D.GAS
             WarriorRingEffect.Spawn(transform.position,radius,InkCombatStyle.Bone);
             var targets=Targets(transform.position,Vector3.forward,radius,360,false);LastHitCount=targets.Count;
             foreach(var enemy in targets){WarriorDamage.Deal(actor,enemy,damage,SkillCrit);WarriorAirborne.Apply(enemy,Book.Has(SpecialCard.DashEvolution)?1.3f:.8f);}
-            if(Book.Has(SpecialCard.DashEvolution)&&targets.Exists(t=>t&&!t.Model.Tags.Has("State.Dead")))aerialUntil=actor.Model.Time+1.15;QueueEcho(2,aim,radius,damage);if(Book.Rank(WarriorCard.DashCooldown)==3&&targets.Count>0)actor.Model.Attributes.SetBase("Shield",actor.Model.Attributes.GetBase("Shield")+(15+Attribute("Attack")*0.15f)*targets.Count);
+            if(Book.Has(SpecialCard.DashEvolution)&&targets.Exists(t=>t&&!t.Model.Tags.Has("State.Dead")))aerialUntil=actor.Model.Time+1.15;QueueEcho(2,aim,radius,damage);if(Book.Rank(WarriorCard.DashCooldown)==3&&targets.Count>0)ApplyWindGuard(targets.Count);
         }
         private void Ultimate()
         {
@@ -199,7 +199,7 @@ namespace RogueLike25D.GAS
         private void Update()
         {
             if(actor.Model==null||PlayerProgression.ChoiceOpen)return;
-            if(actor.Model.Tags.Has("State.Dead")||actor.Model.Tags.Has("State.Stunned")){CancelCharge();return;}
+            if(actor.Model.Tags.Has("State.Dead")||actor.Model.Tags.Has("State.Stunned")){CancelCharge();if(actor.Model.Tags.Has("State.Dead"))ClearWindGuard();return;}
             if(IsCharging)chargeAge+=Time.deltaTime;
             actor.Model.Attributes.SetBase("Health",actor.Model.Attributes.GetBase("Health")+Attribute("HealthRegen")*Time.deltaTime);
         }

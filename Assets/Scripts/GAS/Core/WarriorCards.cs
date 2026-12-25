@@ -47,7 +47,7 @@ namespace RogueLike25D.GAS.Core
                 case WarriorCard.ArcDamage:return "增加弧光伤害、流血强度与时长\nLv.3：弧光范围额外 +20%";
                 case WarriorCard.Charge:return "加快蓄力，增强满蓄力的范围与伤害";
                 case WarriorCard.Bleed:return "每级流血伤害 +40%，持续时间 +1 秒";
-                case WarriorCard.DashCooldown:return "缩短位移冷却，增大落点范围与伤害\nLv.3：落点命中获得护盾";
+                case WarriorCard.DashCooldown:return "缩短位移冷却，增大落点范围与伤害\nLv.3：命中获得减伤，最多40%，持续3秒";
                 case WarriorCard.DashBlast:return "每级落点范围 +20%，伤害 +25%";
                 case WarriorCard.Invulnerability:return "每级无敌时间 +0.5 秒";
                 case WarriorCard.UltimateDamage:return "每级大招伤害 +30%\nLv.5：连续释放两次环形斩";
@@ -93,7 +93,7 @@ namespace RogueLike25D.GAS.Core
         public static int DirectionsAtRank(int rank)=>rank<=0?1:rank==1?3:rank==2?5:8;
         public static float UpgradePower(WarriorLoadout book,WarriorCard id)=>book.Rank(id)*(WarriorCards.MaxRank(id)==3?5f/3:1);
         public static float BladeReach(WarriorLoadout book)=>BladeBaseReach+.75f*book.Rank(WarriorCard.BladeDirections);
-        public static float DashDamage(WarriorLoadout book,float attack)=>(75+1.8f*attack)*(1+.25f*UpgradePower(book,WarriorCard.DashCooldown));public static float ArcReach(WarriorLoadout book)=>3.2f*(book.Rank(WarriorCard.ArcDamage)==3?1.2f:1);
+        public const float WindGuardDuration=3;public static float WindGuardReduction(int hits)=>.08f*Math.Max(0,Math.Min(5,hits));public static float DashDamage(WarriorLoadout book,float attack)=>(75+1.8f*attack)*(1+.25f*UpgradePower(book,WarriorCard.DashCooldown));public static float ArcReach(WarriorLoadout book)=>3.2f*(book.Rank(WarriorCard.ArcDamage)==3?1.2f:1);
         public static float ChargeTime(WarriorLoadout book)=>1.4f/(1+0.22f*UpgradePower(book,WarriorCard.Charge));
         public static float ChargeDamage(WarriorLoadout book)=>2+0.25f*UpgradePower(book,WarriorCard.Charge);
         public static float ChargeRange(WarriorLoadout book)=>1.6f+0.12f*UpgradePower(book,WarriorCard.Charge);
