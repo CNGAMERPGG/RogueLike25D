@@ -13,7 +13,7 @@ namespace RogueLike25D.GAS
         public bool RageVisible=>rageLeft&&rageLeft.enabled;
         private void Awake()
         {
-            actor=GetComponent<AbilitySystemComponent>();combat=GetComponent<WarriorCombatController>();previous=transform.position;
+            if(!GetComponent<BloodBarrierVisual>())gameObject.AddComponent<BloodBarrierVisual>();actor=GetComponent<AbilitySystemComponent>();combat=GetComponent<WarriorCombatController>();previous=transform.position;
             shieldInk=InkCombatStyle.Line(transform,"Ink shield outline",InkCombatStyle.Ink,.08f,9);
             shieldPaper=InkCombatStyle.Line(transform,"Paper shield stroke",InkCombatStyle.Bone,.035f,9);
             chargeInk=InkCombatStyle.Line(transform,"Charge ink gesture",InkCombatStyle.Ink,.075f,28);

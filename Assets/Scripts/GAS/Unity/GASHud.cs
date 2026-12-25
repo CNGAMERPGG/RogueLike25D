@@ -15,7 +15,7 @@ namespace RogueLike25D.GAS
         public string StatusText=>difficulty?difficulty.text:"";private EnemyWaveDirector waves;private Font font;private GUIStyle title,text,small;
         private Canvas canvas;private RectTransform root,content,vitals,dock,charge,summary;
         private Text nameLabel,hpLabel,shieldLabel,timer,difficulty,slotLabel;
-        private InkGraphic healthFill,xpFill,chargeFill;
+        private InkGraphic healthFill,xpFill,chargeFill,shieldFill;private RectTransform hpTrack,buffBar;
         private readonly InkGraphic[] primary=new InkGraphic[3],special=new InkGraphic[4],buffClock=new InkGraphic[4];
         private readonly RectTransform[] buffs=new RectTransform[4];private readonly float[] buffRemaining=new float[4];
         private readonly Button[] buttons=new Button[4];private readonly InkFocus[] selection=new InkFocus[3];
@@ -29,7 +29,7 @@ namespace RogueLike25D.GAS
         public float BuffFraction(int index)=>buffRemaining[index];
         public bool BuffVisible(int index)=>buffs[index].gameObject.activeSelf;
         public Button GetButton(int index)=>buttons[index];
-        public string HealthText=>hpLabel.text;
+        public string HealthText=>hpLabel.text;public string ShieldText=>shieldLabel.text;public float ShieldFraction=>shieldFill?shieldFill.Fraction:0;public RectTransform HealthBarRect=>hpTrack;public RectTransform BuffBarRect=>buffBar;public RectTransform BuffRect(int index)=>buffs[index];public bool ShieldInsideHealthBar=>shieldLabel.transform.parent==hpTrack&&shieldFill.transform.parent==hpTrack;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]private static void ResetDebug(){ShowDebug=false;instance=null;}
         public static bool PointerOverHud()=>Mouse.current!=null&&PointerOverHud(Mouse.current.position.ReadValue());
         public static bool PointerOverHud(Vector2 screen)
@@ -49,14 +49,14 @@ namespace RogueLike25D.GAS
             var info=InkUI.Frame(vitals,"Vitals ink",new Vector2(48,12),new Vector2(288,72),out _);
             nameLabel=InkUI.Text(info,font,"",21,new Vector2(0,18),new Vector2(268,30),null,TextAnchor.MiddleLeft);
             var hp=InkUI.Shape(info,"HP track",new Vector2(0,-11),new Vector2(268,25),new Color(.19f,.13f,.11f));
-            healthFill=InkUI.Shape(hp.transform,"Actual health",Vector2.zero,new Vector2(264,21),InkUI.Rust);
+            hpTrack=hp.rectTransform;healthFill=InkUI.Shape(hp.transform,"Actual health",Vector2.zero,new Vector2(264,21),InkUI.Rust);shieldFill=InkUI.Shape(hp.transform,"Shield layer",new Vector2(0,6),new Vector2(0,6),InkUI.Cream);
             hpLabel=InkUI.Text(hp.transform,font,"",18,Vector2.zero,new Vector2(264,25));
             var xp=InkUI.Shape(vitals,"XP track",new Vector2(48,-37),new Vector2(280,10),InkUI.Charcoal);
             xpFill=InkUI.Shape(xp.transform,"Actual experience",Vector2.zero,new Vector2(274,5),new Color(.34f,.68f,.55f));
-            shieldLabel=InkUI.Text(vitals,font,"",15,new Vector2(230,-7),new Vector2(78,29),new Color(.61f,.81f,.86f));
+            shieldLabel=InkUI.Text(hp.transform,font,"",15,new Vector2(79,-1),new Vector2(94,23),InkUI.Cream);buffBar=InkUI.Rect(vitals,"Buff strip below vitals",new Vector2(48,-83),new Vector2(280,46));
             for(int i=0;i<buffTags.Length;i++)
             {
-                buffs[i]=InkUI.Anchor(InkUI.Frame(content,"Buff "+i,new Vector2(151+i*55,-157),new Vector2(46,46),out _,true),new Vector2(0,1));
+                buffs[i]=InkUI.Frame(buffBar,"Buff "+i,new Vector2(-112+i*55,0),new Vector2(46,46),out var buffBorder,true);if(i==3)buffBorder.color=InkUI.Gold;
                 InkUI.Picture(buffs[i],i==3?3:20+i,Vector2.zero,new Vector2(54,54));
                 buffClock[i]=InkUI.Shape(buffs[i],"Remaining duration",Vector2.zero,new Vector2(40,40),new Color(.06f,.04f,.03f,.69f),InkGraphic.Form.Sector);
             }
@@ -100,7 +100,7 @@ namespace RogueLike25D.GAS
             bool visible=!PlayerProgression.ChoiceOpen&&combat&&progression&&progression.State!=null;content.gameObject.SetActive(visible);if(!visible)return;
             var a=actor.Model.Attributes;nameLabel.text="煤球战士   Lv."+progression.State.Level;
             hpLabel.text=a.Get("Health").ToString("0")+" / "+a.Get("MaxHealth").ToString("0");FillBar(healthFill,a.Get("Health")/Mathf.Max(1,a.Get("MaxHealth")),264);
-            shieldLabel.text=a.Get("Shield")>0?"◇ "+a.Get("Shield").ToString("0"):"";
+            float shield=a.Get("Health")>0?a.Get("Shield"):0;shieldLabel.text=shield>0?"护盾 "+Mathf.CeilToInt(shield):"";shieldLabel.gameObject.SetActive(shield>0);hpLabel.rectTransform.anchoredPosition=new Vector2(shield>0?-43:0,0);hpLabel.rectTransform.sizeDelta=new Vector2(shield>0?162:264,25);FillBar(shieldFill,shield/Mathf.Max(1,a.Get("MaxHealth")),264);var shieldPosition=shieldFill.rectTransform.anchoredPosition;shieldPosition.y=6;shieldFill.rectTransform.anchoredPosition=shieldPosition;
             FillBar(xpFill,progression.State.ExperienceNeeded>0?(float)progression.State.Experience/progression.State.ExperienceNeeded:1,274);
             if(!waves)waves=FindAnyObjectByType<EnemyWaveDirector>();if(waves){int s=Mathf.FloorToInt(waves.Elapsed);timer.text=(s/60).ToString("00")+":"+(s%60).ToString("00");difficulty.text=waves.BossPhaseStarted?BossEncounter.DisplayName+(waves.BossDefeated?" · 已击败":" · 区域封锁"):"难度 "+waves.Difficulty.Tier+"   |   敌人 "+waves.AliveCount;}
             bool alive=!actor.Model.Tags.Has("State.Dead");
@@ -111,7 +111,7 @@ namespace RogueLike25D.GAS
             {
                 float f=0;foreach(var effect in actor.Model.ActiveEffects)foreach(var tag in effect.GrantedTags)if(tag==buffTags[i])f=Mathf.Max(f,effect.IsInfinite?1:(float)(effect.Remaining(actor.Model.Time)/Mathf.Max(.001f,effect.DurationSeconds)));
                 buffs[i].gameObject.SetActive(f>0);buffRemaining[i]=f;buffClock[i].Fraction=1-f;
-                if(f>0)buffs[i].anchoredPosition=new Vector2(151+shown++*55,-157);
+                if(f>0)buffs[i].anchoredPosition=new Vector2(-112+shown++*55,0);
             }
             slotLabel.text="基础  "+progression.Book.BasicSlots+"/5\n技能  "+progression.Book.SkillSlots+"/5";
             var cam=Camera.main;var world=cam?cam.WorldToScreenPoint(actor.transform.position):Vector3.back;

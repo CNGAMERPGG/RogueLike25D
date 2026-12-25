@@ -7,7 +7,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
-using RogueLike25D.GAS;
+using RogueLike25D.GAS;using RogueLike25D.GAS.Core;
 namespace RogueLike25D.Editor
 {
     [InitializeOnLoad]
@@ -62,8 +62,12 @@ namespace RogueLike25D.Editor
                     root.gameObject.SetActive(false);UnityEngine.Object.DestroyImmediate(root.gameObject);
                     AntialiasingVerification.Verify(Check);
                     Capture("editor-hud-first-play.png");
-                    var player=AbilitySystemComponent.Actors.Find(a=>a&&a.isPlayer);var progress=player.GetComponent<PlayerProgression>();progress.AddExperience(progress.State.ExperienceNeeded);
-                    waitFrame=Time.frameCount+3;SessionState.SetInt(Key,2);
+                    var player=AbilitySystemComponent.Actors.Find(a=>a&&a.isPlayer);var progress=player.GetComponent<PlayerProgression>();progress.Book.TakeSpecial(SpecialCard.BloodBarrier);progress.ApplyBuild();player.Model.Attributes.SetBase("Shield",36);player.Model.ApplyEffect(new GameplayEffectDefinition{Id="Verify.PresentationGuard",Duration=EffectDuration.Timed,DurationSeconds=3,GrantedTags=new[]{"Buff.Warrior.WindGuard"}},player.Model);
+                    waitFrame=Time.frameCount+3;SessionState.SetInt(Key,7);
+                }
+                else if(phase==7&&EditorApplication.isPlaying&&Time.frameCount>=waitFrame)
+                {
+                    var player=AbilitySystemComponent.Actors.Find(a=>a&&a.isPlayer);var hud=UnityEngine.Object.FindAnyObjectByType<GASHud>();var visual=player.GetComponent<BloodBarrierVisual>();Check(visual&&visual.Visible,"editor Play renders the actual blood-barrier shield");Check(hud.ShieldText=="护盾 36"&&hud.ShieldInsideHealthBar&&hud.ShieldFraction>0,"editor HP bar embeds shield number and shield layer");Check(hud.BuffVisible(3)&&hud.BuffRect(3).parent==hud.BuffBarRect,"editor guard buff renders in the strip below player vitals");Capture("editor-shield-and-guard.png");var progress=player.GetComponent<PlayerProgression>();progress.AddExperience(progress.State.ExperienceNeeded);waitFrame=Time.frameCount+3;SessionState.SetInt(Key,2);
                 }
                 else if(phase==2&&EditorApplication.isPlaying&&Time.frameCount>=waitFrame)
                 {

@@ -49,9 +49,13 @@ Unity 6000.7.1f1 / URP，俯视角 2.5D 猫猫战士生存原型。
 
 疾风回旋3级改为「疾风护体」：落点每命中一名敌人获得8%减伤，最多40%，持续3秒；再次有效命中刷新时间并保留较高减伤值，落空不刷新。该效果不再产生护盾，切换模式仍生效，并有独立图标和扇形倒计时；与血刃壁垒的吸血护盾配合，伤害先减免再由护盾吸收。
 
+血刃壁垒现在以暗红墨线、炭黑外缘和米白高光包围角色；吸收伤害时闪动，破盾时碎散，随体型缩放。生命条内同时显示护盾数值与浅色护盾层；技能3减伤以金边图标与扇形倒计时固定在生命信息下方。
+
 HUD已替换为精简图标布局：普通冷却使用内扇形，特殊冷却使用外环；经验集成左上角色信息，蓄力条跟随脚下，Buff以图标和扇形计时。升级采用紧凑三卡和按实机亮度校准的黑色暗幕。
 
 ## 开发与验证
+
+- [v33：血刃壁垒特效、血条护盾量与减伤Buff栏](Design/Warrior/v8-barrier-presentation/README.md)
 
 - [v32：技能3护盾改为疾风护体减伤](Design/Warrior/v7-wind-guard/README.md)
 
@@ -113,7 +117,7 @@ HUD已替换为精简图标布局：普通冷却使用内扇形，特殊冷却�
 
 ![新版升级界面](Design/HUD/Implementation/v1/hud-upgrade-menu.png)
 
-核心逻辑150项；Windows完整战斗回归（v32）637项，疾风护体专项20项、Editor Play 19项及4800组人物姿态采样通过。最新报告位于 Design/Warrior/v7-wind-guard/Verification。技能3满级护盾已替换为短时减伤，与血刃壁垒分工并配合。
+核心逻辑150项；Windows完整战斗回归（v33）657项，护盾表现专项21项、Editor Play 22项及4800组人物姿态采样通过。最新报告位于 Design/Warrior/v8-barrier-presentation/Verification。血刃壁垒已加入角色特效与血条护盾显示，技能3减伤在生命信息下方独立计时。
 
 ```powershell
 dotnet run --project Design/GAS/Tests/AbilitySystem.Tests.csproj --configuration Release
