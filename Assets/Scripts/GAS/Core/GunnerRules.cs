@@ -3,7 +3,7 @@ namespace RogueLike25D.GAS.Core
 {
     public static class GunnerRules
     {
-        public const float MachineDamage=1.35f,ShotgunDamage=1.8f,BarrelDamage=7f,ShellDamage=4.5f,BarrelRadius=3.2f;
+        public const float MachineDamage=2f,ShotgunDamage=2.6f,BarrelDamage=10f,ShellDamage=6.5f,BarrelRadius=3.2f;
         public const float ShotgunReach=7f,ShotgunRepeatHit=.85f,BarrelHeight=1.6f,BarrelBodyRadius=.6f,BarrelBodyHeight=1.35f;
         public static readonly WarriorCard[] Cards={WarriorCard.MoveSpeed,WarriorCard.Regeneration,WarriorCard.MaxHealth,WarriorCard.Armor,WarriorCard.Attack,WarriorCard.Lifesteal,WarriorCard.CritChance,WarriorCard.CritDamage,WarriorCard.CooldownReduction,WarriorCard.MGMagazine,WarriorCard.MGMechanism,WarriorCard.SGPellets,WarriorCard.SGRecoil,WarriorCard.BarrelPowder,WarriorCard.BarrelStock,WarriorCard.ArtilleryPower,WarriorCard.ArtilleryDuration};
         public static readonly string[] Names={"加长弹链","高速枪机","碎骨弹群","后坐掌控","火药加量","移动火药库","重炮覆盖","延长轰炸"};

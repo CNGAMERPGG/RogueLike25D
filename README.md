@@ -178,3 +178,5 @@ SootGAS.exe -warrior-verify <报告目录> -logFile <日志>
 法师已另行展开：[三相术士详细技能、卡牌与联动设计](Design/Characters/Mage/v1/README.md)，包含八条三级路线、三张进化、六张专属特殊卡和四种五槽构筑；仍为设计稿。
 
 枪手已应用 [v2 数值与操作反馈更新](Design/Characters/Gunner/v2/README.md)：提高伤害、稳定移动步态、霰弹滑退、独立发射音效、放大并实体化炸药桶。本次未发布新安装包。
+
+枪手伤害已再次提高，当前系数与验证见 [v3 数值更新](Design/Characters/Gunner/v3/README.md)。
