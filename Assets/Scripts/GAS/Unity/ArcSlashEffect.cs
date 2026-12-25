@@ -2,6 +2,7 @@ using UnityEngine;
 using RogueLike25D.GAS.Core;
 namespace RogueLike25D.GAS
 {
+    [DefaultExecutionOrder(-65)]
     public sealed class ArcSlashEffect:MonoBehaviour
     {
         private const int Segments=56,Bands=9;
@@ -10,8 +11,8 @@ namespace RogueLike25D.GAS
         private float reach,angle,duration,age;
         private Mesh mesh;
         private Material material;
-        public bool Charged{get;private set;}private float charge;
-        public void SetCharged(bool charged,float fraction){Charged=charged;charge=fraction;Render(Mathf.Clamp01(age/duration));}
+        public bool Charged{get;private set;}private float charge;public int ProjectilesCut{get;private set;}
+        public void SetCharged(bool charged,float fraction){Charged=charged;charge=fraction;if(Charged)ProjectilesCut+=GASProjectile.CutInSector(owner,origin,direction,reach,angle);Render(Mathf.Clamp01(age/duration));}
         private readonly Vector3[] vertices=new Vector3[(Segments+1)*Bands];
         private readonly Color[] colors=new Color[(Segments+1)*Bands];
         private readonly Vector2[] uv=new Vector2[(Segments+1)*Bands];
@@ -47,7 +48,7 @@ namespace RogueLike25D.GAS
         private void Update()
         {
             if(!owner||owner.Model==null||owner.Model.Tags.Has("State.Dead")||owner.Model.Tags.Has("State.Stunned")){Destroy(gameObject);return;}
-            if(PlayerProgression.ChoiceOpen)return;
+            if(PlayerProgression.ChoiceOpen||Time.deltaTime<=0)return;if(Charged&&age<duration*.85f)ProjectilesCut+=GASProjectile.CutInSector(owner,origin,direction,reach,angle);
             age+=Time.deltaTime;Render(Mathf.Clamp01(age/duration));if(age>=duration)Destroy(gameObject);
         }
         private void Render(float t)

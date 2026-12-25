@@ -10,7 +10,7 @@ namespace RogueLike25D.GAS
     {
         public const float DashDuration = 0.7f;
         private AbilitySystemComponent actor;
-        private Collider body;
+        private Collider body;private bool includeAllies;private float syncDelay;
         private EffectHandle effect;
         private readonly Dictionary<Collider, bool> pairs = new Dictionary<Collider, bool>();
         public bool Active => isActiveAndEnabled && actor && actor.Model != null
@@ -24,11 +24,11 @@ namespace RogueLike25D.GAS
             if (!body) body = GetComponent<Collider>();
         }
 
-        public static UnitPhasing Begin(AbilitySystemComponent owner, float seconds = DashDuration)
+        public static UnitPhasing Begin(AbilitySystemComponent owner, float seconds = DashDuration,bool allUnits=false)
         {
             var phasing = owner.GetComponent<UnitPhasing>();
             if (!phasing) phasing = owner.gameObject.AddComponent<UnitPhasing>();
-            phasing.enabled = true;
+            phasing.enabled = true;phasing.includeAllies=allUnits;
             if (phasing.effect.IsValid) owner.Model.RemoveEffect(phasing.effect);
             phasing.effect = owner.Model.ApplyEffect(new GameplayEffectDefinition {
                 Id = "Effect.Warrior.UnitPhasing", Duration = EffectDuration.Timed,
@@ -41,10 +41,10 @@ namespace RogueLike25D.GAS
         // Register a wave spawned inside an active phase before either controller moves.
         public static void NotifySpawned(AbilitySystemComponent unit)
         {
-            if (!unit || unit.isPlayer) return;
+            if (!unit) return;
             foreach (var owner in AbilitySystemComponent.Actors)
             {
-                if (!owner || !owner.isPlayer) continue;
+                if (!owner) continue;
                 var phasing = owner.GetComponent<UnitPhasing>();
                 if (phasing && phasing.Active) phasing.IgnoreUnit(unit);
             }
@@ -52,7 +52,7 @@ namespace RogueLike25D.GAS
 
         private void IgnoreUnit(AbilitySystemComponent unit)
         {
-            if (!body || !unit || unit == actor || unit.isPlayer == actor.isPlayer) return;
+            if (!body || !unit || unit == actor || (!includeAllies&&unit.isPlayer == actor.isPlayer)) return;
             foreach (var other in unit.GetComponentsInChildren<Collider>())
             {
                 if (!other || !other.enabled || other.isTrigger || other == body) continue;
@@ -69,7 +69,7 @@ namespace RogueLike25D.GAS
         private void Update()
         {
             if (!Active) { End(); return; }
-            Sync();
+            if(!includeAllies||(syncDelay-=Time.deltaTime)<=0){Sync();syncDelay=.15f;}
         }
 
         public void End()

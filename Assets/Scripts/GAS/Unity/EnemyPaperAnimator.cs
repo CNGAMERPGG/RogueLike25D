@@ -26,7 +26,7 @@ namespace RogueLike25D.GAS
         private SpriteRenderer[] parts;
         private SortingGroup sorting;
         private Vector3 previous;
-        private float age,walkAge;
+        private float age,walkAge;public float PlaybackRate=1;
         private double castStart=-100,releaseAt=-100;
         private float castDuration;
         private bool actionRanged;
@@ -122,7 +122,7 @@ namespace RogueLike25D.GAS
             {
                 Sample(castDuration+(float)(actor.Model.Time-releaseAt),actionRanged?EnemyPaperMotion.Cast:EnemyPaperMotion.Attack);return;
             }
-            if(IsMoving)walkAge+=Time.deltaTime;
+            if(IsMoving)walkAge+=Time.deltaTime*PlaybackRate;
             Sample(IsMoving?walkAge:age,IsMoving?EnemyPaperMotion.Walk:EnemyPaperMotion.Idle);
         }
         public void Sample(float time,EnemyPaperMotion motion)

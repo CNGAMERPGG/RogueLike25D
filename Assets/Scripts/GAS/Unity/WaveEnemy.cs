@@ -6,7 +6,7 @@ namespace RogueLike25D.GAS
         public EnemyWaveDirector owner;
         public AbilitySystemComponent actor;
         public int tier;
-        public bool ranged;
+        public bool ranged,rush,elite;
         public Material ownedMaterial;
         private void OnDestroy()
         {

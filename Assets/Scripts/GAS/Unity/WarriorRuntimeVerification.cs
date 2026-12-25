@@ -42,13 +42,15 @@ namespace RogueLike25D.GAS
             actor=AbilitySystemComponent.Actors.Find(a=>a&&a.isPlayer);combat=actor?actor.GetComponent<WarriorCombatController>():null;progress=actor?actor.GetComponent<PlayerProgression>():null;
             Check(actor&&combat&&progress,"warrior and capped progression installed");if(!actor||!combat||!progress){Finish();yield break;}
             actor.GetComponent<GASPlayerInput>().enabled=false;actor.GetComponent<PlayerController25D>().enabled=false;
-            var waves=FindAnyObjectByType<EnemyWaveDirector>();waves.autoTick=false;waves.ClearEnemies();
+            var waves=FindAnyObjectByType<EnemyWaveDirector>();waves.autoTick=false;waves.specialEncounters=false;waves.ClearEnemies();
             var woodland=FindAnyObjectByType<WoodlandEnvironment>();if(woodland){woodland.streaming=false;woodland.SetFixtureHidden(true);}yield return null;
             FindAnyObjectByType<GASDemoBootstrap>().CreateTrainingTargets();targets=AbilitySystemComponent.Actors.FindAll(a=>a&&!a.isPlayer);Probes();Ready();
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-encounter-verify-only")>=0)
+            {yield return EncounterRuntimeVerification.Run(actor,combat,progress,waves,Check,name=>Capture(name));Finish();yield break;}
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-presentation-verify-only")>=0)
             {
                 if(woodland)woodland.SetFixtureHidden(false);
-                yield return InkVFXVerification.Run(actor,combat,progress,waves,Check,name=>{Capture(name);});
+                yield return EncounterRuntimeVerification.Run(actor,combat,progress,waves,Check,name=>Capture(name));yield return InkVFXVerification.Run(actor,combat,progress,waves,Check,name=>{Capture(name);});
                 yield return PresentationVerification.Run(actor,Check,name=>Capture(name,true));
                 yield return AudioPlaybackVerification.Run(actor,Check);
                 yield return HudRuntimeVerification.Run(actor,combat,progress,Check,(name,w,h)=>{Capture(name,false,w,h);});
@@ -163,7 +165,7 @@ namespace RogueLike25D.GAS
             yield return VerifySelectedEnemyAnimation(waves);
             yield return VerifyPlayerSkillActions(waves);
             yield return VerifyWoodland(waves);
-            yield return InkVFXVerification.Run(actor,combat,progress,waves,Check,name=>{Capture(name);});
+            yield return EncounterRuntimeVerification.Run(actor,combat,progress,waves,Check,name=>Capture(name));yield return InkVFXVerification.Run(actor,combat,progress,waves,Check,name=>{Capture(name);});
             yield return PresentationVerification.Run(actor,Check,name=>Capture(name,true));
                 yield return AudioPlaybackVerification.Run(actor,Check);
                 yield return HudRuntimeVerification.Run(actor,combat,progress,Check,(name,w,h)=>{Capture(name,false,w,h);});
@@ -357,7 +359,7 @@ namespace RogueLike25D.GAS
             var victim=waves.CreateEnemy(new Vector3(5,0,0),profile,true);victim.actor.trainingDummy=true;
             var reaction=victim.actor.GetComponent<EnemyHitReaction>();var body=victim.GetComponent<EnemyPaperAnimator>().MainSprite;
             Check(reaction&&body.sharedMaterial.shader.name=="RogueLike25D/EnemyPaper","ranged enemy has the hit/dissolve surface and distinct silhouette");
-            Check(victim.actor.Model.Attributes.Get("MaxHealth")==80&&victim.actor.experienceReward==26,"ranged archetype has its intended health and experience reward");
+            Check(victim.actor.Model.Attributes.Get("MaxHealth")==80&&victim.actor.experienceReward==15,"ranged archetype has its intended health and experience reward");
             var origin=victim.transform.position;
             WarriorDamage.Deal(actor,victim.actor,20,true,1);
             var block=new MaterialPropertyBlock();body.GetPropertyBlock(block);

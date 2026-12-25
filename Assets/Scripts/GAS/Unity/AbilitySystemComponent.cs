@@ -146,6 +146,7 @@ namespace RogueLike25D.GAS
                     }
                     break;
                 case AbilityExecutionKind.Projectile:
+                    var barrage=GetComponent<EliteBarrage>();if(barrage&&asset.abilityId==EliteBarrage.AbilityId){barrage.Release(aim!=null?aim.direction:LastMoveDirection,magnitude);break;}
                     Vector3 direction = target ? target.transform.position - transform.position : (aim != null ? aim.direction : LastMoveDirection);
                     direction.y = 0; if (direction.sqrMagnitude < 0.01f) direction = Vector3.forward;
                     GASProjectile.Spawn(this, asset, direction.normalized, magnitude);
@@ -223,7 +224,7 @@ namespace RogueLike25D.GAS
         {
             var player = Actors.Find(actor => actor && actor.isPlayer && actor.Model != null && !actor.Model.Tags.Has("State.Dead"));
             if (!player || Model.Tags.Has("State.Stunned")||Model.Tags.Has("State.HitReact")) return;
-            var shooter=GetComponent<EnemyRangedCombat>();if(shooter){shooter.Tick(player);return;}
+            if(GetComponent<SwarmRushController>())return;var elite=GetComponent<EliteBarrage>();if(elite){elite.Tick(player);return;}var shooter=GetComponent<EnemyRangedCombat>();if(shooter){shooter.Tick(player);return;}
             Vector3 direction = player.transform.position - transform.position; direction.y = 0;
             if (direction.magnitude > aggroRange) return;
             if (direction.magnitude > 1.7f)
