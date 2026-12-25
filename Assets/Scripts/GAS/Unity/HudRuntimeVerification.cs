@@ -49,16 +49,16 @@ namespace RogueLike25D.GAS
             capture("hud-battle.png",1440,900);combat.CancelCharge();actor.Model.RemoveEffectsWithTag("Buff");yield return null;
             check(!hud.BuffVisible(0)&&!hud.BuffVisible(1)&&!hud.ChargeRect.gameObject.activeSelf,"expired buffs and cancelled charge disappear");
             progress.SetDebugLevel(12);
-            foreach(var card in new[]{WarriorCard.Attack,WarriorCard.Attack,WarriorCard.Armor,WarriorCard.MoveSpeed,WarriorCard.ArcDamage,WarriorCard.ArcDamage,WarriorCard.ArcDamage,WarriorCard.ArcDamage,WarriorCard.BladeDirections,WarriorCard.Charge,WarriorCard.DashCooldown})progress.DebugUpgrade(card);
+            foreach(var card in new[]{WarriorCard.Attack,WarriorCard.Attack,WarriorCard.Armor,WarriorCard.MoveSpeed,WarriorCard.ArcDamage,WarriorCard.ArcDamage,WarriorCard.BladeDirections,WarriorCard.Charge,WarriorCard.DashCooldown})progress.DebugUpgrade(card);
             progress.AddExperience(progress.State.ExperienceNeeded);
             typeof(PlayerProgression).GetProperty("Offers").SetValue(progress,new[]{WarriorCard.Attack,WarriorCard.ArcDamage,WarriorCard.UltimateDamage});
             yield return null;yield return null;
             check(ui.Visible&&!hud.Visible&&Time.timeScale==0,"upgrade modal pauses world and hides ordinary HUD");
-            check(ui.CardTitle(0)=="攻击力"&&ui.CardDescription(0).Contains("28 → 36")&&ui.CardDescription(1).Contains("80% → 100%"),"card text uses real owned rank and next stat values");
+            check(ui.CardTitle(0)=="攻击力"&&ui.CardDescription(0).Contains("28 → 36")&&ui.CardDescription(1).Contains("66.7% → 100%"),"card text uses real owned rank and next stat values");
             check(ui.CardOwnership(0)=="已有路线"&&ui.CardOwnership(2).Contains("新路线"),"owned and new offered routes are distinguished");
             int basic=0,skill=0;for(int j=0;j<5;j++){if(ui.SlotOccupied(0,j))basic++;if(ui.SlotOccupied(1,j))skill++;}
             check(basic==3&&skill==4&&!ui.SlotOccupied(1,4),"footer has exactly five slots and excludes unselected new offer");
-            check(ui.RankColor(1,4)==InkUI.Gold&&ui.RankColor(1,3)==InkUI.Cream,"next rank is a gold outline preview separate from earned ranks");
+            check(ui.RankColor(1,2)==InkUI.Gold&&ui.RankColor(1,1)==InkUI.Cream&&!ui.RankMarkerVisible(1,3)&&!ui.RankMarkerVisible(1,4),"next rank is a gold outline preview separate from earned ranks");
             var corners=new Vector3[4];ui.WindowRect.GetWorldCorners(corners);var a=RectTransformUtility.WorldToScreenPoint(Camera.main,corners[0]);var b=RectTransformUtility.WorldToScreenPoint(Camera.main,corners[2]);
             check(b.x-a.x<Screen.width*.62f&&ui.BackdropOpacity==.915f,"menu uses compact reference size with independent calibrated black veil");
             capture("hud-upgrade-menu.png",1440,900);
@@ -70,7 +70,7 @@ namespace RogueLike25D.GAS
             Screen.SetResolution(1440,900,FullScreenMode.Windowed);yield return null;yield return new WaitForEndOfFrame();
             // The same pointer event path used by a real click commits exactly one upgrade.
             ExecuteEvents.Execute(ui.GetButton(1).gameObject,new PointerEventData(EventSystem.current),ExecuteEvents.pointerClickHandler);yield return new WaitForEndOfFrame();
-            check(progress.Book.Rank(WarriorCard.ArcDamage)==5&&!PlayerProgression.ChoiceOpen&&hud.Visible,"card mouse click applies max rank and resumes combat");
+            check(progress.Book.Rank(WarriorCard.ArcDamage)==3&&!PlayerProgression.ChoiceOpen&&hud.Visible,"card mouse click applies max rank and resumes combat");
             progress.SetDebugLevel(1);Time.timeScale=.5f;progress.AddExperience(100);yield return null;
             int pending=progress.State.PendingChoices;
             var keyboard=Keyboard.current;check(keyboard!=null,"keyboard is available for card shortcuts");

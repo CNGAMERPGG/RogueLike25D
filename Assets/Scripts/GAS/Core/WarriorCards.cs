@@ -13,22 +13,24 @@ namespace RogueLike25D.GAS.Core
     public static class WarriorCards
     {
         public const int BasicCount=9;
-        public static readonly WarriorCard[] All=(WarriorCard[])Enum.GetValues(typeof(WarriorCard));
+        public static readonly WarriorCard[] All={WarriorCard.MoveSpeed,WarriorCard.Regeneration,WarriorCard.MaxHealth,WarriorCard.Armor,WarriorCard.Attack,WarriorCard.Lifesteal,WarriorCard.CritChance,WarriorCard.CritDamage,WarriorCard.CooldownReduction,WarriorCard.BladeDirections,WarriorCard.Rage,WarriorCard.ArcDamage,WarriorCard.Charge,WarriorCard.DashCooldown,WarriorCard.Invulnerability,WarriorCard.UltimateDamage,WarriorCard.UltimateBuff};
+        public static WarriorCard Normalize(WarriorCard id){Skill(id);return id==WarriorCard.BladeReach?WarriorCard.BladeDirections:id==WarriorCard.Bleed?WarriorCard.ArcDamage:id==WarriorCard.DashBlast?WarriorCard.DashCooldown:id;}
+        public static int MaxRank(WarriorCard id){int skill=Skill(id);return skill>=1&&skill<=3?3:5;}
         public static bool IsBasic(WarriorCard id)=>Skill(id)==0;
         public static int Skill(WarriorCard id)
         {
             int n=(int)id;
-            if(n<0||n>=All.Length)throw new ArgumentOutOfRangeException(nameof(id));
+            if(n<0||n>(int)WarriorCard.UltimateBuff)throw new ArgumentOutOfRangeException(nameof(id));
             return n<BasicCount?0:n<12?1:n<15?2:n<18?3:4;
         }
         public static string Name(WarriorCard id)
         {
             return new[]{"移速","生命回复","生命上限","防御力","攻击力","吸血","暴击率","暴击伤害","冷却缩减",
-                "多向斩击","拔刀距离","血怒狂战","弧光增幅","疾速蓄力","深度流血","疾风步法","落点爆发","不灭之躯","环月毁灭","终斩战意"}[(int)id];
+                "八方长刃","八方长刃","血怒狂战","裂伤弧光","蓄势破空","裂伤弧光","疾风回旋","疾风回旋","不灭之躯","环月毁灭","终斩战意"}[(int)Normalize(id)];
         }
         public static string Description(WarriorCard id,int rank)
         {
-            switch(id)
+            switch(Normalize(id))
             {
                 case WarriorCard.MoveSpeed:return "每级增加 8% 基础移速";
                 case WarriorCard.Regeneration:return "每级每秒额外恢复 1.5 生命";
@@ -39,13 +41,13 @@ namespace RogueLike25D.GAS.Core
                 case WarriorCard.CritChance:return "每级暴击率 +7%";
                 case WarriorCard.CritDamage:return "每级暴击伤害 +25%";
                 case WarriorCard.CooldownReduction:return "每级所有技能冷却缩减 +6%";
-                case WarriorCard.BladeDirections:return "拔刀方向 "+(rank+1)+" → "+(rank+2)+"，同一刀每个目标只结算一次";
+                case WarriorCard.BladeDirections:return "增加斩击方向与距离；方向3/5/8，最高3级";
                 case WarriorCard.BladeReach:return "每级直线拔刀距离 +0.45 米";
                 case WarriorCard.Rage:return "增加血怒持续时间、移速、吸血和攻速";
-                case WarriorCard.ArcDamage:return "每级弧光斩伤害 +20%\nLv.5：弧光斩范围额外 +20%";
+                case WarriorCard.ArcDamage:return "增加弧光伤害、流血强度与时长\nLv.3：弧光范围额外 +20%";
                 case WarriorCard.Charge:return "加快蓄力，增强满蓄力的范围与伤害";
                 case WarriorCard.Bleed:return "每级流血伤害 +40%，持续时间 +1 秒";
-                case WarriorCard.DashCooldown:return "每级位移冷却 -10%\nLv.5：落点每命中一名敌人获得护盾";
+                case WarriorCard.DashCooldown:return "缩短位移冷却，增大落点范围与伤害\nLv.3：落点命中获得护盾";
                 case WarriorCard.DashBlast:return "每级落点范围 +20%，伤害 +25%";
                 case WarriorCard.Invulnerability:return "每级无敌时间 +0.5 秒";
                 case WarriorCard.UltimateDamage:return "每级大招伤害 +30%\nLv.5：连续释放两次环形斩";
@@ -53,16 +55,17 @@ namespace RogueLike25D.GAS.Core
             }
         }
     }
-    public sealed class WarriorLoadout
+    public sealed partial class WarriorLoadout
     {
-        private readonly int[] ranks=new int[WarriorCards.All.Length];
-        public int Rank(WarriorCard id){WarriorCards.Skill(id);return ranks[(int)id];}
+        private readonly int[] ranks=new int[(int)WarriorCard.UltimateBuff+1];
+        public int Rank(WarriorCard id){return ranks[(int)WarriorCards.Normalize(id)];}
+        public bool Mastered(int skill)=>skill==1?Rank(WarriorCard.BladeDirections)==3&&Rank(WarriorCard.Rage)==3:skill==2?Rank(WarriorCard.ArcDamage)==3&&Rank(WarriorCard.Charge)==3:skill==3&&Rank(WarriorCard.DashCooldown)==3&&Rank(WarriorCard.Invulnerability)==3;
         public int BasicSlots=>Slots(true);
         public int SkillSlots=>Slots(false);
         private int Slots(bool basic){int count=0;foreach(var id in WarriorCards.All)if(WarriorCards.IsBasic(id)==basic&&Rank(id)>0)count++;return count;}
         public bool CanUpgrade(WarriorCard id)
-        {int rank=Rank(id);return rank<5&&(rank>0||(WarriorCards.IsBasic(id)?BasicSlots:SkillSlots)<5);}
-        public bool Upgrade(WarriorCard id){if(!CanUpgrade(id))return false;ranks[(int)id]++;return true;}
+        {int rank=Rank(id);return rank<WarriorCards.MaxRank(id)&&(rank>0||(WarriorCards.IsBasic(id)?BasicSlots:SkillSlots)<5);}
+        public bool Upgrade(WarriorCard id){if(!CanUpgrade(id))return false;ranks[(int)WarriorCards.Normalize(id)]++;return true;}
         public List<WarriorCard> Eligible(){var list=new List<WarriorCard>();foreach(var id in WarriorCards.All)if(CanUpgrade(id))list.Add(id);return list;}
         public WarriorCard[] Offer(int seed)
         {
@@ -84,16 +87,18 @@ namespace RogueLike25D.GAS.Core
             reduction=Math.Max(0,Math.Min(0.65f,reduction));speed=Math.Max(0.1f,speed);
             float basic=action==WarriorAction.Blade?BladeInterval:action==WarriorAction.Rage?12:action==WarriorAction.Arc?ArcInterval:action==WarriorAction.ChargedArc?8:action==WarriorAction.Dash?DashInterval:action==WarriorAction.Invulnerability?InvulnerabilityInterval:20;
             if(action==WarriorAction.Blade)basic/=speed;
-            if(action==WarriorAction.Dash)basic*=1-0.1f*book.Rank(WarriorCard.DashCooldown);
+            if(action==WarriorAction.Dash)basic*=1-0.1f*UpgradePower(book,WarriorCard.DashCooldown);
             return Math.Max(action==WarriorAction.Blade?MinimumBladeInterval:0.5f,basic*(1-reduction));
         }
-        public static float BladeReach(WarriorLoadout book)=>BladeBaseReach+0.45f*book.Rank(WarriorCard.BladeReach);
-        public static float DashDamage(WarriorLoadout book,float attack)=>(75+1.8f*attack)*(1+.25f*book.Rank(WarriorCard.DashBlast));public static float ArcReach(WarriorLoadout book)=>3.2f*(book.Rank(WarriorCard.ArcDamage)==5?1.2f:1);
-        public static float ChargeTime(WarriorLoadout book)=>1.4f/(1+0.22f*book.Rank(WarriorCard.Charge));
-        public static float ChargeDamage(WarriorLoadout book)=>2+0.25f*book.Rank(WarriorCard.Charge);
-        public static float ChargeRange(WarriorLoadout book)=>1.6f+0.12f*book.Rank(WarriorCard.Charge);
-        public static float RageDuration(WarriorLoadout book)=>6+book.Rank(WarriorCard.Rage);
-        public static float InvulnerableDuration(WarriorLoadout book)=>2+0.5f*book.Rank(WarriorCard.Invulnerability);
+        public static int DirectionsAtRank(int rank)=>rank<=0?1:rank==1?3:rank==2?5:8;
+        public static float UpgradePower(WarriorLoadout book,WarriorCard id)=>book.Rank(id)*(WarriorCards.MaxRank(id)==3?5f/3:1);
+        public static float BladeReach(WarriorLoadout book)=>BladeBaseReach+.75f*book.Rank(WarriorCard.BladeDirections);
+        public static float DashDamage(WarriorLoadout book,float attack)=>(75+1.8f*attack)*(1+.25f*UpgradePower(book,WarriorCard.DashCooldown));public static float ArcReach(WarriorLoadout book)=>3.2f*(book.Rank(WarriorCard.ArcDamage)==3?1.2f:1);
+        public static float ChargeTime(WarriorLoadout book)=>1.4f/(1+0.22f*UpgradePower(book,WarriorCard.Charge));
+        public static float ChargeDamage(WarriorLoadout book)=>2+0.25f*UpgradePower(book,WarriorCard.Charge);
+        public static float ChargeRange(WarriorLoadout book)=>1.6f+0.12f*UpgradePower(book,WarriorCard.Charge);
+        public static float RageDuration(WarriorLoadout book)=>new float[]{6,7,9,11}[Math.Max(0,Math.Min(3,book.Rank(WarriorCard.Rage)))];
+        public static float InvulnerableDuration(WarriorLoadout book)=>2+0.5f*UpgradePower(book,WarriorCard.Invulnerability);
         public static float Refund(float cooldown,int targets)=>Math.Min(cooldown*0.75f,Math.Max(0,targets)*0.45f);
     }
 }

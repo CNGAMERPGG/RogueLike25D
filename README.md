@@ -43,11 +43,13 @@ Unity 6000.7.1f1 / URP，俯视角 2.5D 猫猫战士生存原型。
 
 基础属性有移速、生命回复、生命上限、防御力、攻击力、吸血、暴击率、暴击伤害、技能冷却缩减九类，最多持有五类，每类最高5级。
 
-技能强化共有十一条路线，最多持有五条，每条最高5级。满级路线包含位移命中护盾、弧光范围增幅、大招连续双斩等效果。满槽后只会提供已持有且未满级的路线。已删除原来的通用攻击范围/攻击频率卡；范围和攻速改由相应技能强化与血怒提供。
+技能1/2/3各两条强化路线，最高3级；大招仍有两条5级路线。最多持有五条技能路线；满级包含位移命中护盾、弧光范围增幅与大招双斩等效果。八方长刃同时提升方向与距离，裂伤弧光同时提升弧斩与流血，疾风回旋同时提升位移冷却与落点爆发。满槽后仅提供已有未满级路线。
 
 HUD已替换为精简图标布局：普通冷却使用内扇形，特殊冷却使用外环；经验集成左上角色信息，蓄力条跟随脚下，Buff以图标和扇形计时。升级采用紧凑三卡和按实机亮度校准的黑色暗幕。
 
 ## 开发与验证
+
+- [v30：六条技能路线与三级强化](Design/Warrior/v5-merged-cards/README.md)
 
 - [v29：蚀月蛛母五类攻击与三阶段](Design/Bosses/MoonSpider-Skills-v1/README.md)
 
@@ -103,7 +105,7 @@ HUD已替换为精简图标布局：普通冷却使用内扇形，特殊冷却�
 
 ![新版升级界面](Design/HUD/Implementation/v1/hud-upgrade-menu.png)
 
-核心逻辑132项；Windows完整战斗回归（v29）585项，Boss专项59项，4800组人物姿态采样通过。最新报告位于 Design/Bosses/MoonSpider-Skills-v1/Verification。Boss已实装选定B版、四种常规攻击与阶段扩散波。
+核心逻辑137项；Windows完整战斗回归（v30）561项，Editor Play 19项、4800组人物姿态采样通过。最新报告位于 Design/Warrior/v5-merged-cards/Verification。已实装六条普通技能路线、三等级技能卡及选定B版Boss战。
 
 ```powershell
 dotnet run --project Design/GAS/Tests/AbilitySystem.Tests.csproj --configuration Release

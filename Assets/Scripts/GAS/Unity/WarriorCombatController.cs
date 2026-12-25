@@ -80,11 +80,11 @@ namespace RogueLike25D.GAS
             if(paper&&!paper.IsMoving){SootPaperAnimator.ResolveFacing(new Vector2(aim.x,aim.z),out int face,out bool mirror);paper.SetDirection(face,mirror);}
         }
         private float BladeDamage=>18+Attribute("Attack");
-        public float ArcDamage=>(90+2*Attribute("Attack"))*(1+0.2f*Book.Rank(WarriorCard.ArcDamage));
+        public float ArcDamage=>(90+2*Attribute("Attack"))*(1+0.2f*WarriorRules.UpgradePower(Book,WarriorCard.ArcDamage));
         public float ArcReach=>WarriorRules.ArcReach(Book);
         private void Blade(Vector3 aim)
         {
-            GameAudio.Play(CombatSound.Iaido,transform.position);var victims=new HashSet<AbilitySystemComponent>();int rays=1+Book.Rank(WarriorCard.BladeDirections);float reach=WarriorRules.BladeReach(Book);bool whirlwind=(BladeCombo+1)%3==0;
+            GameAudio.Play(CombatSound.Iaido,transform.position);var victims=new HashSet<AbilitySystemComponent>();int rays=WarriorRules.DirectionsAtRank(Book.Rank(WarriorCard.BladeDirections));float reach=WarriorRules.BladeReach(Book);bool whirlwind=(BladeCombo+1)%3==0;
             for(int i=0;i<rays;i++)
             {
                 var direction=Quaternion.AngleAxis(360f*i/rays,Vector3.up)*aim;
@@ -99,7 +99,7 @@ namespace RogueLike25D.GAS
         private void Rage()
         {
             actor.Model.Attributes.SetBase("Health",Mathf.Max(1,Attribute("Health")*0.5f));
-            int rank=Book.Rank(WarriorCard.Rage);actor.Model.RemoveEffectsWithTag("Buff.Warrior.Rage");
+            float rank=WarriorRules.UpgradePower(Book,WarriorCard.Rage);actor.Model.RemoveEffectsWithTag("Buff.Warrior.Rage");
             actor.Model.ApplyEffect(new GameplayEffectDefinition{Id="Effect.Warrior.Rage",Duration=EffectDuration.Timed,DurationSeconds=WarriorRules.RageDuration(Book),
                 GrantedTags=new[]{"Buff.Warrior.Rage"},Modifiers=new[]{
                     new GameplayModifier("MoveSpeed",ModifierOperation.Multiply,1.7f+0.12f*rank),
@@ -130,7 +130,7 @@ namespace RogueLike25D.GAS
             {
                 WarriorDamage.Deal(actor,enemy,damage);
                 if(charged&&fraction>=0.999f)
-                    WarriorBleed.Apply(actor,enemy,(6+Attribute("Attack")*0.3f)*(1+0.4f*Book.Rank(WarriorCard.Bleed)),3+Book.Rank(WarriorCard.Bleed));
+                    WarriorBleed.Apply(actor,enemy,(6+Attribute("Attack")*0.3f)*(1+0.4f*WarriorRules.UpgradePower(Book,WarriorCard.ArcDamage)),3+WarriorRules.UpgradePower(Book,WarriorCard.ArcDamage));
             }
         }
         private IEnumerator Dash(Vector3 aim)
@@ -142,11 +142,11 @@ namespace RogueLike25D.GAS
             {float step=Mathf.Min(Time.deltaTime,0.18f-elapsed);controller.Move(aim*(3.5f/0.18f)*step);elapsed+=step;yield return null;}
             actor.Model.RemoveEffect(handle);if(elapsed<0.179f)yield break;
             var animation=GetComponent<PlayerCombatAnimator>();if(animation)animation.DashLanding();
-            int rank=Book.Rank(WarriorCard.DashBlast);float radius=WarriorRules.DashBlastRadius*(1+0.2f*rank),damage=WarriorRules.DashDamage(Book,Attribute("Attack"));
+            float rank=WarriorRules.UpgradePower(Book,WarriorCard.DashCooldown);float radius=WarriorRules.DashBlastRadius*(1+0.2f*rank),damage=WarriorRules.DashDamage(Book,Attribute("Attack"));
             WarriorRingEffect.Spawn(transform.position,radius,InkCombatStyle.Bone);
             var targets=Targets(transform.position,Vector3.forward,radius,360,false);LastHitCount=targets.Count;
             foreach(var enemy in targets){WarriorDamage.Deal(actor,enemy,damage);WarriorAirborne.Apply(enemy,0.8f);}
-            if(Book.Rank(WarriorCard.DashCooldown)==5&&targets.Count>0)actor.Model.Attributes.SetBase("Shield",actor.Model.Attributes.GetBase("Shield")+(15+Attribute("Attack")*0.15f)*targets.Count);
+            if(Book.Rank(WarriorCard.DashCooldown)==3&&targets.Count>0)actor.Model.Attributes.SetBase("Shield",actor.Model.Attributes.GetBase("Shield")+(15+Attribute("Attack")*0.15f)*targets.Count);
         }
         private void Ultimate()
         {

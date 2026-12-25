@@ -33,7 +33,7 @@ namespace RogueLike25D.GAS
             combat.CancelCharge();progress.SetDebugLevel(1);actor.Model.RemoveEffectsWithTag("Buff");actor.ResetVitals();Ready();
             actor.Model.Attributes.SetBase("AttackSpeed",1);var animation=actor.GetComponent<PlayerCombatAnimator>();if(animation)animation.ClearAll();
         }
-        private void Rank(WarriorCard card,int rank=5){for(int i=0;i<rank;i++)Check(progress.DebugUpgrade(card),"upgrade "+card+" rank "+(i+1));Ready();}
+        private void Rank(WarriorCard card,int rank=-1){if(rank<0)rank=WarriorCards.MaxRank(card);for(int i=0;i<rank;i++)Check(progress.DebugUpgrade(card),"upgrade "+card+" rank "+(i+1));Ready();}
         private void Probes()
         {foreach(var target in targets){target.trainingDummy=true;target.experienceReward=0;target.Model.Attributes.SetBase("MaxHealth",10000);target.Model.Attributes.SetBase("Health",10000);Place(target,new Vector3(30,0.8f,30));}}
         private IEnumerator Run()
@@ -87,7 +87,7 @@ namespace RogueLike25D.GAS
             Check(targets[0].Model.Attributes.Get("Health")<10000&&targets[1].Model.Attributes.Get("Health")<10000,"multi-direction card covers additional directions");
             Check(Mathf.Abs(targets[0].Model.Attributes.Get("Health")-9970)<0.1f,"multi-direction cast deduplicates each target");
             yield return new WaitForSecondsRealtime(0.16f);
-            ResetBuild();Rank(WarriorCard.ArcDamage);Rank(WarriorCard.Charge);Rank(WarriorCard.Bleed);Probes();combat.SelectSkill(2);
+            ResetBuild();Rank(WarriorCard.ArcDamage);Rank(WarriorCard.Charge);Probes();combat.SelectSkill(2);
             Place(targets[0],actor.transform.position+new Vector3(2,0.77f,0));Place(targets[1],actor.transform.position+new Vector3(2,0.77f,0.7f));Physics.SyncTransforms();
             float move=actor.Model.Attributes.Get("MoveSpeed");
             Check(combat.TrySpecial(Vector3.right)&&combat.IsCharging,"skill two right starts charging");
@@ -107,7 +107,7 @@ namespace RogueLike25D.GAS
             Ready();combat.SelectSkill(2);combat.TrySpecial(Vector3.right);combat.SelectSkill(1);
             Check(!combat.IsCharging&&!actor.Model.Tags.Has("State.Charging")&&Mathf.Abs(actor.Model.Attributes.Get("MoveSpeed")-4)<0.01f,"switch cancels unfinished charge without leaving movement penalty");
             foreach(var bleed in FindObjectsByType<WarriorBleed>())Destroy(bleed);yield return null;
-            ResetBuild();Rank(WarriorCard.DashCooldown);Rank(WarriorCard.DashBlast);Rank(WarriorCard.Invulnerability);Probes();Place(actor,new Vector3(0,0.03f,0));combat.SelectSkill(3);
+            ResetBuild();Rank(WarriorCard.DashCooldown);Rank(WarriorCard.Invulnerability);Probes();Place(actor,new Vector3(0,0.03f,0));combat.SelectSkill(3);
             Check(Mathf.Abs(combat.Cooldown(WarriorAction.Dash)-1.25f)<0.01f,"max dash cooldown card halves displacement cooldown");
             Check(combat.TrySpecial(Vector3.right)&&actor.Model.Tags.Has("State.Invulnerable"),"skill three right grants invulnerability");
             Check(actor.GetComponent<UnitPhasing>()&&actor.GetComponent<UnitPhasing>().Active,"skill three special also grants brief unit phasing");
@@ -267,7 +267,7 @@ namespace RogueLike25D.GAS
             Place(actor,new Vector3(0,0.03f,0));Place(targets[0],new Vector3(4,0.8f,0));Place(targets[1],new Vector3(-4,0.8f,0));Physics.SyncTransforms();
             int winds=combat.TornadoCount;
             for(int i=0;i<3;i++){actor.Model.SetCooldownRemaining(WarriorRules.Id(WarriorAction.Blade),0);combat.TryPrimary(Vector3.right);}
-            Check(combat.TornadoCount==winds+6,"third slash emits one whirlwind for each of all six upgraded directions");
+            Check(combat.TornadoCount==winds+8,"third slash emits one whirlwind for each of all eight merged-route directions");
             yield return new WaitForSecondsRealtime(0.36f);
             Check(targets[0].Model.Attributes.Get("Health")<10000&&targets[1].Model.Attributes.Get("Health")<10000,"multi-direction whirlwinds damage both front and rear enemies");
             Check(targets[0].Model.Tags.Has("State.Airborne")&&targets[1].Model.Tags.Has("State.Airborne"),"each directional whirlwind also applies real airborne control");

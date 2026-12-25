@@ -28,7 +28,7 @@ namespace RogueLike25D.GAS
         public string CardDescription(int index)=>descriptions[index].text;
         public string CardOwnership(int index)=>ownership[index].text;
         public bool SlotOccupied(int category,int index)=>slots[category,index].enabled;
-        public Color RankColor(int card,int rank)=>diamonds[card,rank].color;
+        public bool RankMarkerVisible(int card,int rank)=>diamonds[card,rank].gameObject.activeInHierarchy;public Color RankColor(int card,int rank)=>diamonds[card,rank].color;
         private void Awake()
         {
             font=InkUI.Font();canvas=InkUI.Canvas(transform,"Upgrade canvas",200,out root);
@@ -98,7 +98,7 @@ namespace RogueLike25D.GAS
                 descriptions[i].text=Describe(id,rank);bonuses[i].text=Milestone(id,rank);
                 ownership[i].text=rank>0?"已有路线":"新路线 · 占用1"+(skill==0?"基础":"技能")+"槽";
                 ownership[i].color=rank>0?InkUI.Muted:InkUI.Rust;buttons[i].interactable=p.Book.CanUpgrade(id);
-                for(int j=0;j<5;j++){diamonds[i,j].color=j==rank?InkUI.Gold:InkUI.Cream;centres[i,j].gameObject.SetActive(j>=rank);}
+                for(int j=0;j<5;j++){int cap=WarriorCards.MaxRank(id);diamonds[i,j].gameObject.SetActive(j<cap);var at=diamonds[i,j].rectTransform.anchoredPosition;at.x=(j-(cap-1)*.5f)*26;diamonds[i,j].rectTransform.anchoredPosition=at;centres[i,j].rectTransform.anchoredPosition=Vector2.zero;diamonds[i,j].color=j==rank?InkUI.Gold:InkUI.Cream;centres[i,j].gameObject.SetActive(j<cap&&j>=rank);}
             }
             basicCount.text="基础 "+p.Book.BasicSlots+"/5";skillCount.text="技能 "+p.Book.SkillSlots+"/5";
             for(int group=0;group<2;group++)
@@ -110,7 +110,7 @@ namespace RogueLike25D.GAS
         private static string Step(float from,float to,string suffix="",string format="0.#")=>from.ToString(format)+suffix+" → "+to.ToString(format)+suffix;
         public static string Describe(WarriorCard id,int rank)
         {
-            int n=rank+1;
+            id=WarriorCards.Normalize(id);int n=rank+1;
             switch(id)
             {
                 case WarriorCard.MoveSpeed:return "基础移速加成\n"+Step(8*rank,8*n,"%");
@@ -122,23 +122,23 @@ namespace RogueLike25D.GAS
                 case WarriorCard.CritChance:return "基础暴击率 "+Step(5+7*rank,5+7*n,"%");
                 case WarriorCard.CritDamage:return "暴击伤害 "+Step(150+25*rank,150+25*n,"%");
                 case WarriorCard.CooldownReduction:return "技能冷却缩减\n"+Step(6*rank,6*n,"%");
-                case WarriorCard.BladeDirections:return "斩击方向 "+Step(rank+1,n+1)+"\n每个方向均可触发旋风";
+                case WarriorCard.BladeDirections:return "方向 "+Step(WarriorRules.DirectionsAtRank(rank),WarriorRules.DirectionsAtRank(n))+"\n距离 "+Step(WarriorRules.BladeBaseReach+.75f*rank,WarriorRules.BladeBaseReach+.75f*n,"米","0.00");
                 case WarriorCard.BladeReach:return "拔刀距离 "+Step(WarriorRules.BladeBaseReach+.45f*rank,WarriorRules.BladeBaseReach+.45f*n,"米","0.00");
-                case WarriorCard.Rage:return "血怒持续 "+Step(6+rank,6+n,"秒")+"\n移速、吸血、攻速提升";
-                case WarriorCard.ArcDamage:return "弧光伤害加成\n"+Step(20*rank,20*n,"%");
-                case WarriorCard.Charge:return "蓄力时间 "+Step(1.4f/(1+.22f*rank),1.4f/(1+.22f*n),"秒","0.00")+"\n满蓄力范围、伤害提升";
+                case WarriorCard.Rage:return "血怒持续 "+Step(new float[]{6,7,9,11}[rank],new float[]{6,7,9,11}[n],"秒")+"\n移速、吸血、攻速提升";
+                case WarriorCard.ArcDamage:return "弧光伤害 "+Step(100f/3*rank,100f/3*n,"%")+"\n流血强度、时长提升";
+                case WarriorCard.Charge:return "蓄力时间 "+Step(1.4f/(1+.22f*rank*5/3),1.4f/(1+.22f*n*5/3),"秒","0.00")+"\n满蓄力范围、伤害提升";
                 case WarriorCard.Bleed:return "流血伤害加成 "+Step(40*rank,40*n,"%")+"\n持续时间 +1秒";
-                case WarriorCard.DashCooldown:return "位移基础冷却\n"+Step(4*(1-.1f*rank),4*(1-.1f*n),"秒");
+                case WarriorCard.DashCooldown:return "位移冷却 "+Step(WarriorRules.DashInterval*(1-rank/6f),WarriorRules.DashInterval*(1-n/6f),"秒")+"\n范围与落点伤害提高";
                 case WarriorCard.DashBlast:return "落点范围 +20%\n落点伤害 +25%";
-                case WarriorCard.Invulnerability:return "无敌持续 "+Step(2+.5f*rank,2+.5f*n,"秒");
+                case WarriorCard.Invulnerability:return "无敌持续 "+Step(2+rank*5f/6,2+n*5f/6,"秒");
                 case WarriorCard.UltimateDamage:return "大招伤害加成\n"+Step(30*rank,30*n,"%");
                 default:return "战意持续 "+Step(rank==0?0:6+.8f*rank,6+.8f*n,"秒")+"\n暂时强化各项属性";
             }
         }
         private static string Milestone(WarriorCard id,int rank)
         {
-            string value=id==WarriorCard.ArcDamage?"斩击范围 +20%":id==WarriorCard.DashCooldown?"每命中一名敌人获得护盾":id==WarriorCard.UltimateDamage?"连续释放两次环形斩":"";
-            return value==""?"":(rank==4?"满级：":"Lv.5：")+value;
+            id=WarriorCards.Normalize(id);string value=id==WarriorCard.ArcDamage?"斩击范围 +20%":id==WarriorCard.DashCooldown?"每命中一名敌人获得护盾":id==WarriorCard.UltimateDamage?"连续释放两次环形斩":"";
+            return value==""?"":(rank==WarriorCards.MaxRank(id)-1?"满级：":"Lv."+WarriorCards.MaxRank(id)+"：")+value;
         }
         public bool Select(int index)
         {
