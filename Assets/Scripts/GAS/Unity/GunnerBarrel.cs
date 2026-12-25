@@ -3,30 +3,49 @@ namespace RogueLike25D.GAS
 {
     public sealed class GunnerBarrel:MonoBehaviour
     {
-        public GunnerCombat Owner{get;private set;}public bool Exploded{get;private set;}public bool Ignited{get;private set;}public float Born{get;private set;}
-        private float life,armed,delay,artScale=1;private int depth;private Vector3 landing,start;private float flight;private Transform art;private Mesh mesh;private Material material;
+        public GunnerCombat Owner{get;private set;}public bool Exploded{get;private set;}public bool Ignited{get;private set;}public float Born{get;private set;}public CapsuleCollider Body{get;private set;}public bool Landed{get;private set;}public Transform Visual=>art;
+        private float life,armed,delay,artScale=1;private int depth;private Vector3 landing,start;private float flight;private Transform art;private Material material;private MeshRenderer footprint;private Mesh shadowMesh;
+        private static bool Clear(Vector3 point,Collider ignore=null)
+        {
+            var a=point+Vector3.up*(GunnerRules.BarrelBodyRadius+.04f);var b=point+Vector3.up*(GunnerRules.BarrelBodyHeight-GunnerRules.BarrelBodyRadius+.04f);
+            foreach(var body in Physics.OverlapCapsule(a,b,GunnerRules.BarrelBodyRadius,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))if(body!=ignore)return false;return true;
+        }
+        public static bool FindClearPoint(GunnerCombat owner,Vector3 desired,Vector3 origin,float reach,out Vector3 result)
+        {
+            for(int ring=0;ring<4;ring++)for(int i=0;i<(ring==0?1:8);i++)
+            {
+                var offset=Quaternion.AngleAxis(i*45,Vector3.up)*owner.Aim*(ring*.4f);var point=desired+offset;point.y=.035f;
+                foreach(var arena in FindObjectsByType<BossArenaController>())if(!arena.Released){point.x=arena.Bounds.ClampX(point.x,.65f);point.z=arena.Bounds.ClampZ(point.z,.65f);}
+                var delta=point-origin;delta.y=0;if(delta.magnitude>reach+.01f||!Clear(point))continue;result=point;return true;
+            }
+            result=desired;return false;
+        }
         public static GunnerBarrel Spawn(GunnerCombat owner,Vector3 point,bool thrown)
         {
-            var root=new GameObject("Friendly gunpowder barrel");root.transform.position=thrown?owner.transform.position:point;var b=root.AddComponent<GunnerBarrel>();b.Owner=owner;b.Born=Time.time;b.landing=point;b.start=root.transform.position;b.flight=thrown?.5f:0;b.armed=b.flight+.35f;
-            var col=root.AddComponent<SphereCollider>();col.isTrigger=true;col.radius=.52f;col.center=Vector3.up*.6f;
-            b.art=new GameObject("Paper barrel",typeof(MeshFilter),typeof(MeshRenderer)).transform;b.art.SetParent(root.transform,false);b.art.localPosition=Vector3.up*.48f;
-            b.mesh=new Mesh();b.mesh.vertices=new[]{new Vector3(-.29f,-.42f,0),new Vector3(.29f,-.42f,0),new Vector3(.4f,0,0),new Vector3(.29f,.42f,0),new Vector3(-.29f,.42f,0),new Vector3(-.4f,0,0)};b.mesh.triangles=new[]{0,1,2,0,2,3,0,3,4,0,4,5};b.mesh.RecalculateBounds();b.art.GetComponent<MeshFilter>().sharedMesh=b.mesh;b.material=new Material(Resources.Load<Material>("Gameplay/SwordSlash"));b.material.color=new Color(.42f,.28f,.17f);b.art.GetComponent<MeshRenderer>().sharedMaterial=b.material;
-            for(int j=0;j<3;j++){var line=InkCombatStyle.Line(b.art,"Iron hoop",InkCombatStyle.Ink,.08f,j==2?7:2);line.sharedMaterial=Resources.Load<Material>("Gameplay/SwordSlash");line.useWorldSpace=false;if(j<2){float y=j==0?-.24f:.24f;line.SetPosition(0,new Vector3(-.35f,y,-.02f));line.SetPosition(1,new Vector3(.35f,y,-.02f));}else for(int i=0;i<7;i++)line.SetPosition(i,b.mesh.vertices[i%6]+Vector3.back*.025f);}
-            var library=Resources.Load<GunnerArtLibrary>("Characters/Gunner/MG/ArtLibrary");if(library&&library.icons!=null&&library.icons.Length==4){var old=b.art;old.gameObject.SetActive(false);b.art=new GameObject("Ink powder barrel",typeof(SpriteRenderer)).transform;b.art.SetParent(root.transform,false);b.art.localPosition=Vector3.up*.5f;var renderer=b.art.GetComponent<SpriteRenderer>();renderer.sprite=library.icons[2];Destroy(b.material);b.material=new Material(library.material);b.material.SetTexture("_BaseMap",renderer.sprite.texture);renderer.sharedMaterial=b.material;b.artScale=1/renderer.sprite.bounds.size.y;b.art.localScale=Vector3.one*b.artScale;}
-            return b;
+            point.y=.035f;if(!owner||!Clear(point))return null;var root=new GameObject("Friendly solid gunpowder barrel");root.transform.position=thrown?owner.transform.position:point;
+            var b=root.AddComponent<GunnerBarrel>();b.Owner=owner;b.Born=Time.time;b.landing=point;b.start=root.transform.position;b.flight=thrown?.5f:0;b.armed=b.flight+.35f;b.Landed=!thrown;
+            b.Body=root.AddComponent<CapsuleCollider>();b.Body.radius=GunnerRules.BarrelBodyRadius;b.Body.height=GunnerRules.BarrelBodyHeight;b.Body.center=Vector3.up*(GunnerRules.BarrelBodyHeight*.5f);b.Body.isTrigger=false;b.Body.enabled=!thrown;
+            b.art=new GameObject("Large ink powder barrel",typeof(SpriteRenderer)).transform;b.art.SetParent(root.transform,false);var renderer=b.art.GetComponent<SpriteRenderer>();var lib=Resources.Load<GunnerArtLibrary>("Characters/Gunner/MG/ArtLibrary");
+            if(lib&&lib.icons!=null&&lib.icons.Length==4){renderer.sprite=lib.icons[2];b.material=new Material(lib.material);b.material.SetTexture("_BaseMap",renderer.sprite.texture);renderer.sharedMaterial=b.material;b.artScale=GunnerRules.BarrelHeight/renderer.sprite.bounds.size.y;b.art.localScale=Vector3.one*b.artScale;}
+            var shadow=new GameObject("Barrel soft ink contact",typeof(MeshFilter),typeof(MeshRenderer));shadow.transform.SetParent(root.transform,false);shadow.transform.localPosition=Vector3.up*.018f;shadow.transform.localScale=new Vector3(1.4f,1,.75f);b.shadowMesh=new Mesh();b.shadowMesh.vertices=new[]{new Vector3(-.5f,0,-.5f),new Vector3(.5f,0,-.5f),new Vector3(.5f,0,.5f),new Vector3(-.5f,0,.5f)};b.shadowMesh.uv=new[]{Vector2.zero,Vector2.right,Vector2.one,Vector2.up};b.shadowMesh.triangles=new[]{0,2,1,0,3,2};b.shadowMesh.RecalculateBounds();shadow.GetComponent<MeshFilter>().sharedMesh=b.shadowMesh;b.footprint=shadow.GetComponent<MeshRenderer>();b.footprint.sharedMaterial=Resources.Load<Material>("Gameplay/PaperGroundShadow");b.footprint.sortingOrder=-30000;var properties=new MaterialPropertyBlock();properties.SetFloat("_Opacity",.58f);properties.SetFloat("_ContactStrength",1);b.footprint.SetPropertyBlock(properties);b.footprint.gameObject.SetActive(!thrown);b.PositionArt();return b;
         }
         public void Ignite(int depth,bool chain)
         {
-            if(Exploded||Ignited||armed>0)return;Ignited=true;this.depth=depth;delay=chain?(Owner.Book.Has(SpecialCard.GunBarrel)?.06f:.12f):Owner.Book.Has(SpecialCard.DelayedFuse)?.6f:.03f;
+            if(Exploded||Ignited||!Landed||armed>0)return;Ignited=true;this.depth=depth;delay=chain?(Owner.Book.Has(SpecialCard.GunBarrel)?.06f:.12f):Owner.Book.Has(SpecialCard.DelayedFuse)?.6f:.03f;
         }
+        private void PositionArt(){if(!art)return;var rotation=Camera.main?Camera.main.transform.rotation:Quaternion.identity;art.rotation=rotation;art.position=transform.position+rotation*Vector3.up*(GunnerRules.BarrelHeight*.5f)+Vector3.up*.018f;}
         private void Update()
         {
             if(Time.deltaTime<=0||PlayerProgression.ChoiceOpen)return;if(!Owner||Owner.Actor.Model.Tags.Has("State.Dead")){Destroy(gameObject);return;}life+=Time.deltaTime;armed-=Time.deltaTime;
-            if(flight>0&&life<flight){transform.position=Vector3.Lerp(start,landing,life/flight)+Vector3.up*Mathf.Sin(life/flight*Mathf.PI)*1.8f;}else transform.position=landing;
-            if(Camera.main)art.rotation=Camera.main.transform.rotation;
-            if(Ignited){delay-=Time.deltaTime;art.localScale=Vector3.one*artScale*(1+.06f*Mathf.Sin(Time.time*40));if(delay<=0){Exploded=true;float rank=Owner.Book.Rank(WarriorCard.BarrelPowder);float power=4*Owner.Attack*(1+.2f*rank)*(Owner.Book.Has(SpecialCard.DelayedFuse)?1.8f:1)*(Owner.Book.Has(SpecialCard.GunBarrel)?1+Mathf.Min(.6f,.15f*depth):1);Owner.Explode(landing,power,2.8f*(1+.1f*rank),depth);Destroy(gameObject);}}
+            if(!Landed)
+            {
+                if(life<flight)transform.position=Vector3.Lerp(start,landing,life/flight)+Vector3.up*Mathf.Sin(life/flight*Mathf.PI)*1.8f;
+                else{if(!FindClearPoint(Owner,landing,start,8,out landing)){Owner.RefundBarrel();Destroy(gameObject);return;}transform.position=landing;Landed=true;Body.enabled=true;footprint.gameObject.SetActive(true);}
+            }
+            PositionArt();
+            if(Ignited){delay-=Time.deltaTime;art.localScale=Vector3.one*artScale*(1+.045f*Mathf.Sin(Time.time*32));if(delay<=0){Exploded=true;Body.enabled=false;float rank=Owner.Book.Rank(WarriorCard.BarrelPowder);float power=GunnerRules.BarrelDamage*Owner.Attack*(1+.2f*rank)*(Owner.Book.Has(SpecialCard.DelayedFuse)?1.8f:1)*(Owner.Book.Has(SpecialCard.GunBarrel)?1+Mathf.Min(.6f,.15f*depth):1);Owner.Explode(landing,power,GunnerRules.BarrelRadius*(1+.1f*rank),depth);Destroy(gameObject);}}
             if(life>=20&&!Ignited)Destroy(gameObject);
         }
-        private void OnDestroy(){if(mesh)Destroy(mesh);if(material)Destroy(material);}
+        private void OnDestroy(){if(material)Destroy(material);if(shadowMesh)Destroy(shadowMesh);}
     }
 }

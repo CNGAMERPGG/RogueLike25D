@@ -12,7 +12,9 @@ namespace RogueLike25D.GAS
         private void Update()
         {
             if(Time.deltaTime<=0||PlayerProgression.ChoiceOpen)return;if(!owner||owner.Actor.Model.Tags.Has("State.Dead")){Destroy(gameObject);return;}
-            float step=Mathf.Min(remaining,30*Time.deltaTime);var contacts=Physics.SphereCastAll(transform.position,.07f,direction,step,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Collide);System.Array.Sort(contacts,(a,b)=>a.distance.CompareTo(b.distance));
+            float step=Mathf.Min(remaining,30*Time.deltaTime);var contacts=new List<(Collider collider,float distance)>();var unique=new HashSet<Collider>();
+            foreach(var collider in Physics.OverlapSphere(transform.position,.07f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Collide))if(unique.Add(collider))contacts.Add((collider,0));
+            foreach(var cast in Physics.SphereCastAll(transform.position,.07f,direction,step,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Collide))if(unique.Add(cast.collider))contacts.Add((cast.collider,cast.distance));contacts.Sort((a,b)=>a.distance.CompareTo(b.distance));
             foreach(var contact in contacts)
             {
                 var barrel=contact.collider.GetComponentInParent<GunnerBarrel>();if(barrel){if(barrel.Owner==owner&&barrels.Add(barrel)){barrel.Ignite(0,false);if(mode==1){Destroy(gameObject);return;}}continue;}

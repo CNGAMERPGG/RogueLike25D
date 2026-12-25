@@ -176,3 +176,5 @@ SootGAS.exe -warrior-verify <报告目录> -logFile <日志>
 魔法师（元素反应）、提灯祈医（可单人通关的联机治疗方向）、机械师（炮台与跟随构装）各三版外形，并有每职业八条普通强化、三张技能进化、六张特殊卡设计。[查看外形与完整卡牌](Design/Characters/ClassTrio/v1/README.md)。目前为待选择的设计稿，尚未接入游戏。
 
 法师已另行展开：[三相术士详细技能、卡牌与联动设计](Design/Characters/Mage/v1/README.md)，包含八条三级路线、三张进化、六张专属特殊卡和四种五槽构筑；仍为设计稿。
+
+枪手已应用 [v2 数值与操作反馈更新](Design/Characters/Gunner/v2/README.md)：提高伤害、稳定移动步态、霰弹滑退、独立发射音效、放大并实体化炸药桶。本次未发布新安装包。

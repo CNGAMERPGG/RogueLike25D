@@ -4,7 +4,7 @@ namespace RogueLike25D.GAS
     public sealed class GunnerInkFX:MonoBehaviour
     {
         private LineRenderer[] lines;private float age,life,radius;private Vector3 point,aim;private int kind;
-        public static void Flash(Vector3 point,Vector3 aim){Create(point,.6f,.12f,0,aim);}
+        public static void Flash(Vector3 point,Vector3 aim,float scale=1){Create(point,.6f*scale,.12f,0,aim);}
         public static void Blast(Vector3 point,float radius){Create(point,radius,.45f,1,Vector3.forward);GameAudio.Play(CombatSound.Ultimate,point,.3f);}
         public static void FallingShell(Vector3 point){Create(point,1,.4f,3,Vector3.down);}
         public static void Zone(Vector3 point,float radius,float life){Create(point,radius,life,2,Vector3.forward);}

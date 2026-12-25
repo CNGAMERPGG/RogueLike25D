@@ -2,15 +2,18 @@ using System;
 using UnityEngine;
 namespace RogueLike25D.GAS
 {
-    public enum CombatSound {Iaido,Arc,Whirlwind,Dash,Ultimate,Hit,Hurt,Death}
+    public enum CombatSound {Iaido,Arc,Whirlwind,Dash,Ultimate,Hit,Hurt,Death,MachineGun,Shotgun}
     // Original Sound assets are locally packaged. Missing clips remain safe to skip.
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     [DefaultExecutionOrder(180)]
     public sealed class GameAudio:MonoBehaviour
     {
         private static GameAudio instance;private int variation;
-        private readonly AudioClip[] clips=new AudioClip[8];private readonly AudioSource[] voices=new AudioSource[12];
-        private readonly double[] next=new double[8];private readonly AudioSource[] music=new AudioSource[2];
+        private readonly AudioClip[] clips=new AudioClip[10];private readonly AudioSource[] voices=new AudioSource[12];
+        private readonly double[] next=new double[10];private readonly AudioSource[] music=new AudioSource[2];
+        private readonly int[] played=new int[10];
+        public int PlayedCueCount(CombatSound sound)=>played[(int)sound];
+        public AudioClip ClipFor(CombatSound sound)=>clips[(int)sound];
         private AudioClip track;private float sfxVolume=.65f,musicVolume=.16f;private double cycle;private bool fading;private int active;
         public bool ClipsReady{get;private set;}
         public int VoiceLimit=>voices.Length;
@@ -24,7 +27,7 @@ namespace RogueLike25D.GAS
         private void Awake()
         {
             if(instance&&instance!=this){Destroy(gameObject);return;}instance=this;
-            string[] names={"iaido","arc","whirlwind","dash","ultimate","hit","hurt","death"};ClipsReady=true;
+            string[] names={"iaido","arc","whirlwind","dash","ultimate","hit","hurt","death","machine-gun","shotgun"};ClipsReady=true;
             for(int i=0;i<clips.Length;i++){clips[i]=Resources.Load<AudioClip>("Audio/Combat/"+names[i]);ClipsReady&=clips[i];}
             for(int i=0;i<voices.Length;i++){var voiceObject=new GameObject("SFX voice "+i);voiceObject.transform.SetParent(transform,false);voices[i]=voiceObject.AddComponent<AudioSource>();voices[i].playOnAwake=false;voices[i].spatialBlend=.25f;voices[i].minDistance=3;voices[i].maxDistance=20;voices[i].dopplerLevel=0;voices[i].rolloffMode=AudioRolloffMode.Linear;}
             track=Resources.Load<AudioClip>("Audio/ForestBgm");ClipsReady&=track;
@@ -41,7 +44,7 @@ namespace RogueLike25D.GAS
             Requests++;int index=(int)sound;if(index<0||index>=clips.Length||!clips[index]||PlayerProgression.ChoiceOpen)return false;
             double now=AudioSettings.dspTime;if(now<next[index])return false;next[index]=now+(sound==CombatSound.Hit?.065:.035);
             AudioSource voice=null;foreach(var candidate in voices)if(!candidate.isPlaying){voice=candidate;break;}if(!voice)return false;
-            voice.transform.position=position;voice.clip=clips[index];voice.pitch=1+Mathf.Sin(++variation*2.4f)*.04f;voice.volume=sfxVolume*Mathf.Clamp(strength,.1f,1);voice.Play();PlayedCues++;return true;
+            voice.transform.position=position;voice.clip=clips[index];voice.pitch=(sound==CombatSound.MachineGun?1.05f:sound==CombatSound.Shotgun?.9f:1)+Mathf.Sin(++variation*2.4f)*(sound==CombatSound.MachineGun||sound==CombatSound.Shotgun?.025f:.04f);voice.volume=sfxVolume*Mathf.Clamp(strength,.1f,1);voice.Play();PlayedCues++;played[index]++;return true;
         }
         public void SetVolumes(float musicLevel,float effectsLevel){musicVolume=Mathf.Clamp01(musicLevel);sfxVolume=Mathf.Clamp01(effectsLevel);}
         private void Update()

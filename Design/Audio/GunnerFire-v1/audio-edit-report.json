@@ -1,0 +1,26 @@
+[
+  {
+    "name": "machine-gun",
+    "source": "music-1s-e25bca4a6ea7.wav",
+    "removedLeadingSeconds": 0.01842,
+    "duration": 0.22,
+    "channels": 1,
+    "rate": 48000,
+    "peak": 0.75,
+    "rms": 0.0823,
+    "spectralCentroid": 3266,
+    "edits": "Trim leading silence; mono; normalize; 0.5ms attack and 10ms tail fades. Original preserved."
+  },
+  {
+    "name": "shotgun",
+    "source": "music-1.5s-71f4c2d57d90.wav",
+    "removedLeadingSeconds": 0.2929,
+    "duration": 0.58,
+    "channels": 1,
+    "rate": 48000,
+    "peak": 0.9,
+    "rms": 0.1054,
+    "spectralCentroid": 3524,
+    "edits": "Trim leading silence; mono; normalize; 0.5ms attack and 10ms tail fades. Original preserved."
+  }
+]

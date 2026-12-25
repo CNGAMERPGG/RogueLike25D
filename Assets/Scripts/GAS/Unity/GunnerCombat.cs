@@ -24,7 +24,7 @@ namespace RogueLike25D.GAS
         public bool TryUltimate(){foreach(var a in actor.Model.Abilities)if(a.Definition.Id==UltimateId)a.Definition.CooldownSeconds=35*(1-actor.Model.Attributes.Get("CooldownReduction"));return !Blocked&&actor.Model.TryActivate(UltimateId).Succeeded;}
         private bool CanFire(bool special)
         {
-            if(Blocked||actor.Model.Time<nextShot[Mode-1])return false;if(Mode==3)return Charges>0;var mag=Mode==1?Machine:Shotgun;
+            if(Blocked||actor.Model.Time<nextShot[Mode-1])return false;if(Mode==3)return Charges>0&&TryBarrelPoint(special,out _);var mag=Mode==1?Machine:Shotgun;
             int cost=special?2:1;if(mag.Ammo<cost&&!mag.Reloading)Reload();return !mag.Reloading&&mag.Ammo>=cost;
         }
         public void Reload()
@@ -58,19 +58,19 @@ namespace RogueLike25D.GAS
             var cast=new GunnerShot(this,roll,Mode==2&&Book.Has(SpecialCard.GunSG));
             if(Mode==1)
             {
-                float damage=.75f*Attack*(1+.08f*Book.Rank(WarriorCard.MGMechanism))*multiplier;
+                float damage=GunnerRules.MachineDamage*Attack*(1+.08f*Book.Rank(WarriorCard.MGMechanism))*multiplier;
                 if(boostMG){damage*=1.2f;}if(Book.Has(SpecialCard.GunMG)&&rounds%10==0)damage*=3;
                 var d=SpreadDirection();
                 GunnerBullet.Spawn(this,cast,d,12,damage,1);if(boostMG&&rounds%5==0)boostMG=false;
             }
             else
             {
-                int n=(special?10:6)+Book.Rank(WarriorCard.SGPellets);float damage=1.2f*Attack*(1+.15f*Book.Rank(WarriorCard.SGRecoil))*multiplier*(boostSG?1.3f:1);boostSG=false;
-                int layers=Book.Has(SpecialCard.GunSG)?2:1;for(int layer=0;layer<layers;layer++)for(int i=0;i<n;i++){float angle=(i-(n-1)*.5f)*(special?6:5)*(layer==1?1.25f:1);GunnerBullet.Spawn(this,cast,Quaternion.AngleAxis(angle,Vector3.up)*Aim,6,damage/(layers==2?1.5f:1),3+(Book.Rank(WarriorCard.SGPellets)==3?1:0));}
-                GetComponent<CharacterController>().Move(-Aim*(special?1.1f:.6f));foreach(var a in FindObjectsByType<BossArenaController>())a.ConstrainPlayer();
+                int n=(special?10:6)+Book.Rank(WarriorCard.SGPellets);float damage=GunnerRules.ShotgunDamage*Attack*(1+.15f*Book.Rank(WarriorCard.SGRecoil))*multiplier*(boostSG?1.3f:1);boostSG=false;
+                int layers=Book.Has(SpecialCard.GunSG)?2:1;for(int layer=0;layer<layers;layer++)for(int i=0;i<n;i++){float angle=(i-(n-1)*.5f)*(special?5:4)*(layer==1?1.25f:1);GunnerBullet.Spawn(this,cast,Quaternion.AngleAxis(angle,Vector3.up)*Aim,GunnerRules.ShotgunReach,damage/(layers==2?1.5f:1),3+(Book.Rank(WarriorCard.SGPellets)==3?1:0));}
+                GunnerRecoil.Kick(this,-Aim,special?1.85f:1.15f,special?.28f:.22f);
                 if(Book.Rank(WarriorCard.SGRecoil)==3)BuffSpeed("RecoilStride",1.2f,.8f);
             }
-            GunnerInkFX.Flash(transform.position+Vector3.up*1.05f+Aim*.65f,Aim);GameAudio.Play(CombatSound.Hit,transform.position,.22f);
+            GunnerInkFX.Flash(transform.position+Vector3.up*1.05f+Aim*.65f,Aim,Mode==2?1.55f:1);GameAudio.Play(Mode==1?CombatSound.MachineGun:CombatSound.Shotgun,transform.position,Mode==1?.55f:.95f);
             if(mag.Ammo==0){mag.BeginReload(GunnerRules.Reload(Book,Mode));if(Book.Has(SpecialCard.EmptySprint))BuffSpeed("EmptySprint",1.35f,1.5f);SetBrace(false);}
         }
         private Vector3 SpreadDirection()
@@ -78,15 +78,21 @@ namespace RogueLike25D.GAS
             if(!Camera.main)return Aim;var world=new Vector3(TargetPoint.x,transform.position.y+1.05f,TargetPoint.z);var centre=Camera.main.WorldToScreenPoint(world);float scale=Mathf.Sqrt((float)Screen.width/1440*Screen.height/900);LastSampleOffset=UnityEngine.Random.insideUnitCircle*SpreadRadius;
             var ray=Camera.main.ScreenPointToRay(new Vector3(centre.x+LastSampleOffset.x*scale,centre.y+LastSampleOffset.y*scale,0));float t;if(new Plane(Vector3.up,world).Raycast(ray,out t)){var d=ray.GetPoint(t)-(transform.position+Vector3.up*1.05f);d.y=0;if(d.sqrMagnitude>.001f)return d.normalized;}return Aim;
         }
+        private bool TryBarrelPoint(bool thrown,out Vector3 point)
+        {
+            Vector3 delta=TargetPoint-transform.position;delta.y=0;float distance=Mathf.Clamp(delta.magnitude,1.2f,thrown?8:3.5f);var direction=delta.sqrMagnitude>.01f?delta.normalized:Aim;
+            foreach(var wall in Physics.RaycastAll(transform.position+Vector3.up*.7f,direction,distance,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))if(!wall.collider.GetComponentInParent<AbilitySystemComponent>()&&!(thrown&&wall.collider.GetComponentInParent<GunnerBarrel>()))distance=Mathf.Min(distance,Mathf.Max(0,wall.distance-.7f));
+            point=transform.position+direction*distance;point.y=0;
+            return GunnerBarrel.FindClearPoint(this,point,transform.position,thrown?8:3.5f,out point);
+        }
         private void PlaceBarrel(bool thrown)
         {
-            var list=new List<GunnerBarrel>();foreach(var b in FindObjectsByType<GunnerBarrel>())if(b.Owner==this&&!b.Exploded)list.Add(b);
+            if(!TryBarrelPoint(thrown,out var point))return;var created=GunnerBarrel.Spawn(this,point,thrown);if(!created)return;Charges--;
+            var list=new List<GunnerBarrel>();foreach(var b in FindObjectsByType<GunnerBarrel>())if(b.Owner==this&&!b.Exploded&&b!=created)list.Add(b);
             int max=6+new[]{0,1,2,4}[Book.Rank(WarriorCard.BarrelStock)];if(list.Count>=max){list.Sort((a,b)=>a.Born.CompareTo(b.Born));Destroy(list[0].gameObject);}
-            Charges--;Vector3 delta=TargetPoint-transform.position;delta.y=0;float distance=Mathf.Min(thrown?8:3.5f,delta.magnitude);if(distance<.8f)distance=.8f;var direction=delta.sqrMagnitude>.01f?delta.normalized:Aim;
-            foreach(var wall in Physics.RaycastAll(transform.position+Vector3.up*.7f,direction,distance,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))if(!wall.collider.GetComponentInParent<AbilitySystemComponent>())distance=Mathf.Min(distance,Mathf.Max(.3f,wall.distance-.5f));
-            Vector3 point=transform.position+direction*distance;point.y=0;foreach(var arena in FindObjectsByType<BossArenaController>())if(!arena.Released){point.x=arena.Bounds.ClampX(point.x,.6f);point.z=arena.Bounds.ClampZ(point.z,.6f);}
-            GunnerBarrel.Spawn(this,point,thrown);GameAudio.Play(CombatSound.Dash,point,.2f);
+            GameAudio.Play(CombatSound.Dash,point,.2f);
         }
+        public void RefundBarrel(){Charges=Mathf.Min(GunnerRules.BarrelCapacity(Book),Charges+1);}
         public float Damage(AbilitySystemComponent enemy,float damage,bool skill=false,float? roll=null,bool barrel=false,int weapon=0)
         {
             if(!enemy||enemy.Model==null||enemy.Model.Tags.Has("State.Dead"))return 0;
@@ -120,7 +126,7 @@ namespace RogueLike25D.GAS
                 {
                     AbilitySystemComponent best=null;float score=-1;foreach(var e in AbilitySystemComponent.Actors)if(e&&!e.isPlayer&&e.Model!=null&&!e.Model.Tags.Has("State.Dead")&&Vector3.Distance(e.transform.position,point)<4.5f){float hp=e.Model.Attributes.Get("Health");if(hp>score){score=hp;best=e;}}if(best){hit=best.transform.position;hit.y=0;}
                 }
-                float power=3*Attack*(1+.2f*Book.Rank(WarriorCard.ArtilleryPower))*(1+calibration);StartCoroutine(Shell(hit,power,Book.Rank(WarriorCard.ArtilleryPower)==3?1.875f:1.5f,.25f+.05f*rank));
+                float power=GunnerRules.ShellDamage*Attack*(1+.2f*Book.Rank(WarriorCard.ArtilleryPower))*(1+calibration);StartCoroutine(Shell(hit,power,Book.Rank(WarriorCard.ArtilleryPower)==3?1.875f:1.5f,.25f+.05f*rank));
                 if(Book.Has(SpecialCard.ArtilleryCalibration))calibration=Mathf.Min(.3f,calibration+.02f);yield return new WaitForSeconds(1f/3);
             }
         }
@@ -137,7 +143,7 @@ namespace RogueLike25D.GAS
     {
         public readonly GunnerCombat Owner;public readonly float Roll;private readonly Dictionary<AbilitySystemComponent,int> hits=new Dictionary<AbilitySystemComponent,int>();private readonly bool refund;private bool refunded;
         public GunnerShot(GunnerCombat owner,float roll,bool refund){Owner=owner;Roll=roll;this.refund=refund;}
-        public float Scale(AbilitySystemComponent victim){hits.TryGetValue(victim,out int n);hits[victim]=n+1;return n==0?1:.7f;}
+        public float Scale(AbilitySystemComponent victim){hits.TryGetValue(victim,out int n);hits[victim]=n+1;return n==0?1:GunnerRules.ShotgunRepeatHit;}
         public void Killed(){if(refund&&!refunded){Owner.Shotgun.Refund();refunded=true;}}
     }
 }

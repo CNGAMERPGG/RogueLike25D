@@ -1,0 +1,52 @@
+{
+  "provider": "Sound generate_audio",
+  "purpose": "Original non-musical game sound effects",
+  "prompts": [
+    {
+      "name": "machine",
+      "seconds": 1,
+      "caption": {
+        "description": "One original isolated single machine-gun shot sound effect for a hand-drawn fantasy roguelike. Exactly ONE shot beginning immediately at 0.03 seconds: short dry pap-crack with a tight metallic bolt click and a little low wooden-body punch. Compact, crisp and controlled, designed to repeat at ten shots per second in a game. The gunshot body is under 0.10 seconds and the small mechanical tail ends by 0.18 seconds, then silence. Close perspective, no environment or reverb, no firing burst, no music, no voice, no rhythm or melody.",
+        "keywords": [
+          "single shot",
+          "dry",
+          "mechanical",
+          "game sound effect"
+        ]
+      }
+    },
+    {
+      "name": "shotgun",
+      "seconds": 1.5,
+      "caption": {
+        "description": "One original isolated single heavy double-barrel shotgun sound effect for a hand-drawn fantasy roguelike. Exactly ONE discharge beginning immediately at 0.03 seconds: a broad low thump with a sharp gritty blast on top, noticeably weightier and lower than a machine-gun shot. Brief papery powder decay followed by one small wood-and-metal action clack around 0.30 seconds. Clean close perspective, short natural tail fully faded by 0.65 seconds, then silence. No environment or reverb, no second discharge, no music, no speech, no melody.",
+        "keywords": [
+          "single shot",
+          "heavy shotgun",
+          "low punch",
+          "game sound effect"
+        ]
+      }
+    }
+  ],
+  "assets": [
+    {
+      "name": "machine-gun",
+      "original": "Originals/machine-gun.wav",
+      "originalSha256": "4164100fb037d34bd985e260ea1504e201191d15ac440119ff4f707808abe2bf",
+      "gameResource": "Assets/Resources/Audio/Combat/machine-gun.wav",
+      "gameSha256": "ee4a6c0834aab13a6d6352fa43857e9cc0e7643589bcc89b62009d98aca506bb",
+      "mp3": "machine-gun.mp3",
+      "mp3Sha256": "54b567cfa7462f1eea6a374e2bec10733822ba41adf281e5a93f2c628ee1ba61"
+    },
+    {
+      "name": "shotgun",
+      "original": "Originals/shotgun.wav",
+      "originalSha256": "9ca13b35475b64bd4a834ef4fc0d0b1012505b9f11f844c8081e34e9881379bd",
+      "gameResource": "Assets/Resources/Audio/Combat/shotgun.wav",
+      "gameSha256": "7c9f4d5eac24703949c5ada8a93d1ce664938508f424e35e86cb98cca048c099",
+      "mp3": "shotgun.mp3",
+      "mp3Sha256": "7142dc11e849df37ad8a475679d7a927de7c9b8b3421170012dfc0de610768ab"
+    }
+  ]
+}
