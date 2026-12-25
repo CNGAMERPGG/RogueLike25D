@@ -22,7 +22,7 @@ namespace RogueLike25D.GAS
             bool enabled=sun.enabled;sun.enabled=false;yield return new WaitForEndOfFrame();check(shadow.VisibleParts==0,"directional shadow disappears when its light is disabled");sun.enabled=enabled;
             var audio=GameAudio.Current;check(audio&&audio.VoiceLimit==12,"bounded sound voice pool installed without adding duplicate listeners");
             int listeners=UnityEngine.Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None).Length;check(listeners==1,"exactly one scene audio listener");
-            int requests=audio.Requests;GameAudio.Play(CombatSound.Iaido,actor.transform.position);check(audio.Requests==requests+1,"sound trigger safely handles pending local audio assets");
+            int requests=audio.Requests;GameAudio.Play(CombatSound.Iaido,actor.transform.position);check(audio.Requests==requests+1,"sound trigger reaches the locally packaged audio system");
         }
     }
 }

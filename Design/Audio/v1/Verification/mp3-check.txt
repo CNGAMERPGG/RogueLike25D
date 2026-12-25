@@ -1,0 +1,16 @@
+ForestBgm
+  Duration: 00:01:00.02, start: 0.000000, bitrate: 192 kb/s
+[Parsed_astats_0 @ 000002605bd08100] Peak level dB: -5.307515
+[Parsed_astats_0 @ 000002605bd08100] RMS level dB: -27.413199
+[Parsed_astats_0 @ 000002605bd08100] Peak level dB: -4.575251
+[Parsed_astats_0 @ 000002605bd08100] RMS level dB: -28.946403
+[Parsed_astats_0 @ 000002605bd08100] Peak level dB: -4.575251
+[Parsed_astats_0 @ 000002605bd08100] RMS level dB: -28.112490
+CombatPreview
+  Duration: 00:00:11.59, start: 0.000000, bitrate: 192 kb/s
+[Parsed_astats_0 @ 000001d7022280c0] Peak level dB: -2.045041
+[Parsed_astats_0 @ 000001d7022280c0] RMS level dB: -26.048767
+[Parsed_astats_0 @ 000001d7022280c0] Peak level dB: -1.213216
+[Parsed_astats_0 @ 000001d7022280c0] RMS level dB: -26.025858
+[Parsed_astats_0 @ 000001d7022280c0] Peak level dB: -1.213216
+[Parsed_astats_0 @ 000001d7022280c0] RMS level dB: -26.037297

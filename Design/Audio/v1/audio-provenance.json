@@ -1,6 +1,6 @@
 {
   "provider": "Sound",
-  "status": "Generated, local download failed with ECONNRESET; audio is not yet audible in the game. No replacement audio was synthesized.",
+  "status": "Original Sound WAV and matching continuation files saved locally; edited audio imported and verified in game. No regenerated or synthesized substitute.",
   "prompts": {
     "combat-cues": {
       "seconds": 24,

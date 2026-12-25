@@ -3,7 +3,7 @@ using UnityEngine;
 namespace RogueLike25D.GAS
 {
     public enum CombatSound {Iaido,Arc,Whirlwind,Dash,Ultimate,Hit,Hurt,Death}
-    // Sound clips are optional until downloaded; missing clips never synthesize substitutes.
+    // Original Sound assets are locally packaged. Missing clips remain safe to skip.
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     [DefaultExecutionOrder(180)]
     public sealed class GameAudio:MonoBehaviour
@@ -15,6 +15,9 @@ namespace RogueLike25D.GAS
         public bool ClipsReady{get;private set;}
         public int VoiceLimit=>voices.Length;
         public int Requests{get;private set;}
+        public int PlayedCues{get;private set;}
+        public int MusicTransitions{get;private set;}
+        public bool MusicPlaying=>(music[0]&&music[0].isPlaying)||(music[1]&&music[1].isPlaying);
         public static GameAudio Current=>instance;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]private static void ResetStatics(){instance=null;}
         public static void Ensure(){if(!instance)new GameObject("Game Audio").AddComponent<GameAudio>();}
@@ -38,7 +41,7 @@ namespace RogueLike25D.GAS
             Requests++;int index=(int)sound;if(index<0||index>=clips.Length||!clips[index]||PlayerProgression.ChoiceOpen)return false;
             double now=AudioSettings.dspTime;if(now<next[index])return false;next[index]=now+(sound==CombatSound.Hit?.065:.035);
             AudioSource voice=null;foreach(var candidate in voices)if(!candidate.isPlaying){voice=candidate;break;}if(!voice)return false;
-            voice.transform.position=position;voice.clip=clips[index];voice.pitch=1+Mathf.Sin(++variation*2.4f)*.04f;voice.volume=sfxVolume*Mathf.Clamp(strength,.1f,1);voice.Play();return true;
+            voice.transform.position=position;voice.clip=clips[index];voice.pitch=1+Mathf.Sin(++variation*2.4f)*.04f;voice.volume=sfxVolume*Mathf.Clamp(strength,.1f,1);voice.Play();PlayedCues++;return true;
         }
         public void SetVolumes(float musicLevel,float effectsLevel){musicVolume=Mathf.Clamp01(musicLevel);sfxVolume=Mathf.Clamp01(effectsLevel);}
         private void Update()
@@ -47,8 +50,8 @@ namespace RogueLike25D.GAS
             float elapsed=(float)(now-cycle);int other=1-active;
             if(!fading&&elapsed>=track.length-cross){fading=true;music[other].volume=0;music[other].Play();}
             float mix=fading?Mathf.Clamp01((elapsed-(track.length-cross))/cross):0;float duck=PlayerProgression.ChoiceOpen?.35f:1;
-            music[active].volume=musicVolume*duck*(1-mix);music[other].volume=musicVolume*duck*mix;
-            if(fading&&mix>=1){music[active].Stop();active=other;cycle=now-cross;fading=false;}
+            music[active].volume=musicVolume*duck*Mathf.Sqrt(1-mix);music[other].volume=musicVolume*duck*Mathf.Sqrt(mix);
+            if(fading&&mix>=1){music[active].Stop();active=other;cycle=now-cross;fading=false;MusicTransitions++;}
         }
         private void OnDestroy(){if(instance==this)instance=null;}
     }

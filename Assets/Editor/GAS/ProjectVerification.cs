@@ -31,6 +31,7 @@ namespace RogueLike25D.Editor
                 WoodlandAssetBuilder.UpgradeScenes();
                 AntialiasingAssetUpgrade.Apply();
                 DryInkAssetUpgrade.Apply();
+                AudioAssetUpgrade.Apply();
                 AssetDatabase.SaveAssets();
                 var clean = Resources.Load<SootAnimationLibrary>("Characters/Soot/Clean/SootLibrary");
                 if (!clean || clean.directions.Length != 5) throw new Exception("Clean character library missing.");

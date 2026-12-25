@@ -25,7 +25,7 @@ Unity 6000.7.1f1 / URP，俯视角 2.5D 猫猫战士生存原型。
 
 伤害数字已改为固定屏幕字号的粗体描边文字；暴击数字更大、金色弹出，并触发短促镜头震动。
 
-玩家已增加随主方向光变化的分件地面投影；攻击特效统一为A版米白纸刃、炭黑干笔和断笔排线。音效与BGM播放接线已加入，本地音频文件下载失败，当前版本仍然无声。
+玩家已增加随主方向光变化的分件地面投影；攻击特效统一为A版米白纸刃、炭黑干笔和断笔排线。八种独立攻击/受击音效和60秒原创森林BGM已接入；音乐交叉淡化循环，升级时降低音量。
 
 玩家受击时角色会红色闪烁；生命低于35%时出现黑红屏幕边框，随血量减少而加深。技能1基础间隔0.75秒，技能2左键冷却1.5秒；技能3落点半径2.5米，大招半径7.5米，相关范围强化继续生效。
 
@@ -46,7 +46,7 @@ HUD已替换为精简图标布局：普通冷却使用内扇形，特殊冷却�
 ## 开发与验证
 
 - [A枯墨纸刃攻击特效与灯光方向地面阴影](Design/VFX/Implementation/A-v1/README.md)
-- [音效/BGM接线与素材待下载状态](Design/Audio/v1/README.md)
+- [初版音效/BGM实装与试听](Design/Audio/v1/README.md)
 
 - [玩家攻击特效三版概念预览（A已选择，B/C保留）](Design/VFX/Concepts/v1/README.md)
 
@@ -77,7 +77,7 @@ HUD已替换为精简图标布局：普通冷却使用内扇形，特殊冷却�
 
 ![新版升级界面](Design/HUD/Implementation/v1/hud-upgrade-menu.png)
 
-核心逻辑：96项测试。当前 Windows 实机整合：403项检查；包括伤害、增益、控制、切换、UI、经验和刷怪。最新完整报告位于 `Design/VFX/Implementation/A-v1/Verification`；另通过50项显示检查与19项Editor Play检查。
+核心逻辑：96项测试。当前 Windows 实机整合：414项检查；包括伤害、增益、控制、切换、UI、经验和刷怪。最新完整报告位于 `Design/Audio/v1/Verification`；另通过60项显示与音频检查与19项Editor Play检查。
 
 ```powershell
 dotnet run --project Design/GAS/Tests/AbilitySystem.Tests.csproj --configuration Release

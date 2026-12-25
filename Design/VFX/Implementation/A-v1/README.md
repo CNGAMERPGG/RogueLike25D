@@ -26,6 +26,6 @@
 
 ## 验证与素材来源
 
-403项Windows完整战斗回归、50项显示专项检查、19项Editor Play检查及4800组技能姿态采样均通过。检查报告在[Verification](Verification/warrior-result.json)。包括原有战斗、经验、刷怪、卡牌、HUD与姿态回归，并增加笔刷资源打包、透明与实色像素、实时网格UV/材质、灯光投影及声音触发容错检查。音效检查只验证接线与容量，不能代表已经听到声音；[音频接入状态](../../../Audio/v1/README.md)单独说明。
+403项Windows完整战斗回归、50项显示专项检查、19项Editor Play检查及4800组技能姿态采样均通过。检查报告在[Verification](Verification/warrior-result.json)。包括原有战斗、经验、刷怪、卡牌、HUD与姿态回归，并增加笔刷资源打包、透明与实色像素、实时网格UV/材质、灯光投影及声音触发容错检查。这份v18阶段报告的音效部分只验证接线与容量；现已完成[初版音频实装与试听](../../../Audio/v1/README.md)单独说明。
 
 笔刷由内置`image_gen.imagegen`生成，A概念图仅作风格参考。保留生成RGBA文件原字节，未重绘或替换原角色素材。提示词和生成来源见[brush-provenance.json](brush-provenance.json)。
