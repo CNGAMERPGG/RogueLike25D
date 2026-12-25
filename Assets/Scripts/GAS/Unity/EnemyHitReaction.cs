@@ -51,7 +51,7 @@ namespace RogueLike25D.GAS
             block=new MaterialPropertyBlock();originalScale=transform.localScale;
             foreach(var renderer in GetComponentsInChildren<Renderer>(true))
             {
-                if(GetComponent<EnemyPaperAnimator>()&&renderer==GetComponent<Renderer>())continue;
+                if((GetComponent<EnemyPaperAnimator>()||GetComponent<WardenPaperAnimator>())&&renderer==GetComponent<Renderer>())continue;
                 if(renderer is LineRenderer||renderer is TrailRenderer||!renderer.sharedMaterial)continue;if(renderer.sharedMaterial.shader.name=="RogueLike25D/PaperGroundShadow")continue;
                 var entry=new Surface{renderer=renderer,original=renderer.sharedMaterial};
                 if(!entry.original.HasProperty("_Dissolve"))
@@ -92,7 +92,7 @@ namespace RogueLike25D.GAS
             foreach(var surface in surfaces)if(surface.renderer)surface.renderer.enabled=true;
             var body=GetComponent<Renderer>();Color tint=body&&body.sharedMaterial?body.sharedMaterial.GetColor("_BaseColor"):Color.gray;
             var paper=GetComponent<EnemyPaperAnimator>();
-            EnemyDeathBurst.Spawn(paper?paper.BurstPoint:transform.position+Vector3.up*0.35f,tint);
+            var warden=GetComponent<WardenPaperAnimator>();EnemyDeathBurst.Spawn(paper?paper.BurstPoint:warden?warden.BurstPoint:transform.position+Vector3.up*0.35f,tint);
             Apply(1,0);
         }
 

@@ -50,7 +50,7 @@ namespace RogueLike25D.GAS
             UnitPhasing.NotifySpawned(this);
             var renderer = GetComponent<Renderer>();
             if (renderer&&renderer.sharedMaterial) bodyColor = renderer.sharedMaterial.color;
-            if(!isPlayer){var marker=GetComponent<WaveEnemy>();if(marker)EnemyPaperAnimator.Attach(this,marker.ranged);EnemyHitReaction.Ensure(this);if(!GetComponent<PaperGroundShadow>())gameObject.AddComponent<PaperGroundShadow>();}
+            if(!isPlayer){var marker=GetComponent<WaveEnemy>();if(marker){if(marker.encircler)WardenPaperAnimator.Attach(this);else EnemyPaperAnimator.Attach(this,marker.ranged);}EnemyHitReaction.Ensure(this);if(!GetComponent<PaperGroundShadow>())gameObject.AddComponent<PaperGroundShadow>();}
         }
 
         public void ReplaceAbilities(GameplayAbilityAsset[] incoming)
@@ -224,7 +224,7 @@ namespace RogueLike25D.GAS
         {
             var player = Actors.Find(actor => actor && actor.isPlayer && actor.Model != null && !actor.Model.Tags.Has("State.Dead"));
             if (!player || Model.Tags.Has("State.Stunned")||Model.Tags.Has("State.HitReact")) return;
-            if(GetComponent<SwarmRushController>())return;var elite=GetComponent<EliteBarrage>();if(elite){elite.Tick(player);return;}var shooter=GetComponent<EnemyRangedCombat>();if(shooter){shooter.Tick(player);return;}
+            if(GetComponent<SwarmRushController>()||GetComponent<EncirclementAgent>())return;var elite=GetComponent<EliteBarrage>();if(elite){elite.Tick(player);return;}var shooter=GetComponent<EnemyRangedCombat>();if(shooter){shooter.Tick(player);return;}
             Vector3 direction = player.transform.position - transform.position; direction.y = 0;
             if (direction.magnitude > aggroRange) return;
             if (direction.magnitude > 1.7f)
@@ -268,7 +268,7 @@ namespace RogueLike25D.GAS
                 var color = critical ? new Color(1f, 0.79f, 0.15f) : isPlayer ? new Color(1f, 0.35f, 0.3f) : new Color(1f, 0.96f, 0.84f);
                 string value = "-" + Mathf.RoundToInt(cue.Magnitude).ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + (critical ? "!" : "");
                 var paper=GetComponent<EnemyPaperAnimator>();
-                CombatTextPresenter.Spawn(paper?paper.OverheadPoint:transform.position + Vector3.up * 1.9f, value, color, critical);
+                var warden=GetComponent<WardenPaperAnimator>();CombatTextPresenter.Spawn(paper?paper.OverheadPoint:warden?warden.OverheadPoint:transform.position + Vector3.up * 1.9f, value, color, critical);
                 var source = Find(cue.Source);
                 if (critical && source && source.isPlayer) CombatCameraShake.CriticalHit();
             }

@@ -4,7 +4,7 @@ using UnityEngine;
 using RogueLike25D.GAS.Core;
 namespace RogueLike25D.GAS
 {
-    public sealed class EnemyWaveDirector:MonoBehaviour
+    public sealed partial class EnemyWaveDirector:MonoBehaviour
     {
         public bool autoTick=true,specialEncounters=true;
         [Min(1)]public int maximumAlive=90;
@@ -21,7 +21,7 @@ namespace RogueLike25D.GAS
         public void Initialize(AbilitySystemComponent player,GASDemoCatalog catalog)
         {
             this.player=player;this.catalog=catalog;view=Camera.main;countdown=initialDelay;Elapsed=0;nextRanged=SurvivalRules.FirstRanged;nextRush=SurvivalRules.FirstRush;nextElite=SurvivalRules.FirstElite;nextRushHit=0;CancelWarning();
-            WavesSpawned=TotalSpawned=RushGroupsSpawned=ElitesSpawned=0;var ground=GameObject.Find("Arena Ground")??GameObject.Find("Ground");if(ground){floor=ground.transform;floor.localScale=new Vector3(256,ground.transform.localScale.y,256);}
+            WavesSpawned=TotalSpawned=RushGroupsSpawned=ElitesSpawned=0;ResetEncirclements();var ground=GameObject.Find("Arena Ground")??GameObject.Find("Ground");if(ground){floor=ground.transform;floor.localScale=new Vector3(256,ground.transform.localScale.y,256);}
         }
         private void Update(){if(autoTick&&Time.deltaTime>0)Tick(Time.deltaTime);}
         private void LateUpdate(){if(floor&&player){var p=floor.position;p.x=Mathf.Round(player.transform.position.x/32)*32;p.z=Mathf.Round(player.transform.position.z/32)*32;floor.position=p;}}
@@ -29,9 +29,9 @@ namespace RogueLike25D.GAS
         {
             if(float.IsNaN(seconds)||float.IsInfinity(seconds)||seconds<0)throw new ArgumentOutOfRangeException(nameof(seconds));
             if(seconds==0||!player||player.Model==null||player.Model.Tags.Has("State.Dead")||PlayerProgression.ChoiceOpen)return;
-            Elapsed=Mathf.Min(86400,Elapsed+seconds);foreach(var e in enemies.ToArray())if(e&&Vector3.Distance(e.transform.position,player.transform.position)>despawnDistance)Destroy(e.gameObject);
+            Elapsed=Mathf.Min(86400,Elapsed+seconds);UpdateTracking(seconds);
             countdown-=seconds;if(countdown<=0){SpawnBatch();countdown=Difficulty.Interval;}
-            if(!specialEncounters)return;
+            if(!specialEncounters)return;TickEncirclements(seconds);
             if(rushWarningLeft>0){rushWarningLeft-=seconds;if(rushWarningLeft<=0){SpawnRush(rushDirection,rushTarget);CancelWarning();}}
             if(rushWarningLeft<=0&&Elapsed>=nextRush){rushTarget=player.transform.position;rushTarget.y=0;rushDirection=Quaternion.AngleAxis(UnityEngine.Random.Range(0,360f),Vector3.up)*Vector3.forward;rushWarningLeft=SurvivalRules.RushWarning;nextRush=Elapsed+SurvivalRules.RushInterval(Elapsed);ShowWarning();}
             if(Elapsed>=nextElite){if(EliteAlive<SurvivalRules.EliteLimit(Elapsed)){Vector3 point;if(TryFindSpawnPoint(out point,1.6f)){CreateElite(point,Difficulty);nextElite=Elapsed+SurvivalRules.EliteInterval(Elapsed);}else nextElite=Elapsed+5;}else nextElite=Elapsed+5;}
@@ -39,7 +39,7 @@ namespace RogueLike25D.GAS
         public int SpawnBatch()
         {
             if(!player||player.Model==null||player.Model.Tags.Has("State.Dead")||PlayerProgression.ChoiceOpen||!catalog)return 0;
-            int ordinary=AliveCount-RushAlive-EliteAlive,cap=specialEncounters?Mathf.Max(1,maximumAlive-28):maximumAlive;
+            int ordinary=AliveCount-RushAlive-EliteAlive-RingAlive,cap=specialEncounters?Mathf.Max(1,maximumAlive-(encirclementsEnabled?54:28)):maximumAlive;
             var profile=Difficulty;int requested=Mathf.Max(0,Mathf.Min(profile.Batch,Mathf.Min(cap-ordinary,maximumAlive-AliveCount))),made=0;
             for(int i=0;i<requested;i++){Vector3 p;if(!TryFindSpawnPoint(out p))continue;bool ranged=catalog.enemyBolt&&Elapsed>=nextRanged&&RangedAlive<SurvivalRules.RangedLimit(Elapsed);CreateEnemy(p,profile,ranged);if(ranged)nextRanged=Elapsed+SurvivalRules.RangedInterval(Elapsed);made++;}
             if(made>0)WavesSpawned++;return made;
@@ -55,14 +55,14 @@ namespace RogueLike25D.GAS
                 if(Physics.CheckCapsule(candidate+Vector3.up*(.33f*scale+.08f),candidate+Vector3.up*(1.3f*scale),.33f*scale,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))continue;point=candidate;return true;
             }return false;
         }
-        public WaveEnemy CreateEnemy(Vector3 point,SurvivalStats profile,bool ranged,float scaleMultiplier=1)
+        public WaveEnemy CreateEnemy(Vector3 point,SurvivalStats profile,bool ranged,float scaleMultiplier=1,bool encircler=false)
         {
             ranged=ranged&&catalog.enemyBolt;float size=(1+Mathf.Min(.15f,(profile.Tier-1)*.004f))*scaleMultiplier;
             var item=GameObject.CreatePrimitive(PrimitiveType.Capsule);item.name=(ranged?"Ember Caster":"Hunter")+" T"+profile.Tier+" #"+(++TotalSpawned);item.transform.position=point+Vector3.up*(.8f*size);item.transform.localScale=new Vector3(.65f,.8f,.65f)*size;
-            var old=item.GetComponent<Collider>();old.enabled=false;Destroy(old);var marker=item.AddComponent<WaveEnemy>();marker.owner=this;marker.tier=profile.Tier;marker.ranged=ranged;
+            var old=item.GetComponent<Collider>();old.enabled=false;Destroy(old);var marker=item.AddComponent<WaveEnemy>();marker.owner=this;marker.tier=profile.Tier;marker.ranged=ranged;marker.encircler=encircler;marker.nextRecycle=Elapsed+2;
             marker.ownedMaterial=EnemyHitReaction.CreateMaterial(ranged?new Color(.34f,.20f,.38f):new Color(.34f,.25f,.19f));item.GetComponent<Renderer>().sharedMaterial=marker.ownedMaterial;
             var body=item.AddComponent<CharacterController>();body.height=2;body.radius=.48f;body.center=Vector3.zero;
-            var actor=item.AddComponent<AbilitySystemComponent>();var shooter=ranged?item.AddComponent<EnemyRangedCombat>():null;actor.Initialize(catalog.enemyAttributes,new[]{ranged?catalog.enemyBolt:catalog.enemyAttack},false,false);
+            var actor=item.AddComponent<AbilitySystemComponent>();var shooter=ranged?item.AddComponent<EnemyRangedCombat>():null;actor.Initialize(catalog.enemyAttributes,new[]{encircler?Resources.Load<GameplayAbilityAsset>("Gameplay/Abilities/EnemyBarkSlam"):ranged?catalog.enemyBolt:catalog.enemyAttack},false,false);
             actor.respawnWhenDead=false;actor.aggroRange=1000;actor.experienceReward=Mathf.RoundToInt(profile.Experience*(ranged?1.25f:1));
             var a=actor.Model.Attributes;a.SetBase("MaxHealth",a.GetBase("MaxHealth")*profile.HealthMultiplier*(ranged?.8f:1));a.SetBase("Health",a.Get("MaxHealth"));a.SetBase("MoveSpeed",a.GetBase("MoveSpeed")*profile.SpeedMultiplier*(ranged?.85f:1));
             if(!a.Contains("DamageMultiplier"))a.Define("DamageMultiplier",profile.DamageMultiplier,.01f,100);else a.SetBase("DamageMultiplier",profile.DamageMultiplier);if(shooter)shooter.Initialize();marker.actor=actor;enemies.Add(marker);return marker;
@@ -101,7 +101,7 @@ namespace RogueLike25D.GAS
         }
         private void CancelWarning(){rushWarningLeft=0;if(warning)Destroy(warning);warning=null;}
         public void Unregister(WaveEnemy enemy){enemies.Remove(enemy);}
-        public void ClearEnemies(){CancelWarning();foreach(var enemy in enemies.ToArray())if(enemy)Destroy(enemy.gameObject);enemies.Clear();}
+        public void ClearEnemies(){CancelWarning();ClearRings();foreach(var enemy in enemies.ToArray())if(enemy)Destroy(enemy.gameObject);enemies.Clear();}
         private void OnDestroy(){ClearEnemies();}
     }
 }

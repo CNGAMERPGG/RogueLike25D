@@ -98,7 +98,7 @@ namespace RogueLike25D.GAS
         }
         public void SetPreview(int facing,bool mirrored,float time,EnemyPaperMotion motion)
         {PreviewMode=true;SetDirection(facing,mirrored);previewTime=time;previewMotion=motion;Sample(time,motion);}
-        public void ClearPreview(){PreviewMode=false;previous=transform.position;castStart=-100;releaseAt=-100;}
+        public void ResetMotionOrigin(){previous=transform.position;}public void ClearPreview(){PreviewMode=false;previous=transform.position;castStart=-100;releaseAt=-100;}
         private void LateUpdate()
         {
             if(!Library||!Library.IsReady||actor.Model==null||!visual)return;
