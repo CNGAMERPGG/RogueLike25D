@@ -14,7 +14,7 @@ namespace RogueLike25D.GAS
         private void Awake(){actor=GetComponent<AbilitySystemComponent>();previous=transform.position;}
         private void Configure()
         {
-            Library=Resources.Load<WardenArtLibrary>("Enemies/Hollowbark/ArtLibrary");if(!Library||!Library.IsReady){Debug.LogError("Hollowbark artwork missing.",this);return;}
+            Library=Resources.Load<WardenArtLibrary>(GetComponent<WaveEnemy>().heavy?"Enemies/HollowStump/ArtLibrary":"Enemies/Hollowbark/ArtLibrary");if(!Library||!Library.IsReady){Debug.LogError("Hollowbark artwork missing.",this);return;}
             visual=new GameObject("Hollowbark Paper Visual").transform;visual.SetParent(transform,false);visual.localPosition=Vector3.down;visual.localScale=new Vector3(1/.65f,1/.8f,1/.65f);
             billboard=new GameObject("Billboard",typeof(SpriteRenderer)).transform;billboard.SetParent(visual,false);sprite=billboard.GetComponent<SpriteRenderer>();sprite.sharedMaterial=Library.material;sprite.shadowCastingMode=ShadowCastingMode.Off;sprite.receiveShadows=false;
             sorting=visual.gameObject.AddComponent<SortingGroup>();GetComponent<Renderer>().enabled=false;SetFacing(Vector3.back);Display(0);
@@ -29,7 +29,7 @@ namespace RogueLike25D.GAS
             var delta=transform.position-previous;delta.y=0;previous=transform.position;if(preview){Display(previewFrame);return;}if(actor.Model.Tags.Has("State.Dead")||PlayerProgression.ChoiceOpen||Time.deltaTime<=0)return;
             if(!formation)formation=GetComponent<EncirclementAgent>();bool holding=formation&&formation.Wave&&formation.Wave.IsHolding;
             bool allowed=!holding&&!actor.Model.Tags.Has("State.Airborne")&&!actor.Model.Tags.Has("State.HitReact")&&!actor.Model.Tags.Has("State.Stunned")&&!actor.Model.Tags.Has("State.Casting");
-            if(holding)gait.Reset();else gait.Advance(Time.deltaTime,delta.magnitude,allowed);IsMoving=gait.Moving&&allowed;
+            if(holding)gait.Reset();else gait.Advance(Time.deltaTime,delta.magnitude*(GetComponent<WaveEnemy>().heavy?.5f:1),allowed);IsMoving=gait.Moving&&allowed;
             if(formation)SetFacing(formation.InwardDirection);else if(IsMoving&&delta.magnitude>=WardenGait.MinimumSpeed*Time.deltaTime)SetFacing(delta);age+=Time.deltaTime;
             bool cast=actor.Model.Tags.Has("State.Casting");Display(cast||holding?0:gait.Frame);float lean=cast?-5:IsMoving?Mathf.Sin(gait.Phase*Mathf.PI*2)*.7f:Mathf.Sin(age*1.5f)*.3f;if(cam)billboard.rotation=cam.transform.rotation*Quaternion.Euler(0,0,lean);
         }

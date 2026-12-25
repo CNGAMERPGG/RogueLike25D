@@ -30,8 +30,8 @@ namespace RogueLike25D.GAS.Core
             if(count<1||index<0||index>=count)throw new ArgumentOutOfRangeException(nameof(index));
             GameplayAttributeSet.RequireFinite(outside,nameof(outside));
             if(outside<0)throw new ArgumentOutOfRangeException(nameof(outside));
-            double angle=2*Math.PI*((index+.5d)/count+Phase);
-            float x=(float)Math.Cos(angle),z=(float)Math.Sin(angle),r=Radius+outside;
+            return SlotAtRadius(index,count,Radius+outside); } public CircleSlot SlotAtRadius(int index,int count,float radius){if(count<1||index<0||index>=count)throw new ArgumentOutOfRangeException(nameof(index));GameplayAttributeSet.RequireFinite(radius,nameof(radius));if(radius<=0)throw new ArgumentOutOfRangeException(nameof(radius));double angle=2*Math.PI*((index+.5d)/count+Phase);
+            float x=(float)Math.Cos(angle),z=(float)Math.Sin(angle),r=radius;
             return new CircleSlot(CenterX+x*r,CenterZ+z*r*DepthScale,x,z*DepthScale);
         }
         public static float OutsideOffset(float age)

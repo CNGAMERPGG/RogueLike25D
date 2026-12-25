@@ -50,7 +50,7 @@ namespace RogueLike25D.GAS
             UnitPhasing.NotifySpawned(this);
             var renderer = GetComponent<Renderer>();
             if (renderer&&renderer.sharedMaterial) bodyColor = renderer.sharedMaterial.color;
-            if(!isPlayer){var marker=GetComponent<WaveEnemy>();if(marker){if(marker.encircler)WardenPaperAnimator.Attach(this);else EnemyPaperAnimator.Attach(this,marker.ranged);}EnemyHitReaction.Ensure(this);if(!GetComponent<PaperGroundShadow>())gameObject.AddComponent<PaperGroundShadow>();}
+            if(!isPlayer){var marker=GetComponent<WaveEnemy>();if(marker){if(marker.encircler||marker.heavy)WardenPaperAnimator.Attach(this);else EnemyPaperAnimator.Attach(this,marker.ranged);}EnemyHitReaction.Ensure(this);if(!GetComponent<PaperGroundShadow>())gameObject.AddComponent<PaperGroundShadow>();}
         }
 
         public void ReplaceAbilities(GameplayAbilityAsset[] incoming)

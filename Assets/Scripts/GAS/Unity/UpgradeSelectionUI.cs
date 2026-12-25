@@ -9,9 +9,9 @@ namespace RogueLike25D.GAS
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public sealed class UpgradeSelectionUI:MonoBehaviour
     {
-        private Canvas canvas;private RectTransform root,window;private GameObject overlay;private Font font,specialFont;private readonly Text[] specialTitles=new Text[3];
+        private Canvas canvas;private RectTransform root,window;private GameObject overlay;private Font font,specialFont;private readonly Text[] specialTitles=new Text[3],specialBonuses=new Text[3],specialOwnership=new Text[3];
         private Text heading,hint,basicCount,skillCount,subtitle;
-        private readonly Button[] buttons=new Button[3];
+        private readonly Button[] buttons=new Button[3];private readonly GameObject[] rareDecor=new GameObject[3];private readonly InkGraphic[] categoryFace=new InkGraphic[3];public bool SpecialStyleActive(int index)=>rareDecor[index]&&rareDecor[index].activeInHierarchy;
         private readonly Text[] labels=new Text[3],kinds=new Text[3],levels=new Text[3],descriptions=new Text[3],bonuses=new Text[3],ownership=new Text[3];
         private readonly Text[,] specialLines=new Text[3,3];private readonly Image[] icons=new Image[3];private readonly Image[,] slots=new Image[2,5];
         private readonly InkGraphic[,] diamonds=new InkGraphic[3,5],centres=new InkGraphic[3,5];
@@ -44,7 +44,7 @@ namespace RogueLike25D.GAS
             {
                 var card=InkUI.Frame(window,"Choice "+i,new Vector2((i-1)*240,-35),new Vector2(224,310),out var border,false,2);
                 var button=InkUI.Button(card,border);buttons[i]=button;
-                var chip=InkUI.Frame(card,"Category",new Vector2(0,153),new Vector2(145,29),out _,false,1);chip.GetChild(0).GetComponent<InkGraphic>().color=new Color(.36f,.18f,.12f);
+                var chip=InkUI.Frame(card,"Category",new Vector2(0,153),new Vector2(145,29),out _,false,1);categoryFace[i]=chip.GetChild(0).GetComponent<InkGraphic>();categoryFace[i].color=new Color(.36f,.18f,.12f);
                 kinds[i]=InkUI.Text(chip,font,"",17,Vector2.zero,new Vector2(138,28));
                 icons[i]=InkUI.Picture(card,4,new Vector2(0,92),new Vector2(106,91));
                 labels[i]=InkUI.Text(card,font,"",22,new Vector2(0,40),new Vector2(202,34));
@@ -59,6 +59,7 @@ namespace RogueLike25D.GAS
                     centres[i,rank]=InkUI.Shape(diamonds[i,rank].transform,"Hollow",Vector2.zero,new Vector2(10,10),InkUI.Charcoal,InkGraphic.Form.Diamond);
                 }
                 var key=InkUI.Shape(card,"Hotkey",new Vector2(0,-153),new Vector2(27,27),InkUI.Cream);InkUI.Text(key.transform,font,(i+1).ToString(),20,Vector2.zero,new Vector2(27,27),InkUI.Charcoal);
+                var rare=InkUI.Frame(card,"Rare gold double frame",Vector2.zero,new Vector2(236,322),out var rareBorder,false,3);rareBorder.color=InkUI.Gold;rare.GetChild(0).GetComponent<InkGraphic>().color=new Color(.20f,.095f,.22f,.99f);rare.SetSiblingIndex(1);var inner=InkUI.Frame(rare,"Rare inner edge",Vector2.zero,new Vector2(226,312),out var innerBorder,false,1);innerBorder.color=new Color(.66f,.46f,.20f);inner.GetChild(0).GetComponent<InkGraphic>().color=new Color(.14f,.065f,.17f,.99f);for(int side=-1;side<=1;side+=2)InkUI.Shape(rare,"Rare star",new Vector2(side*101,132),new Vector2(14,23),InkUI.Gold,InkGraphic.Form.Diamond);var rareLabel=StableText(rare,14,new Vector2(0,-129),new Vector2(170,18));rareLabel.text="✦ 精英珍藏 ✦";rareLabel.color=InkUI.Gold;rareDecor[i]=rare.gameObject;rareDecor[i].SetActive(false);specialBonuses[i]=StableText(card,14,new Vector2(0,-82),new Vector2(204,22));specialBonuses[i].color=InkUI.Gold;specialOwnership[i]=StableText(card,13,new Vector2(0,-106),new Vector2(209,20));specialOwnership[i].color=InkUI.Muted;specialBonuses[i].gameObject.SetActive(false);specialOwnership[i].gameObject.SetActive(false);
                 int index=i;button.onClick.AddListener(()=>Select(index));
             }
             for(int group=0;group<2;group++)
@@ -71,7 +72,7 @@ namespace RogueLike25D.GAS
                     slots[group,j]=InkUI.Picture(slot,0,Vector2.zero,new Vector2(40,40));
                 }
             }
-            hint=InkUI.Text(window,font,"选择后继续战斗",18,new Vector2(0,-286),new Vector2(700,32));
+            hint=StableText(window,18,new Vector2(0,-286),new Vector2(700,32));hint.text="选择后继续战斗";
             overlay.SetActive(false);
             for(int i=0;i<3;i++){int index=i;shortcuts[i]=new InputAction("Upgrade choice "+i,InputActionType.Button,"<Keyboard>/"+(i+1));shortcuts[i].performed+=context=>{if(PlayerProgression.ChoiceOpen)Select(index);};shortcuts[i].Enable();}
         }
@@ -92,7 +93,7 @@ namespace RogueLike25D.GAS
             for(int i=0;i<3;i++)
             {
                 bool valid=i<(p.EliteSelection?p.SpecialOffers.Length:p.Offers.Length);buttons[i].gameObject.SetActive(valid);if(!valid)continue;
-                if(p.EliteSelection){labels[i].gameObject.SetActive(false);specialTitles[i].gameObject.SetActive(true);descriptions[i].gameObject.SetActive(false);descriptions[i].fontSize=14;descriptions[i].rectTransform.anchoredPosition=new Vector2(0,-36);descriptions[i].rectTransform.sizeDelta=new Vector2(202,64);bonuses[i].rectTransform.anchoredPosition=new Vector2(0,-85);ownership[i].rectTransform.anchoredPosition=new Vector2(0,-115);var special=p.SpecialOffers[i];kinds[i].text=SpecialCards.Evolution(special)?"技能进化":"特殊强化";specialTitles[i].text=SpecialCards.Name(special);levels[i].text="本局唯一";icons[i].sprite=InkUI.Icon(SpecialCards.Icon(special));descriptions[i].text=SpecialCards.Description(special);var lines=descriptions[i].text.Split('\n');for(int row=0;row<3;row++){specialLines[i,row].text=row<lines.Length?lines[row]:"";specialLines[i,row].gameObject.SetActive(row<lines.Length);}bonuses[i].text=SpecialCards.Evolution(special)?"双路线满级 · 已解锁":"精英专属奖励";ownership[i].text="不占普通升级槽位";ownership[i].color=InkUI.Muted;buttons[i].interactable=p.Book.CanTakeSpecial(special);for(int j=0;j<5;j++)diamonds[i,j].gameObject.SetActive(false);continue;}
+                bool rare=p.EliteSelection;rareDecor[i].SetActive(rare);specialBonuses[i].gameObject.SetActive(rare);specialOwnership[i].gameObject.SetActive(rare);bonuses[i].gameObject.SetActive(!rare);ownership[i].gameObject.SetActive(!rare);var focus=buttons[i].GetComponent<InkFocus>();focus.baseColor=rare?InkUI.Gold:InkUI.Cream;focus.activeColor=rare?new Color(1,.94f,.68f):InkUI.Gold;focus.Refresh();categoryFace[i].color=rare?new Color(.43f,.17f,.39f):new Color(.36f,.18f,.12f);if(p.EliteSelection){labels[i].gameObject.SetActive(false);specialTitles[i].gameObject.SetActive(true);descriptions[i].gameObject.SetActive(false);descriptions[i].fontSize=14;descriptions[i].rectTransform.anchoredPosition=new Vector2(0,-36);descriptions[i].rectTransform.sizeDelta=new Vector2(202,64);bonuses[i].rectTransform.anchoredPosition=new Vector2(0,-85);ownership[i].rectTransform.anchoredPosition=new Vector2(0,-106);var special=p.SpecialOffers[i];kinds[i].text=SpecialCards.Evolution(special)?"技能进化":"特殊强化";specialTitles[i].text=SpecialCards.Name(special);levels[i].text="稀有 · 本局唯一";specialTitles[i].color=InkUI.Gold;icons[i].sprite=InkUI.Icon(SpecialCards.Icon(special));descriptions[i].text=SpecialCards.Description(special);var lines=descriptions[i].text.Split('\n');for(int row=0;row<3;row++){specialLines[i,row].text=row<lines.Length?lines[row]:"";specialLines[i,row].gameObject.SetActive(row<lines.Length);}bonuses[i].text=SpecialCards.Evolution(special)?"双路线满级 · 已解锁":"精英专属奖励";ownership[i].text="不占普通升级槽位";specialBonuses[i].text=bonuses[i].text;specialOwnership[i].text=ownership[i].text;ownership[i].color=InkUI.Muted;buttons[i].interactable=p.Book.CanTakeSpecial(special);for(int j=0;j<5;j++)diamonds[i,j].gameObject.SetActive(false);continue;}
                 specialTitles[i].gameObject.SetActive(false);labels[i].gameObject.SetActive(true);descriptions[i].gameObject.SetActive(true);for(int row=0;row<3;row++)specialLines[i,row].gameObject.SetActive(false);descriptions[i].fontSize=16;descriptions[i].rectTransform.anchoredPosition=new Vector2(0,-33);descriptions[i].rectTransform.sizeDelta=new Vector2(202,52);bonuses[i].rectTransform.anchoredPosition=new Vector2(0,-75);ownership[i].rectTransform.anchoredPosition=new Vector2(0,-100);var id=p.Offers[i];int rank=p.Book.Rank(id),skill=WarriorCards.Skill(id);
                 kinds[i].text=skill==0?"基础属性":skill==4?"大招强化":"技能 "+skill+" 强化";
                 labels[i].text=WarriorCards.Name(id);levels[i].text="Lv."+rank+" → Lv."+(rank+1);icons[i].sprite=InkUI.Icon((int)id);
@@ -129,7 +130,7 @@ namespace RogueLike25D.GAS
                 case WarriorCard.ArcDamage:return "弧光伤害 "+Step(100f/3*rank,100f/3*n,"%")+"\n流血强度、时长提升";
                 case WarriorCard.Charge:return "蓄力时间 "+Step(1.4f/(1+.22f*rank*5/3),1.4f/(1+.22f*n*5/3),"秒","0.00")+"\n满蓄力范围、伤害提升";
                 case WarriorCard.Bleed:return "流血伤害加成 "+Step(40*rank,40*n,"%")+"\n持续时间 +1秒";
-                case WarriorCard.DashCooldown:return "位移冷却 "+Step(WarriorRules.DashInterval*(1-rank/6f),WarriorRules.DashInterval*(1-n/6f),"秒")+"\n范围与落点伤害提高";
+                case WarriorCard.DashCooldown:return "位移冷却 "+Step(WarriorRules.DashInterval*(1-rank/12f),WarriorRules.DashInterval*(1-n/12f),"秒")+"\n范围与落点伤害提高";
                 case WarriorCard.DashBlast:return "落点范围 +20%\n落点伤害 +25%";
                 case WarriorCard.Invulnerability:return "无敌持续 "+Step(2+rank*5f/6,2+n*5f/6,"秒");
                 case WarriorCard.UltimateDamage:return "大招伤害加成\n"+Step(30*rank,30*n,"%");

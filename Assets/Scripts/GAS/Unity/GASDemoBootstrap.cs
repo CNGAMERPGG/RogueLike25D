@@ -44,7 +44,7 @@ namespace RogueLike25D.GAS
             if (!Object.FindAnyObjectByType<GASHud>()) gameObject.AddComponent<GASHud>();
             if(!Object.FindAnyObjectByType<EnemyWaveDirector>())
                 new GameObject("Enemy Waves").AddComponent<EnemyWaveDirector>().Initialize(player,catalog);
-            installed = true;
+            if(!Object.FindAnyObjectByType<EliteDirectionIndicators>())gameObject.AddComponent<EliteDirectionIndicators>();installed = true;
             Debug.Log("[GAS] Warrior ready: three switchable modes, independent mouse cooldowns, persistent specials and ring ultimate.");
         }
         public void CreateTrainingTargets()

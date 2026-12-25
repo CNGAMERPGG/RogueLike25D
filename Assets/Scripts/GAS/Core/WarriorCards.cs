@@ -80,21 +80,21 @@ namespace RogueLike25D.GAS.Core
     public enum WarriorAction {Blade,Rage,Arc,ChargedArc,Dash,Invulnerability,Ultimate}
     public static class WarriorRules
     {
-        public const float BladeBaseReach=3.2f,DashInterval=2.5f,InvulnerabilityInterval=10f;public const float BladeInterval=0.75f,ArcInterval=1.5f,MinimumBladeInterval=0.14f,DashBlastRadius=2.5f,UltimateRadius=7.5f;
+        public const float BladeBaseReach=3.2f,DashInterval=1.1f,InvulnerabilityInterval=10f;public const float BladeInterval=0.75f,ArcInterval=1.5f,MinimumBladeInterval=0.14f,DashBlastRadius=3f,UltimateRadius=7.5f;
         public static string Id(WarriorAction action)=>"Warrior."+action;
         public static float Cooldown(WarriorAction action,WarriorLoadout book,float reduction,float speed=1)
         {
             reduction=Math.Max(0,Math.Min(0.65f,reduction));speed=Math.Max(0.1f,speed);
             float basic=action==WarriorAction.Blade?BladeInterval:action==WarriorAction.Rage?12:action==WarriorAction.Arc?ArcInterval:action==WarriorAction.ChargedArc?8:action==WarriorAction.Dash?DashInterval:action==WarriorAction.Invulnerability?InvulnerabilityInterval:20;
             if(action==WarriorAction.Blade||action==WarriorAction.Arc||action==WarriorAction.Dash)basic/=speed;
-            if(action==WarriorAction.Dash)basic*=1-0.1f*UpgradePower(book,WarriorCard.DashCooldown);
-            return Math.Max(action==WarriorAction.Blade?MinimumBladeInterval:0.5f,basic*(1-reduction));
+            if(action==WarriorAction.Dash)basic*=1-0.05f*UpgradePower(book,WarriorCard.DashCooldown);
+            return Math.Max(action==WarriorAction.Blade?MinimumBladeInterval:action==WarriorAction.Dash?.24f:action==WarriorAction.Arc?.36f:.5f,basic*(1-reduction));
         }
         public static int DirectionsAtRank(int rank)=>rank<=0?1:rank==1?3:rank==2?5:8;
         public static float UpgradePower(WarriorLoadout book,WarriorCard id)=>book.Rank(id)*(WarriorCards.MaxRank(id)==3?5f/3:1);
         public static float BladeReach(WarriorLoadout book)=>BladeBaseReach+.75f*book.Rank(WarriorCard.BladeDirections);
-        public const float WindGuardDuration=3;public static float WindGuardReduction(int hits)=>.08f*Math.Max(0,Math.Min(5,hits));public static float DashDamage(WarriorLoadout book,float attack)=>(75+1.8f*attack)*(1+.25f*UpgradePower(book,WarriorCard.DashCooldown));public static float ArcReach(WarriorLoadout book)=>3.2f*(book.Rank(WarriorCard.ArcDamage)==3?1.2f:1);
-        public static float ChargeTime(WarriorLoadout book,float attackSpeed=1)=>Math.Max(.14f,1.4f/(1+.22f*UpgradePower(book,WarriorCard.Charge))/Math.Max(.1f,attackSpeed));
+        public const float WindGuardDuration=3;public static float WindGuardReduction(int hits)=>.08f*Math.Max(0,Math.Min(5,hits));public static float DashDamage(WarriorLoadout book,float attack)=>(54+1.8f*attack)*(1+.25f*UpgradePower(book,WarriorCard.DashCooldown));public static float ArcReach(WarriorLoadout book)=>4.1f*(book.Rank(WarriorCard.ArcDamage)==3?1.2f:1);
+        public static float BladeDamage(float attack)=>18+attack;public static float ArcDamage(WarriorLoadout book,float attack)=>(110+2.5f*attack)*(1+.2f*UpgradePower(book,WarriorCard.ArcDamage));public static float ChargeTime(WarriorLoadout book,float attackSpeed=1)=>Math.Max(.14f,1.4f/(1+.22f*UpgradePower(book,WarriorCard.Charge))/Math.Max(.1f,attackSpeed));
         public static float ChargeDamage(WarriorLoadout book)=>2+0.25f*UpgradePower(book,WarriorCard.Charge);
         public static float ChargeRange(WarriorLoadout book)=>1.6f+0.12f*UpgradePower(book,WarriorCard.Charge);
         public static float RageDuration(WarriorLoadout book)=>new float[]{6,7,9,11}[Math.Max(0,Math.Min(3,book.Rank(WarriorCard.Rage)))];

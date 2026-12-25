@@ -6,7 +6,7 @@ namespace RogueLike25D.GAS
         public EnemyWaveDirector owner;
         public AbilitySystemComponent actor;
         public int tier;
-        public bool ranged,rush,elite,encircler;
+        public bool ranged,rush,elite,encircler,heavy;
         public bool IsTracking=>!rush&&!encircler;
         public int Recycles{get;internal set;}
         internal float offscreenAge,nextRecycle;

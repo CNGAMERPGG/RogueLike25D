@@ -79,8 +79,8 @@ namespace RogueLike25D.GAS
             LastAim=aim;var animation=GetComponent<PlayerCombatAnimator>();if(animation)animation.UpdateAim(aim);var paper=GetComponentInChildren<SootPaperAnimator>();
             if(paper&&!paper.IsMoving){SootPaperAnimator.ResolveFacing(new Vector2(aim.x,aim.z),out int face,out bool mirror);paper.SetDirection(face,mirror);}
         }
-        private float BladeDamage=>18+Attribute("Attack");
-        public float ArcDamage=>(90+2*Attribute("Attack"))*(1+0.2f*WarriorRules.UpgradePower(Book,WarriorCard.ArcDamage));
+        private float BladeDamage=>WarriorRules.BladeDamage(Attribute("Attack"));
+        public float ArcDamage=>WarriorRules.ArcDamage(Book,Attribute("Attack"));
         public float ArcReach=>WarriorRules.ArcReach(Book)*(Book.Has(SpecialCard.ArcEvolution)?1.25f:1);
         private void Blade(Vector3 aim)
         {

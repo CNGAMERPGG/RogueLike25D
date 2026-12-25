@@ -74,7 +74,15 @@ namespace RogueLike25D.Editor
                     var menu=UnityEngine.Object.FindAnyObjectByType<UpgradeSelectionUI>();Check(menu.Visible&&Time.timeScale==0,"upgrade modal also renders inside editor Play");
                     CheckRenderers("editor upgrade menu");Capture("editor-upgrade-menu.png");
                     while(PlayerProgression.ChoiceOpen)menu.Select(0);
-                    SessionState.SetInt(Key,3);EditorApplication.ExitPlaymode();
+                    var player=AbilitySystemComponent.Actors.Find(a=>a&&a.isPlayer);player.GetComponent<PlayerProgression>().GrantEliteReward();waitFrame=Time.frameCount+3;SessionState.SetInt(Key,8);
+                }
+                else if(phase==8&&EditorApplication.isPlaying&&Time.frameCount>=waitFrame)
+                {
+                    var menu=UnityEngine.Object.FindAnyObjectByType<UpgradeSelectionUI>();Check(menu.Visible&&menu.SpecialStyleActive(0)&&menu.SpecialStyleActive(1)&&menu.SpecialStyleActive(2),"editor special reward uses distinct gold violet rare decoration");CheckRenderers("editor rare menu");Capture("editor-rare-menu.png");while(PlayerProgression.ChoiceOpen)menu.Select(0);var waves=UnityEngine.Object.FindAnyObjectByType<EnemyWaveDirector>();var elite=waves.CreateElite(new Vector3(50,0,0),SurvivalRules.Evaluate(120));elite.actor.trainingDummy=true;elite.GetComponent<EliteBarrage>().enabled=false;waitFrame=Time.frameCount+3;SessionState.SetInt(Key,9);
+                }
+                else if(phase==9&&EditorApplication.isPlaying&&Time.frameCount>=waitFrame)
+                {
+                    var pointers=UnityEngine.Object.FindAnyObjectByType<EliteDirectionIndicators>();Check(pointers&&pointers.VisibleCount==1,"editor Play renders a surviving offscreen elite pointer");var shape=UnityEngine.Object.FindAnyObjectByType<ElitePointerGraphic>();Check(shape&&shape.TryGetComponent<CanvasRenderer>(out _)&&MonoScript.FromMonoBehaviour(shape)?.GetClass()==typeof(ElitePointerGraphic),"elite arrow has a serializable script and native canvas renderer");Capture("editor-elite-pointer.png");UnityEngine.Object.FindAnyObjectByType<EnemyWaveDirector>().ClearEnemies();SessionState.SetInt(Key,3);EditorApplication.ExitPlaymode();
                 }
                 else if(phase==3&&!EditorApplication.isPlayingOrWillChangePlaymode)
                 {SessionState.SetInt(Key,4);EditorApplication.EnterPlaymode();}
