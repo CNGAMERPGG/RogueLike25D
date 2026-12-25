@@ -48,7 +48,7 @@ namespace RogueLike25D.GAS
         {
             if(!actor||actor.Model==null||!warning)return;bool alive=!actor.Model.Tags.Has("State.Dead");warning.enabled=alive&&actor.Model.Tags.Has("State.Casting")&&!Bursting;emblem.enabled=health.enabled=alive;
             if(warning.enabled)for(int i=0;i<33;i++){float angle=(pattern%2==1?360f:112f)*(i/32f-.5f);var ray=Quaternion.AngleAxis(angle,Vector3.up)*lockedAim;var p=transform.position+ray*2.0f;p.y=.055f;warning.SetPosition(i,p);}
-            var paper=GetComponent<EnemyPaperAnimator>();var head=paper?paper.OverheadPoint:transform.position+Vector3.up*3;var cam=Camera.main;var right=cam?cam.transform.right:Vector3.right;var up=cam?cam.transform.up:Vector3.up;
+            var paper=GetComponent<EnemyPaperAnimator>();var elite=GetComponent<ElitePaperAnimator>();var head=elite?elite.OverheadPoint:paper?paper.OverheadPoint:transform.position+Vector3.up*3;var cam=Camera.main;var right=cam?cam.transform.right:Vector3.right;var up=cam?cam.transform.up:Vector3.up;
             Vector2[] diamond={new Vector2(0,.18f),new Vector2(.12f,0),new Vector2(0,-.18f),new Vector2(-.12f,0),new Vector2(0,.18f)};for(int i=0;i<5;i++)emblem.SetPosition(i,head+up*.3f+right*diamond[i].x+up*diamond[i].y);
             float hp=actor.Model.Attributes.Get("Health")/Mathf.Max(1,actor.Model.Attributes.Get("MaxHealth"));health.SetPosition(0,head-right*.45f);health.SetPosition(1,head+right*Mathf.Lerp(-.45f,.45f,hp));
         }

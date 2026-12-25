@@ -1,0 +1,368 @@
+{
+    "passed": true,
+    "views": 5,
+    "poses": 3,
+    "variants": 3,
+    "anchors": [
+        {
+            "variant": "AshAntler",
+            "row": 0,
+            "column": 0,
+            "pivotX": 0.6188271641731262,
+            "pivotY": 0.07098765671253204,
+            "pixelsPerUnit": 92.25806427001953
+        },
+        {
+            "variant": "AshAntler",
+            "row": 0,
+            "column": 1,
+            "pivotX": 0.5756173133850098,
+            "pivotY": 0.06481481343507767,
+            "pixelsPerUnit": 92.25806427001953
+        },
+        {
+            "variant": "AshAntler",
+            "row": 0,
+            "column": 2,
+            "pivotX": 0.48456791043281555,
+            "pivotY": 0.06790123134851456,
+            "pixelsPerUnit": 92.25806427001953
+        },
+        {
+            "variant": "AshAntler",
+            "row": 0,
+            "column": 3,
+            "pivotX": 0.45679011940956116,
+            "pivotY": 0.06790123134851456,
+            "pixelsPerUnit": 92.25806427001953
+        },
+        {
+            "variant": "AshAntler",
+            "row": 0,
+            "column": 4,
+            "pivotX": 0.3966049253940582,
+            "pivotY": 0.07407407462596893,
+            "pixelsPerUnit": 92.25806427001953
+        },
+        {
+            "variant": "AshAntler",
+            "row": 1,
+            "column": 0,
+            "pivotX": 0.595678985118866,
+            "pivotY": 0.10185185074806213,
+            "pixelsPerUnit": 92.25806427001953
+        },
+        {
+            "variant": "AshAntler",
+            "row": 1,
+            "column": 1,
+            "pivotX": 0.5864197611808777,
+            "pivotY": 0.10802469402551651,
+            "pixelsPerUnit": 92.25806427001953
+        },
+        {
+            "variant": "AshAntler",
+            "row": 1,
+            "column": 2,
+            "pivotX": 0.49845677614212036,
+            "pivotY": 0.10802469402551651,
+            "pixelsPerUnit": 92.25806427001953
+        },
+        {
+            "variant": "AshAntler",
+            "row": 1,
+            "column": 3,
+            "pivotX": 0.479938268661499,
+            "pivotY": 0.10493826866149902,
+            "pixelsPerUnit": 92.25806427001953
+        },
+        {
+            "variant": "AshAntler",
+            "row": 1,
+            "column": 4,
+            "pivotX": 0.42901235818862915,
+            "pivotY": 0.10185185074806213,
+            "pixelsPerUnit": 92.25806427001953
+        },
+        {
+            "variant": "AshAntler",
+            "row": 2,
+            "column": 0,
+            "pivotX": 0.5679012537002563,
+            "pivotY": 0.08668730407953262,
+            "pixelsPerUnit": 92.25806427001953
+        },
+        {
+            "variant": "AshAntler",
+            "row": 2,
+            "column": 1,
+            "pivotX": 0.520061731338501,
+            "pivotY": 0.08668730407953262,
+            "pixelsPerUnit": 92.25806427001953
+        },
+        {
+            "variant": "AshAntler",
+            "row": 2,
+            "column": 2,
+            "pivotX": 0.44290122389793396,
+            "pivotY": 0.08668730407953262,
+            "pixelsPerUnit": 92.25806427001953
+        },
+        {
+            "variant": "AshAntler",
+            "row": 2,
+            "column": 3,
+            "pivotX": 0.4058642089366913,
+            "pivotY": 0.09287925809621811,
+            "pixelsPerUnit": 92.25806427001953
+        },
+        {
+            "variant": "AshAntler",
+            "row": 2,
+            "column": 4,
+            "pivotX": 0.4166666567325592,
+            "pivotY": 0.09287925809621811,
+            "pixelsPerUnit": 92.25806427001953
+        },
+        {
+            "variant": "HollowBell",
+            "row": 0,
+            "column": 0,
+            "pivotX": 0.5586419701576233,
+            "pivotY": 0.06790123134851456,
+            "pixelsPerUnit": 107.03703308105469
+        },
+        {
+            "variant": "HollowBell",
+            "row": 0,
+            "column": 1,
+            "pivotX": 0.5663580298423767,
+            "pivotY": 0.06481481343507767,
+            "pixelsPerUnit": 107.03703308105469
+        },
+        {
+            "variant": "HollowBell",
+            "row": 0,
+            "column": 2,
+            "pivotX": 0.5030864477157593,
+            "pivotY": 0.06172839552164078,
+            "pixelsPerUnit": 107.03703308105469
+        },
+        {
+            "variant": "HollowBell",
+            "row": 0,
+            "column": 3,
+            "pivotX": 0.3996913433074951,
+            "pivotY": 0.06172839552164078,
+            "pixelsPerUnit": 107.03703308105469
+        },
+        {
+            "variant": "HollowBell",
+            "row": 0,
+            "column": 4,
+            "pivotX": 0.47067901492118835,
+            "pivotY": 0.07098765671253204,
+            "pixelsPerUnit": 107.03703308105469
+        },
+        {
+            "variant": "HollowBell",
+            "row": 1,
+            "column": 0,
+            "pivotX": 0.4861111044883728,
+            "pivotY": 0.08641975373029709,
+            "pixelsPerUnit": 107.03703308105469
+        },
+        {
+            "variant": "HollowBell",
+            "row": 1,
+            "column": 1,
+            "pivotX": 0.4891975224018097,
+            "pivotY": 0.08950617164373398,
+            "pixelsPerUnit": 107.03703308105469
+        },
+        {
+            "variant": "HollowBell",
+            "row": 1,
+            "column": 2,
+            "pivotX": 0.5447530746459961,
+            "pivotY": 0.08641975373029709,
+            "pixelsPerUnit": 107.03703308105469
+        },
+        {
+            "variant": "HollowBell",
+            "row": 1,
+            "column": 3,
+            "pivotX": 0.4753086566925049,
+            "pivotY": 0.08641975373029709,
+            "pixelsPerUnit": 107.03703308105469
+        },
+        {
+            "variant": "HollowBell",
+            "row": 1,
+            "column": 4,
+            "pivotX": 0.4891975224018097,
+            "pivotY": 0.08641975373029709,
+            "pixelsPerUnit": 107.03703308105469
+        },
+        {
+            "variant": "HollowBell",
+            "row": 2,
+            "column": 0,
+            "pivotX": 0.4969135820865631,
+            "pivotY": 0.09287925809621811,
+            "pixelsPerUnit": 107.03703308105469
+        },
+        {
+            "variant": "HollowBell",
+            "row": 2,
+            "column": 1,
+            "pivotX": 0.5324074029922485,
+            "pivotY": 0.09287925809621811,
+            "pixelsPerUnit": 107.03703308105469
+        },
+        {
+            "variant": "HollowBell",
+            "row": 2,
+            "column": 2,
+            "pivotX": 0.5138888955116272,
+            "pivotY": 0.08978328108787537,
+            "pixelsPerUnit": 107.03703308105469
+        },
+        {
+            "variant": "HollowBell",
+            "row": 2,
+            "column": 3,
+            "pivotX": 0.4166666567325592,
+            "pivotY": 0.08978328108787537,
+            "pixelsPerUnit": 107.03703308105469
+        },
+        {
+            "variant": "HollowBell",
+            "row": 2,
+            "column": 4,
+            "pivotX": 0.5216049551963806,
+            "pivotY": 0.08978328108787537,
+            "pixelsPerUnit": 107.03703308105469
+        },
+        {
+            "variant": "LanternMoth",
+            "row": 0,
+            "column": 0,
+            "pivotX": 0.5619195103645325,
+            "pivotY": 0.07716049253940582,
+            "pixelsPerUnit": 95.66666412353516
+        },
+        {
+            "variant": "LanternMoth",
+            "row": 0,
+            "column": 1,
+            "pivotX": 0.47685185074806213,
+            "pivotY": 0.07716049253940582,
+            "pixelsPerUnit": 95.66666412353516
+        },
+        {
+            "variant": "LanternMoth",
+            "row": 0,
+            "column": 2,
+            "pivotX": 0.41820988059043884,
+            "pivotY": 0.07716049253940582,
+            "pixelsPerUnit": 95.66666412353516
+        },
+        {
+            "variant": "LanternMoth",
+            "row": 0,
+            "column": 3,
+            "pivotX": 0.422839492559433,
+            "pivotY": 0.08024691045284271,
+            "pixelsPerUnit": 95.66666412353516
+        },
+        {
+            "variant": "LanternMoth",
+            "row": 0,
+            "column": 4,
+            "pivotX": 0.44290122389793396,
+            "pivotY": 0.07716049253940582,
+            "pixelsPerUnit": 95.66666412353516
+        },
+        {
+            "variant": "LanternMoth",
+            "row": 1,
+            "column": 0,
+            "pivotX": 0.5572755336761475,
+            "pivotY": 0.09567901492118835,
+            "pixelsPerUnit": 95.66666412353516
+        },
+        {
+            "variant": "LanternMoth",
+            "row": 1,
+            "column": 1,
+            "pivotX": 0.5,
+            "pivotY": 0.09259258955717087,
+            "pixelsPerUnit": 95.66666412353516
+        },
+        {
+            "variant": "LanternMoth",
+            "row": 1,
+            "column": 2,
+            "pivotX": 0.45987653732299805,
+            "pivotY": 0.09259258955717087,
+            "pixelsPerUnit": 95.66666412353516
+        },
+        {
+            "variant": "LanternMoth",
+            "row": 1,
+            "column": 3,
+            "pivotX": 0.43209877610206604,
+            "pivotY": 0.09259258955717087,
+            "pixelsPerUnit": 95.66666412353516
+        },
+        {
+            "variant": "LanternMoth",
+            "row": 1,
+            "column": 4,
+            "pivotX": 0.4506172835826874,
+            "pivotY": 0.09567901492118835,
+            "pixelsPerUnit": 95.66666412353516
+        },
+        {
+            "variant": "LanternMoth",
+            "row": 2,
+            "column": 0,
+            "pivotX": 0.5402476787567139,
+            "pivotY": 0.06501547992229462,
+            "pixelsPerUnit": 95.66666412353516
+        },
+        {
+            "variant": "LanternMoth",
+            "row": 2,
+            "column": 1,
+            "pivotX": 0.45370370149612427,
+            "pivotY": 0.06811145693063736,
+            "pixelsPerUnit": 95.66666412353516
+        },
+        {
+            "variant": "LanternMoth",
+            "row": 2,
+            "column": 2,
+            "pivotX": 0.3780864179134369,
+            "pivotY": 0.06501547992229462,
+            "pixelsPerUnit": 95.66666412353516
+        },
+        {
+            "variant": "LanternMoth",
+            "row": 2,
+            "column": 3,
+            "pivotX": 0.3827160596847534,
+            "pivotY": 0.06501547992229462,
+            "pixelsPerUnit": 95.66666412353516
+        },
+        {
+            "variant": "LanternMoth",
+            "row": 2,
+            "column": 4,
+            "pivotX": 0.45679011940956116,
+            "pivotY": 0.06501547992229462,
+            "pixelsPerUnit": 95.66666412353516
+        }
+    ]
+}

@@ -1,0 +1,17 @@
+[
+  {
+    "asset": "Assets/Resources/Enemies/Elites/AshAntler/E1-atlas.png",
+    "sha256": "A664C4433926BA057F24D81FFE87A13B67F9376D62029FDF6D8EEE992DC6A059",
+    "id": "E1"
+  },
+  {
+    "asset": "Assets/Resources/Enemies/Elites/HollowBell/E2-atlas.png",
+    "sha256": "9DD1774CD37D5C4627CDDFAD9D55BC019D83043E7D4625E86919488D488A5E35",
+    "id": "E2"
+  },
+  {
+    "asset": "Assets/Resources/Enemies/Elites/LanternMoth/E3-atlas.png",
+    "sha256": "4223D5CC28ACC84435CA041A8904675D27A66CF54027852C923A69048B59C42F",
+    "id": "E3"
+  }
+]

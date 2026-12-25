@@ -43,7 +43,7 @@ namespace RogueLike25D.GAS
                 if(enemy.offscreenAge<EncirclementRules.TrackingDelay||Elapsed<enemy.nextRecycle||model.Tags.Has("State.Casting")||model.Tags.Has("State.Airborne")||model.Tags.Has("State.Stunned")||model.Tags.Has("State.Rooted")||model.Tags.Has("State.HitReact"))continue;
                 Vector3 point;if(!TryFindRecyclePoint(enemy,out point)){enemy.nextRecycle=Elapsed+1;continue;}
                 var body=enemy.GetComponent<CharacterController>();bool enabled=body&&body.enabled;if(body)body.enabled=false;enemy.transform.position=point+Vector3.up*enemy.transform.localScale.y;if(body)body.enabled=enabled;
-                var paper=enemy.GetComponent<EnemyPaperAnimator>();if(paper)paper.ResetMotionOrigin();UnitPhasing.NotifySpawned(enemy.actor);enemy.offscreenAge=0;enemy.nextRecycle=Elapsed+EncirclementRules.RecycleCooldown;enemy.Recycles++;RecycledCount++;
+                var paper=enemy.GetComponent<EnemyPaperAnimator>();if(paper)paper.ResetMotionOrigin();var eliteArt=enemy.GetComponent<ElitePaperAnimator>();if(eliteArt)eliteArt.ResetMotionOrigin();UnitPhasing.NotifySpawned(enemy.actor);enemy.offscreenAge=0;enemy.nextRecycle=Elapsed+EncirclementRules.RecycleCooldown;enemy.Recycles++;RecycledCount++;
             }
         }
         private void TickEncirclements(float seconds)

@@ -128,7 +128,7 @@ namespace RogueLike25D.GAS
             if(!Visible||!actor||actor.Model==null)return;Styles();GUI.skin.font=font;
             foreach(var enemy in AbilitySystemComponent.Actors)
             {
-                if(!enemy||enemy.isPlayer||enemy.Model==null||enemy.Model.Tags.Has("State.Dead")||!Camera.main)continue;var paper=enemy.GetComponent<EnemyPaperAnimator>();var p=Camera.main.WorldToScreenPoint(paper?paper.OverheadPoint:enemy.transform.position+Vector3.up*1.4f);if(p.z<=0||p.x<0||p.x>Screen.width||p.y<0||p.y>Screen.height)continue;
+                if(!enemy||enemy.isPlayer||enemy.Model==null||enemy.Model.Tags.Has("State.Dead")||!Camera.main)continue;var paper=enemy.GetComponent<EnemyPaperAnimator>();var elite=enemy.GetComponent<ElitePaperAnimator>();var p=Camera.main.WorldToScreenPoint(elite?elite.OverheadPoint:paper?paper.OverheadPoint:enemy.transform.position+Vector3.up*1.4f);if(p.z<=0||p.x<0||p.x>Screen.width||p.y<0||p.y>Screen.height)continue;
                 float y=Screen.height-p.y;Fill(new Rect(p.x-33,y,66,6),InkUI.Charcoal);Fill(new Rect(p.x-32,y+1,64*Mathf.Clamp01(enemy.Model.Attributes.Get("Health")/Mathf.Max(1,enemy.Model.Attributes.Get("MaxHealth"))),4),InkUI.Rust);
                 if(enemy.Model.Tags.Has("Debuff.Bleeding"))GUI.Label(new Rect(p.x-30,y-23,90,22),"流血",small);
                 if(enemy.Model.Tags.Has("State.Airborne"))GUI.Label(new Rect(p.x-30,y+10,90,22),"击飞",small);

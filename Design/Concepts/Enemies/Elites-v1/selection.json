@@ -1,1 +1,1 @@
-{"status":"awaiting_user_choice","selected":null,"candidates":["E1","E2","E3"],"keepAll":true,"runtimeChanged":false}
+{"status":"implemented","selected":["E1","E2","E3"],"keepAll":true,"runtimeChanged":true,"implementation":"Design/Animation/Elites/v1/README.md"}

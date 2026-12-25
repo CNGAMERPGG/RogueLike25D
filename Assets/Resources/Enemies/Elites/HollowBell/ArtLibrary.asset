@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7eb4ef9573988e9479c26e9b4b5eef70, type: 3}
+  m_Name: ArtLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::RogueLike25D.GAS.EliteArtLibrary
+  idle:
+  - {fileID: 21300000, guid: e25a0956feaccc84991cde147428b5ac, type: 2}
+  - {fileID: 21300000, guid: 4c05b6d74035ffe43a1a40dee023dc5b, type: 2}
+  - {fileID: 21300000, guid: b6cd30d0e7512dd4ba54a8e7c8060769, type: 2}
+  - {fileID: 21300000, guid: 47c293fb7575dff409f7863ed98a47f1, type: 2}
+  - {fileID: 21300000, guid: c1af2346a82b0aa44a3f2b9e7b9abf72, type: 2}
+  walk:
+  - {fileID: 21300000, guid: 9d9179c6af740694b9fa5a7751d9b4a6, type: 2}
+  - {fileID: 21300000, guid: b6ee48c0e2574734ca3402e32c643978, type: 2}
+  - {fileID: 21300000, guid: 8fa489b6f779a1943a4df2353bdeb897, type: 2}
+  - {fileID: 21300000, guid: 7e73b98ca02d5d746ae6b84361b2445b, type: 2}
+  - {fileID: 21300000, guid: e14fdf3ab76d9a04789a7146f3510063, type: 2}
+  cast:
+  - {fileID: 21300000, guid: 3093f83a4b8091942a86eadc224be8de, type: 2}
+  - {fileID: 21300000, guid: d786dc0aa4464504faafb2d52938ed7d, type: 2}
+  - {fileID: 21300000, guid: e76c36725c2b0e443966395761035c4d, type: 2}
+  - {fileID: 21300000, guid: b08bdb61508fb91488e468ac792e9741, type: 2}
+  - {fileID: 21300000, guid: 53a6621f0a3799c40b49ad1e993973c9, type: 2}
+  material: {fileID: 2100000, guid: db0ad0daa4f35894485e7b077cbec196, type: 2}
+  height: 2.7

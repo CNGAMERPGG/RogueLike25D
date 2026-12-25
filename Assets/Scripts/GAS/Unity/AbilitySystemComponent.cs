@@ -50,7 +50,7 @@ namespace RogueLike25D.GAS
             UnitPhasing.NotifySpawned(this);
             var renderer = GetComponent<Renderer>();
             if (renderer&&renderer.sharedMaterial) bodyColor = renderer.sharedMaterial.color;
-            if(!isPlayer){var marker=GetComponent<WaveEnemy>();if(marker){if(marker.encircler||marker.heavy)WardenPaperAnimator.Attach(this);else EnemyPaperAnimator.Attach(this,marker.ranged);}EnemyHitReaction.Ensure(this);if(!GetComponent<PaperGroundShadow>())gameObject.AddComponent<PaperGroundShadow>();}
+            if(!isPlayer){var marker=GetComponent<WaveEnemy>();if(marker){if(marker.elite)ElitePaperAnimator.Attach(this,marker.eliteAppearance);else if(marker.encircler||marker.heavy)WardenPaperAnimator.Attach(this);else EnemyPaperAnimator.Attach(this,marker.ranged);}EnemyHitReaction.Ensure(this);if(!GetComponent<PaperGroundShadow>())gameObject.AddComponent<PaperGroundShadow>();}
         }
 
         public void ReplaceAbilities(GameplayAbilityAsset[] incoming)
@@ -268,7 +268,7 @@ namespace RogueLike25D.GAS
                 var color = critical ? new Color(1f, 0.79f, 0.15f) : isPlayer ? new Color(1f, 0.35f, 0.3f) : new Color(1f, 0.96f, 0.84f);
                 string value = "-" + Mathf.RoundToInt(cue.Magnitude).ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + (critical ? "!" : "");
                 var paper=GetComponent<EnemyPaperAnimator>();
-                var warden=GetComponent<WardenPaperAnimator>();var spider=GetComponent<SpiderBossPaper>();CombatTextPresenter.Spawn(paper?paper.OverheadPoint:warden?warden.OverheadPoint:spider?spider.OverheadPoint:transform.position + Vector3.up * 1.9f, value, color, critical);
+                var warden=GetComponent<WardenPaperAnimator>();var elite=GetComponent<ElitePaperAnimator>();var spider=GetComponent<SpiderBossPaper>();CombatTextPresenter.Spawn(elite?elite.OverheadPoint:paper?paper.OverheadPoint:warden?warden.OverheadPoint:spider?spider.OverheadPoint:transform.position + Vector3.up * 1.9f, value, color, critical);
                 var source = Find(cue.Source);
                 if (critical && source && source.isPlayer) CombatCameraShake.CriticalHit();
             }

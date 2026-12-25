@@ -35,7 +35,7 @@ Unity 6000.7.1f1 / URP，俯视角 2.5D 猫猫战士生存原型。
 
 普通近战、普通远程和精英属于追踪类：离开当前视野额外7米后，将迁移到玩家另一侧的屏幕外，保留血量、状态与冷却。掠袭集群不参与迁移。新增原创“枯木盾卫”：75秒后周期性从四周形成高密度圆形包围圈：常规视口96只，按圆周长适配至192只，锁定预警中心；停止圆左右贴近画面边缘、上下超出横屏画面；可以击杀打开缺口，逃离后不会转为追踪。盾卫生成后原地停留5秒，之后以0.45米/秒移动、0.28米/秒缩圈；步伐按实际行走距离推进，稳定朝向，攻击不再造成水平击退，并免疫击飞；到达停止圆后停留60秒，再以0.16米/秒继续缩圈。
 
-新增M3空心朽木重装怪：慢速、高生命、不可击飞，独立加入普通追踪波次。精英拥有屏幕方向指针与距离标记，特殊奖励使用金色双边框和紫色底色。
+新增M3空心朽木重装怪：慢速、高生命、不可击飞，独立加入普通追踪波次。精英按灰烬鹿祭司、荒钟行者、缚灯蛾后轮换，拥有独立待机/步行/施法外观与屏幕方向指针、距离标记，特殊奖励使用金色双边框和紫色底色。
 
 游戏中的近战怪已替换为M1荆棘鬣犬，远程怪替换为R1余烬鸦巫；两者都有8方向待机、移动及挥爪/施法动作。所有六版怪物人设继续保留。
 
@@ -57,7 +57,9 @@ HUD已替换为精简图标布局：普通冷却使用内扇形，特殊冷却�
 
 ## 开发与验证
 
-- [精英怪独立外观 E1 / E2 / E3（待选择）](Design/Concepts/Enemies/Elites-v1/README.md)
+- [v42：E1 / E2 / E3三种精英多方向实装](Design/Animation/Elites/v1/README.md)
+
+- [精英怪独立外观 E1 / E2 / E3（全部已选择）](Design/Concepts/Enemies/Elites-v1/README.md)
 
 - [v41：重装怪、精英方向与稀有卡牌、技能平衡](Design/Warrior/v16-heavy-enemies-elite-guidance/README.md)
 
@@ -137,7 +139,7 @@ HUD已替换为精简图标布局：普通冷却使用内扇形，特殊冷却�
 
 ![新版升级界面](Design/HUD/Implementation/v1/hud-upgrade-menu.png)
 
-核心逻辑174项；Windows完整战斗回归（v41）755项、Editor Play 27项通过。最新报告位于 Design/Warrior/v16-heavy-enemies-elite-guidance/Verification。新增M3重装、圈怪击飞免疫与一分钟后二次收缩、精英方向及特殊奖励视觉，三技能伤害和频率按新顺序平衡。
+核心逻辑177项；Windows完整战斗回归（v42）811项、Editor Play 27项通过。最新报告位于 Design/Animation/Elites/v1/Verification。三种精英独立素材已接入，普通远程仍使用R1鸦巫。
 
 ```powershell
 dotnet run --project Design/GAS/Tests/AbilitySystem.Tests.csproj --configuration Release
