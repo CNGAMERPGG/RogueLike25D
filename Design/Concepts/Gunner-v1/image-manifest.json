@@ -1,0 +1,22 @@
+[
+  {
+    "sha256": "5418de2973facb3d026e0c7cad6c749d6aa5a612760b0755e72174db4bf85f35",
+    "file": "G1-ash-tail-duelist.png",
+    "id": "G1"
+  },
+  {
+    "sha256": "2d1c9b13199d7e1d8063c2eda9e15f519819707eeb395f9496da8185d410e61e",
+    "file": "G2-rust-ear-hunter.png",
+    "id": "G2"
+  },
+  {
+    "sha256": "cf464386e10b5d50416050874f8c3358320ba9392c3c4b2392d4417e08235045",
+    "file": "G3-brass-heart-tinkerer.png",
+    "id": "G3"
+  },
+  {
+    "sha256": "0d7251ceb5f2b1a9d51cd9ba9d437282ce0f2a1b0aafb1742b27e22e47cbdf5d",
+    "file": "G4-moon-scar-marksman.png",
+    "id": "G4"
+  }
+]
