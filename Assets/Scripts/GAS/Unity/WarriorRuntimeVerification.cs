@@ -19,7 +19,7 @@ namespace RogueLike25D.GAS
         private static void Begin()
         {
             var args=Environment.GetCommandLineArgs();int index=Array.IndexOf(args,"-warrior-verify");if(index<0)return;
-            var test=new GameObject("Warrior integration verification").AddComponent<WarriorRuntimeVerification>();test.output=index+1<args.Length?args[index+1]:Path.Combine(Application.persistentDataPath,"WarriorVerification");test.deadline=Time.realtimeSinceStartup+240;test.StartCoroutine(test.Run());
+            var test=new GameObject("Warrior integration verification").AddComponent<WarriorRuntimeVerification>();test.output=index+1<args.Length?args[index+1]:Path.Combine(Application.persistentDataPath,"WarriorVerification");test.deadline=Time.realtimeSinceStartup+360;test.StartCoroutine(test.Run());
         }
         private void Check(bool value,string text){results.Add((value?"PASS ":"FAIL ")+text);if(!value)errors.Add(text);Debug.Log("[WARRIOR VERIFY] "+results[results.Count-1]);}
         private void Update(){if(!finished&&Time.realtimeSinceStartup>deadline){errors.Add("Timed out");Finish();}}
@@ -45,7 +45,7 @@ namespace RogueLike25D.GAS
             var waves=FindAnyObjectByType<EnemyWaveDirector>();waves.autoTick=false;waves.specialEncounters=false;waves.ClearEnemies();
             var woodland=FindAnyObjectByType<WoodlandEnvironment>();if(woodland){woodland.streaming=false;woodland.SetFixtureHidden(true);}yield return null;
             FindAnyObjectByType<GASDemoBootstrap>().CreateTrainingTargets();targets=AbilitySystemComponent.Actors.FindAll(a=>a&&!a.isPlayer);Probes();Ready();
-            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-boss-flow-verify-only")>=0)
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-special-verify-only")>=0){yield return SpecialRuntimeVerification.Run(actor,combat,progress,waves,Check,name=>Capture(name));Finish();yield break;}if(Array.IndexOf(Environment.GetCommandLineArgs(),"-boss-flow-verify-only")>=0)
             {yield return BossFlowVerification.Run(actor,progress,waves,Check,name=>Capture(name));Finish();yield break;}
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-siege-verify-only")>=0)
             {yield return SiegeRuntimeVerification.Run(actor,combat,progress,waves,Check,name=>Capture(name));Finish();yield break;}
@@ -57,7 +57,7 @@ namespace RogueLike25D.GAS
                 yield return EncounterRuntimeVerification.Run(actor,combat,progress,waves,Check,name=>Capture(name));yield return SiegeRuntimeVerification.Run(actor,combat,progress,waves,Check,name=>Capture(name));yield return BossFlowVerification.Run(actor,progress,waves,Check,name=>Capture(name));yield return InkVFXVerification.Run(actor,combat,progress,waves,Check,name=>{Capture(name);});
                 yield return PresentationVerification.Run(actor,Check,name=>Capture(name,true));
                 yield return AudioPlaybackVerification.Run(actor,Check);
-                yield return HudRuntimeVerification.Run(actor,combat,progress,Check,(name,w,h)=>{Capture(name,false,w,h);});
+                yield return HudRuntimeVerification.Run(actor,combat,progress,Check,(name,w,h)=>{Capture(name,false,w,h);});yield return SpecialRuntimeVerification.Run(actor,combat,progress,waves,Check,name=>Capture(name));
                 Finish();yield break;
             }
             Check(actor.Model.Abilities.Count==7&&Array.TrueForAll(actor.abilities,a=>a.executionKind==AbilityExecutionKind.Warrior),"exactly seven new actions granted without old passive heal");
@@ -172,7 +172,7 @@ namespace RogueLike25D.GAS
             yield return EncounterRuntimeVerification.Run(actor,combat,progress,waves,Check,name=>Capture(name));yield return SiegeRuntimeVerification.Run(actor,combat,progress,waves,Check,name=>Capture(name));yield return BossFlowVerification.Run(actor,progress,waves,Check,name=>Capture(name));yield return InkVFXVerification.Run(actor,combat,progress,waves,Check,name=>{Capture(name);});
             yield return PresentationVerification.Run(actor,Check,name=>Capture(name,true));
                 yield return AudioPlaybackVerification.Run(actor,Check);
-                yield return HudRuntimeVerification.Run(actor,combat,progress,Check,(name,w,h)=>{Capture(name,false,w,h);});
+                yield return HudRuntimeVerification.Run(actor,combat,progress,Check,(name,w,h)=>{Capture(name,false,w,h);});yield return SpecialRuntimeVerification.Run(actor,combat,progress,waves,Check,name=>Capture(name));
             Finish();
         }
 

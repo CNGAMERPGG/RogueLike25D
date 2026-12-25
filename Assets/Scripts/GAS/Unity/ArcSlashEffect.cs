@@ -11,16 +11,16 @@ namespace RogueLike25D.GAS
         private float reach,angle,duration,age;
         private Mesh mesh;
         private Material material;
-        public bool Charged{get;private set;}private float charge;public int ProjectilesCut{get;private set;}
+        public bool PersistentFlight;public void MoveOrigin(Vector3 point){origin=point;transform.position=point+Vector3.up*1.05f;}public bool Charged{get;private set;}private float charge;public int ProjectilesCut{get;private set;}
         public void SetCharged(bool charged,float fraction){Charged=charged;charge=fraction;if(Charged)ProjectilesCut+=GASProjectile.CutInSector(owner,origin,direction,reach,angle);Render(Mathf.Clamp01(age/duration));}
         private readonly Vector3[] vertices=new Vector3[(Segments+1)*Bands];
         private readonly Color[] colors=new Color[(Segments+1)*Bands];
         private readonly Vector2[] uv=new Vector2[(Segments+1)*Bands];
         private static readonly float[] Radial={0,.035f,.22f,.245f,.76f,.785f,.93f,.965f,1};
-        public static ArcSlashEffect Spawn(AbilitySystemComponent owner,Vector3 direction,float reach,float angle,float duration,float damage)
+        public static ArcSlashEffect Spawn(AbilitySystemComponent owner,Vector3 direction,float reach,float angle,float duration,float damage,Vector3? originOverride=null)
         {
             var item=new GameObject("Crescent Slash",typeof(MeshFilter),typeof(MeshRenderer));
-            var slash=item.AddComponent<ArcSlashEffect>();slash.owner=owner;slash.direction=direction;slash.reach=reach;slash.angle=angle;slash.duration=duration;slash.origin=owner.transform.position;
+            var slash=item.AddComponent<ArcSlashEffect>();slash.owner=owner;slash.direction=direction;slash.reach=reach;slash.angle=angle;slash.duration=duration;slash.origin=originOverride??owner.transform.position;
             item.transform.position=slash.origin+Vector3.up*1.05f;
             slash.mesh=new Mesh{name="High damage crescent"};slash.mesh.MarkDynamic();
             var indices=new int[Segments*(Bands-1)*6];int k=0;
@@ -47,8 +47,8 @@ namespace RogueLike25D.GAS
         }
         private void Update()
         {
-            if(!owner||owner.Model==null||owner.Model.Tags.Has("State.Dead")||owner.Model.Tags.Has("State.Stunned")){Destroy(gameObject);return;}
-            if(PlayerProgression.ChoiceOpen||Time.deltaTime<=0)return;if(Charged&&age<duration*.85f)ProjectilesCut+=GASProjectile.CutInSector(owner,origin,direction,reach,angle);
+            if(!owner||owner.Model==null||owner.Model.Tags.Has("State.Dead")||(!PersistentFlight&&owner.Model.Tags.Has("State.Stunned"))){Destroy(gameObject);return;}
+            if(PlayerProgression.ChoiceOpen||Time.deltaTime<=0)return;if(Charged&&(PersistentFlight||age<duration*.85f))ProjectilesCut+=GASProjectile.CutInSector(owner,origin,direction,reach,angle);
             age+=Time.deltaTime;Render(Mathf.Clamp01(age/duration));if(age>=duration)Destroy(gameObject);
         }
         private void Render(float t)

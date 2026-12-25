@@ -70,7 +70,7 @@ namespace RogueLike25D.GAS
         public WaveEnemy CreateElite(Vector3 point,SurvivalStats profile)
         {
             var marker=CreateEnemy(point,profile,true,1.28f);marker.elite=true;marker.name="Elite Ember Conductor T"+profile.Tier;var a=marker.actor.Model.Attributes;a.SetBase("MaxHealth",Mathf.Min(5000,500*profile.HealthMultiplier));a.SetBase("Health",a.Get("MaxHealth"));a.SetBase("MoveSpeed",a.GetBase("MoveSpeed")*.42f);marker.actor.experienceReward=Mathf.Min(360,120+12*profile.Tier);
-            var shooter=marker.GetComponent<EnemyRangedCombat>();if(shooter)shooter.enabled=false;foreach(var sprite in marker.GetComponentsInChildren<SpriteRenderer>())sprite.color=new Color(.93f,.77f,.68f);marker.gameObject.AddComponent<EliteBarrage>().Initialize(catalog.enemyBolt);ElitesSpawned++;return marker;
+            var shooter=marker.GetComponent<EnemyRangedCombat>();if(shooter)shooter.enabled=false;foreach(var sprite in marker.GetComponentsInChildren<SpriteRenderer>())sprite.color=new Color(.93f,.77f,.68f);marker.gameObject.AddComponent<EliteBarrage>().Initialize(catalog.enemyBolt);marker.gameObject.AddComponent<EliteLevelReward>().Initialize(marker.actor);ElitesSpawned++;return marker;
         }
         private float CorridorRadius(Vector3 target)
         {

@@ -20,11 +20,11 @@ namespace RogueLike25D.GAS
         public float Reach=>reach;
         public float NormalizedAge=>Mathf.Clamp01(age/duration);
         public static SwordSlashEffect Spawn(AbilitySystemComponent owner,GameplayAbilityAsset ability,Vector3 direction,
-            float reach,float halfWidth,float height,float glowWidth,float duration,float damage)
+            float reach,float halfWidth,float height,float glowWidth,float duration,float damage,Vector3? originOverride=null)
         {
             var item=new GameObject("Iaido Straight Slash",typeof(MeshFilter),typeof(MeshRenderer));
             var slash=item.AddComponent<SwordSlashEffect>();
-            slash.owner=owner;slash.ability=ability;slash.aim=direction;slash.origin=owner.transform.position;
+            slash.owner=owner;slash.ability=ability;slash.aim=direction;slash.origin=originOverride??owner.transform.position;
             slash.reach=reach;slash.halfWidth=halfWidth;slash.glowWidth=glowWidth;slash.duration=duration;slash.damage=damage;
             item.transform.position=slash.origin+Vector3.up*height;
             slash.reach=slash.UnblockedReach(item.transform.position,reach);
@@ -39,7 +39,7 @@ namespace RogueLike25D.GAS
             slash.material=template?new Material(template):new Material(shader);item.GetComponent<MeshRenderer>().sharedMaterial=slash.material;
             item.GetComponent<MeshRenderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             item.GetComponent<MeshRenderer>().receiveShadows=false;
-            slash.state=owner.Model.ApplyEffect(new GameplayEffectDefinition{Id="Effect.SwordSwing",Duration=EffectDuration.Timed,
+            if(!originOverride.HasValue)slash.state=owner.Model.ApplyEffect(new GameplayEffectDefinition{Id="Effect.SwordSwing",Duration=EffectDuration.Timed,
                 DurationSeconds=duration,GrantedTags=new[]{"State.Attacking"}},owner.Model);
             slash.RenderShape(0);
             if(damage>0)slash.ResolveHits();

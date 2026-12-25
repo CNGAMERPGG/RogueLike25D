@@ -66,7 +66,7 @@ namespace RogueLike25D.GAS.Core
         public bool CanUpgrade(WarriorCard id)
         {int rank=Rank(id);return rank<WarriorCards.MaxRank(id)&&(rank>0||(WarriorCards.IsBasic(id)?BasicSlots:SkillSlots)<5);}
         public bool Upgrade(WarriorCard id){if(!CanUpgrade(id))return false;ranks[(int)WarriorCards.Normalize(id)]++;return true;}
-        public List<WarriorCard> Eligible(){var list=new List<WarriorCard>();foreach(var id in WarriorCards.All)if(CanUpgrade(id))list.Add(id);return list;}
+        public List<WarriorCard> Eligible(){var list=new List<WarriorCard>();foreach(var id in WarriorCards.All)if(CanUpgrade(id)&&!(Has(SpecialCard.BackToBasics)&&WarriorCards.Skill(id)==4))list.Add(id);return list;}
         public WarriorCard[] Offer(int seed)
         {
             var all=Eligible();var result=new List<WarriorCard>();var random=new Random(seed);

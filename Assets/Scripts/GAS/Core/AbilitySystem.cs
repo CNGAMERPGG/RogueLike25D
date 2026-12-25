@@ -445,7 +445,7 @@ namespace RogueLike25D.GAS.Core
             GameplayTag.Validate(damageTag);
             if (target.Tags.Has("State.Invulnerable") || target.Tags.Has("State.Dead")) return 0f;
             float armor = target.Attributes.Contains("Armor") ? Math.Max(0f, target.Attributes.Get("Armor")) : 0f;
-            float damage = rawDamage * 100f / (100f + armor);
+            float taken=target.Attributes.Contains("DamageTakenMultiplier")?Math.Max(0,target.Attributes.Get("DamageTakenMultiplier")):1;float damage = rawDamage * 100f / (100f + armor)*taken;
             float shield = target.Attributes.Contains("Shield") ? target.Attributes.Get("Shield") : 0f;
             float absorbed = Math.Min(shield, damage);
             if (absorbed > 0f) target.Attributes.SetBase("Shield", target.Attributes.GetBase("Shield") - absorbed);

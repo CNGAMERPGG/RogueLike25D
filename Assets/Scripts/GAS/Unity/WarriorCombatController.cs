@@ -6,7 +6,7 @@ namespace RogueLike25D.GAS
 {
     [DefaultExecutionOrder(5)]
     [RequireComponent(typeof(AbilitySystemComponent),typeof(CharacterController))]
-    public sealed class WarriorCombatController:MonoBehaviour
+    public sealed partial class WarriorCombatController:MonoBehaviour
     {
         public int SelectedSkill{get;private set;}=1;
         public int BladeCombo{get;private set;}
@@ -31,21 +31,21 @@ namespace RogueLike25D.GAS
         }
         private void Define(string name,float value,float min,float max){if(!actor.Model.Attributes.Contains(name))actor.Model.Attributes.Define(name,value,min,max);}
         public float Attribute(string name)=>actor.Model.Attributes.Get(name);
-        public float Cooldown(WarriorAction action)=>WarriorRules.Cooldown(action,Book,Attribute("CooldownReduction"),Attribute("AttackSpeed"));
+        public float Cooldown(WarriorAction action)=>WarriorRules.Cooldown(action,Book,Attribute("CooldownReduction"),Attribute("AttackSpeed"))*(action==WarriorAction.Arc&&Book.Has(SpecialCard.ArcEvolution)?.75f:1);
         public double Remaining(WarriorAction action)=>actor.Model.CooldownRemaining(WarriorRules.Id(action));
         public void Configure(WarriorAction action,GameplayAbilityDefinition definition)
         {definition.CooldownSeconds=Cooldown(action);definition.CastSeconds=0;definition.ActivationTags=System.Array.Empty<string>();definition.BlockedTags=new[]{"State.Dead","State.Stunned"};}
         public bool CanPerform(WarriorAction action)
         {
-            if(actor.Model.Tags.Has("State.Dead")||actor.Model.Tags.Has("State.Stunned")||PlayerProgression.ChoiceOpen)return false;
-            if(action==WarriorAction.Ultimate)return true;
+            if(actor.Model.Tags.Has("State.Dead")||actor.Model.Tags.Has("State.Stunned")||PlayerProgression.ChoiceOpen||AerialActive)return false;
+            if(action==WarriorAction.Ultimate)return !Book.Has(SpecialCard.BackToBasics)&&!AerialActive;
             int mode=(int)action/2+1;if(mode!=SelectedSkill)return false;
             if(action==WarriorAction.Rage&&Attribute("Health")<=1.01f)return false;
             if(action==WarriorAction.Invulnerability)return true;
             return !IsCharging&&!actor.Model.Tags.Has("State.Dashing");
         }
-        public void SelectSkill(int skill){if(skill<1||skill>3)return;if(skill!=SelectedSkill)CancelCharge();SelectedSkill=skill;}
-        public bool TryPrimary(Vector3 aim)=>Cast((WarriorAction)((SelectedSkill-1)*2),aim);
+        public void SelectSkill(int skill){if(skill<1||skill>3)return;if(skill!=SelectedSkill){CancelCharge();PrimeForm();}SelectedSkill=skill;}
+        public bool TryPrimary(Vector3 aim){if(SelectedSkill==3&&AerialReady)return TryAerial();return Cast((WarriorAction)((SelectedSkill-1)*2),aim);}
         public bool TrySpecial(Vector3 aim)=>Cast((WarriorAction)((SelectedSkill-1)*2+1),aim);
         public bool TryUltimate()=>Cast(WarriorAction.Ultimate,LastAim);
         private bool Cast(WarriorAction action,Vector3 aim)
@@ -57,7 +57,7 @@ namespace RogueLike25D.GAS
         {
             Vector3 aim=target!=null?target.direction:LastAim;aim.y=0;if(aim.sqrMagnitude<0.001f)aim=Vector3.back;aim.Normalize();
             if(action!=WarriorAction.Ultimate)Face(aim);
-            var animation=GetComponent<PlayerCombatAnimator>();if(animation)animation.OnActivated(action,aim,action==WarriorAction.Blade&&(BladeCombo+1)%3==0);
+            var animation=GetComponent<PlayerCombatAnimator>();if(animation)animation.OnActivated(action,aim,action==WarriorAction.Blade&&(Book.Has(SpecialCard.BladeEvolution)||(BladeCombo+1)%3==0));
             switch(action)
             {
                 case WarriorAction.Blade:Blade(aim);break;
@@ -67,7 +67,7 @@ namespace RogueLike25D.GAS
                     IsCharging=true;chargeAge=0;chargeAim=aim;
                     chargeSlow=actor.Model.ApplyEffect(new GameplayEffectDefinition{Id="Effect.Warrior.ChargeSlow",Duration=EffectDuration.Infinite,GrantedTags=new[]{"State.Charging"},
                         Modifiers=new[]{new GameplayModifier("MoveSpeed",ModifierOperation.Multiply,0.45f)}},actor.Model);break;
-                case WarriorAction.Dash:StartCoroutine(Dash(aim));break;
+                case WarriorAction.Dash:StartCoroutine(Dash(aim,ConsumeForm()));break;
                 case WarriorAction.Invulnerability:
                     UnitPhasing.Begin(actor);
                     actor.Model.ApplyEffect(new GameplayEffectDefinition{Id="Effect.Warrior.Invulnerability",Duration=EffectDuration.Timed,DurationSeconds=WarriorRules.InvulnerableDuration(Book),GrantedTags=new[]{"State.Invulnerable","Buff.Warrior.Invulnerability"}},actor.Model);WarriorRingEffect.Spawn(transform.position,.8f,InkCombatStyle.Bone);break;
@@ -81,19 +81,19 @@ namespace RogueLike25D.GAS
         }
         private float BladeDamage=>18+Attribute("Attack");
         public float ArcDamage=>(90+2*Attribute("Attack"))*(1+0.2f*WarriorRules.UpgradePower(Book,WarriorCard.ArcDamage));
-        public float ArcReach=>WarriorRules.ArcReach(Book);
+        public float ArcReach=>WarriorRules.ArcReach(Book)*(Book.Has(SpecialCard.ArcEvolution)?1.25f:1);
         private void Blade(Vector3 aim)
         {
-            GameAudio.Play(CombatSound.Iaido,transform.position);var victims=new HashSet<AbilitySystemComponent>();int rays=WarriorRules.DirectionsAtRank(Book.Rank(WarriorCard.BladeDirections));float reach=WarriorRules.BladeReach(Book);bool whirlwind=(BladeCombo+1)%3==0;
+            GameAudio.Play(CombatSound.Iaido,transform.position);var victims=new HashSet<AbilitySystemComponent>();float power=ConsumeForm();int rays=BladeRays;float reach=WarriorRules.BladeReach(Book);bool whirlwind=Book.Has(SpecialCard.BladeEvolution)||(BladeCombo+1)%3==0;
             for(int i=0;i<rays;i++)
             {
                 var direction=Quaternion.AngleAxis(360f*i/rays,Vector3.up)*aim;
-                if(whirlwind){GameAudio.Play(CombatSound.Whirlwind,transform.position);WarriorTornado.Spawn(actor,direction,30+Attribute("Attack")*0.8f);TornadoCount++;}
+                if(whirlwind){GameAudio.Play(CombatSound.Whirlwind,transform.position);WarriorTornado.Spawn(actor,direction,(30+Attribute("Attack")*0.8f)*power);TornadoCount++;}
                 SwordSlashEffect.Spawn(actor,null,direction,reach,0.2f,1.05f,0.14f,Mathf.Min(0.14f,Cooldown(WarriorAction.Blade)*0.8f),0);
                 foreach(var enemy in Targets(transform.position,direction,reach,0,true))
-                    if(victims.Add(enemy))WarriorDamage.Deal(actor,enemy,BladeDamage);
+                    if(victims.Add(enemy))WarriorDamage.Deal(actor,enemy,BladeDamage*power);
             }
-            LastHitCount=victims.Count;BladeCombo=(BladeCombo+1)%3;
+            LastHitCount=victims.Count;BladeCombo=(BladeCombo+1)%3;QueueEcho(0,aim,reach,BladeDamage*power,rays,whirlwind,(30+Attribute("Attack")*.8f)*power);
 
         }
         private void Rage()
@@ -123,17 +123,23 @@ namespace RogueLike25D.GAS
         private void Arc(Vector3 aim,float fraction,bool charged)
         {
             float reach=ArcReach*(charged?Mathf.Lerp(1,WarriorRules.ChargeRange(Book),fraction):1);
-            float damage=ArcDamage*(charged?Mathf.Lerp(1,WarriorRules.ChargeDamage(Book),fraction):1);
+            float damage=ArcDamage*(charged?Mathf.Lerp(1,WarriorRules.ChargeDamage(Book),fraction):1)*ConsumeForm();
             GameAudio.Play(CombatSound.Arc,transform.position,charged?1:.8f);var visual=ArcSlashEffect.Spawn(actor,aim,reach,140,.28f,0);visual.SetCharged(charged,fraction);
             var targets=Targets(transform.position,aim,reach,140,false);LastHitCount=targets.Count;
             foreach(var enemy in targets)
             {
-                WarriorDamage.Deal(actor,enemy,damage);
-                if(charged&&fraction>=0.999f)
+                WarriorDamage.Deal(actor,enemy,damage,SkillCrit);
+                if((charged&&fraction>=0.999f)||Book.Has(SpecialCard.ArcEvolution))
                     WarriorBleed.Apply(actor,enemy,(6+Attribute("Attack")*0.3f)*(1+0.4f*WarriorRules.UpgradePower(Book,WarriorCard.ArcDamage)),3+WarriorRules.UpgradePower(Book,WarriorCard.ArcDamage));
             }
+            EvolvedArc(aim,reach,damage,charged,fraction);
         }
-        private IEnumerator Dash(Vector3 aim)
+        private void EvolvedArc(Vector3 aim,float reach,float damage,bool charged,float fraction)
+        {
+            if(charged&&fraction>=.999f&&Book.Has(SpecialCard.ArcEvolution))FlyingCrescent.Spawn(this,actor,transform.position,aim,reach,damage*.45f);
+            QueueEcho(1,aim,reach,damage,1,charged,0,Book.Has(SpecialCard.ArcEvolution)||(charged&&fraction>=.999f),charged&&fraction>=.999f&&Book.Has(SpecialCard.ArcEvolution));
+        }
+        private IEnumerator Dash(Vector3 aim,float power)
         {
             UnitPhasing.Begin(actor);
             var handle=actor.Model.ApplyEffect(new GameplayEffectDefinition{Id="Effect.Warrior.Dash",Duration=EffectDuration.Timed,DurationSeconds=0.2f,GrantedTags=new[]{"State.Dashing"}},actor.Model);
@@ -142,11 +148,11 @@ namespace RogueLike25D.GAS
             {float step=Mathf.Min(Time.deltaTime,0.18f-elapsed);controller.Move(aim*(3.5f/0.18f)*step);elapsed+=step;yield return null;}
             actor.Model.RemoveEffect(handle);if(elapsed<0.179f)yield break;
             var animation=GetComponent<PlayerCombatAnimator>();if(animation)animation.DashLanding();
-            float rank=WarriorRules.UpgradePower(Book,WarriorCard.DashCooldown);float radius=WarriorRules.DashBlastRadius*(1+0.2f*rank),damage=WarriorRules.DashDamage(Book,Attribute("Attack"));
+            float rank=WarriorRules.UpgradePower(Book,WarriorCard.DashCooldown);float radius=WarriorRules.DashBlastRadius*(1+0.2f*rank),damage=WarriorRules.DashDamage(Book,Attribute("Attack"))*power;radius*=Book.Has(SpecialCard.DashEvolution)?1.3f:1;
             WarriorRingEffect.Spawn(transform.position,radius,InkCombatStyle.Bone);
             var targets=Targets(transform.position,Vector3.forward,radius,360,false);LastHitCount=targets.Count;
-            foreach(var enemy in targets){WarriorDamage.Deal(actor,enemy,damage);WarriorAirborne.Apply(enemy,0.8f);}
-            if(Book.Rank(WarriorCard.DashCooldown)==3&&targets.Count>0)actor.Model.Attributes.SetBase("Shield",actor.Model.Attributes.GetBase("Shield")+(15+Attribute("Attack")*0.15f)*targets.Count);
+            foreach(var enemy in targets){WarriorDamage.Deal(actor,enemy,damage,SkillCrit);WarriorAirborne.Apply(enemy,Book.Has(SpecialCard.DashEvolution)?1.3f:.8f);}
+            if(Book.Has(SpecialCard.DashEvolution)&&targets.Exists(t=>t&&!t.Model.Tags.Has("State.Dead")))aerialUntil=actor.Model.Time+1.15;QueueEcho(2,aim,radius,damage);if(Book.Rank(WarriorCard.DashCooldown)==3&&targets.Count>0)actor.Model.Attributes.SetBase("Shield",actor.Model.Attributes.GetBase("Shield")+(15+Attribute("Attack")*0.15f)*targets.Count);
         }
         private void Ultimate()
         {
@@ -162,17 +168,17 @@ namespace RogueLike25D.GAS
                         new GameplayModifier("CritChance",ModifierOperation.Add,0.02f*rank),new GameplayModifier("CritDamage",ModifierOperation.Add,0.1f*rank),
                         new GameplayModifier("CooldownReduction",ModifierOperation.Add,0.025f*rank),new GameplayModifier("AttackSpeed",ModifierOperation.Multiply,1+0.08f*rank)}},actor.Model);
             }
-            UltimateHit();if(Book.Rank(WarriorCard.UltimateDamage)==5)StartCoroutine(SecondUltimate());
+            float power=ConsumeForm();UltimateHit(power);if(Book.Rank(WarriorCard.UltimateDamage)==5)StartCoroutine(SecondUltimate(power));
         }
-        private void UltimateHit()
+        private void UltimateHit(float power)
         {
             var animation=GetComponent<PlayerCombatAnimator>();if(animation)animation.UltimatePulse();
-            GameAudio.Play(CombatSound.Ultimate,transform.position);UltimateWaves++;float damage=(180+4*Attribute("Attack"))*(1+0.3f*Book.Rank(WarriorCard.UltimateDamage));
+            GameAudio.Play(CombatSound.Ultimate,transform.position);UltimateWaves++;float damage=(180+4*Attribute("Attack"))*(1+0.3f*Book.Rank(WarriorCard.UltimateDamage))*power;
             WarriorRingEffect.Spawn(transform.position,WarriorRules.UltimateRadius,InkCombatStyle.Bone,true);
             var targets=Targets(transform.position,Vector3.forward,WarriorRules.UltimateRadius,360,false);LastHitCount=targets.Count;
-            foreach(var enemy in targets)WarriorDamage.Deal(actor,enemy,damage);
+            foreach(var enemy in targets)WarriorDamage.Deal(actor,enemy,damage,SkillCrit);QueueEcho(3,LastAim,WarriorRules.UltimateRadius,damage);
         }
-        private IEnumerator SecondUltimate(){yield return new WaitForSeconds(0.22f);if(actor.Model!=null&&!actor.Model.Tags.Has("State.Dead"))UltimateHit();}
+        private IEnumerator SecondUltimate(float power){yield return new WaitForSeconds(0.22f);if(actor.Model!=null&&!actor.Model.Tags.Has("State.Dead")&&!Book.Has(SpecialCard.BackToBasics))UltimateHit(power);}
         private List<AbilitySystemComponent> Targets(Vector3 origin,Vector3 aim,float reach,float angle,bool line)
         {
             var list=new List<AbilitySystemComponent>();Vector3 side=Vector3.Cross(Vector3.up,aim);
@@ -197,7 +203,7 @@ namespace RogueLike25D.GAS
             if(IsCharging)chargeAge+=Time.deltaTime;
             actor.Model.Attributes.SetBase("Health",actor.Model.Attributes.GetBase("Health")+Attribute("HealthRegen")*Time.deltaTime);
         }
-        private void OnDisable(){CancelCharge();}
-        private void OnDestroy(){StopAllCoroutines();CancelCharge();}
+        private void OnDisable(){CancelCharge();StopAllCoroutines();EndAerial();}
+        private void OnDestroy(){StopAllCoroutines();CancelCharge();EndAerial();}
     }
 }

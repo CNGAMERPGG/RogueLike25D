@@ -75,7 +75,7 @@ namespace RogueLike25D.GAS
         public void ReleaseCharge(float fraction,Vector3 direction)
         {UpdateAim(direction);releasePower=fraction;ChargedReleases++;Play(PlayerActionPose.ChargedRelease,0.44f);}
         public void CancelChargePose(){if(transient==PlayerActionPose.Charge)transient=PlayerActionPose.None;}
-        public void DashLanding(){Landings++;Play(PlayerActionPose.DashLand,0.28f);}
+        public void AerialSlash(Vector3 direction){UpdateAim(direction);Play(PlayerActionPose.ChargedRelease,.32f);}public void DashLanding(){Landings++;Play(PlayerActionPose.DashLand,0.28f);}
         public void UltimatePulse(){UltimateVisualWaves++;impactAge=0;}
         public void ClearAll()
         {

@@ -104,8 +104,8 @@ namespace RogueLike25D.GAS
             FillBar(xpFill,progression.State.ExperienceNeeded>0?(float)progression.State.Experience/progression.State.ExperienceNeeded:1,274);
             if(!waves)waves=FindAnyObjectByType<EnemyWaveDirector>();if(waves){int s=Mathf.FloorToInt(waves.Elapsed);timer.text=(s/60).ToString("00")+":"+(s%60).ToString("00");difficulty.text=waves.BossPhaseStarted?BossEncounter.DisplayName+(waves.BossDefeated?" · 已击败":" · 区域封锁"):"难度 "+waves.Difficulty.Tier+"   |   敌人 "+waves.AliveCount;}
             bool alive=!actor.Model.Tags.Has("State.Dead");
-            for(int i=0;i<3;i++){primary[i].Fraction=Clock((WarriorAction)(i*2));special[i].Fraction=Clock((WarriorAction)(i*2+1));selection[i].selected=combat.SelectedSkill==i+1;selection[i].Refresh();buttons[i].interactable=alive;}
-            special[3].Fraction=Clock(WarriorAction.Ultimate);buttons[3].interactable=alive&&combat.Remaining(WarriorAction.Ultimate)<=0;
+            for(int i=0;i<3;i++){primary[i].Fraction=i==2&&combat.AerialReady?0:Clock((WarriorAction)(i*2));special[i].Fraction=Clock((WarriorAction)(i*2+1));selection[i].selected=combat.SelectedSkill==i+1;selection[i].Refresh();buttons[i].interactable=alive;}
+            bool ultimateSealed=combat.Book.Has(SpecialCard.BackToBasics);special[3].Fraction=ultimateSealed?1:Clock(WarriorAction.Ultimate);buttons[3].interactable=alive&&!ultimateSealed&&combat.Remaining(WarriorAction.Ultimate)<=0;
             int shown=0;
             for(int i=0;i<3;i++)
             {

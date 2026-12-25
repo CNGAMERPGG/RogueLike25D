@@ -26,6 +26,7 @@ namespace RogueLike25D.GAS.Core
             while(Level<100&&remaining>=ExperienceNeeded){remaining-=ExperienceNeeded;Level++;PendingChoices++;levels++;}
             Experience=Level>=100?0:(int)remaining;TotalExperience=total;Changed?.Invoke();return levels;
         }
+        public bool GrantLevel(){if(Level>=100)return false;Level++;if(Level>=100)Experience=0;Changed?.Invoke();return true;}
         public bool SpendChoice(){if(PendingChoices==0)return false;PendingChoices--;Changed?.Invoke();return true;}
         public void ClearPending(){if(PendingChoices==0)return;PendingChoices=0;Changed?.Invoke();}
         public bool Choose(UpgradeKind kind)
