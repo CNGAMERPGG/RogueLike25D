@@ -14,7 +14,7 @@ namespace RogueLike25D.GAS
         private AbilitySystemComponent actor;private WarriorCombatController combat;private PlayerProgression progression;
         public string StatusText=>difficulty?difficulty.text:"";private EnemyWaveDirector waves;private Font font;private GUIStyle title,text,small;
         private Canvas canvas;private RectTransform root,content,vitals,dock,charge,summary;
-        private Text nameLabel,hpLabel,shieldLabel,timer,difficulty,slotLabel;
+        private Text nameLabel,hpLabel,shieldLabel,timer,difficulty,slotLabel;private Image portraitImage;private readonly Image[] dockPictures=new Image[4];private readonly Text[] ammoLabels=new Text[3];
         private InkGraphic healthFill,xpFill,chargeFill,shieldFill;private RectTransform hpTrack,buffBar,shieldTrack;
         private readonly InkGraphic[] primary=new InkGraphic[3],special=new InkGraphic[4],buffClock=new InkGraphic[5];
         private readonly RectTransform[] buffs=new RectTransform[5];private readonly float[] buffRemaining=new float[5];
@@ -34,7 +34,7 @@ namespace RogueLike25D.GAS
         public static bool PointerOverHud()=>Mouse.current!=null&&PointerOverHud(Mouse.current.position.ReadValue());
         public static bool PointerOverHud(Vector2 screen)
         {
-            if(PlayerProgression.ChoiceOpen)return true;if(!instance||!instance.Visible)return false;
+            if(CharacterSelection.IsOpen||VictoryScreen.IsOpen||PlayerProgression.ChoiceOpen)return true;if(!instance||!instance.Visible)return false;
             var ui=instance;
             return RectTransformUtility.RectangleContainsScreenPoint(ui.vitals,screen,ui.canvas.worldCamera)||RectTransformUtility.RectangleContainsScreenPoint(ui.dock,screen,ui.canvas.worldCamera)||
                 (ShowDebug&&screen.x>Screen.width-375);
@@ -45,7 +45,7 @@ namespace RogueLike25D.GAS
             content=InkUI.Rect(root,"Battle HUD",Vector2.zero,Vector2.zero);content.anchorMin=Vector2.zero;content.anchorMax=Vector2.one;
             vitals=InkUI.Anchor(InkUI.Rect(content,"Player information",new Vector2(227,-72),new Vector2(418,112)),new Vector2(0,1));
             var portrait=InkUI.Frame(vitals,"Portrait",new Vector2(-157,0),new Vector2(104,104),out _,true);
-            InkUI.Picture(portrait,23,new Vector2(0,0),new Vector2(125,125));
+            portraitImage=InkUI.Picture(portrait,23,new Vector2(0,0),new Vector2(125,125));
             var info=InkUI.Frame(vitals,"Vitals ink",new Vector2(48,0),new Vector2(288,94),out _);
             nameLabel=InkUI.Text(info,font,"",21,new Vector2(0,31),new Vector2(268,30),null,TextAnchor.MiddleLeft);
             var hp=InkUI.Shape(info,"HP track",new Vector2(0,5),new Vector2(268,25),new Color(.19f,.13f,.11f));
@@ -69,13 +69,13 @@ namespace RogueLike25D.GAS
             for(int i=0;i<4;i++)
             {
                 var tile=InkUI.Frame(dock,"Skill "+(i+1),new Vector2(-164+i*108+(i==3?10:0),0),new Vector2(94,94),out var border,i==3,2);
-                InkUI.Picture(tile,icons[i],Vector2.zero,new Vector2(105,105));
+                dockPictures[i]=InkUI.Picture(tile,icons[i],Vector2.zero,new Vector2(105,105));if(i<3){ammoLabels[i]=InkUI.Text(tile,font,"",16,new Vector2(0,-34),new Vector2(85,24));ammoLabels[i].gameObject.SetActive(false);}
                 if(i<3){primary[i]=InkUI.Shape(tile,"Normal cooldown",Vector2.zero,new Vector2(72,72),new Color(.03f,.025f,.02f,.76f),InkGraphic.Form.Sector);}
                 special[i]=InkUI.Shape(tile,"Special cooldown",Vector2.zero,new Vector2(85,85),InkUI.Rust,InkGraphic.Form.Ring);special[i].thickness=4;
                 var key=InkUI.Shape(tile,"Key",new Vector2(-33,35),new Vector2(23,25),InkUI.Cream);
                 InkUI.Text(key.transform,font,i<3?(i+1).ToString():"R",18,Vector2.zero,new Vector2(23,25),InkUI.Charcoal);
                 buttons[i]=InkUI.Button(tile,border);int index=i;
-                buttons[i].onClick.AddListener(()=>{if(!combat||PlayerProgression.ChoiceOpen)return;if(index<3)combat.SelectSkill(index+1);else combat.TryUltimate();});
+                buttons[i].onClick.AddListener(()=>{if(!combat||CharacterSelection.IsOpen||VictoryScreen.IsOpen||PlayerProgression.ChoiceOpen)return;if(CharacterSession.IsGunner){var gun=actor.GetComponent<GunnerCombat>();if(index<3)gun.Select(index+1);else gun.TryUltimate();return;}if(index<3)combat.SelectSkill(index+1);else combat.TryUltimate();});
                 if(i<3)selection[i]=tile.GetComponent<InkFocus>();
             }
             summary=InkUI.Anchor(InkUI.Frame(content,"Route counts",new Vector2(98,59),new Vector2(158,72),out _),Vector2.zero);
@@ -98,7 +98,7 @@ namespace RogueLike25D.GAS
             if(!actor||actor.Model==null){content.gameObject.SetActive(false);return;}
             if(!combat)combat=actor.GetComponent<WarriorCombatController>();if(!progression)progression=actor.GetComponent<PlayerProgression>();
             bool visible=!PlayerProgression.ChoiceOpen&&combat&&progression&&progression.State!=null;content.gameObject.SetActive(visible);if(!visible)return;
-            var a=actor.Model.Attributes;nameLabel.text="煤球战士   Lv."+progression.State.Level;
+            var a=actor.Model.Attributes;nameLabel.text=(CharacterSession.IsGunner?"灰尾枪手   Lv.":"煤球战士   Lv.")+progression.State.Level;
             hpLabel.text=a.Get("Health").ToString("0")+" / "+a.Get("MaxHealth").ToString("0");FillBar(healthFill,a.Get("Health")/Mathf.Max(1,a.Get("MaxHealth")),264);
             float shield=a.Get("Health")>0?a.Get("Shield"):0;shieldLabel.text=shield>0?"护盾 "+Mathf.CeilToInt(shield):"";shieldTrack.gameObject.SetActive(shield>0);hpLabel.rectTransform.anchoredPosition=Vector2.zero;hpLabel.rectTransform.sizeDelta=new Vector2(264,25);FillBar(shieldFill,shield/Mathf.Max(1,a.Get("MaxHealth")),264);var shieldPosition=shieldFill.rectTransform.anchoredPosition;shieldPosition.y=0;shieldFill.rectTransform.anchoredPosition=shieldPosition;
             FillBar(xpFill,progression.State.ExperienceNeeded>0?(float)progression.State.Experience/progression.State.ExperienceNeeded:1,274);
@@ -106,6 +106,7 @@ namespace RogueLike25D.GAS
             bool alive=!actor.Model.Tags.Has("State.Dead");
             for(int i=0;i<3;i++){primary[i].Fraction=i==2&&combat.AerialReady?0:Clock((WarriorAction)(i*2));special[i].Fraction=Clock((WarriorAction)(i*2+1));selection[i].selected=combat.SelectedSkill==i+1;selection[i].Refresh();buttons[i].interactable=alive;}
             bool ultimateSealed=combat.Book.Has(SpecialCard.BackToBasics);special[3].Fraction=ultimateSealed?1:Clock(WarriorAction.Ultimate);buttons[3].interactable=alive&&!ultimateSealed&&combat.Remaining(WarriorAction.Ultimate)<=0;
+            if(CharacterSession.IsGunner)GunnerHud();
             int shown=0;
             for(int i=0;i<buffTags.Length;i++)
             {
@@ -117,6 +118,13 @@ namespace RogueLike25D.GAS
             var cam=Camera.main;var world=cam?cam.WorldToScreenPoint(actor.transform.position):Vector3.back;
             charge.gameObject.SetActive(alive&&combat.IsCharging&&world.z>0&&world.x>=0&&world.x<=Screen.width&&world.y>=0&&world.y<=Screen.height);
             if(charge.gameObject.activeSelf){RectTransformUtility.ScreenPointToLocalPointInRectangle(content,world,canvas.worldCamera,out var p);charge.anchoredPosition=p+Vector2.down*17;FillBar(chargeFill,combat.ChargeFraction,94);}
+        }
+        private void GunnerHud()
+        {
+            var gun=actor.GetComponent<GunnerCombat>();if(!gun)return;var lib=Resources.Load<GunnerArtLibrary>("Characters/Gunner/MG/ArtLibrary");if(lib)portraitImage.sprite=lib.portrait;
+            for(int i=0;i<4;i++)GunnerIconGraphic.Replace(dockPictures[i],true,i);
+            for(int i=0;i<2;i++){var mag=i==0?gun.Machine:gun.Shotgun;ammoLabels[i].gameObject.SetActive(true);ammoLabels[i].text=mag.Reloading?"↻ "+mag.Remaining.ToString("0.0"):mag.Ammo+"/"+mag.Capacity;primary[i].Fraction=1-(float)mag.Ammo/mag.Capacity;special[i].Fraction=mag.Reloading?mag.Remaining/mag.Duration:0;}
+            ammoLabels[2].gameObject.SetActive(true);ammoLabels[2].text=gun.Charges+"/"+GunnerRules.BarrelCapacity(gun.Book);primary[2].Fraction=1-(float)gun.Charges/GunnerRules.BarrelCapacity(gun.Book);special[2].Fraction=gun.Charges<GunnerRules.BarrelCapacity(gun.Book)?1-gun.ChargeProgress:0;special[3].Fraction=gun.ArtilleryRemaining/(35*(1-actor.Model.Attributes.Get("CooldownReduction")));buttons[3].interactable=gun.ArtilleryRemaining<=0&&!VictoryScreen.IsOpen;
         }
         private void Styles()
         {
@@ -133,7 +141,7 @@ namespace RogueLike25D.GAS
                 if(enemy.Model.Tags.Has("Debuff.Bleeding"))GUI.Label(new Rect(p.x-30,y-23,90,22),"流血",small);
                 if(enemy.Model.Tags.Has("State.Airborne"))GUI.Label(new Rect(p.x-30,y+10,90,22),"击飞",small);
             }
-            if(actor.Model.Tags.Has("State.Dead")){Fill(new Rect(Screen.width/2f-180,Screen.height/2f-45,360,90),InkUI.Charcoal);GUI.Label(new Rect(Screen.width/2f-160,Screen.height/2f-26,320,70),"煤球已倒下\n按 T 测试恢复，保留本局强化",title);}
+            if(actor.Model.Tags.Has("State.Dead")){Fill(new Rect(Screen.width/2f-180,Screen.height/2f-45,360,90),InkUI.Charcoal);GUI.Label(new Rect(Screen.width/2f-160,Screen.height/2f-26,320,70),(CharacterSession.IsGunner?"灰尾已倒下":"煤球已倒下")+"\n按 T 测试恢复，保留本局强化",title);}
             if(ShowDebug)DebugPanel();
         }
         private void DebugPanel()

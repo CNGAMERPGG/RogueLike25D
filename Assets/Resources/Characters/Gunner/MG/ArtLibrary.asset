@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ff3e17a12d96e041bff93d4303b7b60, type: 3}
+  m_Name: ArtLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::RogueLike25D.GAS.GunnerArtLibrary
+  height: 2.35
+  poses:
+  - {fileID: 21300000, guid: a7ec39352808aa446becb5294ef56a09, type: 2}
+  - {fileID: 21300000, guid: 2ad026a186182e44fbcdf41816a68cd5, type: 2}
+  - {fileID: 21300000, guid: 0cb41b84c666e9a4aab92ed96cbfbb86, type: 2}
+  - {fileID: 21300000, guid: a5941816b87e5a3488ef921c3d6e0e75, type: 2}
+  - {fileID: 21300000, guid: 7741227149e509b4f9e3178e59c68775, type: 2}
+  - {fileID: 21300000, guid: a161ad49bca346446912e9df01245743, type: 2}
+  - {fileID: 21300000, guid: 2618a005b36ce16468db364768ba8b34, type: 2}
+  - {fileID: 21300000, guid: 34cd64affb1696f45910986b3c21bcb5, type: 2}
+  - {fileID: 21300000, guid: d6bea95bb3e1b0c4289f7734ba3fba0e, type: 2}
+  - {fileID: 21300000, guid: 9b610a643ee09474b8f7822f395df886, type: 2}
+  - {fileID: 21300000, guid: fd9b95f4c5fab5046b973d4cf206395a, type: 2}
+  - {fileID: 21300000, guid: 8f56cc7634bdd1f438ede8a4f6e7d875, type: 2}
+  - {fileID: 21300000, guid: 62921b7df53dc3840a561b3ca4c4b2af, type: 2}
+  - {fileID: 21300000, guid: d95575fa0cd001c49aa27efae3662247, type: 2}
+  - {fileID: 21300000, guid: d74956044c358044087d95e537409e85, type: 2}
+  - {fileID: 21300000, guid: 000a6a06aafaafd4c8c54c0e3987333b, type: 2}
+  - {fileID: 21300000, guid: d3ad66fe08fe8c5498d7233911d757c9, type: 2}
+  - {fileID: 21300000, guid: ff6b98c4710012d4d97a70b0834e8257, type: 2}
+  - {fileID: 21300000, guid: 351e3ceb28427084b949911e22abc74c, type: 2}
+  - {fileID: 21300000, guid: 270c140f52f384d468afb8a2a9ba9cf0, type: 2}
+  icons:
+  - {fileID: 21300000, guid: d6633a3c4840b9046872582f7ab21246, type: 2}
+  - {fileID: 21300000, guid: 668bcbb6cda2c4e4abc61b58581583f6, type: 2}
+  - {fileID: 21300000, guid: a0b7afb7322970e4dbdf5004fa24ebab, type: 2}
+  - {fileID: 21300000, guid: 415ce2a4f9d1aee4ebf6eac79c90f429, type: 2}
+  portrait: {fileID: 21300000, guid: 5bace10aab697144fb5ec25997fcf1f0, type: 2}
+  material: {fileID: 2100000, guid: 98f237f4602baa34eba976d09fdeec98, type: 2}

@@ -8,29 +8,29 @@ namespace RogueLike25D.GAS.Core
         BladeDirections,BladeReach,Rage,
         ArcDamage,Charge,Bleed,
         DashCooldown,DashBlast,Invulnerability,
-        UltimateDamage,UltimateBuff
+        UltimateDamage,UltimateBuff,MGMagazine,MGMechanism,SGPellets,SGRecoil,BarrelPowder,BarrelStock,ArtilleryPower,ArtilleryDuration
     }
     public static class WarriorCards
     {
         public const int BasicCount=9;
         public static readonly WarriorCard[] All={WarriorCard.MoveSpeed,WarriorCard.Regeneration,WarriorCard.MaxHealth,WarriorCard.Armor,WarriorCard.Attack,WarriorCard.Lifesteal,WarriorCard.CritChance,WarriorCard.CritDamage,WarriorCard.CooldownReduction,WarriorCard.BladeDirections,WarriorCard.Rage,WarriorCard.ArcDamage,WarriorCard.Charge,WarriorCard.DashCooldown,WarriorCard.Invulnerability,WarriorCard.UltimateDamage,WarriorCard.UltimateBuff};
         public static WarriorCard Normalize(WarriorCard id){Skill(id);return id==WarriorCard.BladeReach?WarriorCard.BladeDirections:id==WarriorCard.Bleed?WarriorCard.ArcDamage:id==WarriorCard.DashBlast?WarriorCard.DashCooldown:id;}
-        public static int MaxRank(WarriorCard id){int skill=Skill(id);return skill==4?5:3;}
+        public static int MaxRank(WarriorCard id){int skill=Skill(id);return (int)id>=20?3:skill==4?5:3;}
         public static bool IsBasic(WarriorCard id)=>Skill(id)==0;
         public static int Skill(WarriorCard id)
         {
             int n=(int)id;
-            if(n<0||n>(int)WarriorCard.UltimateBuff)throw new ArgumentOutOfRangeException(nameof(id));
-            return n<BasicCount?0:n<12?1:n<15?2:n<18?3:4;
+            if(n<0||n>(int)WarriorCard.ArtilleryDuration)throw new ArgumentOutOfRangeException(nameof(id));
+            return n>=20?1+(n-20)/2:n<BasicCount?0:n<12?1:n<15?2:n<18?3:4;
         }
         public static string Name(WarriorCard id)
         {
-            return new[]{"移速","生命回复","生命上限","防御力","攻击力","吸血","暴击率","暴击伤害","冷却缩减",
+            if((int)id>=20)return GunnerRules.Names[(int)id-20];return new[]{"移速","生命回复","生命上限","防御力","攻击力","吸血","暴击率","暴击伤害","冷却缩减",
                 "八方长刃","八方长刃","血怒狂战","裂伤弧光","蓄势破空","裂伤弧光","疾风回旋","疾风回旋","不灭之躯","环月毁灭","终斩战意"}[(int)Normalize(id)];
         }
         public static string Description(WarriorCard id,int rank)
         {
-            switch(Normalize(id))
+            if((int)id>=20)return GunnerRules.Description(id,rank);switch(Normalize(id))
             {
                 case WarriorCard.MoveSpeed:return "每级增加 8% 基础移速";
                 case WarriorCard.Regeneration:return "每级每秒额外恢复 1.5 生命";
@@ -57,16 +57,16 @@ namespace RogueLike25D.GAS.Core
     }
     public sealed partial class WarriorLoadout
     {
-        private readonly int[] ranks=new int[(int)WarriorCard.UltimateBuff+1];
+        public bool IsGunner{get;} public WarriorLoadout(bool gunner=false){IsGunner=gunner;} public WarriorCard[] Cards=>IsGunner?GunnerRules.Cards:WarriorCards.All; private readonly int[] ranks=new int[(int)WarriorCard.ArtilleryDuration+1];
         public int Rank(WarriorCard id){return ranks[(int)WarriorCards.Normalize(id)];}
-        public bool Mastered(int skill)=>skill==1?Rank(WarriorCard.BladeDirections)==3&&Rank(WarriorCard.Rage)==3:skill==2?Rank(WarriorCard.ArcDamage)==3&&Rank(WarriorCard.Charge)==3:skill==3&&Rank(WarriorCard.DashCooldown)==3&&Rank(WarriorCard.Invulnerability)==3;
+        public bool Mastered(int skill)=>IsGunner?skill>=1&&skill<=3&&Rank((WarriorCard)(20+(skill-1)*2))==3&&Rank((WarriorCard)(21+(skill-1)*2))==3:skill==1?Rank(WarriorCard.BladeDirections)==3&&Rank(WarriorCard.Rage)==3:skill==2?Rank(WarriorCard.ArcDamage)==3&&Rank(WarriorCard.Charge)==3:skill==3&&Rank(WarriorCard.DashCooldown)==3&&Rank(WarriorCard.Invulnerability)==3;
         public int BasicSlots=>Slots(true);
         public int SkillSlots=>Slots(false);
-        private int Slots(bool basic){int count=0;foreach(var id in WarriorCards.All)if(WarriorCards.IsBasic(id)==basic&&Rank(id)>0)count++;return count;}
+        private int Slots(bool basic){int count=0;foreach(var id in Cards)if(WarriorCards.IsBasic(id)==basic&&Rank(id)>0)count++;return count;}
         public bool CanUpgrade(WarriorCard id)
-        {int rank=Rank(id);return rank<WarriorCards.MaxRank(id)&&(rank>0||(WarriorCards.IsBasic(id)?BasicSlots:SkillSlots)<5);}
+        {if(Array.IndexOf(Cards,WarriorCards.Normalize(id))<0)return false;int rank=Rank(id);return rank<WarriorCards.MaxRank(id)&&(rank>0||(WarriorCards.IsBasic(id)?BasicSlots:SkillSlots)<5);}
         public bool Upgrade(WarriorCard id){if(!CanUpgrade(id))return false;ranks[(int)WarriorCards.Normalize(id)]++;return true;}
-        public List<WarriorCard> Eligible(){var list=new List<WarriorCard>();foreach(var id in WarriorCards.All)if(CanUpgrade(id)&&!(Has(SpecialCard.BackToBasics)&&WarriorCards.Skill(id)==4))list.Add(id);return list;}
+        public List<WarriorCard> Eligible(){var list=new List<WarriorCard>();foreach(var id in Cards)if(CanUpgrade(id)&&!(Has(SpecialCard.BackToBasics)&&WarriorCards.Skill(id)==4))list.Add(id);return list;}
         public WarriorCard[] Offer(int seed)
         {
             var all=Eligible();var result=new List<WarriorCard>();var random=new Random(seed);

@@ -11,10 +11,11 @@ namespace RogueLike25D.GAS
         private void Update()
         {
             if(!combat)combat=GetComponent<WarriorCombatController>();if(!combat||!actor||actor.Model==null)return;
-            if(VictoryScreen.IsOpen||UpgradeSelectionUI.ConsumedInputThisFrame)return;
+            if(CharacterSelection.IsOpen||VictoryScreen.IsOpen||UpgradeSelectionUI.ConsumedInputThisFrame)return;
             bool right=Application.isFocused&&Mouse.current!=null&&Mouse.current.rightButton.isPressed;
             if(PlayerProgression.ChoiceOpen){if(combat.IsCharging&&!right)combat.CancelCharge();return;}
-            if(!Application.isFocused){combat.CancelCharge();return;}
+            if(!Application.isFocused){combat.CancelCharge();var gun=GetComponent<GunnerCombat>();if(gun)gun.SetBrace(false);return;}
+            if(CharacterSession.IsGunner){GunnerInput();return;}
             var keys=Keyboard.current;
             if(keys!=null)
             {
@@ -30,6 +31,15 @@ namespace RogueLike25D.GAS
             if(combat.IsCharging){combat.UpdateChargeAim(aim);if(!right)combat.ReleaseCharge();}
             if(Mouse.current!=null&&Mouse.current.rightButton.wasPressedThisFrame&&!GASHud.PointerOverHud())combat.TrySpecial(aim);
             if(!releasing&&!combat.IsCharging&&Mouse.current!=null&&Mouse.current.leftButton.isPressed&&!GASHud.PointerOverHud())combat.TryPrimary(aim);
+        }
+        private void GunnerInput()
+        {
+            var gun=GetComponent<GunnerCombat>();if(!gun)return;var keys=Keyboard.current;var mouse=Mouse.current;Vector3 aim=gun.Aim,point=transform.position+aim*5;
+            if(mouse!=null&&Camera.main){var ray=Camera.main.ScreenPointToRay(mouse.position.ReadValue());float t;if(new Plane(Vector3.up,transform.position+Vector3.up*1.05f).Raycast(ray,out t)){point=ray.GetPoint(t);aim=point-transform.position;aim.y=0;}}
+            gun.SetAim(aim,point);if(keys!=null){if(keys.digit1Key.wasPressedThisFrame)gun.Select(1);if(keys.digit2Key.wasPressedThisFrame)gun.Select(2);if(keys.digit3Key.wasPressedThisFrame)gun.Select(3);if(keys.fKey.wasPressedThisFrame)gun.Reload();if(keys.rKey.wasPressedThisFrame)gun.TryUltimate();if(keys.tKey.wasPressedThisFrame)actor.ResetVitals();if(keys.f1Key.wasPressedThisFrame)GASHud.ShowDebug=!GASHud.ShowDebug;}
+            bool active=Application.isFocused&&mouse!=null&&!GASHud.PointerOverHud()&&!PlayerProgression.ChoiceOpen;
+            gun.SetBrace(active&&mouse.rightButton.isPressed&&gun.Mode==1);
+            if(!active)return;if(gun.Mode==1&&mouse.rightButton.isPressed)gun.TryFire(true);else if(mouse.rightButton.wasPressedThisFrame)gun.TryFire(true);else if(mouse.leftButton.isPressed&&(gun.Mode<3||mouse.leftButton.wasPressedThisFrame))gun.TryFire();
         }
         private Vector3 Aim()
         {

@@ -31,7 +31,7 @@ namespace RogueLike25D.GAS
         public void Restart()
         {
             if(!IsOpen||restarting)return;restarting=true;RestartButton.interactable=false;
-            Time.timeScale=1;GASHud.ShowDebug=false;
+            Time.timeScale=1;GASHud.ShowDebug=false;CharacterSession.RequestSelection();
             // A fresh scene resets the player, progression, enemies, timers, effects and camera together.
             var scene=SceneManager.GetActiveScene();SceneManager.LoadSceneAsync(scene.buildIndex>=0?scene.buildIndex:0,LoadSceneMode.Single);
         }

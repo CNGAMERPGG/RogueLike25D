@@ -33,6 +33,7 @@ namespace RogueLike25D.GAS
             CreateBorder();
         }
 
+        public void RefreshArt(){CachePaperParts();}
         private void CachePaperParts()
         {
             paperParts.Clear();

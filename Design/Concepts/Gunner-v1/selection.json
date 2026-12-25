@@ -1,1 +1,9 @@
-{"status":"awaiting_user_choice","selected":[],"keepAll":true,"runtimeChanged":false}
+{
+  "status": "implemented",
+  "selected": [
+    "G1"
+  ],
+  "keepAll": true,
+  "runtimeChanged": true,
+  "documentation": "Design/Characters/Gunner/v1/README.md"
+}

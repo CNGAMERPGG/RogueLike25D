@@ -28,7 +28,7 @@ namespace RogueLike25D.GAS
             if(State!=null||actor.Model==null)return;
             var combat=GetComponent<WarriorCombatController>();if(combat)combat.EnsureAttributes();
             if(!actor.Model.Attributes.Contains("Level"))actor.Model.Attributes.Define("Level",1,1,100);
-            originalScale=actor.transform.localScale;Book=new WarriorLoadout();State=new ExperienceProgression(Mathf.Clamp(Mathf.RoundToInt(actor.Model.Attributes.Get("Level")),1,100));
+            originalScale=actor.transform.localScale;Book=new WarriorLoadout(CharacterSession.IsGunner);State=new ExperienceProgression(Mathf.Clamp(Mathf.RoundToInt(actor.Model.Attributes.Get("Level")),1,100));
             State.Changed+=Sync;Sync();
         }
         public void ApplyBuild()
@@ -99,7 +99,7 @@ namespace RogueLike25D.GAS
         }
         public void SetDebugLevel(int level)
         {
-            EnsureState();ReleasePause();elitePending=0;SpecialOffers=Array.Empty<SpecialCard>();ChoiceRevision++;State.Changed-=Sync;Book=new WarriorLoadout();Offers=Array.Empty<WarriorCard>();
+            EnsureState();ReleasePause();elitePending=0;SpecialOffers=Array.Empty<SpecialCard>();ChoiceRevision++;State.Changed-=Sync;Book=new WarriorLoadout(CharacterSession.IsGunner);Offers=Array.Empty<WarriorCard>();
             State=new ExperienceProgression(Mathf.Clamp(level,1,100));LootPacing.Reset(LootTime);State.Changed+=Sync;Sync();
         }
         public bool DebugUpgrade(WarriorCard id){EnsureState();if(!Book.Upgrade(id))return false;ApplyBuild();return true;}

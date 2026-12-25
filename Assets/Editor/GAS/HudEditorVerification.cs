@@ -44,7 +44,7 @@ namespace RogueLike25D.Editor
                 }
                 else if(phase==1&&EditorApplication.isPlaying&&Time.frameCount>10)
                 {
-                    var waves=UnityEngine.Object.FindAnyObjectByType<EnemyWaveDirector>();if(waves){waves.autoTick=false;waves.ClearEnemies();}
+                    var chooser=UnityEngine.Object.FindAnyObjectByType<CharacterSelection>();if(CharacterSelection.IsOpen)chooser.Choose(PlayerCharacter.Swordsman);var waves=UnityEngine.Object.FindAnyObjectByType<EnemyWaveDirector>();if(waves){waves.autoTick=false;waves.ClearEnemies();}
                     var probe=new GameObject("Editor renderer dependency probe",typeof(RectTransform));
                     var graphic=probe.AddComponent<InkGraphic>();
                     Check(probe.TryGetComponent<CanvasRenderer>(out var renderer),"direct AddComponent declares CanvasRenderer before UI rebuild");
@@ -96,8 +96,20 @@ namespace RogueLike25D.Editor
                 {SessionState.SetInt(Key,4);EditorApplication.EnterPlaymode();}
                 else if(phase==4&&EditorApplication.isPlaying&&Time.frameCount>10)
                 {
-                    CheckRenderers("second editor Play with domain reload disabled");Capture("editor-hud-second-play.png");
-                    SessionState.SetInt(Key,5);EditorApplication.ExitPlaymode();
+                    CheckRenderers("second editor Play with domain reload disabled");Capture("editor-character-selection.png");
+                    var chooser=UnityEngine.Object.FindAnyObjectByType<CharacterSelection>();Check(chooser&&CharacterSelection.IsOpen,"second editor Play resets to character selection");chooser.Choose(PlayerCharacter.Gunner);waitFrame=Time.frameCount+4;SessionState.SetInt(Key,12);
+                }
+                else if(phase==12&&EditorApplication.isPlaying&&Time.frameCount>=waitFrame)
+                {
+                    var player=AbilitySystemComponent.Actors.Find(a=>a&&a.isPlayer);var waves=UnityEngine.Object.FindAnyObjectByType<EnemyWaveDirector>();waves.autoTick=false;waves.ClearEnemies();var gun=player.GetComponent<GunnerCombat>();Check(gun&&player.GetComponent<PlayerProgression>().Book.IsGunner,"editor selection installs gunner runtime and loadout");Check(gun.Machine.Ammo==40&&gun.Shotgun.Ammo==4,"editor gunner starts with independent full magazines");CheckRenderers("editor gunner HUD");var icons=UnityEngine.Object.FindObjectsByType<GunnerIconGraphic>();Check(icons.Length>=4,"editor gunner HUD has four distinct weapon icons");Check(player.GetComponent<GunnerAnimator>().MainSprite.sprite,"editor gunner renders a direction sprite");Capture("editor-gunner-hud.png");player.GetComponent<PlayerProgression>().AddExperience(150);waitFrame=Time.frameCount+3;SessionState.SetInt(Key,13);
+                }
+                else if(phase==13&&EditorApplication.isPlaying&&Time.frameCount>=waitFrame)
+                {
+                    var player=AbilitySystemComponent.Actors.Find(a=>a&&a.isPlayer);var progress=player.GetComponent<PlayerProgression>();var menu=UnityEngine.Object.FindAnyObjectByType<UpgradeSelectionUI>();bool own=true;foreach(var card in progress.Offers)own&=WarriorCards.IsBasic(card)||(int)card>=20;Check(menu.Visible&&own,"editor gunner normal card pool excludes swordsman routes");CheckRenderers("editor gunner upgrade menu");Capture("editor-gunner-upgrades.png");while(PlayerProgression.ChoiceOpen)menu.Select(0);progress.GrantEliteReward();waitFrame=Time.frameCount+3;SessionState.SetInt(Key,14);
+                }
+                else if(phase==14&&EditorApplication.isPlaying&&Time.frameCount>=waitFrame)
+                {
+                    var player=AbilitySystemComponent.Actors.Find(a=>a&&a.isPlayer);var progress=player.GetComponent<PlayerProgression>();var menu=UnityEngine.Object.FindAnyObjectByType<UpgradeSelectionUI>();bool noEcho=true;foreach(var card in progress.SpecialOffers)noEcho&=card!=SpecialCard.Echo;Check(menu.Visible&&menu.SpecialStyleActive(0)&&noEcho,"editor gunner rare cards retain special styling and exclude Echo");Capture("editor-gunner-specials.png");while(PlayerProgression.ChoiceOpen)menu.Select(0);SessionState.SetInt(Key,5);EditorApplication.ExitPlaymode();
                 }
                 else if(phase==5&&!EditorApplication.isPlayingOrWillChangePlaymode)Finish();
             }
