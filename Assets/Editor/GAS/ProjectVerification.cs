@@ -47,7 +47,7 @@ namespace RogueLike25D.Editor
                 PlayerSettings.runInBackground=true;
                 Directory.CreateDirectory("Build/GASDemo");
                 var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions {
-                    scenes=new[] {GASAssetBuilder.ScenePath},locationPathName="Build/GASDemo/SootGAS.exe",
+                    scenes=new[] {MoonwellPlay.Path, GASAssetBuilder.ScenePath},locationPathName="Build/GASDemo/SootGAS.exe",
                     target=BuildTarget.StandaloneWindows64,options=BuildOptions.Development});
                 if (report.summary.result!=BuildResult.Succeeded) throw new Exception("Build failed: "+report.summary.result);
                 Directory.CreateDirectory("Verification");

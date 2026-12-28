@@ -2,6 +2,8 @@ using System;
 using System.IO;
 using System.Collections;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using RogueLike25D.Moonwell;
 using RogueLike25D.GAS;
 
@@ -116,14 +118,62 @@ public sealed class MoonwellSmoke : MonoBehaviour
         Directory.CreateDirectory(folder);
         Application.runInBackground = true;
         for (int i = 0; i < 12; i++) yield return null;
-        yield return Snap("01-menu");
-        var menu = FindAnyObjectByType<CharacterSelection>();
-        menu.TrialButton.onClick.Invoke();
-        for (int i = 0; i < 8; i++) yield return null;
         var game = FindAnyObjectByType<MoonwellGame>();
-        game.ManualClock = true;
-        Debug.Log("MOON ready " + game.Ready);
+        if (!game || game.State == null || game.State.Phase != Phase.Battle || game.State.Room != 1 ||
+            UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != "Moonwell" || CharacterSelection.IsOpen)
+        {
+            Debug.LogError("MOON wrong startup"); Finish(11); yield break;
+        }
+        Debug.Log("MOON direct battle, ready " + game.Ready);
         if (!game.Ready) { Finish(4); yield break; }
+
+        // Exercise Update through the Input System before enabling the bot's manual clock.
+        Time.captureDeltaTime = 1f / 60f;
+        var background = InputSystem.settings.backgroundBehavior;
+        InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+#if UNITY_EDITOR
+        var inputMode = InputSystem.settings.editorInputBehaviorInPlayMode;
+        InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+#endif
+        var kb = InputSystem.AddDevice<Keyboard>();
+        InputSystem.AddDevice<Mouse>();
+        kb.MakeCurrent();
+        foreach (Key key in new[] { Key.D, Key.A, Key.W, Key.S, Key.RightArrow, Key.W })
+        {
+            if (key == Key.RightArrow)
+            {
+                // Test-only virtual devices in the isolated process.
+                while (Mouse.current != null) InputSystem.RemoveDevice(Mouse.current);
+            }
+            var before = game.State.Players[0].Pos;
+            int startTick = game.State.Tick;
+            for (int j = 0; j < 300 && game.State.Tick - startTick < 6; j++)
+            {
+                InputSystem.QueueStateEvent(kb, new KeyboardState(key));
+                InputSystem.Update();
+                yield return null;
+            }
+            var diff = game.State.Players[0].Pos - before;
+            float displacement = key == Key.W ? -diff.Y : key == Key.S ? diff.Y : key == Key.A ? -diff.X : diff.X;
+            Debug.Log("MOON input " + key + " mouse=" + (Mouse.current != null) + " ticks=" + (game.State.Tick - startTick) + " movement=" + displacement);
+            if (displacement < 8 || game.State.Tick <= startTick) { Finish(12); yield break; }
+            InputSystem.QueueStateEvent(kb, new KeyboardState());
+            InputSystem.Update();
+            int released = game.State.Tick;
+            while (game.State.Tick == released) yield return null;
+            var stopped = game.State.Players[0].Pos;
+            while (game.State.Tick < released + 3) yield return null;
+            if ((game.State.Players[0].Pos - stopped).Length > .01f) { Finish(13); yield break; }
+        }
+        InputSystem.AddDevice<Mouse>();
+        InputSystem.RemoveDevice(kb);
+        Time.captureDeltaTime = 0;
+        InputSystem.settings.backgroundBehavior = background;
+#if UNITY_EDITOR
+        InputSystem.settings.editorInputBehaviorInPlayMode = inputMode;
+#endif
+        game.ManualClock = true;
+        game.ShowSetupForTest();
         yield return Snap("02-setup");
         game.StartTrial();
         yield return Snap("03-start");
@@ -178,6 +228,7 @@ namespace RogueLike25D.GAS
             Debug.Log("MOON button count "+buttons.Count+" size "+width+"x"+height);
 #endif
         }
+        internal void ShowSetupForTest() { ResetBuild(); }
         internal void Track() { Follow(.18f); }
     }
 }

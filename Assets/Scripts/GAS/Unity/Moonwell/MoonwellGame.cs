@@ -34,18 +34,8 @@ namespace RogueLike25D.GAS
 
         public static void Open()
         {
-            var old = SceneManager.GetActiveScene();
-            var fresh = SceneManager.CreateScene("Moonwell");
-            SceneManager.SetActiveScene(fresh);
-            foreach (var root in old.GetRootGameObjects()) root.SetActive(false);
-            var view = new GameObject("月泉神殿", typeof(Camera), typeof(AudioListener));
-            var camera = view.GetComponent<Camera>();
-            camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(.018f, .034f, .065f);
-            camera.cullingMask = 0;
-            view.AddComponent<MoonwellGame>();
             Time.timeScale = 1;
-            SceneManager.UnloadSceneAsync(old);
+            SceneManager.LoadSceneAsync("Moonwell", LoadSceneMode.Single);
         }
         void Awake()
         {
@@ -58,7 +48,9 @@ namespace RogueLike25D.GAS
             fx = gameObject.AddComponent<AudioSource>();
             foreach (var clip in Resources.LoadAll<AudioClip>("Moonwell/Audio"))
                 if (clip != music.clip) sounds[clip.name] = clip;
+            Time.timeScale = 1;
             Resize();
+            StartTrial();
         }
         void OnDestroy() { if (font) Destroy(font); }
         internal void Exit()
@@ -83,7 +75,7 @@ namespace RogueLike25D.GAS
         void NewRoom()
         {
             State = session.Read(); replacing = -1;
-            pending = 0; accumulated = 0; releaseClick = true;
+            pending = 0; bufferedMove = default; accumulated = 0; releaseClick = Mouse.current?.leftButton.isPressed == true;
             visuals.Clear(); buttons.Clear(); Follow(1); Sound("learn");
         }
         void ResetBuild()
@@ -136,31 +128,49 @@ namespace RogueLike25D.GAS
             }
             visuals.Add(cue);
         }
+        V bufferedMove;
+        static V Movement(Keyboard keyboard)
+        {
+            if (keyboard == null) return default;
+            bool right = keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed;
+            bool left = keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed;
+            bool down = keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed;
+            bool up = keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed;
+            return new V((right ? 1 : 0) - (left ? 1 : 0), (down ? 1 : 0) - (up ? 1 : 0));
+        }
+
         void Update()
         {
-            if (leaving) return;
+            if (leaving || ManualClock) return;
             Resize();
-            var mouse = Mouse.current; var key = Keyboard.current;
-            if (mouse == null || key == null || ManualClock) return;
-            var pos = mouse.position.ReadValue();
-            pointer = new Vector2(pos.x, Screen.height - pos.y) / scale;
-            if (!mouse.leftButton.isPressed) releaseClick = false;
-            if (mouse.leftButton.wasPressedThisFrame)
+            var mouse = Mouse.current;
+            var key = Keyboard.current;
+            if (mouse != null)
             {
-                for (int i = buttons.Count - 1; i >= 0; i--)
-                    if (buttons[i].area.Contains(pointer))
+                var pos = mouse.position.ReadValue();
+                pointer = new Vector2(pos.x, Screen.height - pos.y) / scale;
+                if (!mouse.leftButton.isPressed) releaseClick = false;
+                if (mouse.leftButton.wasPressedThisFrame)
+                {
+                    for (int i = buttons.Count - 1; i >= 0; i--)
                     {
-                        var action = buttons[i].click; buttons.Clear(); Sound("pick"); action(); return;
+                        if (!buttons[i].area.Contains(pointer)) continue;
+                        var action = buttons[i].click;
+                        buttons.Clear(); Sound("pick"); action(); return;
                     }
+                }
             }
-            if (key.escapeKey.wasPressedThisFrame)
+            if (key?.escapeKey.wasPressedThisFrame == true)
             {
-                if (Mode == Phase.Battle) { paused = !paused; pending = 0; buttons.Clear(); }
+                if (Mode == Phase.Battle)
+                {
+                    paused = !paused; pending = 0; bufferedMove = default; buttons.Clear();
+                }
                 else if (Mode == Phase.Setup) Exit();
                 else if (replacing >= 0) replacing = -1;
                 return;
             }
-            if (Mode == Phase.Reward)
+            if (Mode == Phase.Reward && key != null)
             {
                 int index = key.digit1Key.wasPressedThisFrame ? 0 : key.digit2Key.wasPressedThisFrame ? 1 : key.digit3Key.wasPressedThisFrame ? 2 : -1;
                 if (index >= 0)
@@ -171,23 +181,38 @@ namespace RogueLike25D.GAS
                 return;
             }
             if (Mode != Phase.Battle || paused) return;
-            if (key.mKey.wasPressedThisFrame) wide = !wide;
-            var v = new V((key.dKey.isPressed ? 1 : 0) - (key.aKey.isPressed ? 1 : 0), (key.sKey.isPressed ? 1 : 0) - (key.wKey.isPressed ? 1 : 0));
+
+            // A missing device must not stall the simulation or suppress other devices.
+            var move = Movement(key);
+            if (move.Length > 0) bufferedMove = move;
             Press held = 0;
-            if (!releaseClick && (mouse.leftButton.isPressed || mouse.leftButton.wasPressedThisFrame)) held |= Press.Attack;
-            if (mouse.rightButton.wasPressedThisFrame) pending |= Press.Weapon;
-            if (key.spaceKey.wasPressedThisFrame) pending |= Press.Dodge;
-            if (key.eKey.wasPressedThisFrame) pending |= Press.E;
-            if (key.rKey.wasPressedThisFrame) pending |= Press.R;
-            if (key.eKey.isPressed) held |= Press.E;
-            if (key.rKey.isPressed) held |= Press.R;
+            if (mouse != null)
+            {
+                if (!releaseClick && (mouse.leftButton.isPressed || mouse.leftButton.wasPressedThisFrame)) held |= Press.Attack;
+                if (mouse.rightButton.wasPressedThisFrame) pending |= Press.Weapon;
+            }
+            if (key != null)
+            {
+                if (key.mKey.wasPressedThisFrame) wide = !wide;
+                if (key.spaceKey.wasPressedThisFrame) pending |= Press.Dodge;
+                if (key.eKey.wasPressedThisFrame) pending |= Press.E;
+                if (key.rKey.wasPressedThisFrame) pending |= Press.R;
+                if (key.eKey.isPressed) held |= Press.E;
+                if (key.rKey.isPressed) held |= Press.R;
+            }
             pending |= held;
             accumulated += Mathf.Min(.15f, Time.unscaledDeltaTime) * BladeSession.Hz;
             while (accumulated >= 1 && Mode == Phase.Battle)
             {
-                var aim = pointer - ScreenPoint(Self.Pos);
-                Advance(new Command { Player = Local, Tick = State.Tick + 1, Move = v, Aim = new V(aim.x, aim.y).Unit, Buttons = held | pending });
-                pending = 0; accumulated--;
+                var direction = bufferedMove.Length > 0 ? bufferedMove : move;
+                var aim = direction.Length > 0 ? direction.Unit : Self.Aim;
+                if (mouse != null)
+                {
+                    var delta = pointer - ScreenPoint(Self.Pos);
+                    aim = new V(delta.x, delta.y).Unit;
+                }
+                Advance(new Command { Player = Local, Tick = State.Tick + 1, Move = direction, Aim = aim, Buttons = held | pending });
+                bufferedMove = default; pending = 0; accumulated--;
             }
             Follow(1 - Mathf.Exp(-Time.unscaledDeltaTime * 11));
         }
