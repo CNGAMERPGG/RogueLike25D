@@ -86,23 +86,21 @@ namespace RogueLike25D.GAS
         }
         void DrawWave(Crescent wave)
         {
-            var p = ScreenPoint(wave.Origin);
-            var dir = new Vector2(wave.Dir.X, wave.Dir.Y);
-            float r = wave.Radius * zoom;
-            float intensity = Mathf.Clamp01((Crescent.Max - wave.Radius) / 60);
+            float intensity = Mathf.Clamp01((wave.Reach - wave.Distance) / 48);
             bool clipped = false;
-            var last = p;
-            for (int i = 0; i <= 24; i++)
+            var last = ScreenPoint(wave.Origin);
+            int segments = wave.Expanding ? 36 : 14;
+            float thickness = wave.Expanding ? 1 : .64f;
+            for (int i = 0; i <= segments; i++)
             {
-                var normal = Rotate(dir, (i / 12f - 1) * Crescent.HalfAngle);
-                var end = wave.Origin + new V(normal.x, normal.y) * wave.Radius;
+                var end = wave.Point((2f * i / segments - 1) * Crescent.HalfAngle);
                 bool blocked = !Court.Clear(wave.Origin, end);
-                var tip = p + normal * r;
+                var tip = ScreenPoint(end);
                 if (i > 0 && !blocked && !clipped)
                 {
-                    float width = Mathf.Sin((i - .5f) * Mathf.PI / 24);
-                    Line(last, tip, 27 * width, Fade(teal, .7f * intensity));
-                    Line(last, tip, 16 * width, Fade(mint, .98f * intensity));
+                    float width = Mathf.Sin((i - .5f) * Mathf.PI / segments) * thickness;
+                    Line(last, tip, 27 * width, Fade(wave.Expanding ? ink : teal, .7f * intensity));
+                    Line(last, tip, 16 * width, Fade(wave.Expanding ? gold : mint, .98f * intensity));
                     Line(last, tip, 6 * width, Fade(ivory, intensity));
                 }
                 last = tip; clipped = blocked;

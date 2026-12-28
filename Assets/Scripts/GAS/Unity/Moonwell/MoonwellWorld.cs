@@ -175,12 +175,31 @@ namespace RogueLike25D.GAS
                 Vector2 p = DashTrail(f, ScreenPoint(f.Pos));
                 Ring(p, 12 * zoom, 7, Fade(ink, .74f), .4f);
                 Ring(p, 13 * zoom, 2, mint, .45f);
-                bool spinning = f.Spin > 0 || f.SpinTime > 0;
-                int type = spinning ? 2 : f.AttackTime > 0 || !f.Moving ? 1 : 0;
-                int frame = spinning ? ((int)((1 - f.SpinTime / (f.Slots[0] == Skill.Twins ? .33f : .49f)) * 8) & 7) :
+                bool chargingDraw = f.ChargeSlot > 0 && f.Slots[f.ChargeSlot] == Skill.MoonDraw;
+                bool spinning = !chargingDraw && (f.Spin > 0 || f.SpinTime > 0);
+                int type = spinning ? 2 : chargingDraw || f.AttackTime > 0 || !f.Moving ? 1 : 0;
+                int frame = chargingDraw ? 1 : spinning ? ((int)((1 - f.SpinTime / (f.Slots[0] == Skill.Twins ? .33f : .49f)) * 8) & 7) :
                     f.AttackTime > 0 ? Mathf.Clamp(7 - (int)(f.AttackTime * 20), 1, 7) : f.Moving ? (int)(f.Stride / 11) % 8 : 0;
                 GUI.color = f.Dash > 0 ? Fade(mint, .64f) : f.Immunity > 0 && State.Tick % 8 < 4 ? Fade(Color.white, .56f) : Color.white;
-                SpriteAt(type, frame, p, HeightAt(f.Pos, 39), f.Facing.X < 0, f.HitFlash > 0 ? Fade(new Color(1, .025f, .02f), Mathf.Min(.87f, f.HitFlash * 5)) : (Color?)null);
+                if (chargingDraw)
+                {
+                    float power = Mathf.Clamp01(f.Charge / .84f);
+                    var aim = new Vector2(f.Aim.X, f.Aim.Y);
+                    var blade = p + (aim * 18 + Vector2.up * 14) * zoom;
+                    for (int j = 0; j < 7; j++)
+                    {
+                        float phase = Mathf.Repeat(f.Charge * 1.85f + j * .37f, 1);
+                        var ray = Rotate(aim, j * (2 * Mathf.PI / 7));
+                        var spark = blade + ray * ((1 - phase) * 30 + 3) * zoom;
+                        Line(spark, spark + ray * 6 * zoom, 3, Fade(gold, Mathf.Sin(phase * Mathf.PI)));
+                    }
+                    if (power >= 1)
+                    {
+                        Line(blade - Vector2.right * 18, blade + Vector2.right * 18, 3, ivory);
+                        Line(blade - Vector2.up * 12, blade + Vector2.up * 12, 3, gold);
+                    }
+                }
+                SpriteAt(type, frame, p, HeightAt(f.Pos, 39), (chargingDraw ? f.Aim : f.Facing).X < 0, f.HitFlash > 0 ? Fade(new Color(1, .025f, .02f), Mathf.Min(.87f, f.HitFlash * 5)) : (Color?)null);
                 if (f.HitFlash > 0) Ring(p - Vector2.up * 18 * zoom, zoom * (35 - 50 * f.HitFlash), 6, Fade(red, f.HitFlash * 4)); GUI.color = Color.white;
                 if (f.Guard > 0 || f.Shield > 0 || f.Scale > 0)
                 {

@@ -86,16 +86,22 @@ namespace RogueLike25D.Moonwell
             new[]{ Court.Map(600,578), Court.Map(985,522), Court.Map(690,500) },
             new[]{ Court.Map(1373,473), Court.Map(1440,577), Court.Map(1156,753) }
         };
-        int Sector(int slot) => (room + 2 * slot + wave - 2) % 6;
+        public static int WaveCount(int floor) => floor == LastRoom ? 1 : floor >= 21 ? 3 : 2;
+        static int WaveSize(int floor, int index)
+        {
+            if (floor >= 21) return floor >= 26 && index == 3 ? 4 : 3;
+            return floor >= 16 || (floor >= 11 && index == 2) ? 4 : 3;
+        }
+        int Sector(int slot) => (room + (slot == 3 ? 3 : 2 * slot) + wave - 2) % 6;
         void PlanWave()
         {
             if (room == LastRoom) { arrivals = new[] { Court.Map(836, 302) }; return; }
-            arrivals = new V[3];
+            arrivals = new V[WaveSize(room, wave)];
             for (int i = 0; i < arrivals.Length; i++)
             {
                 int region = Sector(i);
                 var anchors = Regions[region];
-                int first = (int)(((uint)seed + (uint)(room / 3 + 2 * region + room)) % 3);
+                int first = (int)(((uint)seed + (uint)(room / 3 + 2 * region + room + (wave == 3 ? 1 : 0))) % 3);
                 float best = -1;
                 for (int j = 0; j < anchors.Length; j++)
                 {
@@ -114,7 +120,7 @@ namespace RogueLike25D.Moonwell
             for (int i = 0; i < arrivals.Length; i++)
             {
                 int region = boss ? 0 : Sector(i);
-                bool ranged = !boss && i == (room + wave) % 3;
+                bool ranged = !boss && (i == (room + wave) % 3 || (i == 3 && room >= 16 && wave == WaveCount(room)));
                 var pos = arrivals[i];
                 float hp = (boss ? 7100 : (ranged ? 165 : 205) * (1 + .6f * progress)) * (1 + .65f * (players.Count - 1));
                 enemies.Add(new Enemy
@@ -124,7 +130,7 @@ namespace RogueLike25D.Moonwell
                     Sector = region,
                     Cycle = boss ? 0 : room + region,
                     Alert = true,
-                    ContactLock = wave == 2 ? .55f : 0,
+                    ContactLock = wave > 1 ? .55f : 0,
                     Stage = stage,
                     Ranged = ranged,
                     Boss = boss,
@@ -132,7 +138,7 @@ namespace RogueLike25D.Moonwell
                     HpMax = hp,
                     Speed = boss ? 115 : (ranged ? 86 : 97) * (1 + .15f * progress),
                     Damage = boss ? 1.5f : 1,
-                    Cooldown = boss ? .46f : (wave == 2 ? .42f : 0) + .5f - .064f * (stage - 1) + .05f * (region % 5)
+                    Cooldown = boss ? .46f : (wave > 1 ? .42f : 0) + .5f - .064f * (stage - 1) + .05f * (region % 5)
                 });
             }
             arrivals = Array.Empty<V>();
@@ -235,9 +241,9 @@ namespace RogueLike25D.Moonwell
             if (!players.Exists(f => f.Hp > 0)) { phase = Phase.Lost; return; }
             if (enemies.Count != 0) return;
             shots.Clear(); zones.Clear(); crescents.Clear();
-            if (room != LastRoom && wave == 1)
+            if (wave < WaveCount(room))
             {
-                wave = 2; waveDelay = ArrivalTicks; PlanWave();
+                wave++; waveDelay = ArrivalTicks; PlanWave();
                 Emit("warn", Court.Shrine);
                 return;
             }
@@ -263,7 +269,7 @@ namespace RogueLike25D.Moonwell
                 result.Add(new Offer(id, f.Rank(id) + 1));
             }
             var bag = new List<Skill>();
-            for (int n = 1; n <= 24; n++)
+            for (int n = 1; n < Blades.Names.Length; n++)
             {
                 var id = (Skill)n;
                 if (Array.IndexOf(f.Slots, id) >= 0) continue;

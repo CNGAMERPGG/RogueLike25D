@@ -26,10 +26,31 @@ namespace RogueLike25D.Moonwell
                     Source = f,
                     Victims = victims,
                     Damage = Atk(f) * (.42f + .135f * f.Rank(Waves)) + Spell(f) * .38f,
-                    Shape = new Crescent { Owner = f.Id, Origin = f.Pos, Dir = dir }
+                    Shape = new Crescent
+                    {
+                        Owner = f.Id, Origin = f.Pos, Dir = dir, Distance = 23, Reach = 256,
+                        FixedRadius = 43 + 4 * (f.Rank(Waves) - 1)
+                    }
                 });
                 dir = new V(-dir.Y, dir.X);
             }
+            Emit("wave", f.Pos, default, 0, f.Id);
+        }
+        void LaunchDraw(Fighter f, float power)
+        {
+            crescents.Add(new WaveCast
+            {
+                Source = f,
+                Victims = new HashSet<int>(),
+                Damage = (Atk(f) * (1.05f + .25f * f.Rank(MoonDraw)) + Spell(f) * .4f) * (1 + 1.45f * power),
+                Shape = new Crescent
+                {
+                    Owner = f.Id, Origin = f.Pos, Dir = f.Aim, Distance = 12, Reach = 110 + 158 * power
+                }
+            });
+            f.AttackTime = .32f;
+            f.Facing = f.Aim;
+            Emit("slash", f.Pos, f.Pos + f.Aim * 90, 0, f.Id);
             Emit("wave", f.Pos, default, 0, f.Id);
         }
         void TickWaves()
@@ -38,20 +59,17 @@ namespace RogueLike25D.Moonwell
             {
                 var wave = crescents[i];
                 var shape = wave.Shape;
-                float last = shape.Radius;
-                shape.Radius = Math.Min(Crescent.Max, last + 720 * Dt);
+                float last = shape.Distance;
+                shape.Distance = Math.Min(shape.Reach, last + (shape.Expanding ? 570 : 720) * Dt);
                 wave.Shape = shape;
                 foreach (var e in enemies)
                 {
-                    var d = e.Pos - shape.Origin;
-                    float distance = d.Length;
-                    if (e.Hp <= 0 || wave.Victims.Contains(e.Id) || distance > shape.Radius + e.Radius ||
-                       distance < last - e.Radius || (distance > e.Radius && d.Unit.Dot(shape.Dir) < Math.Cos(Crescent.HalfAngle)) ||
-                       !Court.Clear(shape.Origin, e.Pos)) continue;
+                    if (e.Hp <= 0 || wave.Victims.Contains(e.Id) || !shape.Touches(e.Pos, e.Radius, last) ||
+                        !Court.Clear(shape.Origin, e.Pos)) continue;
                     wave.Victims.Add(e.Id);
                     Hit(wave.Source, e, wave.Damage, false, true);
                 }
-                if (shape.Radius >= Crescent.Max) crescents.RemoveAt(i);
+                if (shape.Distance >= shape.Reach) crescents.RemoveAt(i);
             }
         }
 

@@ -105,14 +105,22 @@ class Program
     {
         s.enemies.Clear(); s.Step();
         if (s.Read().Phase == Phase.Won) return;
-        var waiting = s.Read();
-        Check(waiting.Phase == Phase.Battle && waiting.Enemies.Length == 0 && waiting.Arrivals.Length == 3, "defer reward");
-        s.players[0].Pos = Court.Shrine;
-        Tick(s, Press.Interact);
-        for (int i = 1; i < BladeSession.ArrivalTicks; i++) s.Step();
-        Check(s.enemies.Count == 3 && s.enemies.Count(e => e.Ranged) == 1 && s.Read().Wave == 2, "second wave");
-        foreach (var e in s.enemies) Check(Court.Open(e.Pos, e.Radius), "wave spawn " + e.Pos.X + " " + e.Pos.Y);
-        s.enemies.Clear(); s.Step();
+        int floor = s.Read().Room;
+        var sizes = floor <= 10 ? new[] { 3, 3 } : floor <= 15 ? new[] { 3, 4 } : floor <= 20 ? new[] { 4, 4 } :
+            floor <= 25 ? new[] { 3, 3, 3 } : new[] { 3, 3, 4 };
+        for (int index = 1; index < sizes.Length; index++)
+        {
+            var waiting = s.Read();
+            Check(waiting.Phase == Phase.Battle && waiting.Enemies.Length == 0 && waiting.Arrivals.Length == sizes[index], "defer reward");
+            s.players[0].Pos = Court.Shrine;
+            Tick(s, Press.Interact);
+            for (int i = 1; i < BladeSession.ArrivalTicks; i++) s.Step();
+            int ranged = sizes[index] == 4 && floor >= 16 ? 2 : 1;
+            Check(s.enemies.Count == sizes[index] && s.enemies.Count(e => e.Ranged) == ranged && s.Read().Wave == index + 1, "next wave");
+            Check(s.enemies.Select(e => e.Sector).Distinct().Count() == sizes[index], "distinct sectors");
+            foreach (var e in s.enemies) Check(Court.Open(e.Pos, e.Radius), "wave spawn " + e.Pos.X + " " + e.Pos.Y);
+            s.enemies.Clear(); s.Step();
+        }
         Check(s.Read().Phase == Phase.Cleared && s.players[0].Offers.Length == 0, "no instant reward");
         s.players[0].Pos = Court.Map(836, 685); Tick(s, Press.Interact); Check(s.Read().Phase == Phase.Cleared, "too far"); Tick(s);
         s.players[0].Pos = Court.Shrine; Tick(s, Press.Interact);
@@ -202,7 +210,19 @@ class Program
         waves.Submit(1, new Command { Player = 1, Tick = 1, Buttons = Press.E | Press.Attack, Aim = new V(-1, 0) }); waves.Step();
         Check(flank.Hp == flank.HpMax, "wave has travel");
         for (int i = 0; i < 17; i++) Tick(waves);
-        Check(flank.Hp < flank.HpMax, "wide wave hits at 45 degrees");
+        Check(flank.Hp == flank.HpMax, "sword beam misses flank at 45 degrees");
+        waves = Duel();
+        attacker = waves.players[0];
+        attacker.Slots[2] = MoonDraw;
+        attacker.Levels[(int)MoonDraw] = 1;
+        flank = waves.enemies[0];
+        flank.Pos = attacker.Pos + new V(-126, 125);
+        for (int i = 0; i < 53; i++) Tick(waves, Press.R);
+        Check(waves.Submit(1, new Command { Player = 1, Tick = 54, Aim = new V(-1, 0) }), "aim on release");
+        waves.Step();
+        Check(flank.Hp == flank.HpMax, "draw has travel");
+        for (int i = 0; i < 19; i++) Tick(waves);
+        Check(flank.Hp < flank.HpMax, "charged draw reaches flank at 45 degrees");
     }
     static BladeSession Duel()
     {
@@ -352,8 +372,36 @@ class Program
         Check(s.players[0].Rank(Waves) == 5, "starter can reach max through training alone");
         Console.WriteLine("PASS two pond routes, stagger, training, setup restrictions");
     }
+    static void Arcs()
+    {
+        foreach (int rank in new[] { 1, 5 })
+        {
+            var s = Open();
+            s.players[0].Levels[(int)Waves] = rank;
+            var wave = Tick(s, Press.E | Press.Attack).Waves.Single();
+            float width = (wave.Point(Crescent.HalfAngle) - wave.Point(-Crescent.HalfAngle)).Length;
+            Check(!wave.Expanding && width < (rank == 1 ? 65 : 89), "small crescent");
+            for (int n = 0; n < 14; n++) wave = Tick(s).Waves.Single();
+            Check(Math.Abs((wave.Point(Crescent.HalfAngle) - wave.Point(-Crescent.HalfAngle)).Length - width) < .01f, "constant width");
+            Check(wave.Touches(wave.Point(.6f), 1, wave.Distance - 12) &&
+                !wave.Touches(wave.Origin + new V(180, 80), 15, 160), "narrow projectile");
+        }
+        var caster = Open(MoonDraw);
+        var origin = caster.players[0].Pos;
+        for (int i = 0; i < 54; i++) Check(Tick(caster, Press.E).Waves.Length == 0, "charging");
+        var draw = Tick(caster).Waves.Single();
+        Check(draw.Expanding && draw.Reach == 268 && (origin - caster.players[0].Pos).Length < .01f, "stationary charged slash");
+        for (int i = 0; i < 19; i++) draw = Tick(caster).Waves.Single();
+        Check(draw.Radius > 190 && draw.Touches(origin + new V(180, 80), 15, draw.Distance - 10), "expanding edge");
+        Check(!draw.Touches(origin + new V(40, 0), 15, draw.Distance - 10), "hollow wave");
+        caster = Open(MoonDraw);
+        Tick(caster, Press.E);
+        Check(Tick(caster).Waves.Single().Reach < 120, "tap range");
+        Console.WriteLine("PASS fixed arcs at ranks 1 and 5, charged slash and tap");
+    }
     static void Main()
     {
+        Arcs();
         Regression(); Hearts(); Tactics(); Attacks();
         Defense();
         FullRun();
@@ -400,7 +448,7 @@ class Program
             for (int room = 1; room <= BladeSession.LastRoom; room++)
             {
                 foreach (var e in s.enemies) Check(Court.Open(e.Pos, e.Radius), "spawn " + room + " " + e.Pos.X);
-                if (room < BladeSession.LastRoom) Check(s.enemies.Count == 3 && s.enemies.Count(e => e.Ranged) == 1, "density");
+                if (room < BladeSession.LastRoom) Check(s.enemies.Count == (room >= 16 && room <= 20 ? 4 : 3) && s.enemies.Count(e => e.Ranged) == 1, "density");
                 Clear(s); if (room == BladeSession.LastRoom) break; f = s.players[0];
                 if (f.Page == RewardPage.Fork)
                 {

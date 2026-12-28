@@ -188,8 +188,25 @@ public sealed class MoonwellSmoke : MonoBehaviour
         InputSystem.settings.editorInputBehaviorInPlayMode = inputMode;
 #endif
         game.ManualClock = true;
+        game.active = Skill.MoonDraw;
         game.ShowSetupForTest();
         yield return Snap("02-setup");
+        foreach (var ability in new[] { Skill.MoonDraw, Skill.Waves })
+        {
+            game.active = ability;
+            game.StartTrial();
+            int hold = ability == Skill.MoonDraw ? 53 : 1;
+            for (int frame = 0; frame < hold + 17; frame++)
+            {
+                Press keys = frame < hold ? Press.E : 0;
+                if (ability == Skill.Waves && frame == 0) keys |= Press.Attack;
+                game.Advance(new Command { Player = 1, Tick = game.State.Tick + 1, Aim = new V(0, -1), Buttons = keys });
+                game.Track();
+                if (frame == 49) yield return Snap("21-charge");
+            }
+            if (game.State.Waves.Length != 1 || game.State.Waves[0].Expanding != (ability == Skill.MoonDraw)) { Finish(14); yield break; }
+            yield return Snap(ability == Skill.MoonDraw ? "22-draw" : "23-fixed");
+        }
         game.StartTrial();
         yield return Snap("03-start");
         var iconTest=game.State.Players[0];
@@ -228,6 +245,12 @@ public sealed class MoonwellSmoke : MonoBehaviour
             if(!halfHeart && s.Players[0].Hp%1==.5f){halfHeart=true;yield return Snap("15-half");}
             if(!final && s.Room==BladeSession.LastRoom && s.Enemies[0].PhaseNumber==3){final=true;yield return Snap("16-combo");}
             if(s.Room==1 && s.WaveDelay==32)yield return Snap("18-incoming");
+            if (s.Room == 26 && s.Wave == 3 && s.WaveDelay == 1)
+            {
+                game.Advance(Bot(s)); game.Track();
+                yield return Snap("24-last-wave");
+                continue;
+            }
             if (s.Tick == 65) yield return Snap("04-spin");
             if (!warned && s.Room >= 3 && Array.Exists(s.Enemies, e => e.Windup > .25f && e.Windup < .55f))
             { warned = true; yield return Snap("06-warn"); }
@@ -235,7 +258,7 @@ public sealed class MoonwellSmoke : MonoBehaviour
             if(!flash && Array.Exists(s.Enemies,e=>e.Flash>.08f)){flash=true;yield return Snap("11-hit");}
             if(!rain && Array.Exists(s.Enemies,e=>e.Attack==Pattern.Rain && e.Windup>.4f)){rain=true;yield return Snap("12-rain");}
             if(!crit && Array.Exists(s.Events,e=>e.Kind=="crit")){crit=true;yield return Snap("13-crit");}
-            if(!arc && s.Waves.Length>0 && s.Waves[0].Radius>136){arc=true;yield return Snap("14-crescent");}
+            if(!arc && s.Waves.Length>0 && s.Waves[0].Distance>136){arc=true;yield return Snap("14-crescent");}
             game.Advance(Bot(s));
             game.Track();
             if (s.Tick % 95 == 0) yield return null;

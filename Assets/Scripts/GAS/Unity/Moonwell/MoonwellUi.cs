@@ -82,12 +82,13 @@ namespace RogueLike25D.GAS
                 float row = y + (group == 0 ? 94 : group == 1 ? 203 : 365);
                 var current = group == 0 ? weapon : group == 1 ? active : passive;
                 Text(group == 0 ? "武器   /   右键" : group == 1 ? "初始主动   /   E" : "初始被动", col + 25, row, 350, 36, 21, gold, true);
-                int count = group == 0 ? 4 : 10;
+                int count = group == 0 ? 4 : group == 1 ? 11 : 10;
+                int columns = group == 1 ? 6 : 5;
                 for (int i = 0; i < count; i++)
                 {
-                    var id = (Skill)((group == 0 ? 21 : group == 1 ? 1 : 11) + i);
-                    float cell = group == 0 ? 190 : 152;
-                    if (Button(Blades.Name(id), col + 25 + (i % 5) * cell, row + 42 + i / 5 * 52, cell - 8, 44,
+                    var id = i == 10 ? Skill.MoonDraw : (Skill)((group == 0 ? 21 : group == 1 ? 1 : 11) + i);
+                    float cell = group == 0 ? 190 : 760f / columns;
+                    if (Button(Blades.Name(id), col + 25 + (i % columns) * cell, row + 42 + i / columns * 52, cell - 8, 44,
                         () => { if (Blades.Weapon(id)) weapon = id; else if (Blades.Active(id)) active = id; else passive = id; }, current == id, 19)) inspect = id;
                 }
             }
@@ -105,7 +106,7 @@ namespace RogueLike25D.GAS
             Hearts(f);
             string buffs = (f.ReprisalReady ? "回身 " : "") + (f.FocusTime > 0 && f.Stack(Blessing.Focus) > 0 ? "共鸣 " : "") + (f.Waves > 0 ? "剑气 " : "") + (f.Hunt > 0 ? "追血 " : "") + (f.Thunder > 0 ? "雷衣 " : "") + (f.Scale > 0 ? "逆鳞 " : "") + (f.ReadyStrike ? "锋回 " : "") + (f.Fury >= 100 ? "战意已满" : "");
             if (buffs.Length > 0) FloatText(buffs, 179, 159, gold, 20);
-            string wave = State.Room == BladeSession.LastRoom ? "首领战" : State.WaveDelay > 0 ? "下一波  " + (State.WaveDelay / 60f).ToString("0.0") + " 秒" : "第 " + State.Wave + " / 2 波    敌人 " + State.Enemies.Length;
+            string wave = State.Room == BladeSession.LastRoom ? "首领战" : State.WaveDelay > 0 ? "下一波  " + (State.WaveDelay / 60f).ToString("0.0") + " 秒" : "第 " + State.Wave + " / " + BladeSession.WaveCount(State.Room) + " 波    敌人 " + State.Enemies.Length;
             Panel(w / 2 - 185, 19, 370, 53, teal);
             Text("第 " + State.Room + " / " + BladeSession.LastRoom + " 关    ·    " + wave, w / 2 - 181, 20, 362, 50, 20, State.WaveDelay > 0 ? gold : ivory);
             Box(w - 271, 23, 248, 42, panel);

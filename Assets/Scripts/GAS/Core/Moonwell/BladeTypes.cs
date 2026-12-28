@@ -93,7 +93,7 @@ namespace RogueLike25D.Moonwell
     {
         None, Surge, Parry, Thunder, Waves, Hunt, Hook, Draw, Quake, Scale, Shadow,
         Wake, Triple, Delay, Bleed, Lightning, Back, Riposte, Barrier, Resolve, Edge,
-        Greatsword, Twins, Magic, Hammer
+        Greatsword, Twins, Magic, Hammer, MoonDraw
     }
     public static class Blades
     {
@@ -116,13 +116,13 @@ namespace RogueLike25D.Moonwell
                 default: return 150 + 12 * Math.Min(4, points);
             }
         }
-        public static readonly string[] Names = { "空槽", "破潮突", "回浪势", "雷衣", "剑气纵横", "追血令", "钩月", "断潮拔刀", "碎甲踏", "逆鳞", "换影斩", "裂潮步", "三叠浪", "迟伤诀", "开刃", "鸣雷附刃", "背月", "锋回", "叩关", "战意不息", "寸劲", "玄潮大剑", "潮月双刃", "鸣雷魔剑", "祈潮战锤" };
+        public static readonly string[] Names = { "空槽", "破潮突", "回浪势", "雷衣", "剑气纵横", "追血令", "钩月", "断潮拔刀", "碎甲踏", "逆鳞", "换影斩", "裂潮步", "三叠浪", "迟伤诀", "开刃", "鸣雷附刃", "背月", "锋回", "叩关", "战意不息", "寸劲", "玄潮大剑", "潮月双刃", "鸣雷魔剑", "祈潮战锤", "拔刀斩" };
         public static readonly string[] Descriptions ={
             "过关后选择新技能",
             "突进并推走首敌。撞墙破甲，撞敌则双方击飞。升级延长破甲。",
             "架刀 0.85 秒，挡下攻击后再按穿身反击。落空短斩。升级提高反击伤害。",
             "6 秒近战附雷，已有雷属性时向两侧放电。升级提高雷伤。",
-            "近战发出继承附魔的剑气，旋斩每圈向四方发射。升级提高剑气伤害。",
+            "6 秒内近战发射固定宽度的剑气，继承附魔。旋斩向四方发射。升级提高伤害，略微加宽。",
             "首击划伤，攻击流血目标必暴击，包括剑气。升级延长持续时间。",
             "钩回首敌。碰墙或首领改为自身拉近，落地横扫。升级提高横扫伤害。",
             "按住蓄力，松开穿身拔刀。斩中蓄力敌人追加回斩。升级提高伤害。",
@@ -142,11 +142,12 @@ namespace RogueLike25D.Moonwell
             "宽斩。右键旋转两圈，每圈触发近战特效，可缓慢移动。",
             "快速交替连斩。右键放出三圈环刃，可自由移动。",
             "挥砍积累额外战意。右键突刺放电吸血，满战意沿剑路扩散。",
-            "重击。右键消耗战意震退敌人，撞墙破甲。命中蓄力敌人时恢复生命。"
+            "重击。右键消耗战意震退敌人，撞墙破甲。命中蓄力敌人时恢复生命。",
+            "按住蓄力，松开向前放出逐渐展开的斩波。蓄力提高射程、范围和伤害。升级提高伤害。"
         };
-        public static readonly float[] Cooldown = { 0, 4, 5, 10, 10, 11, 5, 4, 6, 8, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4.5f, 4, 4.8f, 5 };
+        public static readonly float[] Cooldown = { 0, 4, 5, 10, 10, 11, 5, 4, 6, 8, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4.5f, 4, 4.8f, 5, 5.5f };
         public static string Name(Skill s) => Names[(int)s];
-        public static bool Active(Skill s) => (int)s >= 1 && (int)s <= 10;
+        public static bool Active(Skill s) => s == Skill.MoonDraw || (int)s >= 1 && (int)s <= 10;
         public static bool Passive(Skill s) => (int)s >= 11 && (int)s <= 20;
         public static bool Weapon(Skill s) => (int)s >= 21 && (int)s <= 24;
     }
@@ -173,7 +174,7 @@ namespace RogueLike25D.Moonwell
         public V Pos, Aim = new V(1, 0), Facing = new V(1, 0), Origin;
         public Skill[] Slots = new Skill[5]; // weapon, E, R, two passives
         public int[] Points = new int[9];
-        public int[] Levels = new int[25];
+        public int[] Levels = new int[Blades.Names.Length];
         public float[] Cd = new float[5], Stats = new float[9];
         public Offer[] Offers = Array.Empty<Offer>();
         public float Immunity, ContactGrace, ArmorCharge, RegenCharge, DrainCharge, ScaleCharge;
@@ -242,8 +243,35 @@ namespace RogueLike25D.Moonwell
     {
         public V Origin, Dir;
         public int Owner;
-        public float Radius;
-        public const float Max = 256, HalfAngle = 1.11f;
+        public float Distance, Reach, FixedRadius;
+        public const float HalfAngle = .84f;
+        public bool Expanding => FixedRadius == 0;
+        public float Radius => Expanding ? Distance : FixedRadius;
+        public V Center => Origin + Dir * (Distance - Radius);
+        public V Point(float angle)
+        {
+            var side = new V(-Dir.Y, Dir.X);
+            return Center + (Dir * (float)Math.Cos(angle) + side * (float)Math.Sin(angle)) * Radius;
+        }
+
+        // Sweep the arc from its previous position. Cap both ends with the enemy's hurt radius.
+        public bool Touches(V target, float body, float previous)
+        {
+            var delta = target - Origin;
+            float x = delta.Dot(Dir), y = Math.Abs(delta.Dot(new V(-Dir.Y, Dir.X)));
+            float center = 0, r = Radius;
+            if (!Expanding)
+            {
+                float lateral = Math.Min(y, r * (float)Math.Sin(HalfAngle));
+                float ideal = x - (float)Math.Sqrt(r * r - lateral * lateral);
+                center = Math.Max(previous - r, Math.Min(Distance - r, ideal));
+            }
+            float angle = Math.Min(HalfAngle, (float)Math.Atan2(y, x - center));
+            float c = (float)Math.Cos(angle), s = (float)Math.Sin(angle);
+            if (Expanding) r = Math.Max(previous, Math.Min(Distance, x * c + y * s));
+            float dx = x - center - r * c, dy = y - r * s;
+            return dx * dx + dy * dy <= body * body;
+        }
     }
     [Serializable] public struct Shot { public int Id; public V Pos, Dir; public float Damage, Life; }
     [Serializable]

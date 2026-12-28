@@ -64,6 +64,7 @@ namespace RogueLike25D.Moonwell
                         if ((end - f.Pos).Length < 317) DashTo(f, end - f.Pos);
                     }
                     Swing(f, 96, 1 + .28f * f.Rank(Hook), true); Emit("quake", f.Pos, default, 96); break;
+                case MoonDraw:
                 case Draw: f.Charge = 0; f.ChargeSlot = slot; break;
                 case Quake:
                     foreach (var e in enemies) if (InCone(f, e, 110, -1.1f))
@@ -97,7 +98,10 @@ namespace RogueLike25D.Moonwell
         void ReleaseDraw(Fighter f)
         {
             float power = Math.Min(1, f.Charge / .84f);
-            var from = f.Pos; DashTo(f, f.Aim * (110 + 133 * power)); f.ChargeSlot = -1; f.Charge = 0;
+            var skill = f.Slots[f.ChargeSlot];
+            f.ChargeSlot = -1; f.Charge = 0;
+            if (skill == MoonDraw) { LaunchDraw(f, power); return; }
+            var from = f.Pos; DashTo(f, f.Aim * (110 + 133 * power));
             bool reverse = enemies.Exists(e => e.Windup > 0 && (e.Pos - Court.Nearest(e.Pos, from, f.Pos)).Length < e.Radius + 33);
             CutLine(f, from, f.Pos, (1 + .25f * f.Rank(Draw)) * (1 + power));
             if (reverse) CutLine(f, f.Pos, from, .85f);
