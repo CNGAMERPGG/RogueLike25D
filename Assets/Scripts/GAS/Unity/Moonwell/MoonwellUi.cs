@@ -47,6 +47,7 @@ namespace RogueLike25D.GAS
             Text(title, x, y, width, height, size, selected ? ink : click == null ? muted : ivory);
             return hot;
         }
+        static string StatSuffix(int i) => i == 3 ? " 颗" : i == 4 ? "%/秒" : i == 2 ? "%/击" : i == 1 || i >= 7 ? "%" : "";
         void Setup()
         {
             GUI.DrawTexture(new Rect(0, 0, w, h), room, ScaleMode.ScaleAndCrop);
@@ -63,7 +64,7 @@ namespace RogueLike25D.GAS
             {
                 int index = i; float row = y + 147 + i * 49;
                 Text(Blades.Stats[i], x + 26, row, 121, 38, 20, ivory, true);
-                string suffix = i == 1 || i >= 7 ? "%" : "";
+                string suffix = StatSuffix(i);
                 Text(Blades.Value(i, points[i]).ToString("0.##") + suffix, x + 146, row, 90, 38, 20, mint);
                 Button("−", x + 264, row, 40, 38, points[i] > 0 ? () => points[index]-- : (Action)null);
                 Text(points[i].ToString(), x + 304, row, 80, 38, 22, gold);
@@ -71,7 +72,7 @@ namespace RogueLike25D.GAS
             }
             Button("清空", x + 25, y + 598, 120, 41, () => Array.Clear(points, 0, 9));
             Button("均衡", x + 161, y + 598, 130, 41, () => points = (int[])Blades.Balanced.Clone());
-            Button("强攻", x + 307, y + 598, 144, 41, () => points = new[] { 10, 8, 4, 4, 0, 0, 2, 2, 0 });
+            Button("强攻", x + 307, y + 598, 144, 41, () => points = new[] { 10, 8, 3, 0, 0, 0, 3, 4, 2 });
             float col = x + 505;
             Panel(col, y + 78, 805, 580, teal);
             Skill inspect = Skill.None;
@@ -100,13 +101,9 @@ namespace RogueLike25D.GAS
         void Hud()
         {
             var f = Self;
-            Panel(22, 19, 350, 95, teal);
-            Text("兵刃大师", 38, 26, 140, 31, 20, gold, true);
-            Text(Mathf.CeilToInt(f.Hp) + " / " + f.HpMax + (f.Shield > 0 ? "  +" + (int)f.Shield : ""), 176, 26, 177, 31, 19, ivory);
-            Bar(37, 60, 317, 17, f.Hp / f.HpMax, mint);
-            Bar(37, 83, 317, 10, f.Fury / 100, gold);
+            Hearts(f);
             string buffs = (f.Waves > 0 ? "剑气 " : "") + (f.Hunt > 0 ? "追血 " : "") + (f.Thunder > 0 ? "雷衣 " : "") + (f.Scale > 0 ? "逆鳞 " : "") + (f.ReadyStrike ? "锋回 " : "") + (f.Fury >= 100 ? "战意已满" : "");
-            if (buffs.Length > 0) FloatText(buffs, 174, 140, gold, 20);
+            if (buffs.Length > 0) FloatText(buffs, 179, 159, gold, 20);
             Panel(w / 2 - 152, 19, 304, 53, teal);
             Text("第 " + State.Room + " / " + BladeSession.LastRoom + " 关     ·     敌人 " + State.Enemies.Length, w / 2 - 149, 20, 298, 50, 21, ivory);
             Box(w - 271, 23, 248, 42, panel);
@@ -147,7 +144,7 @@ namespace RogueLike25D.GAS
                 Text(labels[i] + "   " + Blades.Name(id) + (Self.Rank(id) > 0 ? "  Lv." + Self.Rank(id) : ""), x + 34, row, 286, 74, 20, mint, true);
                 Text(Blades.Descriptions[(int)id], x + 327, row, 690, 74, 18, ivory, true);
             }
-            Text("命中积攒战意，满值强化下一次武器技。每关结束回复生命，重置技能冷却。", x, y + 501, 1064, 38, 19, muted);
+            Text("防御蓄满抵挡半颗心，恢复蓄满回复半颗心。过关回复一颗心，战意满值强化武器技。", x, y + 501, 1064, 38, 19, muted);
             Button("返回模式选择", x + 88, y + 564, 242, 61, Exit);
             Button("重新配装", x + 411, y + 564, 242, 61, ResetBuild);
             Button("继续战斗", x + 734, y + 564, 242, 61, () => paused = false, true);
@@ -158,20 +155,20 @@ namespace RogueLike25D.GAS
             foreach (int point in growth) free -= point;
             Panel(cx - 350, cy - 343, 700, 686, teal);
             Text("第 " + State.Room + " 关    /    基础属性", cx - 330, cy - 326, 660, 51, 30, ivory);
-            Text("剩余 " + free + " 点    ·    每项最多 " + BladeSession.StatCap + " 点", cx - 310, cy - 273, 620, 35, 19, gold);
+            Text("剩余 " + free + " 点    ·    生命上限 10 颗    ·    其他属性最多 22 点", cx - 310, cy - 273, 620, 35, 19, gold);
             for (int i = 0; i < 9; i++)
             {
                 int stat = i;
                 float y = cy - 220 + i * 49;
                 int total = Self.Points[i] + growth[i];
-                string suffix = i == 1 || i == 7 || i == 8 ? "%" : "";
+                string suffix = StatSuffix(i);
                 string val = Self.Stats[i].ToString("0.##") + suffix;
                 if (growth[i] > 0) val += "  →  " + Blades.Value(i, total).ToString("0.##") + suffix;
                 Text(Blades.Stats[i], cx - 306, y, 150, 39, 20, ivory, true);
                 Text(val, cx - 165, y, 240, 39, 20, growth[i] > 0 ? mint : muted);
                 Button("−", cx + 109, y, 48, 39, growth[i] > 0 ? () => growth[stat]-- : (Action)null);
                 Text(total.ToString(), cx + 159, y, 91, 39, 20, gold);
-                Button("+", cx + 254, y, 48, 39, free > 0 && total < BladeSession.StatCap ? () => growth[stat]++ : (Action)null);
+                Button("+", cx + 254, y, 48, 39, free > 0 && total < BladeSession.Cap(i) ? () => growth[stat]++ : (Action)null);
             }
             Button("跳过  X", cx - 299, cy + 251, 188, 56, Skip);
             Button(free == 0 ? "确认加点，进入下一关" : "还需分配 " + free + " 点", cx - 88, cy + 251, 387, 56, free == 0 ? () => Spend(growth) : (Action)null, free == 0);

@@ -80,7 +80,7 @@ public sealed class MoonwellSmoke : MonoBehaviour
         int[] gain=new int[9];
         for(int n=0;n<BladeSession.StatReward;n++)
             foreach(int stat in new[]{0,1,7,8,3,2,4,5,6})
-                if(f.Points[stat]+gain[stat]<BladeSession.StatCap){gain[stat]++;break;}
+                if(f.Points[stat]+gain[stat]<BladeSession.Cap(stat)){gain[stat]++;break;}
         return gain;
     }
     static V Seek(V pos, V goal)
@@ -164,6 +164,8 @@ public sealed class MoonwellSmoke : MonoBehaviour
                 // Test-only virtual devices in the isolated process.
                 while (Mouse.current != null) InputSystem.RemoveDevice(Mouse.current);
             }
+            // Isolate key release from enemy contact recoil as spawns vary from run to run.
+            game.StartTrial();
             var before = game.State.Players[0].Pos;
             int startTick = game.State.Tick;
             for (int j = 0; j < 300 && game.State.Tick - startTick < 6; j++)
@@ -182,7 +184,7 @@ public sealed class MoonwellSmoke : MonoBehaviour
             while (game.State.Tick == released) yield return null;
             var stopped = game.State.Players[0].Pos;
             while (game.State.Tick < released + 3) yield return null;
-            if ((game.State.Players[0].Pos - stopped).Length > .01f) { Finish(13); yield break; }
+            if ((game.State.Players[0].Pos - stopped).Length > .01f) { Debug.LogError("MOON drift "+key+" recoil="+game.State.Players[0].Recoil.Length);Finish(13); yield break; }
         }
         InputSystem.AddDevice<Mouse>();
         InputSystem.RemoveDevice(kb);
@@ -196,7 +198,11 @@ public sealed class MoonwellSmoke : MonoBehaviour
         yield return Snap("02-setup");
         game.StartTrial();
         yield return Snap("03-start");
-        bool warned=false,shot=false,flash=false,rain=false,crit=false,arc=false;
+        var iconTest=game.State.Players[0];
+        iconTest.HpMax=9.5f;iconTest.Hp=7.5f;iconTest.Shield=2.5f;
+        yield return Snap("17-shield");
+        game.StartTrial();
+        bool halfHeart=false,final=false,warned=false,shot=false,flash=false,rain=false,crit=false,arc=false;
         while (game.State.Tick < 90000)
         {
             var s = game.State;
@@ -220,6 +226,8 @@ public sealed class MoonwellSmoke : MonoBehaviour
                 game.Advance(Bot(s)); game.Track();continue;
             }
             if (s.Phase != Phase.Battle) break;
+            if(!halfHeart && s.Players[0].Hp%1==.5f){halfHeart=true;yield return Snap("15-half");}
+            if(!final && s.Room==BladeSession.LastRoom && s.Enemies[0].PhaseNumber==3){final=true;yield return Snap("16-combo");}
             if (s.Tick == 65) yield return Snap("04-spin");
             if (!warned && s.Room >= 3 && Array.Exists(s.Enemies, e => e.Windup > .25f && e.Windup < .55f))
             { warned = true; yield return Snap("06-warn"); }

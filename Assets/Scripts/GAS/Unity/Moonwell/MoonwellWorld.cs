@@ -105,6 +105,7 @@ namespace RogueLike25D.GAS
         {
             var top = ScreenPoint(default);
             GUI.DrawTexture(new Rect(top.x, top.y, Court.Width * zoom, Court.Height * zoom), room);
+            Pillars();
             if (Mode == Phase.Cleared) Shrine();
             foreach (var e in State.Enemies) if (e.Windup > 0) Warn(e);
             foreach (var wave in State.Waves) DrawWave(wave);
@@ -133,11 +134,13 @@ namespace RogueLike25D.GAS
                 float size = (e.Boss ? 134 : e.Ranged ? 52 : 45) * zoom;
                 Ring(p, e.Radius * zoom, 8, Fade(ink, .62f), .37f);
                 int frame = e.Windup > 0 ? (e.Windup < e.Tell * .5f ? 5 : 4) : e.Strike > 0 ? (e.Strike > .18f ? 6 : 7) : e.Moving ? (State.Tick / 9 + e.Id) % 4 : 0;
+                if (e.Block > 0) Arc(p, new Vector2(e.Dir.X, e.Dir.Y), zoom * 32, 1.29f, 6, mint);
+                if (e.Sidestep > 0) p.y -= Mathf.Sin(e.Sidestep / .19f * Mathf.PI) * 16 * zoom;
                 p.y -= Mathf.Sin(e.Air / .42f * Mathf.PI) * 27 * zoom;
                 SpriteAt(e.Ranged ? 4 : 3, frame, p, size, e.Dir.X < 0, e.Flash > 0 ? Fade(Color.white, Mathf.Min(.98f, e.Flash * 16)) : (Color?)null);
                 float bw = e.Boss ? 156 : 64;
                 Bar(p.x - bw / 2, p.y - size - 12, bw, 7, e.Hp / e.HpMax, red);
-                string status = e.Stun > 0 ? "僵直" : e.Stacks > 0 ? "流血 ×" + e.Stacks : e.Shred > 0 ? "破甲" : e.Boss ? "巨钳守卫" : "";
+                string status = e.Vulnerable > 0 ? "虚弱" : e.Block > 0 ? "架盾" : e.Feint > 0 ? "佯攻" : e.Windup > 0 && e.Attack == Pattern.Heavy ? "重扫" : e.Stun > 0 ? "僵直" : e.Stacks > 0 ? "流血 ×" + e.Stacks : e.Shred > 0 ? "破甲" : e.Boss ? "巨钳守卫  ·  " + e.PhaseNumber : "";
                 if (status.Length > 0) FloatText(status, p.x, p.y - size - 28, gold, 16);
             }
             foreach (var f in State.Players)
@@ -149,10 +152,15 @@ namespace RogueLike25D.GAS
                 int type = spinning ? 2 : f.AttackTime > 0 || !f.Moving ? 1 : 0;
                 int frame = spinning ? ((int)((1 - f.SpinTime / (f.Slots[0] == Skill.Twins ? .33f : .49f)) * 8) & 7) :
                     f.AttackTime > 0 ? Mathf.Clamp(7 - (int)(f.AttackTime * 20), 1, 7) : f.Moving ? (int)(f.Stride / 11) % 8 : 0;
-                GUI.color = f.Dash > 0 ? Fade(mint, .64f) : Color.white;
+                GUI.color = f.Dash > 0 ? Fade(mint, .64f) : f.Immunity > 0 && State.Tick % 8 < 4 ? Fade(Color.white, .56f) : Color.white;
                 SpriteAt(type, frame, p, 54 * zoom, f.Facing.X < 0, f.HitFlash > 0 ? Fade(new Color(1, .025f, .02f), Mathf.Min(.87f, f.HitFlash * 5)) : (Color?)null);
                 if (f.HitFlash > 0) Ring(p - Vector2.up * 24 * zoom, zoom * (45 - 50 * f.HitFlash), 6, Fade(red, f.HitFlash * 4)); GUI.color = Color.white;
-                if (f.Guard > 0 || f.Shield > 0 || f.Scale > 0) Ring(p + Vector2.up * 25 * zoom, 35 * zoom, 4, gold);
+                if (f.Guard > 0 || f.Shield > 0 || f.Scale > 0)
+                {
+                    var center = p - Vector2.up * 25 * zoom;
+                    Ring(center, 35 * zoom, 8, Fade(teal, .62f));
+                    Ring(center, 35 * zoom, 4, f.Shield > 0 ? mint : gold);
+                }
                 if (f.ChargeSlot > 0) Bar(p.x - 52, p.y + 21, 104, 9, f.Charge / .84f, gold);
                 if (f.Return > 0) Ring(ScreenPoint(f.Origin), 32, 3, mint, .6f);
                 if (f.Id == Local)
@@ -201,9 +209,11 @@ namespace RogueLike25D.GAS
                     Line(p - Vector2.up * 120 * (1 - t), p, 12, Fade(gold, 1 - t)); break;
                 case "skill":
                 case "guard":
+                case "block":
+                case "defer":
                 case "miss":
                 case "breakGuard":
-                    string title = e.Kind == "skill" ? Blades.Name((Skill)(int)e.Value) : e.Kind == "guard" ? "化解" : e.Kind == "miss" ? "没有目标" : "破势";
+                    string title = e.Kind == "block" ? "格挡" : e.Kind == "defer" ? "迟伤" : e.Kind == "skill" ? Blades.Name((Skill)(int)e.Value) : e.Kind == "guard" ? "化解" : e.Kind == "miss" ? "没有目标" : "破势";
                     FloatText(title, p.x, p.y - 118 - t * 40, Fade(gold, 1 - t * t), 22); break;
                 case "bolt":
                     var prior = p;

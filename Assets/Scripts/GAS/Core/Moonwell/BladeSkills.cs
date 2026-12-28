@@ -103,33 +103,9 @@ namespace RogueLike25D.Moonwell
             if (reverse) CutLine(f, f.Pos, from, .85f);
         }
 
-        void Hurt(Fighter f, float damage)
-        {
-            if (f.Hp <= 0) return;
-            if (f.Guard > 0 || f.Dash > 0)
-            {
-                if (f.Guard > 0) { f.Counter = 1.45f; f.Guard = 0; }
-                if (f.Dash > 0) f.Fast = 3;
-                f.ReadyStrike = f.Rank(Riposte) > 0;
-                f.Debt = Math.Max(0, f.Debt - 7 - 7 * f.Rank(Delay)); Gain(f, 20);
-                Emit("guard", f.Pos, default, 0, f.Id); return;
-            }
-            if (f.HitFlash > 0) return;
-            damage *= 100 / (100 + f.Stats[2]);
-            if (f.Scale > 0)
-            {
-                f.Stored = Math.Min(42 + 24 * f.Rank(Scale), f.Stored + damage * .55f);
-                damage *= .45f;
-            }
-            float absorbed = Math.Min(damage, f.Shield); damage -= absorbed; f.Shield -= absorbed;
-            if (f.Rank(Delay) > 0) { f.Debt += damage * .35f; f.DebtTime = 3; damage *= .65f; }
-            f.Hp = Math.Max(0, f.Hp - damage); f.HitFlash = .23f;
-            Emit(f.Hp <= 0 ? "fall" : "hurt", f.Pos, default, damage, f.Id);
-        }
-
         // Use visible waypoints on both sides of a pond. Cache routing for a few ticks.
         static readonly V[] Detours ={Court.Map(355,272),Court.Map(614,278),Court.Map(359,472),Court.Map(613,483),
-            Court.Map(1033,471),Court.Map(1290,468),Court.Map(1030,675),Court.Map(1290,656),Court.Map(846,449)};
+            Court.Map(1033,471),Court.Map(1290,468),Court.Map(1030,675),Court.Map(1290,656),Court.Map(846,449), Court.Map(300,500),Court.Map(445,485),Court.Map(309,648),Court.Map(455,649),Court.Map(1215,268),Court.Map(1365,268),Court.Map(1218,427),Court.Map(1374,427)};
         static V Route(Enemy e, V goal)
         {
             if (Court.Clear(e.Pos, goal, e.Radius)) return goal;
@@ -159,46 +135,10 @@ namespace RogueLike25D.Moonwell
             }
             e.Moving = false;
             if (e.Hp <= 0) return;
+            e.ContactLock = Down(e.ContactLock);
             if (e.Travel > 0) { TickTravel(e); return; }
             if (e.Stun > 0) return;
-            e.Cooldown = Down(e.Cooldown); e.Strike = Down(e.Strike);
-            if (e.Strike > 0) return;
-            if (e.Windup > 0)
-            {
-                e.Windup = Down(e.Windup);
-                if (e.Windup > 0) return;
-                Release(e); return;
-            }
-            Fighter nearest = null; float distance = float.MaxValue;
-            foreach (var f in players)
-            {
-                float d = (f.Pos - e.Pos).Length;
-                if (f.Hp > 0 && d < distance) { distance = d; nearest = f; }
-            }
-            if (nearest == null) return;
-            if (!e.Alert && distance > 375 && enemies.Count > 3) return;
-            e.Alert = true;
-            e.Target = nearest.Id;
-            var dir = (nearest.Pos - e.Pos).Unit;
-            if (dir.Length > .1f) e.Dir = dir;
-            bool sight = distance <= (e.Boss ? 465 : e.Range) && Court.Clear(e.Pos, nearest.Pos);
-            if (sight && e.Cooldown <= 0)
-            {
-                Prepare(e, nearest, distance); return;
-            }
-            e.PathTime = Down(e.PathTime);
-            if (!sight || distance > e.Range * .66f)
-            {
-                if (e.PathTime <= 0) { e.Waypoint = Route(e, nearest.Pos); e.PathTime = .21f; }
-                dir = (e.Waypoint - e.Pos).Unit;
-            }
-            else dir = distance < e.Radius + 19 ? dir * -1 : default;
-            foreach (var other in enemies) if (other != e)
-            {
-                var away = e.Pos - other.Pos;
-                if (away.Length < e.Radius + other.Radius + 3) dir += away.Unit * .86f;
-            }
-            if (dir.Length > .1f) { e.Pos = Court.Move(e.Pos, dir.Unit * (Dt * e.Speed), e.Radius); e.Moving = true; }
+            Act(e);
         }
         void TickShots()
         {

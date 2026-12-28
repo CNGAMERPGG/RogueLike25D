@@ -21,7 +21,7 @@ class Program
         int[] gain = new int[9];
         for (int n = 0; n < BladeSession.StatReward; n++)
             foreach (int stat in new[] { 0, 1, 7, 8, 3, 2, 4, 5, 6 })
-                if (f.Points[stat] + gain[stat] < BladeSession.StatCap) { gain[stat]++; break; }
+                if (f.Points[stat] + gain[stat] < BladeSession.Cap(stat)) { gain[stat]++; break; }
         return gain;
     }
     static V Seek(V pos, V goal)
@@ -110,7 +110,7 @@ class Program
         s.enemies.Clear(); s.Step();
         if (s.Read().Phase == Phase.Won) return;
         Check(s.Read().Phase == Phase.Cleared && s.players[0].Offers.Length == 0, "no instant reward");
-        Tick(s, Press.Interact); Check(s.Read().Phase == Phase.Cleared, "too far"); Tick(s);
+        s.players[0].Pos = Court.Map(836, 685); Tick(s, Press.Interact); Check(s.Read().Phase == Phase.Cleared, "too far"); Tick(s);
         s.players[0].Pos = Court.Shrine; Tick(s, Press.Interact);
         Check(s.Read().Phase == Phase.Reward, "shrine");
     }
@@ -140,7 +140,7 @@ class Program
                 Check(f.Counter == 0 && f.Cd[1] > 0, "recast during cooldown");
             }
             else if (pair.Item1 == Scale)
-                Check(f.Stored > 0 && f.Debt > 0 && f.Hp < f.HpMax, "mitigate and defer");
+                Check(f.Stored > 0 && f.Debt > 0 && f.Hp == f.HpMax, "mitigate and defer");
             else Check(f.Shield > 0 && enemy.Windup == 0, "interrupt and shield");
         }
     }
@@ -155,13 +155,16 @@ class Program
             var e = session.enemies[0];
             e.Pos = f.Pos + new V(85, 0);
             e.Boss = attack == Pattern.Barrage || attack == Pattern.Nova;
-            e.Ranged = attack == Pattern.Rain || attack == Pattern.Bolt;
+            e.Ranged = attack == Pattern.Rain || attack == Pattern.Bolt || attack == Pattern.Fan;
+            e.Stage = 3;
+            if (attack == Pattern.Barrage) { e.Hp = e.HpMax * .5f; e.Chain = 2; }
+            if (attack == Pattern.Nova) e.Chain = 1;
             e.Cycle = attack == Pattern.Rain ? 2 : attack == Pattern.Sweep ? 1 :
-                attack == Pattern.Barrage ? 3 : attack == Pattern.Nova ? 4 : 0;
+                attack == Pattern.Barrage || attack == Pattern.Nova ? 2 : attack == Pattern.Heavy ? 3 : attack == Pattern.Fan ? 1 : 0;
             e.Cooldown = 0;
             var initial = Tick(session);
             Check(e.Attack == attack && e.Windup > 0, "select pattern " + attack);
-            Check(initial.Events.Any(c => c.Kind == "warn") == (attack != Pattern.Bolt), "warning " + attack);
+            Check(initial.Events.Any(c => c.Kind == "warn") == (attack != Pattern.Bolt && attack != Pattern.Fan), "warning " + attack);
             if (attack == Pattern.Rain)
             {
                 Check(e.Marks.Length == 4, "multi point rain");
@@ -172,8 +175,8 @@ class Program
             while (e.Windup > 0) Tick(session);
             if (attack == Pattern.Thrust)
                 Check((e.Pos - start).Length > 0 && (e.Pos - start).Length < 20, "thrust travel");
-            if (attack == Pattern.Barrage || attack == Pattern.Bolt)
-                Check(session.Read().Shots.Length == (attack == Pattern.Barrage ? 18 : 1), "bolt count");
+            if (attack == Pattern.Barrage || attack == Pattern.Bolt || attack == Pattern.Fan)
+                Check(session.Read().Shots.Length == (attack == Pattern.Barrage ? 18 : attack == Pattern.Fan ? 3 : 1), "bolt count");
             else
             {
                 for (int i = 0; i < 15; i++) Tick(session);
@@ -190,16 +193,122 @@ class Program
         var attacker = waves.players[0];
         attacker.Pos = Court.Shrine;
         var flank = waves.enemies[0];
-        flank.Pos = attacker.Pos + new V(126, 125);
+        flank.Pos = attacker.Pos + new V(-126, 125);
         flank.Cooldown = 1; flank.Speed = 0;
-        Tick(waves, Press.E | Press.Attack);
+        waves.Submit(1, new Command { Player = 1, Tick = 1, Buttons = Press.E | Press.Attack, Aim = new V(-1, 0) }); waves.Step();
         Check(flank.Hp == flank.HpMax, "wave has travel");
         for (int i = 0; i < 17; i++) Tick(waves);
         Check(flank.Hp < flank.HpMax, "wide wave hits at 45 degrees");
     }
+    static BladeSession Duel()
+    {
+        var s = Open();
+        s.enemies.RemoveRange(1, s.enemies.Count - 1);
+        s.players[0].Pos = Court.Shrine;
+        var e = s.enemies[0];
+        e.Pos = Court.Shrine;
+        e.Speed = 0;
+        e.Cooldown = 100;
+        return s;
+    }
+    static void Hearts()
+    {
+        var s = Duel(); var f = s.players[0]; var e = s.enemies[0];
+        Check(f.Hp == 5 && f.HpMax == 5, "five hearts");
+        Tick(s);
+        Check(f.Hp == 4.5f && f.Immunity == .8f, "contact");
+        for (int i = 0; i < 46; i++) Tick(s);
+        Check((e.Pos - f.Pos).Length > 28 && f.Hp == 4.5f, "separation");
+        e.ContactLock = 0; e.Pos = f.Pos; Tick(s);
+        Check(f.Hp == 4.5f, "immune");
+        for (int i = 0; i < 3; i++) Tick(s);
+        Check(f.Hp == 4, "next contact");
+        f.Immunity = 0; e.ContactLock = 0; e.Travel = 0; e.Stun = 1; e.Pos = f.Pos; Tick(s);
+        Check(f.Hp == 4, "stunned");
+        e.Stun = 0; e.Air = .5f; Tick(s); Check(f.Hp == 4, "airborne");
+        e.Air = 0; f.ContactGrace = .2f; Tick(s); Check(f.Hp == 4, "skill dash");
+        f.ContactGrace = 0; f.ArmorCharge = 100; Tick(s);
+        Check(f.Hp == 4 && f.ArmorCharge < 100, "defense ready");
+        f.RegenCharge = 99.999f; Tick(s);
+        Check(f.Hp == 4.5f, "half recovery");
+        int[] heartGain = { 1, 0, 0, 1, 0, 0, 0, 0, 0 };
+        Clear(s);
+        Check(s.Allocate(1, 1, heartGain) && s.players[0].HpMax == 5.5f && s.players[0].Hp == 5.5f, "growth");
+        Clear(s); s.players[0].Points[3] = 10; Check(!s.Allocate(1, 2, heartGain), "life cap");
+        s = Duel(); f = s.players[0]; e = s.enemies[0];
+        e.Pos = f.Pos + new V(85, 0); e.Cycle = 0; e.Cooldown = 0;
+        for (int i = 0; i < 83; i++) Tick(s);
+        Check(f.Hp == 4 && e.ContactLock > 0, "no double thrust");
+        s = Duel(); f = s.players[0]; e = s.enemies[0];
+        f.Levels[(int)Delay] = 1; Tick(s);
+        Check(f.Debt == .5f && f.Hp == 5, "deferred hit");
+        for (int i = 0; i < 182; i++) Tick(s);
+        Check(f.Hp == 4.5f && f.Debt == 0, "debt expires");
+        Console.WriteLine("PASS hearts, growth cap, recovery, contact, control immunity, delay, thrust");
+    }
+
+    static void Tactics()
+    {
+        for (int stage = 1; stage <= 6; stage++)
+        {
+            var s = Open(); var f = s.players[0]; f.Pos = Court.Shrine;
+            for (int j = 0; j < s.enemies.Count; j++)
+            {
+                var e = s.enemies[j]; e.Stage = stage; e.Cooldown = 0; e.Speed = 0; e.Alert = true;
+                e.Pos = f.Pos + new V(80 * (float)Math.Cos(j), 80 * (float)Math.Sin(j));
+            }
+            for (int t = 0; t < 300; t++)
+            {
+                f.Immunity = 1; Tick(s);
+                foreach (bool ranged in new[] { true, false })
+                    Check(s.enemies.Count(e => e.Ranged == ranged && (e.Windup > 0 || e.Feint > 0 || e.Strike > 0 || e.Travel > 0 && !e.Pushed)) <= BladeSession.Budget(stage, ranged), "attack budget");
+                if (stage == 1) Check(s.enemies.All(e => e.Attack != Pattern.Rain && e.Attack != Pattern.Heavy && e.Attack != Pattern.Fan), "intro attacks");
+            }
+        }
+        var mid = Duel(); var guard = mid.enemies[0];
+        guard.Boss = true; guard.Stage = 6; guard.Hp = guard.HpMax * .55f; guard.Cooldown = 0;
+        guard.Pos = Court.Shrine + new V(80, 0);
+        var second = new System.Collections.Generic.List<Pattern>();
+        for (int t = 0; t < 450 && second.Count < 4; t++)
+        {
+            mid.players[0].Immunity = 2;
+            var snap = Tick(mid);
+            if (snap.Events.Any(c => c.Kind == "warn")) second.Add(guard.Attack);
+        }
+        Check(second.SequenceEqual(new[] { Pattern.Thrust, Pattern.Thrust, Pattern.Barrage, Pattern.Rain }), "phase two");
+        var duel = Duel(); var boss = duel.enemies[0];
+        boss.Boss = true; boss.Stage = 6; boss.Hp = boss.HpMax * .25f; boss.Cooldown = 0;
+        boss.Pos = Court.Shrine + new V(80, 0);
+        var chain = new System.Collections.Generic.List<Pattern>();
+        for (int t = 0; t < 450 && boss.Vulnerable <= 0; t++)
+        {
+            duel.players[0].Immunity = 2;
+            var snap = Tick(duel);
+            if (snap.Events.Any(c => c.Kind == "warn")) chain.Add(boss.Attack);
+        }
+        Check(chain.SequenceEqual(new[] { Pattern.Thrust, Pattern.Sweep, Pattern.Nova, Pattern.Rain }) && boss.Vulnerable > 1.6f, "final combo");
+        var counter = Duel(); var g = counter.enemies[0];
+        g.Pos = Court.Shrine + new V(55, 0); g.Stage = 5; g.Block = .4f;
+        Tick(counter, Press.Attack);
+        Check(g.Retaliate && g.Hp == g.HpMax, "block");
+        for (int i = 0; i < 15; i++) Tick(counter);
+        Check(g.Attack == Pattern.Sweep && g.Windup > 0, "retaliate");
+        var forecast = Duel(); var caster = forecast.enemies[0];
+        caster.Pos = Court.Shrine + new V(-140, 0); caster.Stage = 3; caster.Ranged = true; caster.Cycle = 0;
+        for (int i = 0; i < 14; i++)
+        {
+            forecast.Submit(1, new Command { Player = 1, Tick = i + 1, Move = new V(0, 1), Aim = new V(1, 0) });
+            forecast.Step();
+        }
+        caster.Cooldown = 0; caster.Decide = 0;
+        Tick(forecast);
+        Check(caster.Attack == Pattern.Bolt && caster.Windup > 0 && caster.Dir.Y > (forecast.players[0].Pos - caster.Pos).Unit.Y, "shot leads movement");
+        Check(!Court.Clear(Court.Map(290, 573), Court.Map(440, 573)), "cover collision");
+        Console.WriteLine("PASS six tiers, simultaneous attack budgets, guard counter, phase 3 punish window");
+    }
     static void Main()
     {
-        Attacks();
+        Hearts(); Tactics(); Attacks();
         Defense();
         FullRun();
         var s = new BladeSession(37);
@@ -230,7 +339,7 @@ class Program
         }
         s = Open();
         var f = s.players[0]; f.Slots[2] = Hunt; f.Slots[4] = Lightning; f.Levels[(int)Hunt] = f.Levels[(int)Lightning] = 1;
-        var mob = s.enemies[0]; mob.Pos = f.Pos + new V(193, 0); mob.Hp = 500; mob.Windup = .5f;
+        f.Pos = Court.Shrine; var mob = s.enemies[0]; mob.Pos = f.Pos + new V(166, 0); mob.Hp = 500; mob.Windup = .5f;
         var combo = Tick(s, Press.E | Press.R | Press.Weapon);
         Check(combo.Waves.Length == 4 && mob.Hp == 500, "travel instead of instant hit");
         for (int step = 0; step < 22 && mob.Stacks == 0; step++) combo = Tick(s);
@@ -245,7 +354,7 @@ class Program
             for (int room = 1; room <= BladeSession.LastRoom; room++)
             {
                 foreach (var e in s.enemies) Check(Court.Open(e.Pos, e.Radius), "spawn " + room + " " + e.Pos.X);
-                if (room < BladeSession.LastRoom) Check(s.enemies.GroupBy(e => e.Sector).Count() == 6 && s.enemies.GroupBy(e => e.Sector).Select(g => g.Count()).Distinct().Count() == 1, "density");
+                if (room < BladeSession.LastRoom) Check(s.enemies.Count == 6 && s.enemies.Count(e => e.Ranged) == 2 && s.enemies.GroupBy(e => e.Sector).Count() == 6 && s.enemies.GroupBy(e => e.Sector).Select(g => g.Count()).Distinct().Count() == 1, "density");
                 Clear(s); if (room == BladeSession.LastRoom) break; f = s.players[0];
                 if (!BladeSession.SkillRoom(room)) { Check(s.Skip(1, room), "skip stats"); continue; }
                 Check(f.Offers[0].Rank == f.Rank(f.Offers[0].Id) + 1 || f.Slots.Skip(1).All(id => id == None || f.Rank(id) == 5), "guarantee");

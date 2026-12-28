@@ -1,0 +1,98 @@
+using System;
+
+namespace RogueLike25D.Moonwell
+{
+    public sealed partial class BladeSession
+    {
+        // Life and shields are exact multiples of half a heart. Fractional gains live only in meters.
+        static void ChargeHeal(Fighter f, ref float meter, float points)
+        {
+            if (f.Hp <= 0 || f.Hp >= f.HpMax) return;
+            meter += points;
+            while (meter >= 100 && f.Hp < f.HpMax) { meter -= 100; f.Hp += .5f; }
+            meter = Math.Min(meter, 99.99f);
+        }
+        void LoseHearts(Fighter f, float amount)
+        {
+            if (amount <= 0) return;
+            f.Hp = Math.Max(0, f.Hp - amount);
+            f.HitFlash = .23f;
+            Emit(f.Hp <= 0 ? "fall" : "hurt", f.Pos, default, amount, f.Id);
+        }
+        void TickHearts(Fighter f)
+        {
+            f.Immunity = Down(f.Immunity);
+            f.ContactGrace = Down(f.ContactGrace);
+            if (f.Recoil.Length > .1f)
+            {
+                f.Pos = Court.Move(f.Pos, f.Recoil * .25f);
+                f.Recoil *= .75f;
+            }
+            if (f.Debt > 0 && (f.DebtTime = Down(f.DebtTime)) == 0)
+            {
+                LoseHearts(f, f.Debt);
+                f.Debt = 0;
+            }
+            ChargeHeal(f, ref f.RegenCharge, f.Stats[4] * Dt);
+        }
+        void Hurt(Fighter f, float amount)
+        {
+            if (f.Hp <= 0) return;
+            if (f.Guard > 0 || f.Dash > 0)
+            {
+                if (f.Guard > 0) { f.Counter = 1.45f; f.Guard = 0; }
+                if (f.Dash > 0) f.Fast = 3;
+                f.ReadyStrike = f.Rank(Skill.Riposte) > 0;
+                f.Debt = Math.Max(0, f.Debt - .5f * f.Rank(Skill.Delay));
+                f.ContactGrace = Math.Max(f.ContactGrace, .25f);
+                Gain(f, 20); Emit("guard", f.Pos, default, 0, f.Id); return;
+            }
+            if (f.Immunity > 0) return;
+            f.Immunity = .8f;
+            if (f.Scale > 0)
+            {
+                f.ScaleCharge += amount * .55f;
+                float saved = .5f * (int)(2 * f.ScaleCharge);
+                f.ScaleCharge -= saved;
+                f.Stored = Math.Min(42 + 24 * f.Rank(Skill.Scale), f.Stored + saved * 48);
+                amount -= saved;
+            }
+            float absorbed = Math.Min(amount, f.Shield);
+            f.Shield -= absorbed; amount -= absorbed;
+            if (amount > 0)
+            {
+                if (f.ArmorCharge >= 100) { f.ArmorCharge -= 100; amount -= .5f; }
+                f.ArmorCharge += f.Stats[2];
+            }
+            int rank = f.Rank(Skill.Delay);
+            if (amount > 0 && rank > 0)
+            {
+                if (f.Debt == 0) f.DebtTime = 3 + .25f * (rank - 1);
+                f.Debt += .5f; amount -= .5f;
+                Emit("defer", f.Pos);
+            }
+            if (amount > 0) LoseHearts(f, amount);
+            else if (f.Debt == 0) Emit("guard", f.Pos, default, 0, f.Id);
+        }
+        void Contacts()
+        {
+            foreach (var e in enemies)
+            {
+                if (e.Hp <= 0 || e.Stun > 0 || e.Air > 0 || e.Travel > 0 || e.ContactLock > 0 ||
+                   e.Vulnerable > 0 || e.Feint > 0 || e.Windup > 0 && e.Attack == Pattern.Thrust) continue;
+                foreach (var f in players)
+                {
+                    var delta = f.Pos - e.Pos;
+                    if (f.Hp <= 0 || f.Dash > 0 || f.Immunity > 0 || f.ContactGrace > 0 ||
+                        delta.Length > e.Radius + 12 || !Court.Clear(f.Pos, e.Pos)) continue;
+                    Hurt(f, .5f);
+                    var n = delta.Length < .01f ? e.Dir : delta.Unit;
+                    f.Recoil = n * (e.Boss ? 39 : 22);
+                    if (!e.Boss && e.Windup <= 0)
+                        Travel(e, Court.Move(e.Pos, n * (-17), e.Radius, false), .13f, true);
+                    e.ContactLock = .8f;
+                }
+            }
+        }
+    }
+}

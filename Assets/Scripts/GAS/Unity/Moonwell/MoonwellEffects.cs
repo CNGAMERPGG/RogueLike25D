@@ -7,18 +7,20 @@ namespace RogueLike25D.GAS
     {
         Material maskMaterial;
         readonly RenderTexture[] masks = new RenderTexture[5];
-        readonly Texture2D[] digits = new Texture2D[11];
+        readonly Texture2D[] digits = new Texture2D[12];
         readonly string[] glyphs ={
             "01110100011001110101110011000101110","00100011000010000100001000010001110",
             "01110100010000100110010001000011111","11110000010000101110000010000111110",
             "00010001100101010010111110001000010","11111100001111000001000011000101110",
             "00110010001000011110100011000101110","11111000010001000100010000100001000",
             "01110100011000101110100011000101110","01110100011000101111000010001001100",
-            "00100001000010000100001000000000100"
+            "00100001000010000100001000000000100","00000000000000000000000000010000100"
         };
         void DisposeEffects()
         {
             foreach (var rt in masks) if (rt) { rt.Release(); Destroy(rt); }
+            if (lantern) Destroy(lantern);
+            foreach (var heart in hearts) if (heart) Destroy(heart);
             foreach (var t in digits) if (t) Destroy(t);
             if (maskMaterial) Destroy(maskMaterial);
         }
@@ -56,7 +58,7 @@ namespace RogueLike25D.GAS
         void DamageNumber(Cue e, Vector2 p, float t)
         {
             bool big = e.Kind == "crit";
-            string value = Mathf.Max(0, Mathf.CeilToInt(e.Value)).ToString() + (big ? "!" : "");
+            string value = e.Kind == "hurt" ? e.Value.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) : Mathf.Max(0, Mathf.CeilToInt(e.Value)).ToString() + (big ? "!" : "");
             float pixel = Mathf.Max(2, Mathf.Round((big ? 5.4f + 2 * Mathf.Max(0, 1 - t * 4) : 3.25f) * scale)) / scale;
             float width = (6 * value.Length + 1) * pixel;
             float x = Mathf.Clamp(p.x + ((e.Tick % 5) - 2) * 18 - width / 2, 4, w - width - 4);
@@ -64,7 +66,7 @@ namespace RogueLike25D.GAS
             if (p.y < 155) y = p.y + 20 + 50 * t;
             GUI.color = Fade(big ? new Color(1, .72f, .16f) : e.Kind == "hurt" ? new Color(1, .28f, .24f) : Color.white, 1 - t * t * t);
             for (int i = 0; i < value.Length; i++)
-                GUI.DrawTexture(new Rect(Mathf.Round((x + i * 6 * pixel) * scale) / scale, Mathf.Round(y * scale) / scale, 7 * pixel, 9 * pixel), Digit(value[i] == '!' ? 10 : value[i] - '0'));
+                GUI.DrawTexture(new Rect(Mathf.Round((x + i * 6 * pixel) * scale) / scale, Mathf.Round(y * scale) / scale, 7 * pixel, 9 * pixel), Digit(value[i] == '!' ? 10 : value[i] == '.' ? 11 : value[i] - '0'));
             GUI.color = Color.white;
         }
         static Vector2 Rotate(Vector2 v, float theta)
@@ -107,7 +109,7 @@ namespace RogueLike25D.GAS
         }
         void Warn(Enemy e)
         {
-            if (e.Attack == Pattern.Bolt) return;
+            if (e.Attack == Pattern.Bolt || e.Attack == Pattern.Fan) return;
             var p = ScreenPoint(e.Pos);
             var dir = new Vector2(e.Dir.X, e.Dir.Y);
             float t = 1 - e.Windup / e.Tell;
@@ -123,14 +125,14 @@ namespace RogueLike25D.GAS
                     Line(pt - Vector2.right * 9, pt + Vector2.right * 9, 3, ivory);
                 }
             }
-            else if (e.Attack == Pattern.Sweep || e.Attack == Pattern.Nova)
+            else if (e.Attack == Pattern.Sweep || e.Attack == Pattern.Heavy || e.Attack == Pattern.Nova)
             {
                 float half = e.Attack == Pattern.Nova ? Mathf.PI : e.HalfAngle;
                 float radius = e.SweepRadius * zoom;
                 Arc(p, dir, radius * .5f, half, radius, Fade(red, .24f));
                 Arc(p, dir, radius, half, 4, red);
                 Arc(p, dir, radius * t, half, 4, gold);
-                if (e.Attack == Pattern.Sweep)
+                if (e.Attack == Pattern.Sweep || e.Attack == Pattern.Heavy)
                 {
                     Line(p, p + Rotate(dir, -half) * radius, 3, red);
                     Line(p, p + Rotate(dir, half) * radius, 3, red);

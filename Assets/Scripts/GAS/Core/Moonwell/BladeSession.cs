@@ -8,6 +8,7 @@ namespace RogueLike25D.Moonwell
     public sealed partial class BladeSession : IBladeSession
     {
         public const int Hz = 60, LastRoom = 31, StatReward = 2, StatCap = 22;
+        public static int Cap(int stat) => stat == 3 ? 10 : StatCap;
         public static bool SkillRoom(int number) => number > 0 && number < LastRoom && number % 5 == 0;
         const float Dt = 1f / Hz;
         internal readonly List<Fighter> players = new List<Fighter>();
@@ -74,43 +75,45 @@ namespace RogueLike25D.Moonwell
 
         // Six equally populated regions. Rotate through authored anchors within each region.
         static readonly V[][] Regions = {
-            new[]{ Court.Map(202,351), Court.Map(327,400), Court.Map(322,286) },
+            new[]{ Court.Map(202,351), Court.Map(327,400), Court.Map(315,343) },
             new[]{ Court.Map(510,219), Court.Map(802,239), Court.Map(684,380) },
             new[]{ Court.Map(1140,244), Court.Map(1430,340), Court.Map(1390,193) },
             new[]{ Court.Map(260,585), Court.Map(478,727), Court.Map(160,735) },
-            new[]{ Court.Map(610,568), Court.Map(957,535), Court.Map(728,485) },
+            new[]{ Court.Map(600,578), Court.Map(985,522), Court.Map(690,500) },
             new[]{ Court.Map(1257,483), Court.Map(1440,577), Court.Map(1171,760) }
         };
         void Populate()
         {
             bool boss = room == LastRoom;
-            int perZone = room <= 15 ? 2 : 3;
+            float progress = Math.Min(1, (room - 1) / 29f);
+            int stage = Math.Min(6, 1 + (room - 1) / 5);
             for (int region = 0; region < (boss ? 1 : Regions.Length); region++)
-                for (int i = 0; i < (boss ? 1 : perZone); i++)
+            {
+                bool ranged = !boss && (region + room) % 3 == 0;
+                var pos = boss ? Court.Map(836, 302) : Regions[region][(int)(((uint)seed + (uint)(room / 3 + 2 * region + room)) % 3)];
+                float hp = (boss ? 7100 : (ranged ? 165 : 205) * (1 + .6f * progress)) * (1 + .65f * (players.Count - 1));
+                enemies.Add(new Enemy
                 {
-                    bool ranged = !boss && i == 0 && (region + room) % 3 != 0;
-                    var pos = boss ? Court.Map(836, 302) : Regions[region][(room + region + i) % 3];
-                    float hp = (boss ? 7100 : (97 + room * 8) * (ranged ? .81f : 1)) * (1 + .65f * (players.Count - 1));
-                    enemies.Add(new Enemy
-                    {
-                        Id = nextId++,
-                        Pos = pos,
-                        Sector = region,
-                        Cycle = room + region + i,
-                        Alert = boss,
-                        Ranged = ranged,
-                        Boss = boss,
-                        Hp = hp,
-                        HpMax = hp,
-                        Speed = boss ? 115 : (ranged ? 64 : 80) + room * 1.35f,
-                        Damage = boss ? 43 : (ranged ? 8 : 14) + room * .68f,
-                        Cooldown = .46f + .09f * ((region + 2 * i) % 5)
-                    });
-                }
+                    Id = nextId++,
+                    Pos = pos,
+                    Sector = region,
+                    Cycle = boss ? 0 : room + region,
+                    Alert = boss,
+                    Stage = stage,
+                    Ranged = ranged,
+                    Boss = boss,
+                    Hp = hp,
+                    HpMax = hp,
+                    Speed = boss ? 115 : (ranged ? 86 : 97) * (1 + .15f * progress),
+                    Damage = boss ? 1.5f : 1,
+                    Cooldown = boss ? .46f : .5f - .064f * (stage - 1) + .05f * (region % 5)
+                });
+            }
         }
         void NextRoom()
         {
             room++; phase = Phase.Battle;
+            nextMelee = nextRanged = nextWindup = 0;
             shots.Clear(); crescents.Clear(); enemies.Clear(); zones.Clear(); commands.Clear(); cues.Clear();
             for (int i = 0; i < players.Count; i++)
             {
@@ -123,15 +126,19 @@ namespace RogueLike25D.Moonwell
                     Stats = old.Stats,
                     Points = old.Points,
                     HpMax = old.HpMax,
+                    ArmorCharge = old.ArmorCharge,
+                    DrainCharge = old.DrainCharge,
+                    RegenCharge = old.RegenCharge,
                     Kills = old.Kills,
                     Fury = old.Fury,
                     Fast = 3,
                     Pos = Court.Map(836 + (i % 2 == 0 ? -1 : 1) * (i == 0 ? 0 : 49), 685 - (i / 2) * 52)
                 };
-                f.Hp = Math.Min(old.HpMax, Math.Max(old.Hp, room == 1 ? old.HpMax : old.HpMax * .2f) + (room == 1 ? 0 : .22f * old.HpMax));
+                f.Hp = Math.Min(old.HpMax, old.Hp <= 0 ? 2 : old.Hp + 1);
                 players[i] = f; previous[f.Id] = 0;
             }
             Populate();
+            foreach (var f in players) RestartTracking(f);
             Emit("room", players[0].Pos);
         }
         public bool Submit(int owner, Command input)
@@ -180,6 +187,8 @@ namespace RogueLike25D.Moonwell
             TickZones();
             foreach (var e in enemies) if (e.Hp > 0) Think(e);
             TickShots();
+            Contacts();
+            foreach (var f in players) Observe(f);
             enemies.RemoveAll(e => e.Hp <= 0);
             if (!players.Exists(f => f.Hp > 0)) { phase = Phase.Lost; return; }
             if (enemies.Count != 0) return;
@@ -255,7 +264,7 @@ namespace RogueLike25D.Moonwell
             int sum = 0;
             for (int i = 0; i < 9; i++)
             {
-                if (gain[i] < 0 || gain[i] > StatReward || f.Points[i] + gain[i] > StatCap) return false;
+                if (gain[i] < 0 || gain[i] > StatReward || f.Points[i] + gain[i] > Cap(i)) return false;
                 sum += gain[i];
             }
             if (sum != StatReward) return false;

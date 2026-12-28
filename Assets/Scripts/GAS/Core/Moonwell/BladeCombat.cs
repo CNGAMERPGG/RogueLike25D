@@ -18,7 +18,6 @@ namespace RogueLike25D.Moonwell
         static float Atk(Fighter f) => f.Stats[0];
         static float Spell(Fighter f) => f.Stats[5];
         static float MagicDamage(Fighter f) => Atk(f) * .6f + Spell(f) * .85f;
-        static void Heal(Fighter f, float n) { if (f.Hp > 0) f.Hp = Math.Min(f.HpMax, f.Hp + n); }
         static void Shred(Enemy e, float secs, float amount)
         {
             e.ArmorTime = Math.Max(e.ArmorTime, secs);
@@ -27,7 +26,7 @@ namespace RogueLike25D.Moonwell
         void Damage(Fighter f, Enemy e, float n, bool critical = false)
         {
             if (e.Hp <= 0 || n <= 0) return;
-            n *= 1 + e.Shred; e.Hp = Math.Max(0, e.Hp - n); e.Alert = true; e.Flash = .105f;
+            n *= 1 + e.Shred + (e.Vulnerable > 0 ? .35f : 0); e.Hp = Math.Max(0, e.Hp - n); e.Alert = true; e.Flash = .105f;
             Emit(critical ? "crit" : "hit", e.Pos, f.Pos, n, f.Id);
             if (e.Hp <= 0) { f.Kills++; Gain(f, 8); Emit("break", e.Pos, default, 0, f.Id); }
         }
@@ -44,6 +43,7 @@ namespace RogueLike25D.Moonwell
                 if (e.Poise >= 100) { e.Poise = 0; Shred(e, 3, .45f); Emit("breakGuard", e.Pos); }
                 return;
             }
+            e.Block = e.Feint = 0; e.FollowUp = e.Retaliate = false; e.Decide = 0;
             e.Windup = e.Strike = 0; e.Travel = 0; e.Marks = Array.Empty<V>(); e.Cooldown = Math.Max(.45f, e.Cooldown);
             e.Stun = Math.Max(e.Stun, duration); if (lift) e.Air = .42f;
         }
@@ -69,6 +69,11 @@ namespace RogueLike25D.Moonwell
         {
             if (e.Hp <= 0) return;
             bool back = forceBack || (f.Pos - e.Pos).Unit.Dot(e.Dir) < -.38f;
+            if (e.Block > 0 && !back && (blade || wave))
+            {
+                e.Retaliate = true; e.Block = 0; e.Cooldown = .06f; e.Decide = 0;
+                Emit("block", e.Pos); return;
+            }
             if (f.Hunt > 0 && e.Stacks == 0) BleedOn(f, e, 0);
             bool crit = (e.Stacks > 0 && f.Hunt > 0) || Roll(100) < f.Stats[7];
             Damage(f, e, baseDamage * (crit ? f.Stats[8] / 100 : 1), crit);
@@ -101,7 +106,7 @@ namespace RogueLike25D.Moonwell
         void BarrierFor(Fighter f, bool collision)
         {
             if (f.Rank(Barrier) == 0) return;
-            f.Shield = Math.Max(f.Shield, (9 + 5 * f.Rank(Barrier)) * (collision ? 2 : 1)); f.ShieldTime = 3.5f;
+            f.Shield = Math.Max(f.Shield, .5f * ((f.Rank(Barrier) + 1) / 2) * (collision ? 2 : 1)); f.ShieldTime = 3 + .5f * f.Rank(Barrier);
         }
         void Push(Fighter f, Enemy e, V delta)
         {
@@ -135,6 +140,7 @@ namespace RogueLike25D.Moonwell
         {
             V old = f.Pos;
             f.Pos = Court.Move(old, delta, 12, false);
+            f.ContactGrace = Math.Max(f.ContactGrace, .24f); f.Recoil = default;
             Emit("dash", old, f.Pos, 0, f.Id);
             if (f.Rank(Wake) > 0) zones.Add(new Zone { Owner = f, A = old, B = f.Pos, Life = .29f });
         }
@@ -180,13 +186,14 @@ namespace RogueLike25D.Moonwell
                             if (f.Combo >= 3) { BleedOn(f, e, f.Rank(Triple)); f.Combo = 0; }
                         }
                     }
+                    float before = e.Hp;
                     Hit(f, e, Atk(f) * mult, true);
                     if (heavy && id == Hammer)
                     {
-                        if (winding) Heal(f, f.HpMax * .07f);
+                        if (winding) ChargeHeal(f, ref f.DrainCharge, 100);
                         Push(f, e, delta.Unit * 102);
                     }
-                    if (heavy && id == Magic) Heal(f, Math.Min(f.HpMax * .09f, MagicDamage(f) * .48f));
+                    if (heavy && id == Magic) ChargeHeal(f, ref f.DrainCharge, Math.Min(100, (before - e.Hp) * 1.3f));
                 }
 
             }
@@ -220,17 +227,13 @@ namespace RogueLike25D.Moonwell
             if (f.ShieldTime <= 0) f.Shield = 0;
             if (f.Guard > 0 && (f.Guard = Down(f.Guard)) <= 0) { Swing(f, 83, 1); f.AttackTime = .25f; }
             if (f.Scale > 0 && (f.Scale = Down(f.Scale)) <= 0) ReleaseScale(f);
-            if (f.Debt > 0)
-            {
-                float loss = Math.Min(f.Debt, f.Debt * Dt / Math.Max(Dt, f.DebtTime)); f.Debt -= loss; f.DebtTime = Down(f.DebtTime);
-                f.Hp = Math.Max(0, f.Hp - loss); if (f.Hp <= 0) { Emit("fall", f.Pos); return; }
-            }
+            TickHearts(f);
+            if (f.Hp <= 0) return;
             if (f.HookDelay > 0 && (f.HookDelay = Down(f.HookDelay)) == 0)
             {
                 Swing(f, 96, 1 + .28f * f.Rank(Hook), true);
                 Emit("quake", f.Pos, default, 96);
             }
-            Heal(f, f.Stats[4] * Dt);
             if (cmd.Aim.Length > .001f) f.Aim = cmd.Aim.Unit;
             var move = cmd.Move.Unit;
             f.Moving = move.Length > .01f;

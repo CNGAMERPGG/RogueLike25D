@@ -21,10 +21,14 @@ namespace RogueLike25D.Moonwell
     // Simulation coordinates are scaled from the room art, independent of any player's camera.
     public static class Court
     {
-        public const float Scale = .8f, Width = 1672 * Scale, Height = 941 * Scale;
+        public const float Scale = .5933f, Width = 1672 * Scale, Height = 941 * Scale;
         public static V Map(float x, float y) => new V(x, y) * Scale;
         public static V Shrine => new V(Width / 2, Height / 2);
         public const float Reach = 70;
+        public const int FirstPillar = 3;
+        static V[] Pillar(float x, float y) => new[] {
+            new V(x-28,y-18), new V(x-18,y-28),new V(x+18,y-28),new V(x+28,y-18),
+            new V(x+28,y+18), new V(x+18,y+28),new V(x-18,y+28),new V(x-28,y+18) };
         static Court()
         {
             foreach (var polygon in Walls)
@@ -33,7 +37,8 @@ namespace RogueLike25D.Moonwell
         public static readonly V[][] Walls ={
             new V[]{new V(48,602),new V(90,572),new V(170,546),new V(170,439),new V(104,388),new V(105,319),new V(146,287),new V(278,287),new V(353,230),new V(412,230),new V(412,174),new V(448,157),new V(916,157),new V(955,191),new V(955,222),new V(1030,222),new V(1085,182),new V(1085,141),new V(1144,103),new V(1254,103),new V(1300,130),new V(1328,130),new V(1493,151),new V(1538,175),new V(1560,175),new V(1610,213),new V(1611,301),new V(1471,402),new V(1471,477),new V(1542,520),new V(1606,522),new V(1610,598),new V(1566,638),new V(1523,638),new V(1499,654),new V(1434,654),new V(1356,705),new V(1280,705),new V(1230,755),new V(1230,814),new V(1174,855),new V(951,855),new V(854,800),new V(771,800),new V(748,782),new V(748,738),new V(616,738),new V(560,777),new V(560,818),new V(514,838),new V(273,838),new V(222,807),new V(155,807),new V(108,805),new V(108,789),new V(49,740)},
             new V[]{new V(403,340),new V(455,315),new V(518,315),new V(573,343),new V(573,395),new V(528,432),new V(449,432),new V(403,397)},
-            new V[]{new V(1081,544),new V(1130,517),new V(1197,517),new V(1249,547),new V(1249,599),new V(1197,638),new V(1129,638),new V(1081,602)}
+            new V[]{new V(1081,544),new V(1130,517),new V(1197,517),new V(1249,547),new V(1249,599),new V(1197,638),new V(1129,638),new V(1081,602)},
+            Pillar(374,573), Pillar(1294,343)
         };
         public static V Nearest(V p, V a, V b)
         {
@@ -85,18 +90,18 @@ namespace RogueLike25D.Moonwell
     public static class Blades
     {
         public const int Budget = 30, MaxRank = 5;
-        public static readonly string[] Stats = { "攻击力", "攻击速度", "防御力", "生命上限", "每秒回复", "法术强度", "移动速度", "暴击几率", "暴击伤害" };
+        public static readonly string[] Stats = { "攻击力", "攻击速度", "防御积累", "生命上限", "回复积累", "法术强度", "移动速度", "暴击几率", "暴击伤害" };
         public static readonly string[] Keys = { "Attack", "Haste", "Armor", "Health", "Regen", "Power", "Speed", "Crit", "Multiplier" };
-        public static readonly int[] Balanced = { 7, 4, 4, 5, 2, 2, 3, 2, 1 };
+        public static readonly int[] Balanced = { 7, 5, 5, 0, 3, 3, 4, 2, 1 };
         public static float Value(int i, int points)
         {
             switch (i)
             {
                 case 0: return 18 + 2 * points;
                 case 1: return 100 + 7 * points;
-                case 2: return 10 + 5 * points;
-                case 3: return 155 + 15 * points;
-                case 4: return .6f + .45f * points;
+                case 2: return 8 + 2 * points;
+                case 3: return 5 + .5f * Math.Min(points, 10);
+                case 4: return 2 + .5f * points;
                 case 5: return 6 * points;
                 case 6: return 184 + 6 * points;
                 case 7: return 5 + 4 * points;
@@ -114,16 +119,16 @@ namespace RogueLike25D.Moonwell
             "钩回首敌。碰墙或首领改为自身拉近，落地横扫。升级提高横扫伤害。",
             "按住蓄力，松开穿身拔刀。斩中蓄力敌人追加回斩。升级提高伤害。",
             "震地破甲，留下裂缝。敌人被推拉经过时引爆击飞。升级提高破甲。",
-            "减伤 55%，记录减免值。再按或 3 秒后附加到劈斩。升级提高上限。",
+            "积攒 55% 减伤，满半心抵扣并蓄力。再按或 3 秒后附加到劈斩。升级提高上限。",
             "切至目标背后斩击，再按返回影子并沿途回斩。升级提高回斩伤害。",
             "闪避和突进留下延迟爆开的水痕，同批不重复命中。升级提高伤害。",
             "前三击加速，连续三击同一目标使其流血。完美闪避重置加速。升级提高流血伤害。",
-            "部分伤害分 3 秒承受，完美格挡或闪避消除迟伤。升级提高消除量。",
+            "半心伤害延后 3 秒结算，完美格挡或闪避可消除。升级延长宽限并提高消除量。",
             "近战命中造成流血，叠至 3 层后刷新。升级提高每层伤害。",
             "近战附雷。对流血目标触发感电，打断普通敌人并跳电。升级提高雷伤。",
             "背击留下破绽，下次正面命中消耗破绽并追加重击。升级提高重击伤害。",
             "完美格挡或闪避后，下一次近战追加一次背击。升级提高追击伤害。",
-            "推拉或积累首领破势时获得护盾，碰撞翻倍。同次只触发一次。升级提高盾量。",
+            "推拉或积累首领破势时获得护盾，碰撞翻倍。同次只触发一次。升级提高盾量或持续时间。",
             "满战意释放武器技能后，保留部分战意。升级提高保留量。",
             "刀锋外缘削甲，贴身命中则额外积累战意。升级提高削甲。",
             "宽斩。右键旋转两圈，每圈触发近战特效，可缓慢移动。",
@@ -163,6 +168,8 @@ namespace RogueLike25D.Moonwell
         public int[] Levels = new int[25];
         public float[] Cd = new float[5], Stats = new float[9];
         public Offer[] Offers = Array.Empty<Offer>();
+        public float Immunity, ContactGrace, ArmorCharge, RegenCharge, DrainCharge, ScaleCharge;
+        public V Recoil;
         public float HookDelay, Hp, Shield, Fury, HpMax, Debt, DebtTime, Charge, Hunt, Waves, Thunder, Guard, Counter, Return, Scale, Stored, Dash, SpinTime, AttackTime, HitFlash, ShieldTime, Stride, Idle;
         public bool Chosen, Moving, ReadyStrike, Empowered;
         public int Rank(Skill s) => Levels[(int)s];
@@ -175,28 +182,36 @@ namespace RogueLike25D.Moonwell
             return f;
         }
     }
-    public enum Pattern { Thrust, Sweep, Bolt, Rain, Nova, Barrage }
+    public enum Pattern { Thrust, Sweep, Bolt, Rain, Nova, Barrage, Heavy, Fan }
+    public enum Intent { Pursue, Flank, Ambush, Intercept, Screen, Retreat, Strafe, Cover, Crossfire, Lure, Hop, Block, Attack, Recover }
     [Serializable]
     public sealed class Enemy
     {
         public int Id, Target, BleedOwner, Stacks, WeakOwner;
         public bool Ranged, Boss, Moving, Alert;
         public Pattern Attack;
+        public Intent Intent;
+        public int Stage, Chain;
+        public int PhaseNumber => Hp > .7f * HpMax ? 1 : Hp > .35f * HpMax ? 2 : 3;
+        public float Decide, Block, DefenseCd, Feint, Vulnerable, Sidestep, ContactLock;
+        public bool Retaliate, FollowUp;
+        public V Goal;
         public int Cycle, Sector, Contacts;
         public float Travel, TravelMax;
         public V Start, End;
         public V[] Marks = Array.Empty<V>();
         public float ImpactRadius => Boss ? 62 : 44;
         public float HalfAngle => Boss ? 1.85f : 1.27f;
-        public float SweepRadius => Boss ? 226 : 116;
+        public float SweepRadius => Boss ? 202 : Attack == Pattern.Heavy ? 134 : 108;
         public float Width => Boss ? 54 : 25;
         public bool Pushed;
         public V Pos, Dir = new V(-1, 0), Aim, Origin, Waypoint;
         public float Hp, HpMax, Damage, Speed, Cooldown, Windup, Strike, Stun, Air, Bleed, BleedDamage, BleedTick, Shock, ArmorTime, Shred, Flash, Poise, PathTime;
         public float Radius => Boss ? 37 : 15;
-        public float Range => Boss ? 345 : Ranged ? 326 : 121;
+        public float Range => Boss ? 295 : Ranged ? 310 : 127;
         public float Tell => Attack == Pattern.Rain ? (Boss ? .87f : 1.03f) :
-            Boss ? (Attack == Pattern.Barrage ? .38f : .66f) : Ranged ? .23f : Attack == Pattern.Sweep ? .95f : 1.1f;
+            Boss ? (Attack == Pattern.Barrage ? .42f : Attack == Pattern.Nova ? .78f : .55f) : Ranged ? .23f :
+            Attack == Pattern.Heavy ? .85f : Attack == Pattern.Sweep ? .45f : .55f;
         public Enemy Copy()
         {
             var e = (Enemy)MemberwiseClone();
