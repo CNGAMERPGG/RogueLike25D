@@ -23,7 +23,6 @@ namespace RogueLike25D.GAS
         const float ParryStop = .065f;
         float parryAt = -10;
         Vector2 parryAxis;
-        AudioSource parryImpact;
         float weightAt = -10;
         Vector2 recoilAxis;
         float critAt = -10, slowAt = -10;
@@ -40,7 +39,7 @@ namespace RogueLike25D.GAS
         Font font;
         Texture2D room;
         Texture2D[] sheets;
-        internal bool Ready => comboSheets.Count == 5 && room && Array.TrueForAll(sheets, t => t) && music.clip && sounds.Count == 21;
+        internal bool Ready => comboSheets.Count == 5 && room && Array.TrueForAll(sheets, t => t) && music.clip && sounds.Count == 22 && sounds.ContainsKey("parry");
 
         public static void Open()
         {
@@ -57,8 +56,6 @@ namespace RogueLike25D.GAS
             music = gameObject.AddComponent<AudioSource>(); music.volume = .24f; music.loop = true;
             music.clip = Resources.Load<AudioClip>("Moonwell/Audio/Moonwell"); music.Play();
             fx = gameObject.AddComponent<AudioSource>();
-            parryImpact = gameObject.AddComponent<AudioSource>();
-            parryImpact.pitch = .76f;
             foreach (var clip in Resources.LoadAll<AudioClip>("Moonwell/Audio"))
                 if (clip != music.clip) sounds[clip.name] = clip;
             Time.timeScale = 1;
@@ -77,7 +74,8 @@ namespace RogueLike25D.GAS
             if (!sounds.TryGetValue(key, out var clip)) return;
             if (played.TryGetValue(key, out var when) && Time.unscaledTime - when < .09f) return;
             played[key] = Time.unscaledTime;
-            fx.PlayOneShot(clip, key == "hit" || key == "warn" || key == "step" ? .32f : .56f);
+            bool quiet = key == "hit" || key == "warn" || key == "step";
+            fx.PlayOneShot(clip, key == "parry" ? .84f : quiet ? .32f : .56f);
         }
         void ParryFeedback(Cue cue)
         {
@@ -85,9 +83,7 @@ namespace RogueLike25D.GAS
             parryAt = Time.unscaledTime;
             var d = cue.From - cue.To;
             parryAxis = new Vector2(d.X, d.Y).normalized;
-            // Keep the steel ring clear of ordinary shield and dodge feedback.
-            if (sounds.TryGetValue("guard", out var ring)) fx.PlayOneShot(ring, .84f);
-            if (sounds.TryGetValue("hit", out var impact)) parryImpact.PlayOneShot(impact, .58f);
+            Sound("parry");
         }
         internal void StartTrial()
         {

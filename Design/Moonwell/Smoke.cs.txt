@@ -313,7 +313,9 @@ namespace RogueLike25D.GAS
             Follow(1);
             bool ok = Self.Counter > 0 && Self.Cd[1] == 0 && parryAt == Time.unscaledTime &&
                 parryAxis.sqrMagnitude > .99f && visuals.Exists(v => v.Kind == "parry") &&
-                !visuals.Exists(v => v.Kind == "guard") && sounds.ContainsKey("guard") && sounds.ContainsKey("hit");
+                !visuals.Exists(v => v.Kind == "guard") &&
+                sounds.TryGetValue("parry", out var clip) && clip.loadState == AudioDataLoadState.Loaded &&
+                Mathf.Abs(clip.length - .55f) < .002f && played.TryGetValue("parry", out var when) && when == parryAt;
             Debug.Log("MOON parry presentation " + ok);
             return ok;
         }
