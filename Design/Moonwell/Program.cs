@@ -21,7 +21,7 @@ class Program
         if (f.Page == RewardPage.Fork) return f.Hp <= f.HpMax - 1.5f ? 0 : 1;
         if (f.Page != RewardPage.Shop) return -1;
         if (!f.Trained && f.Rank(f.Slots[1]) < BladeSession.RankCap(room) && f.Gold >= BladeSession.Tuition(f.Rank(f.Slots[1]))) return 3;
-        foreach (var b in new[] { Blessing.Edge, Blessing.Focus, Blessing.Tempo, Blessing.Mercy, Blessing.Spring, Blessing.Heart, Blessing.Precision, Blessing.Tide })
+        foreach (var b in new[] { Blessing.Haste, Blessing.Plate, Blessing.Remedy, Blessing.Edge, Blessing.Focus, Blessing.Tempo, Blessing.Mercy, Blessing.Spring, Blessing.Heart, Blessing.Precision, Blessing.Tide })
         {
             int index = Array.IndexOf(f.Choices, b);
             if (index >= 0 && (f.Sold & (1 << index)) == 0 && f.Gold >= BladeSession.Cost(b)) return index;
@@ -49,11 +49,12 @@ class Program
             if (dist < shortest) { best = e; shortest = dist; }
         }
         var aim = (best.Pos - player.Pos).Unit;
-        V move = shortest > 59 || !Court.Clear(player.Pos, best.Pos) ? Seek(player.Pos, best.Pos) : default;
-        Press pressed = shortest < 114 ? Press.Attack : 0;
+        V move = shortest > WeaponProfile.Of(player.Slots[0]).Reach - 8 || !Court.Clear(player.Pos, best.Pos) ? Seek(player.Pos, best.Pos) : default;
+        Press pressed = shortest < WeaponProfile.Of(player.Slots[0]).Reach + best.Radius + 8 ? Press.Attack : 0;
         if (player.Slots[2] != Skill.None && shortest < 134 && player.Cd[2] <= 0) pressed |= Press.R;
         if (shortest < 190 && player.Cd[1] <= 0) pressed |= Press.E;
         if (shortest < 126 && player.Cd[0] <= 0) pressed |= Press.Weapon;
+        if (player.InBasic && player.Cd[3] > .1f || player.SpinTime > 0 || player.ArtTime > 0) pressed &= Press.Attack;
         if (player.Cd[4] <= 0 && Array.Exists(data.Enemies, e => !e.Ranged && e.Windup > 0 && e.Windup < .17f && (e.Pos - player.Pos).Length <= e.Range + 15))
             pressed |= Press.Dodge;
         return new Command { Tick = data.Tick + 1, Player = 1, Move = move, Aim = aim, Buttons = pressed };
@@ -66,6 +67,8 @@ class Program
         {
             var id = f.Offers[i].Id;
             var score = id == Skill.Hunt ? 8 : id == Skill.Lightning ? 7 : id == Skill.Waves ? 6 : id == Skill.Bleed ? 5 : Blades.Passive(id) ? 3 : Blades.Active(id) ? 2 : 0;
+            if (Blades.Active(id) && f.Slots[2] == Skill.None && id != f.Slots[1] ||
+                Blades.Passive(id) && f.Slots[4] == Skill.None && id != f.Slots[3]) score += 5;
             if (score > high) { high = score; pick = i; }
         }
         return pick;
@@ -106,8 +109,8 @@ class Program
         s.enemies.Clear(); s.Step();
         if (s.Read().Phase == Phase.Won) return;
         int floor = s.Read().Room;
-        var sizes = floor <= 10 ? new[] { 3, 3 } : floor <= 15 ? new[] { 3, 4 } : floor <= 20 ? new[] { 4, 4 } :
-            floor <= 25 ? new[] { 3, 3, 3 } : new[] { 3, 3, 4 };
+        var sizes = floor <= 6 ? new[] { 3, 3 } : floor <= 9 ? new[] { 3, 4 } : floor <= 12 ? new[] { 4, 4 } :
+            floor <= 15 ? new[] { 3, 3, 3 } : new[] { 3, 3, 4 };
         for (int index = 1; index < sizes.Length; index++)
         {
             var waiting = s.Read();
@@ -115,7 +118,7 @@ class Program
             s.players[0].Pos = Court.Shrine;
             Tick(s, Press.Interact);
             for (int i = 1; i < BladeSession.ArrivalTicks; i++) s.Step();
-            int ranged = sizes[index] == 4 && floor >= 16 ? 2 : 1;
+            int ranged = sizes[index] == 4 && floor >= 10 ? 2 : 1;
             Check(s.enemies.Count == sizes[index] && s.enemies.Count(e => e.Ranged) == ranged && s.Read().Wave == index + 1, "next wave");
             Check(s.enemies.Select(e => e.Sector).Distinct().Count() == sizes[index], "distinct sectors");
             foreach (var e in s.enemies) Check(Court.Open(e.Pos, e.Radius), "wave spawn " + e.Pos.X + " " + e.Pos.Y);
@@ -315,6 +318,7 @@ class Program
         var counter = Duel(); var g = counter.enemies[0];
         g.Pos = Court.Shrine + new V(55, 0); g.Stage = 5; g.Block = .4f;
         Tick(counter, Press.Attack);
+        for (int t = 0; t < 15 && !g.Retaliate; t++) Tick(counter);
         Check(g.Retaliate && g.Hp == g.HpMax, "block");
         for (int i = 0; i < 15; i++) Tick(counter);
         Check(g.Attack == Pattern.Sweep && g.Windup > 0, "retaliate");
@@ -355,7 +359,7 @@ class Program
         s = Duel(); f = s.players[0]; f.Shield = .5f; f.ShieldTime = 3; Tick(s);
         Check(f.Hp == 5 && f.Stagger == 0, "shield resists stagger");
         s = Open();
-        for (int i = 1; i <= 30; i++)
+        for (int i = 1; i < BladeSession.LastRoom; i++)
         {
             Clear(s);
             f = s.players[0];
@@ -378,7 +382,9 @@ class Program
         {
             var s = Open();
             s.players[0].Levels[(int)Waves] = rank;
-            var wave = Tick(s, Press.E | Press.Attack).Waves.Single();
+            Tick(s, Press.E | Press.Attack);
+            for (int j = 0; j < 14 && s.Read().Waves.Length == 0; j++) Tick(s);
+            var wave = s.Read().Waves.Single();
             float width = (wave.Point(Crescent.HalfAngle) - wave.Point(-Crescent.HalfAngle)).Length;
             Check(!wave.Expanding && width < (rank == 1 ? 65 : 89), "small crescent");
             for (int n = 0; n < 14; n++) wave = Tick(s).Waves.Single();
@@ -399,8 +405,116 @@ class Program
         Check(Tick(caster).Waves.Single().Reach < 120, "tap range");
         Console.WriteLine("PASS fixed arcs at ranks 1 and 5, charged slash and tap");
     }
+    static void Arsenal()
+    {
+        float interval = 0, damage = 0;
+        foreach (var id in new[] { Twins, Magic, Spear, Greatsword, Hammer })
+        {
+            var profile = WeaponProfile.Of(id);
+            Check(profile.Period > interval && profile.Damage > damage, "weapon order");
+            interval = profile.Period; damage = profile.Damage;
+            var s = Open(Parry, Resolve, id); var f = s.players[0]; f.Pos = Court.Shrine;
+            var e = s.enemies[0]; e.Pos = f.Pos + new V(profile.Reach, 0); e.Speed = 0; e.Cooldown = 99;
+            f.Stats[7] = 0;
+            Tick(s, Press.Attack);
+            Check(f.Winding && e.Hp == e.HpMax, "windup");
+            for (int j = 0; j < 25 && f.Winding; j++) Tick(s);
+            Check(!f.Winding && e.Hp <= e.HpMax - damage * f.Stats[0] + .01f, "contact " + id);
+            while (f.InBasic) Tick(s);
+            Tick(s, Press.Weapon);
+            Check(f.Cd[0] > 0, "weapon art " + id);
+            if (id == Spear) Check(e.Shred > 0 && e.Travel > 0, "spear pierce");
+            s = Open(Parry, Resolve, id); f = s.players[0]; f.Pos = Court.Shrine;
+            e = s.enemies[0]; e.Pos = f.Pos + new V(profile.Reach + 18, 0); e.Speed = 0; e.Cooldown = 99;
+            Tick(s, Press.Attack);
+            for (int j = 0; j < 25; j++) Tick(s);
+            Check(e.Hp == e.HpMax, "overreach " + id);
+        }
+        foreach (var id in new[] { Frost, Starfall, Rally })
+        {
+            var s = Duel(); var f = s.players[0]; var e = s.enemies[0];
+            e.Pos = f.Pos + new V(85, 0); f.Slots[1] = id; f.Levels[(int)id] = 1;
+            Tick(s, Press.E);
+            for (int i = 0; i < 31; i++) Tick(s);
+            Check(id == Rally ? f.Shield > 0 && f.RallyTime > 0 : e.Hp < e.HpMax, "mid-game " + id);
+        }
+        Console.WriteLine("PASS weapon speed, damage order, reach, windup, spear and mid-game actives");
+    }
+    static void Chains()
+    {
+        foreach (var weapon in new[] { Twins, Magic, Spear, Greatsword, Hammer })
+        {
+            var s = Open(Waves, Resolve, weapon);
+            var f = s.players[0];
+            foreach (var e in s.enemies) { e.Speed = 0; e.Cooldown = 90; e.Pos = Court.Map(230, 500); }
+            int count = WeaponProfile.Count(weapon), hits = 0;
+            for (int j = 0; j < 300 && hits <= count; j++)
+            {
+                var snap = Tick(s, Press.Attack);
+                foreach (var ev in snap.Events.Where(x => x.Kind == "slash"))
+                {
+                    Check(ev.ChainStep == hits % count && f.BasicPhase >= WeaponProfile.Of(weapon, ev.ChainStep).Contact, "chain hit phase " + weapon);
+                    hits++;
+                }
+            }
+            Check(hits == count + 1, "repeat chain");
+            for (int j = 0; j < 90; j++) Tick(s);
+            Tick(s, Press.Attack);
+            Check(f.ChainStep == 0 && f.Winding, "restart combo");
+            Tick(s, Press.E | Press.Weapon);
+            Check(f.InBasic && f.Cd[1] == 0 && f.Cd[0] == 0, "locked windup " + weapon);
+            while (f.Winding) Tick(s);
+            Tick(s, Press.Weapon);
+            Check(f.InBasic && f.Cd[0] == 0, "locked recovery");
+            Tick(s, Press.Dodge);
+            Check(!f.InBasic && f.Buffered == 0 && f.Dash > 0 && f.ChainWindow == 0, "dodge recovery");
+            s = Open(Waves, Resolve, weapon); f = s.players[0];
+            Tick(s, Press.Attack);
+            var cancel = Tick(s, Press.Dodge);
+            Check(!f.InBasic && !f.Winding && !cancel.Events.Any(c => c.Kind == "slash"), "cancel before impact");
+        }
+        var duel = Duel(); var player = duel.players[0];
+        Tick(duel, Press.Attack);
+        Check(player.Hp < 5 && player.InBasic && player.Winding, "hit cannot cancel");
+        bool struck = false;
+        for (int i = 0; i < 14; i++) struck |= Tick(duel).Events.Any(c => c.Kind == "slash");
+        Check(struck, "impact after hit");
+        Console.WriteLine("PASS all chains, both dodge cancels, releases, skill locks, impact during stagger");
+    }
+    static void DodgeReserve()
+    {
+        foreach (int rank in new[] { 0, 1, 3 })
+        {
+            var s = Open();
+            var f = s.players[0];
+            foreach (var e in s.enemies) { e.Speed = 0; e.Cooldown = 90; e.Pos = Court.Map(230, 500); }
+            f.Boons[(int)Blessing.Current] = rank;
+            int ticks = 75 - 6 * rank;
+            Check(f.Dodges == 2 && f.Cd[4] == 0, "full reserve");
+            Tick(s, Press.Dodge);
+            Tick(s); Tick(s, Press.Dodge);
+            Check(f.Dodges == 1, "no overlapping dash");
+            for (int i = 3; i < 21; i++) Tick(s);
+            float left = f.Cd[4];
+            Tick(s, Press.Dodge);
+            Check(f.Dodges == 0 && f.Cd[4] < left && f.Dash > 0, "second charge preserves timer");
+            for (int i = 22; i < 43; i++) Tick(s);
+            Tick(s, Press.Attack);
+            Tick(s, Press.Dodge);
+            Check(f.InBasic && f.Dodges == 0 && f.Dash == 0, "empty dodge cannot cancel");
+            for (int i = 45; i < ticks; i++) Tick(s);
+            Check(f.Dodges == 0, "not ready early");
+            Tick(s); Check(f.Dodges == 1 && f.Cd[4] > 0, "first recharge");
+            for (int i = 0; i < ticks; i++) Tick(s);
+            Check(f.Dodges == 2 && f.Cd[4] == 0, "second recharge");
+        }
+        Console.WriteLine("PASS reserve, cooldown continuity, no third cancel, three recharge speeds");
+    }
     static void Main()
     {
+        DodgeReserve();
+        Chains();
+        Arsenal();
         Arcs();
         Regression(); Hearts(); Tactics(); Attacks();
         Defense();
@@ -448,7 +562,7 @@ class Program
             for (int room = 1; room <= BladeSession.LastRoom; room++)
             {
                 foreach (var e in s.enemies) Check(Court.Open(e.Pos, e.Radius), "spawn " + room + " " + e.Pos.X);
-                if (room < BladeSession.LastRoom) Check(s.enemies.Count == (room >= 16 && room <= 20 ? 4 : 3) && s.enemies.Count(e => e.Ranged) == 1, "density");
+                if (room < BladeSession.LastRoom) Check(s.enemies.Count == (room >= 10 && room <= 12 ? 4 : 3) && s.enemies.Count(e => e.Ranged) == 1, "density");
                 Clear(s); if (room == BladeSession.LastRoom) break; f = s.players[0];
                 if (f.Page == RewardPage.Fork)
                 {
@@ -458,6 +572,7 @@ class Program
                 if (!f.Chosen && f.Page == RewardPage.Skills)
                 {
                     Check(f.Offers[0].Rank == f.Rank(f.Offers[0].Id) + 1 || f.Slots.Skip(1).All(id => id == None || f.Rank(id) >= BladeSession.RankCap(room)), "guarantee");
+                    Check((f.LastDraft & f.OlderDraft) == 0, "repeated draft");
                     Check(f.Offers.Select(x => x.Id).Distinct().Count() == 3, "unique");
                     foreach (var o in f.Offers) Check(f.Rank(o.Id) > 0 ? o.Rank == f.Rank(o.Id) + 1 && o.Rank <= BladeSession.RankCap(room) : o.Rank < BladeSession.RankCap(room), "rank");
                     int place = BladeSession.SlotFor(f, f.Offers[0].Id);
@@ -466,7 +581,7 @@ class Program
                 if (room % 3 == 0)
                 {
                     Check(f.Page == RewardPage.Shop && f.Choices.Distinct().Count() == f.Choices.Length, "market");
-                    Check(f.Choices.Count(Blessings.Rare) <= (room < 10 ? 0 : 1) && f.DryRolls <= 2, "rare");
+                    Check(f.Choices.Count(Blessings.Rare) <= (room < 8 ? 0 : 1) && f.DryRolls <= 2, "rare");
                     int gold = f.Gold;
                     if (f.Gold >= 10 && seed % 2 == 1) Check(s.Refresh(1, room) && !s.Refresh(1, room) && f.Gold == gold - 10, "refresh");
                     for (int j = f.Choices.Length - 1; j >= 0; j--)
@@ -481,6 +596,6 @@ class Program
             }
             Check(s.Read().Phase == Phase.Won, "end");
         }
-        Console.WriteLine("PASS 4 owners, 20 slots, 4 weapons, combo, replacement, 100 seeds x 31 rooms");
+        Console.WriteLine("PASS 4 owners, 20 slots, 5 weapons, combo, replacement, 100 seeds x 20 rooms");
     }
 }

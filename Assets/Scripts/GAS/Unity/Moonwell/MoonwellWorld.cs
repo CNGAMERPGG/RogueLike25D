@@ -72,7 +72,7 @@ namespace RogueLike25D.GAS
         }
         void SpriteAt(int type, int frame, Vector2 p, float size, bool left = false, Color? flash = null)
         {
-            var sheet = sheets[type]; int i = type * 8 + frame;
+            var sheet = Body(type); int i = type * 8 + frame;
             float l = frames[i, 0], u = frames[i, 1], r = frames[i, 2], b = frames[i, 3], px = frames[i, 4], py = frames[i, 5], s = size / heights[type];
             var dst = new Rect(p.x + (left ? px - r : l - px) * s, p.y + (u - py) * s, (r - l) * s, (b - u) * s);
             var uv = new Rect((left ? r : l) / sheet.width, 1 - b / sheet.height, (left ? l - r : r - l) / sheet.width, (b - u) / sheet.height);
@@ -176,10 +176,6 @@ namespace RogueLike25D.GAS
                 Ring(p, 12 * zoom, 7, Fade(ink, .74f), .4f);
                 Ring(p, 13 * zoom, 2, mint, .45f);
                 bool chargingDraw = f.ChargeSlot > 0 && f.Slots[f.ChargeSlot] == Skill.MoonDraw;
-                bool spinning = !chargingDraw && (f.Spin > 0 || f.SpinTime > 0);
-                int type = spinning ? 2 : chargingDraw || f.AttackTime > 0 || !f.Moving ? 1 : 0;
-                int frame = chargingDraw ? 1 : spinning ? ((int)((1 - f.SpinTime / (f.Slots[0] == Skill.Twins ? .33f : .49f)) * 8) & 7) :
-                    f.AttackTime > 0 ? Mathf.Clamp(7 - (int)(f.AttackTime * 20), 1, 7) : f.Moving ? (int)(f.Stride / 11) % 8 : 0;
                 GUI.color = f.Dash > 0 ? Fade(mint, .64f) : f.Immunity > 0 && State.Tick % 8 < 4 ? Fade(Color.white, .56f) : Color.white;
                 if (chargingDraw)
                 {
@@ -199,7 +195,7 @@ namespace RogueLike25D.GAS
                         Line(blade - Vector2.up * 12, blade + Vector2.up * 12, 3, gold);
                     }
                 }
-                SpriteAt(type, frame, p, HeightAt(f.Pos, 39), (chargingDraw ? f.Aim : f.Facing).X < 0, f.HitFlash > 0 ? Fade(new Color(1, .025f, .02f), Mathf.Min(.87f, f.HitFlash * 5)) : (Color?)null);
+                ArmedPose(f, p);
                 if (f.HitFlash > 0) Ring(p - Vector2.up * 18 * zoom, zoom * (35 - 50 * f.HitFlash), 6, Fade(red, f.HitFlash * 4)); GUI.color = Color.white;
                 if (f.Guard > 0 || f.Shield > 0 || f.Scale > 0)
                 {
@@ -210,6 +206,16 @@ namespace RogueLike25D.GAS
                 if (f.Stagger > 0) Bar(p.x - 27, p.y + 16, 54, 6, f.Stagger / .32f, red);
                 if (f.ChargeSlot > 0) Bar(p.x - 52, p.y + 21, 104, 9, f.Charge / .84f, gold);
                 if (f.Return > 0) Ring(ScreenPoint(f.Origin), 32, 3, mint, .6f);
+                if (f.Id == Local && f.ChainWindow > 0 && Mode == Phase.Battle)
+                {
+                    int total = WeaponProfile.Count(f.Slots[0]);
+                    for (int j = 0; j < total; j++)
+                    {
+                        float x = p.x + (j - total * .5f) * 14;
+                        Box(x, p.y + 31, 12, 6, ink);
+                        if (j <= f.ChainStep) Box(x + 1, p.y + 32, 10, 4, j == f.ChainStep && f.Winding ? gold : WeaponColor(f.Slots[0]));
+                    }
+                }
                 if (f.Id == Local)
                 {
                     var aim = new Vector2(f.Aim.X, f.Aim.Y);
@@ -229,6 +235,8 @@ namespace RogueLike25D.GAS
         {
             switch (e.Kind)
             {
+                case "star": return 29;
+                case "slash": return e.Value == (int)Skill.Twins ? 7 : 13;
                 case "crack": return 240;
                 case "skill": case "miss": case "guard": return 43;
                 case "crit": case "hit": case "hurt": case "breakGuard": return 34;
@@ -273,7 +281,16 @@ namespace RogueLike25D.GAS
                 case "crack": case "quake": Ring(p, e.Value * zoom * (e.Kind == "crack" ? 1 : .42f + .58f * t), 4, Fade(gold, 1 - t)); break;
                 case "spin": Ring(ScreenPoint(Self.Pos), zoom * (Self.Slots[0] == Skill.Twins ? 114 : 129), 3, Fade(mint, .62f * (1 - t))); break;
                 case "break": Ring(p, zoom * (6 + 22 * t), 4, Fade(gold, 1 - t)); break;
+                case "star":
+                    Ring(p, e.Value * zoom, 4, Fade(gold, .9f), 1);
+                    Ring(p, (1 - t) * e.Value * zoom, 5, Fade(ivory, .85f));
+                    Line(p - Vector2.up * 200 * (1 - t), p, 4, Fade(gold, t)); break;
+                case "frost":
+                    Ring(p, e.Value * zoom * (.5f + .5f * t), 16, Fade(mint, 1 - t)); break;
+                case "pierce":
+                    StrikeFx(Skill.Spear, p, (b - p).normalized, (b - p).magnitude, t); break;
                 case "slash":
+                    if (e.Value > 0) { StrikeFx((Skill)(int)e.Value, p, (b - p).normalized, (b - p).magnitude, t, e.ChainStep); break; }
                     var dir = (b - p).normalized; var side = new Vector2(-dir.y, dir.x); var last = p - side * zoom * 81;
                     for (int j = 1; j <= 12; j++)
                     {

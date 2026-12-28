@@ -82,12 +82,12 @@ namespace RogueLike25D.GAS
                 float row = y + (group == 0 ? 94 : group == 1 ? 203 : 365);
                 var current = group == 0 ? weapon : group == 1 ? active : passive;
                 Text(group == 0 ? "武器   /   右键" : group == 1 ? "初始主动   /   E" : "初始被动", col + 25, row, 350, 36, 21, gold, true);
-                int count = group == 0 ? 4 : group == 1 ? 11 : 10;
+                int count = group == 0 ? 5 : group == 1 ? 11 : 10;
                 int columns = group == 1 ? 6 : 5;
                 for (int i = 0; i < count; i++)
                 {
-                    var id = i == 10 ? Skill.MoonDraw : (Skill)((group == 0 ? 21 : group == 1 ? 1 : 11) + i);
-                    float cell = group == 0 ? 190 : 760f / columns;
+                    var id = group == 0 && i == 4 ? Skill.Spear : i == 10 ? Skill.MoonDraw : (Skill)((group == 0 ? 21 : group == 1 ? 1 : 11) + i);
+                    float cell = 760f / columns;
                     if (Button(Blades.Name(id), col + 25 + (i % columns) * cell, row + 42 + i / columns * 52, cell - 8, 44,
                         () => { if (Blades.Weapon(id)) weapon = id; else if (Blades.Active(id)) active = id; else passive = id; }, current == id, 19)) inspect = id;
                 }
@@ -95,16 +95,23 @@ namespace RogueLike25D.GAS
             if (inspect == Skill.None) inspect = weapon;
             Box(col + 23, y + 531, 757, 1, teal);
             Text(Blades.Name(inspect) + (Blades.Cooldown[(int)inspect] > 0 ? "    ·    冷却 " + Blades.Cooldown[(int)inspect] + " 秒" : ""), col + 25, y + 540, 730, 34, 20, mint, true);
-            Text(Blades.Descriptions[(int)inspect], col + 25, y + 573, 746, 66, 19, ivory, true);
+            if (Blades.Weapon(inspect))
+            {
+                var profile = WeaponProfile.Of(inspect);
+                Text($"{profile.Family}   ·   首击 {profile.Damage:P0}   ·   间隔 {profile.Period:0.00} 秒", col + 320, y + 540, 450, 34, 18, gold);
+            }
+            string desc = Blades.Descriptions[(int)inspect];
+            if (Blades.Weapon(inspect)) desc = "左键    " + WeaponProfile.Chain(inspect) + "    ·    空格取消前后摇\n" + desc;
+            Text(desc, col + 25, y + 573, 750, 68, 18, ivory, true);
             Text("WASD 移动     鼠标瞄准     左键连斩     右键武器技     空格闪避     E / R 主动技", x, y + 684, 960, 36, 20, ivory, true);
-            Text("清场后到中央祭坛按 F。普通关疗伤或领奖，每三关逛集市，每五关选技能或武器。", x, y + 718, 960, 34, 17, muted, true);
+            Text("清场后到中央祭坛按 F。普通关疗伤或领奖，每三关逛集市，第 5、10、15、19 关选技能或武器。", x, y + 718, 960, 34, 17, muted, true);
             Button(free == 0 ? "进入神殿   →" : "还需分配 " + free + " 点", x + 1000, y + 680, 310, 66, free == 0 ? StartTrial : (Action)null, free == 0, 25);
         }
         void Hud()
         {
             var f = Self;
             Hearts(f);
-            string buffs = (f.ReprisalReady ? "回身 " : "") + (f.FocusTime > 0 && f.Stack(Blessing.Focus) > 0 ? "共鸣 " : "") + (f.Waves > 0 ? "剑气 " : "") + (f.Hunt > 0 ? "追血 " : "") + (f.Thunder > 0 ? "雷衣 " : "") + (f.Scale > 0 ? "逆鳞 " : "") + (f.ReadyStrike ? "锋回 " : "") + (f.Fury >= 100 ? "战意已满" : "");
+            string buffs = (f.RallyTime > 0 ? "振军 " : "") + (f.ReprisalReady ? "回身 " : "") + (f.FocusTime > 0 && f.Stack(Blessing.Focus) > 0 ? "共鸣 " : "") + (f.Waves > 0 ? "剑气 " : "") + (f.Hunt > 0 ? "追血 " : "") + (f.Thunder > 0 ? "雷衣 " : "") + (f.Scale > 0 ? "逆鳞 " : "") + (f.ReadyStrike ? "锋回 " : "") + (f.Fury >= 100 ? "战意已满" : "");
             if (buffs.Length > 0) FloatText(buffs, 179, 159, gold, 20);
             string wave = State.Room == BladeSession.LastRoom ? "首领战" : State.WaveDelay > 0 ? "下一波  " + (State.WaveDelay / 60f).ToString("0.0") + " 秒" : "第 " + State.Wave + " / " + BladeSession.WaveCount(State.Room) + " 波    敌人 " + State.Enemies.Length;
             Panel(w / 2 - 185, 19, 370, 53, teal);
@@ -130,10 +137,23 @@ namespace RogueLike25D.GAS
                 float x = w / 2 - 374 + i * 188; var id = i < 3 ? f.Slots[i] : Skill.None;
                 bool recast = id == Skill.Shadow && f.Return > 0 || id == Skill.Parry && f.Counter > 0 || id == Skill.Scale && f.Scale > 0;
                 float cd = i == 3 ? f.Cd[4] : f.Cd[i];
+                if (i == 3)
+                {
+                    var chargeColor = f.Dodges > 0 ? mint : muted;
+                    Panel(x, h - 91, 180, 73, f.Dodges > 0 ? teal : muted);
+                    Text("空格" + (cd > 0 ? "    " + cd.ToString("0.0") + " s" : ""), x, h - 87, 180, 22, 16, chargeColor);
+                    Text($"闪避   {f.Dodges} / {Fighter.MaxDodges}", x, h - 65, 180, 29, 19, ivory);
+                    for (int j = 0; j < Fighter.MaxDodges; j++)
+                    {
+                        float filled = j < f.Dodges ? 1 : j == f.Dodges ? 1 - cd / f.DodgeInterval : 0;
+                        Bar(x + 12 + j * 80, h - 33, 76, 9, filled, j < f.Dodges ? mint : gold);
+                    }
+                    continue;
+                }
                 var tint = recast ? gold : cd > 0 ? muted : mint;
                 Panel(x, h - 91, 180, 73, recast ? gold : teal);
-                Text((i == 3 ? "空格" : labels[i]) + "   " + (recast ? "再按" : cd > 0 ? cd.ToString("0.0") + " s" : ""), x, h - 87, 180, 27, 17, tint);
-                Text(i == 3 ? "闪避" : Blades.Name(id) + (i > 0 && id != Skill.None ? "  " + f.Rank(id) : ""), x, h - 61, 180, 35, 20, ivory);
+                Text(labels[i] + "   " + (recast ? "再按" : cd > 0 ? cd.ToString("0.0") + " s" : ""), x, h - 87, 180, 27, 17, tint);
+                Text(Blades.Name(id) + (i > 0 && id != Skill.None ? "  " + f.Rank(id) : ""), x, h - 61, 180, 35, 20, ivory);
             }
         }
         void PauseScreen()
@@ -268,13 +288,13 @@ namespace RogueLike25D.GAS
                 var tone = item ? gold : Blades.Active(id) ? mint : new Color(.8f, .71f, 1);
                 Panel(x, cy - 191, 320, 363, hot ? ivory : tone);
                 Box(x + 115, cy - 191, 90, 5, tone);
-                string cat = item ? "武器" : Blades.Active(id) ? "主动技能" : "被动技能";
+                string cat = item ? WeaponProfile.Of(id).Family + "  ·  " + WeaponProfile.Of(id).Damage.ToString("P0") + "  /  " + WeaponProfile.Of(id).Period.ToString("0.00") + " 秒" : Blades.Active(id) ? "主动技能" : "被动技能";
                 if (Self.Rank(id) > 0) cat = "已装备  ·  升级";
                 Text(cat, x, cy - 166, 320, 36, 19, tone);
                 Text(Blades.Name(id), x, cy - 121, 320, 51, 30, ivory);
                 string rank = item ? "替换 " + Blades.Name(Self.Slots[0]) : Self.Rank(id) > 0 ? "Lv." + Self.Rank(id) + "  →  Lv." + card.Rank : "新技能  Lv." + card.Rank;
                 Text(rank, x, cy - 61, 320, 37, 20, tone);
-                Text(Blades.Descriptions[(int)id], x + 24, cy - 17, 272, 118, 19, ivory);
+                Text((item ? WeaponProfile.Chain(id) + "\n" : "") + Blades.Descriptions[(int)id], x + 24, cy - 17, 272, 118, item ? 17 : 19, ivory);
                 Text("[ " + (index + 1) + " ]   " + (BladeSession.SlotFor(Self, id) < 0 ? "选择替换槽" : "选择"), x, cy + 108, 320, 41, 19, hot ? gold : muted);
             }
             if (replacing >= 0)

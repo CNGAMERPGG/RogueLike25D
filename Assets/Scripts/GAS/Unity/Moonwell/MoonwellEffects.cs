@@ -18,6 +18,8 @@ namespace RogueLike25D.GAS
         };
         void DisposeEffects()
         {
+            foreach (var texture in arms.Values) if (texture) Destroy(texture);
+            foreach (var rt in poses) if (rt) { rt.Release(); Destroy(rt); }
             foreach (var rt in masks) if (rt) { rt.Release(); Destroy(rt); }
             if (courtLayer) { courtLayer.Release(); Destroy(courtLayer); }
             if (lantern) Destroy(lantern);
@@ -27,7 +29,7 @@ namespace RogueLike25D.GAS
         }
         Texture Mask(int index)
         {
-            var sheet = sheets[index];
+            var sheet = Body(index);
             if (!maskMaterial) maskMaterial = new Material(Resources.Load<Shader>("Moonwell/FlashMask"));
             var rt = masks[index];
             if (!rt || !rt.IsCreated())

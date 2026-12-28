@@ -70,8 +70,14 @@ namespace RogueLike25D.Moonwell
             {
                 f.Stagger = contact ? .12f : amount >= 1.5f ? .32f : amount >= 1 ? .26f : .18f;
                 f.Recoil = direction.Unit * (contact ? 22 : amount >= 1 ? 27 : 14);
-                f.Spin = 0; f.ChargeSlot = -1; f.Moving = false;
-                f.Charge = f.AttackTime = f.SpinTime = f.HookDelay = 0;
+                // Damage and recoil still apply, but cannot cancel committed basic attacks.
+                if (f.InBasic) f.Recoil *= .32f;
+                else
+                {
+                    f.Winding = false; f.BasicLength = f.ArtTime = 0;
+                    f.Spin = 0; f.ChargeSlot = -1; f.Moving = false;
+                    f.Charge = f.AttackTime = f.SpinTime = f.HookDelay = 0;
+                }
                 Emit("stagger", f.Pos, default, f.Stagger, f.Id);
             }
             int rank = f.Rank(Skill.Delay);

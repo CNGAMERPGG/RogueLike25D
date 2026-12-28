@@ -5,10 +5,10 @@ namespace RogueLike25D.Moonwell
 {
     public enum RewardPage { Fork, Skills, Shop }
     public enum Loot { Coins, SkillDraft, Boon }
-    public enum Blessing { Edge, Tempo, Mercy, Reprisal, Breaker, Spring, Heart, Tide, Current, Focus, Precision, Eclipse }
+    public enum Blessing { Edge, Tempo, Mercy, Reprisal, Breaker, Spring, Heart, Tide, Current, Focus, Precision, Eclipse, Haste, Sorcery, Plate, Remedy }
     public static class Blessings
     {
-        public static readonly string[] Names = { "磨锋", "追潮", "斩尽", "回身一剑", "击破", "逢春", "莲心", "归潮", "踏浪", "共鸣", "鹰眼", "蚀月" };
+        public static readonly string[] Names = { "磨锋", "追潮", "斩尽", "回身一剑", "击破", "逢春", "莲心", "归潮", "踏浪", "共鸣", "鹰眼", "蚀月", "轻羽", "引星", "甲胄", "滋养" };
         public static readonly string[] Effects ={
             "攻击力 +4，普攻和武器技均受益。",
             "每第三次普攻额外造成 25% 伤害。",
@@ -21,21 +21,25 @@ namespace RogueLike25D.Moonwell
             "闪避冷却缩短 0.1 秒。",
             "使用主动技后，接下来 3 秒伤害提高 10%。",
             "暴击率增加 5 个百分点，最高 25%。",
-            "暴击伤害增加 12 个百分点，最高 198%。"
+            "暴击伤害增加 12 个百分点，最高 198%。",
+            "基础攻击速度提高 9 个百分点。",
+            "法术强度提高 14 点。",
+            "每次受击额外积累 7 点防御。",
+            "每秒额外积累 1.5 点生命回复。"
         };
-        public static bool Rare(Blessing b) => b >= Blessing.Precision;
+        public static bool Rare(Blessing b) => b == Blessing.Precision || b == Blessing.Eclipse;
         public static int Limit(Blessing b) => Rare(b) ? 4 : b == Blessing.Spring ? 2 : b == Blessing.Edge || b == Blessing.Heart ? 5 : 3;
     }
 
     public sealed partial class BladeSession
     {
-        public static int RankCap(int floor) => floor < 10 ? 2 : floor < 17 ? 3 : floor < 24 ? 4 : 5;
+        public static int RankCap(int floor) => floor < 6 ? 2 : floor < 11 ? 3 : floor < 15 ? 4 : 5;
         public static int Cost(Blessing b) => Blessings.Rare(b) ? 62 : b == Blessing.Heart ? 42 : 34;
         public static int Tuition(int rank) => 26 + rank * 8;
         public const int RefreshCost = 10, Stipend = 10;
-        int BoonCap(Blessing b) => Math.Min(Blessings.Limit(b), room < 10 ? 1 : room < 17 ? 2 : room < 24 ? 3 : 5);
+        int BoonCap(Blessing b) => Math.Min(Blessings.Limit(b), room < 6 ? 1 : room < 11 ? 2 : room < 15 ? 3 : 5);
         bool Available(Fighter f, Blessing b) => f.Stack(b) < BoonCap(b) && (b != Blessing.Heart || f.HpMax < 10)
-            && (!Blessings.Rare(b) || room >= 10);
+            && (!Blessings.Rare(b) || room >= 8) && (b < Blessing.Haste || room >= 6);
         List<Blessing> Pool(Fighter f, bool rare)
         {
             var pool = new List<Blessing>();
@@ -52,7 +56,9 @@ namespace RogueLike25D.Moonwell
             if (SkillRoom(room)) { OpenSkills(f); return; }
             f.Page = RewardPage.Fork;
             int die = Roll(100);
-            f.Prize = die < 45 ? Loot.Coins : die < (room < 10 ? 60 : 73) ? Loot.SkillDraft : Loot.Boon;
+            f.Prize = die < 40 ? Loot.Coins : die < (room < 6 ? 55 : 78) ? Loot.SkillDraft : Loot.Boon;
+            if (room >= 6 && f.DraftWait >= 2) f.Prize = Loot.SkillDraft;
+            f.DraftWait = f.Prize == Loot.SkillDraft ? 0 : f.DraftWait + 1;
             var pool = Pool(f, false);
             if (f.Prize == Loot.Boon && pool.Count == 0) f.Prize = Loot.Coins;
             if (f.Prize == Loot.Coins) f.BonusGold = 22 + Roll(10) + room / 5;
@@ -60,6 +66,7 @@ namespace RogueLike25D.Moonwell
         }
         void OpenSkills(Fighter f)
         {
+            f.DraftWait = 0;
             f.Page = RewardPage.Skills;
             f.Offers = Deal(f);
         }
@@ -82,14 +89,22 @@ namespace RogueLike25D.Moonwell
             else if (!Grant(f, f.Choices[0])) return false;
             return Complete(f);
         }
+        static void PreferUnseen(List<Blessing> pool, Fighter f, int count)
+        {
+            foreach (var mask in new[] { f.LastShelf, f.OlderShelf })
+                if (pool.FindAll(b => (mask & (1UL << (int)b)) == 0).Count >= count)
+                    pool.RemoveAll(b => (mask & (1UL << (int)b)) != 0);
+        }
         void OpenShop(Fighter f)
         {
             f.Page = RewardPage.Shop;
             f.Sold = 0;
             var pool = Pool(f, false);
             var rare = Pool(f, true);
-            bool special = rare.Count > 0 && (f.DryRolls >= 2 || Roll(100) < (room >= 20 ? 46 : 30));
+            bool special = rare.Count > 0 && (f.DryRolls >= 2 || Roll(100) < (room >= 13 ? 46 : 30));
             if (rare.Count > 0) f.DryRolls = special ? 0 : f.DryRolls + 1;
+            PreferUnseen(pool, f, special ? 2 : 3);
+            PreferUnseen(rare, f, 1);
             var shelf = new List<Blessing>();
             // Feature a continuation of an existing build when tier limits permit.
             var owned = pool.FindAll(b => f.Stack(b) > 0);
@@ -99,6 +114,9 @@ namespace RogueLike25D.Moonwell
                 int pick = Roll(pool.Count); shelf.Add(pool[pick]); pool.RemoveAt(pick);
             }
             if (special) shelf.Add(rare[Roll(rare.Count)]);
+            f.OlderShelf = f.LastShelf;
+            f.LastShelf = 0;
+            foreach (var item in shelf) f.LastShelf |= 1UL << (int)item;
             f.Choices = shelf.ToArray();
         }
         public bool Refresh(int owner, int revision)
@@ -130,6 +148,10 @@ namespace RogueLike25D.Moonwell
             int level = ++f.Boons[(int)b];
             switch (b)
             {
+                case Blessing.Haste: f.Stats[1] += 9; break;
+                case Blessing.Sorcery: f.Stats[5] += 14; break;
+                case Blessing.Plate: f.Stats[2] += 7; break;
+                case Blessing.Remedy: f.Stats[4] += 1.5f; break;
                 case Blessing.Edge: f.Stats[0] += 4; break;
                 case Blessing.Heart:
                     f.HpMax += .5f; f.Stats[3] = f.HpMax;

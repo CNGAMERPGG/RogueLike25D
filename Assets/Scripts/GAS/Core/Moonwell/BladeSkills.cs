@@ -43,6 +43,26 @@ namespace RogueLike25D.Moonwell
                     }
                     break;
                 case Parry: f.Guard = .85f; break;
+                case Frost:
+                    shots.RemoveAll(s => (s.Pos - f.Pos).Length <= 135);
+                    foreach (var e in enemies)
+                        if (InCone(f, e, 135, -1.1f))
+                        {
+                            Hit(f, e, MagicDamage(f) * (.85f + .22f * f.Rank(Frost)));
+                            Interrupt(e, .65f + .13f * f.Rank(Frost), false);
+                        }
+                    Emit("frost", f.Pos, default, 135, f.Id);
+                    break;
+                case Starfall:
+                    V center = Court.Move(f.Pos, f.Aim * 128, 3, false);
+                    zones.Add(new Zone { Owner = f, A = center, Life = .48f, Star = true });
+                    Emit("star", center, default, 98, f.Id);
+                    break;
+                case Rally:
+                    f.RallyTime = 5;
+                    f.Shield = Math.Max(.5f, f.Shield); f.ShieldTime = Math.Max(5, f.ShieldTime);
+                    Emit("guard", f.Pos);
+                    break;
                 case Thunder: f.Thunder = 6; break;
                 case Waves: f.Waves = 6; break;
                 case Hunt: f.Hunt = 3.5f + .6f * f.Rank(Hunt); break;

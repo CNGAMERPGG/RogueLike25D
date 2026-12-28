@@ -7,8 +7,8 @@ namespace RogueLike25D.Moonwell
 {
     public sealed partial class BladeSession : IBladeSession
     {
-        public const int Hz = 60, LastRoom = 31;
-        public static bool SkillRoom(int number) => number > 0 && number < LastRoom && number % 5 == 0;
+        public const int Hz = 60, LastRoom = 20;
+        public static bool SkillRoom(int number) => number > 0 && number < LastRoom && (number % 5 == 0 || number == LastRoom - 1);
         const float Dt = 1f / Hz;
         internal readonly List<Fighter> players = new List<Fighter>();
         internal readonly List<Enemy> enemies = new List<Enemy>();
@@ -25,9 +25,9 @@ namespace RogueLike25D.Moonwell
 
         public BladeSession(int seed) { this.seed = seed; random = unchecked((uint)seed); }
         int Roll(int n) { random = unchecked(random * 1664525u + 1013904223u); return (int)((random >> 8) % (uint)n); }
-        internal void Emit(string kind, V from, V to = default, float value = 0, int owner = 0)
+        internal void Emit(string kind, V from, V to = default, float value = 0, int owner = 0, int step = 0)
         {
-            cues.Add(new Cue { Kind = kind, From = from, To = to, Value = value, Owner = owner, Tick = tick });
+            cues.Add(new Cue { Kind = kind, ChainStep = step, From = from, To = to, Value = value, Owner = owner, Tick = tick });
         }
         public Snapshot Read()
         {
@@ -54,7 +54,7 @@ namespace RogueLike25D.Moonwell
         public bool Join(int owner, int[] allocation, Skill weapon, Skill active, Skill passive)
         {
             if (phase != Phase.Setup || owner < 1 || owner > 99 || players.Count >= 4 || previous.ContainsKey(owner) ||
-               allocation == null || allocation.Length != 9 || allocation[7] != 0 || allocation[8] != 0 || !Blades.Weapon(weapon) || !Blades.Active(active) || !Blades.Passive(passive)) return false;
+               allocation == null || allocation.Length != 9 || allocation[7] != 0 || allocation[8] != 0 || active >= Frost || passive >= Frost || !Blades.Weapon(weapon) || !Blades.Active(active) || !Blades.Passive(passive)) return false;
             int sum = 0;
             foreach (int i in allocation) { if (i < 0 || i > 10) return false; sum += i; }
             if (sum != Blades.Budget) return false;
@@ -86,11 +86,11 @@ namespace RogueLike25D.Moonwell
             new[]{ Court.Map(600,578), Court.Map(985,522), Court.Map(690,500) },
             new[]{ Court.Map(1373,473), Court.Map(1440,577), Court.Map(1156,753) }
         };
-        public static int WaveCount(int floor) => floor == LastRoom ? 1 : floor >= 21 ? 3 : 2;
+        public static int WaveCount(int floor) => floor == LastRoom ? 1 : floor >= 13 ? 3 : 2;
         static int WaveSize(int floor, int index)
         {
-            if (floor >= 21) return floor >= 26 && index == 3 ? 4 : 3;
-            return floor >= 16 || (floor >= 11 && index == 2) ? 4 : 3;
+            if (floor >= 13) return floor >= 16 && index == 3 ? 4 : 3;
+            return floor >= 10 || (floor >= 7 && index == 2) ? 4 : 3;
         }
         int Sector(int slot) => (room + (slot == 3 ? 3 : 2 * slot) + wave - 2) % 6;
         void PlanWave()
@@ -115,12 +115,12 @@ namespace RogueLike25D.Moonwell
         void Populate()
         {
             bool boss = room == LastRoom;
-            float progress = Math.Min(1, (room - 1) / 29f);
-            int stage = Math.Min(6, 1 + (room - 1) / 5);
+            float progress = Math.Min(1, (room - 1) / (LastRoom - 2f));
+            int stage = Math.Min(6, 1 + (room - 1) / 3);
             for (int i = 0; i < arrivals.Length; i++)
             {
                 int region = boss ? 0 : Sector(i);
-                bool ranged = !boss && (i == (room + wave) % 3 || (i == 3 && room >= 16 && wave == WaveCount(room)));
+                bool ranged = !boss && (i == (room + wave) % 3 || (i == 3 && room >= 10 && wave == WaveCount(room)));
                 var pos = arrivals[i];
                 float hp = (boss ? 7100 : (ranged ? 165 : 205) * (1 + .6f * progress)) * (1 + .65f * (players.Count - 1));
                 enemies.Add(new Enemy
@@ -160,6 +160,12 @@ namespace RogueLike25D.Moonwell
                     Points = old.Points,
                     Boons = old.Boons,
                     DryRolls = old.DryRolls,
+                    DraftWait = old.DraftWait,
+                    LastDraft = old.LastDraft,
+                    OlderDraft = old.OlderDraft,
+                    LastUpgrade = old.LastUpgrade,
+                    LastShelf = old.LastShelf,
+                    OlderShelf = old.OlderShelf,
                     Gold = old.Gold,
                     Shield = old.NextShield ? 1 : 0,
                     ShieldTime = old.NextShield ? 12 : 0,
@@ -252,6 +258,7 @@ namespace RogueLike25D.Moonwell
             foreach (var f in players)
             {
                 f.Stagger = f.Debt = f.SpinTime = f.AttackTime = f.Charge = f.HitFlash = f.Dash = f.Guard = f.Return = f.Scale = 0;
+                f.Winding = false; f.ArtTime = f.BasicLength = f.ChainWindow = 0; f.Buffered = 0;
                 f.Spin = 0; f.ChargeSlot = -1;
             }
             Emit("learn", Court.Shrine);
@@ -265,7 +272,9 @@ namespace RogueLike25D.Moonwell
             for (int i = 1; i < 5; i++) if (f.Slots[i] != None && f.Rank(f.Slots[i]) < RankCap(room)) upgrades.Add(f.Slots[i]);
             if (upgrades.Count > 0)
             {
+                if (upgrades.Count > 1) upgrades.Remove(f.LastUpgrade);
                 var id = upgrades[Roll(upgrades.Count)];
+                f.LastUpgrade = id;
                 result.Add(new Offer(id, f.Rank(id) + 1));
             }
             var bag = new List<Skill>();
@@ -273,19 +282,29 @@ namespace RogueLike25D.Moonwell
             {
                 var id = (Skill)n;
                 if (Array.IndexOf(f.Slots, id) >= 0) continue;
-                if (room < 10 && (id == Hunt || id == Lightning && f.Rank(Hunt) > 0)) continue;
+                if ((f.LastDraft & (1UL << n)) != 0 || (f.OlderDraft & (1UL << n)) != 0) continue;
+                if (room < 6 && id >= Frost) continue;
+                if (room < 7 && (id == Hunt || id == Lightning && f.Rank(Hunt) > 0)) continue;
                 int weight = Blades.Weapon(id) ? 4 : 3;
-                if (n == 4 || n == 5 || n == 9 || n == 10 || n == 16 || n == 17) weight = 1 + room / 5;
+                if (n == 4 || n == 5 || n == 9 || n == 10 || n == 16 || n == 17) weight = 1 + room / 4;
+                if (id >= Frost) weight = 5;
                 if (Blades.Active(id) && f.Slots[2] == None || Blades.Passive(id) && f.Slots[4] == None) weight *= 2;
                 for (int j = 0; j < weight; j++) bag.Add(id);
             }
+            f.OlderDraft = f.LastDraft;
+            f.LastDraft = 0;
             while (result.Count < 3)
             {
-                Skill id = bag[Roll(bag.Count)]; bag.RemoveAll(x => x == id);
+                // The first midgame draft slot introduces a new mechanic when possible.
+                var fresh = room >= 6 && room <= 14 && f.LastDraft == 0 ? bag.FindAll(x => x >= Frost) : null;
+                var source = fresh != null && fresh.Count > 0 ? fresh : bag;
+                Skill id = source[Roll(source.Count)];
+                f.LastDraft |= 1UL << (int)id;
+                bag.RemoveAll(x => x == id);
                 if (Blades.Weapon(id)) bag.RemoveAll(Blades.Weapon);
                 int rank = 1;
                 if (!Blades.Weapon(id))
-                    for (int j = 1; j < RankCap(room) - 1; j++) if (Roll(100) < Math.Min(80, room * 3)) rank++;
+                    for (int j = 1; j < RankCap(room) - 1; j++) if (Roll(100) < Math.Min(80, room * 4)) rank++;
                 result.Add(new Offer(id, rank));
             }
             // Keep the guaranteed upgrade in slot one.

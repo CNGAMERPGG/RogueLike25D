@@ -11,7 +11,7 @@ namespace RogueLike25D.Moonwell
             public Fighter Owner;
             public V A, B;
             public float Life;
-            public bool Crack;
+            public bool Crack, Star;
         }
         readonly List<Zone> zones = new List<Zone>();
         static void Gain(Fighter f, float n) { f.Fury = Math.Min(100, f.Fury + n); }
@@ -79,7 +79,17 @@ namespace RogueLike25D.Moonwell
             }
             if (f.Hunt > 0 && e.Stacks == 0) BleedOn(f, e, 0);
             bool crit = (e.Stacks > 0 && f.Hunt > 0) || Roll(100) < f.Stats[7];
+            if (blade && e.Hp > .75f * e.HpMax) baseDamage *= 1 + .18f * f.Rank(Ambush);
             Damage(f, e, baseDamage * (crit ? f.Stats[8] / 100 : 1), crit);
+            if (blade && f.Rank(Siphon) > 0 && ++f.LeechHits % 4 == 0)
+                ChargeHeal(f, ref f.DrainCharge, 12 + 8 * f.Rank(Siphon));
+            if (blade && f.Rank(Reverb) > 0)
+                foreach (var other in enemies)
+                    if (other != e && other.Hp > 0 && (other.Pos - e.Pos).Length <= 78 && Court.Clear(e.Pos, other.Pos))
+                    {
+                        Damage(f, other, baseDamage * (.09f + .06f * f.Rank(Reverb)));
+                        Emit("wake", e.Pos, other.Pos);
+                    }
             if (!blade && !wave || e.Hp <= 0) return;
             // Brief recoil between attacks. Only a committed finishing blow cancels a windup.
             if (blade && !e.Boss && e.Travel <= 0 && e.FlinchLock <= 0 && e.Strike <= 0)
@@ -111,7 +121,7 @@ namespace RogueLike25D.Moonwell
             }
             if (f.Rank(Edge) > 0)
             {
-                if ((e.Pos - f.Pos).Length > 62) Shred(e, 2, .06f + .04f * f.Rank(Edge));
+                if ((e.Pos - f.Pos).Length > .78f * WeaponProfile.Of(f.Slots[0]).Reach) Shred(e, 2, .06f + .04f * f.Rank(Edge));
                 else Gain(f, 3);
             }
         }
@@ -164,6 +174,14 @@ namespace RogueLike25D.Moonwell
                 var z = zones[i]; z.Life -= Dt;
                 if (z.Life > 0) continue;
                 zones.RemoveAt(i); if (z.Crack) continue;
+                if (z.Star)
+                {
+                    Emit("quake", z.A, default, 98);
+                    foreach (var target in enemies)
+                        if (target.Hp > 0 && (target.Pos - z.A).Length <= 98 + target.Radius && Court.Clear(z.A, target.Pos))
+                            Hit(z.Owner, target, MagicDamage(z.Owner) * (2 + .55f * z.Owner.Rank(Starfall)));
+                    continue;
+                }
                 Emit("wake", z.A, z.B);
                 foreach (var e in enemies)
                 {
@@ -178,15 +196,27 @@ namespace RogueLike25D.Moonwell
             var delta = e.Pos - f.Pos;
             return e.Hp > 0 && delta.Length <= radius + e.Radius && (delta.Length <= e.Radius || delta.Unit.Dot(f.Aim) >= cosine) && Court.Clear(f.Pos, e.Pos);
         }
-        void Swing(Fighter f, float radius, float mult, bool circle = false, bool heavy = false)
+        void Swing(Fighter f, float radius, float mult, bool circle = false, bool heavy = false, bool basic = false)
         {
             var id = f.Slots[0];
             bool wave = f.Waves > 0, landed = false;
+            var strike = WeaponProfile.Of(id, basic ? f.ChainStep : 0);
             if (wave) LaunchWave(f, circle);
             foreach (var e in enemies)
             {
                 var delta = e.Pos - f.Pos;
-                bool close = InCone(f, e, radius, circle ? -1.01f : id == Twins ? .32f : .02f);
+                bool close;
+                if ((basic && strike.Move == Motion.Thrust) || (id == Spear && heavy))
+                {
+                    float along = delta.Dot(f.Aim);
+                    float across = Math.Abs(delta.X * f.Aim.Y - delta.Y * f.Aim.X);
+                    close = e.Hp > 0 && along >= -e.Radius && along <= radius + e.Radius &&
+                        across <= (heavy ? 22 : 9) + e.Radius && Court.Clear(f.Pos, e.Pos);
+                }
+                else if (basic && strike.Move == Motion.Slam)
+                    close = e.Hp > 0 && (delta - f.Aim * (radius * .59f)).Length <= radius * .41f + e.Radius && Court.Clear(f.Pos, e.Pos);
+                else close = InCone(f, e, radius, basic ? (float)Math.Cos(strike.HalfAngle) :
+                    circle ? -1.01f : id == Twins ? .32f : .02f);
                 if (close)
                 {
                     bool winding = e.Windup > 0;
@@ -201,6 +231,13 @@ namespace RogueLike25D.Moonwell
                     }
                     float before = e.Hp;
                     Hit(f, e, Atk(f) * mult, true);
+                    if (basic && e.Hp > 0 && strike.Move == Motion.Slam) Interrupt(e, .35f, false);
+                    if (basic && e.Hp > 0 && id == Spear && strike.Move == Motion.Sweep) Interrupt(e, .24f, false);
+                    if (heavy && id == Spear && e.Hp > 0)
+                    {
+                        Shred(e, 3, .25f);
+                        Push(f, e, f.Aim * 82);
+                    }
                     if (heavy && id == Hammer)
                     {
                         if (winding) ChargeHeal(f, ref f.DrainCharge, 100);
@@ -219,7 +256,17 @@ namespace RogueLike25D.Moonwell
             if (id == Hammer) force *= .86f + .004f * f.Fury;
             if (f.Empowered) f.Fury = 10 * f.Rank(Resolve);
             else if (id == Hammer) f.Fury = 0;
-            if (id == Greatsword || id == Twins)
+            f.BasicLength = 0; f.Winding = false;
+            f.ArtTime = id == Spear ? .35f : .31f;
+            f.SwingAim = f.Aim;
+            if (id == Spear)
+            {
+                float reach = f.Empowered ? 216 : 165;
+                f.AttackTime = f.ArtTime;
+                Emit("pierce", f.Pos, f.Pos + f.Aim * reach, reach, f.Id);
+                Swing(f, reach, 1.95f * force, false, true);
+            }
+            else if (id == Greatsword || id == Twins)
             {
                 f.Spin = id == Twins ? 3 : 2; f.SpinTime = 0; Emit("spin", f.Pos, default, 0, f.Id);
             }
@@ -234,13 +281,23 @@ namespace RogueLike25D.Moonwell
         void Control(Fighter f, Command cmd, Press edge)
         {
             for (int i = 0; i < f.Cd.Length; i++) f.Cd[i] = Down(f.Cd[i]);
+            // Refill one charge at a time. Spending the reserve keeps the current timer.
+            if (f.Dodges < Fighter.MaxDodges && f.Cd[4] <= .00001f)
+            {
+                f.Dodges++;
+                f.Cd[4] = f.Dodges < Fighter.MaxDodges ? f.DodgeInterval : 0;
+            }
+            f.ArtTime = Down(f.ArtTime);
+            f.RallyTime = Down(f.RallyTime);
             f.FocusTime = Down(f.FocusTime); f.Dash = Down(f.Dash); f.AttackTime = Down(f.AttackTime); f.HitFlash = Down(f.HitFlash);
             f.Hunt = Down(f.Hunt); f.Waves = Down(f.Waves); f.Thunder = Down(f.Thunder);
             f.Counter = Down(f.Counter); f.Return = Down(f.Return); f.ShieldTime = Down(f.ShieldTime);
             if (f.ShieldTime <= 0) f.Shield = 0;
             TickHearts(f);
             if (f.Hp <= 0) return;
-            if (f.Stagger > 0) { f.Stagger = Down(f.Stagger); return; }
+            f.ChainWindow = Down(f.ChainWindow);
+            f.Stagger = Down(f.Stagger);
+            if (f.Stagger > 0 && !f.InBasic) { f.Buffered = 0; return; }
             if (f.Guard > 0 && (f.Guard = Down(f.Guard)) <= 0) { Swing(f, 83, 1); f.AttackTime = .25f; }
             if (f.Scale > 0 && (f.Scale = Down(f.Scale)) <= 0) ReleaseScale(f);
             if (f.HookDelay > 0 && (f.HookDelay = Down(f.HookDelay)) == 0)
@@ -249,7 +306,7 @@ namespace RogueLike25D.Moonwell
                 Emit("quake", f.Pos, default, 96);
             }
             if (cmd.Aim.Length > .001f) f.Aim = cmd.Aim.Unit;
-            var move = cmd.Move.Unit;
+            var move = f.Stagger > 0 ? default : cmd.Move.Unit;
             f.Moving = move.Length > .01f;
             if (f.Moving)
             {
@@ -257,20 +314,58 @@ namespace RogueLike25D.Moonwell
                 V old = f.Pos; f.Pos = Court.Move(old, move * (speed * Dt)); f.Stride += (f.Pos - old).Length;
             }
             f.Facing = f.Moving && f.AttackTime <= 0 ? move : f.Aim;
-            if ((edge & Press.Dodge) != 0 && f.Cd[4] <= 0)
+            if ((edge & Press.Dodge) != 0 && f.CanDodge)
             {
-                f.Cd[4] = 1.25f - .1f * f.Stack(Blessing.Current); f.Dash = .29f; DashTo(f, (f.Moving ? move : f.Aim) * 104);
+                bool cancel = f.InBasic;
+                f.BasicLength = f.ArtTime = f.Cd[3] = f.ChainWindow = 0; f.Winding = false; f.Buffered = 0;
+                if (cancel) { f.AttackTime = f.Stagger = 0; f.Recoil = default; }
+                if (f.Dodges == Fighter.MaxDodges) f.Cd[4] = f.DodgeInterval;
+                f.Dodges--;
+                f.Dash = .29f;
+                DashTo(f, (move.Length > 0 ? move : f.Aim) * 104);
+                if (cancel) return;
             }
+            if (f.InBasic)
+            {
+                // A late tap can queue the next action, never shorten this one.
+                var next = edge & (Press.E | Press.R | Press.Weapon | Press.Attack);
+                if (f.Cd[3] <= .12f && next != 0) f.Buffered = next;
+                f.Facing = f.SwingAim;
+                var profile = WeaponProfile.Of(f.Slots[0], f.ChainStep);
+                if (f.Winding && f.BasicPhase >= profile.Contact)
+                {
+                    f.Winding = false;
+                    V aim = f.Aim;
+                    f.Aim = f.SwingAim;
+                    float mult = profile.Damage;
+                    f.Rhythm = (f.Rhythm + 1) % 3;
+                    if (f.Rhythm == 0) mult *= 1 + .25f * f.Stack(Blessing.Tempo);
+                    if (f.ReprisalReady) { mult *= 1 + .45f * f.Stack(Blessing.Reprisal); f.ReprisalReady = false; }
+                    Emit("slash", f.Pos, f.Pos + f.Aim * profile.Reach, (int)f.Slots[0], f.Id, f.ChainStep);
+                    Swing(f, profile.Reach, mult, basic: true);
+                    f.Aim = aim;
+                }
+                return;
+            }
+            edge |= f.Buffered;
+            f.Buffered = 0;
             if (f.ChargeSlot >= 0)
             {
                 f.Charge += Dt;
                 if ((cmd.Buttons & (f.ChargeSlot == 1 ? Press.E : Press.R)) == 0 || f.Charge >= 1.5f) ReleaseDraw(f);
                 return;
             }
-            if ((edge & Press.E) != 0) Cast(f, 1);
-            if ((edge & Press.R) != 0 && f.ChargeSlot < 0) Cast(f, 2);
-            if (f.ChargeSlot >= 0) return;
-            if ((edge & Press.Weapon) != 0 && f.Cd[0] <= 0 && f.Spin == 0) WeaponArt(f);
+            if ((edge & (Press.E | Press.R | Press.Weapon)) != 0)
+            {
+                if (f.Spin == 0 && f.SpinTime <= 0 && f.ArtTime <= 0)
+                {
+                    if ((edge & Press.E) != 0) Cast(f, 1);
+                    if ((edge & Press.R) != 0 && f.ChargeSlot < 0) Cast(f, 2);
+                    if (f.ChargeSlot >= 0) { f.ChainWindow = 0; return; }
+                    if ((edge & Press.Weapon) != 0 && f.Cd[0] <= 0) WeaponArt(f);
+                    if (f.ArtTime > 0 || f.AttackTime > 0) f.ChainWindow = 0;
+                }
+            }
             if (f.Spin == 0) f.SpinTime = Down(f.SpinTime);
             if (f.Spin > 0)
             {
@@ -283,18 +378,16 @@ namespace RogueLike25D.Moonwell
                 }
                 return;
             }
-            if ((cmd.Buttons & Press.Attack) != 0 && f.SpinTime <= 0 && f.Cd[3] <= 0 && f.Guard <= 0)
+            if (((cmd.Buttons | edge) & Press.Attack) != 0 && f.SpinTime <= 0 && f.Guard <= 0 && f.ArtTime <= 0 && f.AttackTime <= 0 && f.ChargeSlot < 0 && f.HookDelay <= 0)
             {
-                bool twin = f.Slots[0] == Twins, hammer = f.Slots[0] == Hammer;
-                float rate = (twin ? .29f : hammer ? .67f : .48f) * 100 / f.Stats[1];
+                f.ChainStep = f.ChainWindow > 0 ? (f.ChainStep + 1) % WeaponProfile.Count(f.Slots[0]) : 0;
+                var profile = WeaponProfile.Of(f.Slots[0], f.ChainStep);
+                float rate = profile.Period * 100 / f.Stats[1];
+                if (f.RallyTime > 0) rate /= 1.2f + .07f * f.Rank(Rally);
                 if (f.Rank(Triple) > 0 && f.Fast > 0) { rate *= .65f; f.Fast--; }
-                f.Cd[3] = rate; f.AttackTime = Math.Min(.34f, rate);
-                Emit("slash", f.Pos, f.Pos + f.Aim * 90, 0, f.Id);
-                float mult = twin ? .74f : hammer ? 1.52f : 1.1f;
-                f.Rhythm = (f.Rhythm + 1) % 3;
-                if (f.Rhythm == 0) mult *= 1 + .25f * f.Stack(Blessing.Tempo);
-                if (f.ReprisalReady) { mult *= 1 + .45f * f.Stack(Blessing.Reprisal); f.ReprisalReady = false; }
-                Swing(f, twin ? 76 : hammer ? 95 : 103, mult);
+                f.Cd[3] = f.BasicLength = rate;
+                f.SwingAim = f.Aim; f.Winding = true;
+                f.AttackTime = rate; f.ChainWindow = rate + .42f;
             }
         }
     }

@@ -72,7 +72,7 @@ namespace RogueLike25D.GAS
         }
         internal void StartTrial()
         {
-            var host = new BladeSession(ManualClock ? 213 : Environment.TickCount);
+            var host = new BladeSession(ManualClock ? 213 : Guid.NewGuid().GetHashCode());
             if (!host.Join(Local, points, weapon, active, passive) || !host.Begin()) return;
             session = host; paused = false; wide = false; NewRoom();
         }
@@ -140,6 +140,9 @@ namespace RogueLike25D.GAS
                 if (name == "quake") name = "spin";
                 if (name == "dash") name = "step";
                 if (name == "cut") name = "slash";
+                if (name == "pierce" || (name == "slash" && cue.Value == (int)Skill.Spear)) name = "stab";
+                if (name == "slash" && cue.Value == (int)Skill.Hammer) name = "spin";
+                if (name == "star" || name == "frost") name = "ice";
                 if (name == "skill") name = "mark";
                 if (name == "hook" || name == "wake") name = "wave";
                 if (name == "crack" || name == "breakGuard") name = "ice";

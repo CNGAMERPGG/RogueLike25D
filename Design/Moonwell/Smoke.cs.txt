@@ -34,7 +34,7 @@ public sealed class MoonwellSmoke : MonoBehaviour
         int width = Screen.width, height = Screen.height;
 #if UNITY_EDITOR
         width=file=="05-reward"?1280:1800;
-        height=file=="05-reward"?720:1125;
+        height=file=="05-reward"?720:file=="25-arsenal"?1590:1125;
 #else
         if (FindAnyObjectByType<MoonwellGame>()) yield break;
 #endif
@@ -53,7 +53,7 @@ public sealed class MoonwellSmoke : MonoBehaviour
             {
                 Event.current = new Event { type = EventType.Repaint };
                 GUI.BeginGroup(new Rect(0, 0, Mathf.Max(1600,width), Mathf.Max(1000,height)));
-                game.TestDraw(width, height);
+                if (file == "25-arsenal") game.TestArsenal(); else game.TestDraw(width, height);
                 GUI.EndGroup();
             }
             finally
@@ -80,7 +80,7 @@ public sealed class MoonwellSmoke : MonoBehaviour
         if(f.Page==RewardPage.Fork)return f.Hp<=f.HpMax-1.5f?0:1;
         if(f.Page!=RewardPage.Shop)return -1;
         if(!f.Trained && f.Rank(f.Slots[1])<BladeSession.RankCap(room) && f.Gold>=BladeSession.Tuition(f.Rank(f.Slots[1])))return 3;
-        foreach(var b in new[]{Blessing.Edge,Blessing.Focus,Blessing.Tempo,Blessing.Mercy,Blessing.Spring,Blessing.Heart,Blessing.Precision,Blessing.Tide})
+        foreach(var b in new[]{ Blessing.Haste, Blessing.Plate, Blessing.Remedy, Blessing.Edge,Blessing.Focus,Blessing.Tempo,Blessing.Mercy,Blessing.Spring,Blessing.Heart,Blessing.Precision,Blessing.Tide})
         {
             int index=Array.IndexOf(f.Choices,b);
             if(index>=0 && (f.Sold&(1<<index))==0 && f.Gold>=BladeSession.Cost(b))return index;
@@ -103,11 +103,12 @@ public sealed class MoonwellSmoke : MonoBehaviour
             if (dist < shortest) { best = e; shortest = dist; }
         }
         var aim = (best.Pos - player.Pos).Unit;
-        V move=shortest>59 || !Court.Clear(player.Pos,best.Pos)?Seek(player.Pos,best.Pos):default;
-        Press pressed = shortest<114?Press.Attack:0;
+        V move=shortest > WeaponProfile.Of(player.Slots[0]).Reach - 8 || !Court.Clear(player.Pos,best.Pos)?Seek(player.Pos,best.Pos):default;
+        Press pressed = shortest < WeaponProfile.Of(player.Slots[0]).Reach + best.Radius + 8?Press.Attack:0;
         if(player.Slots[2]!=Skill.None && shortest<134 && player.Cd[2]<=0)pressed|=Press.R;
         if (shortest < 190 && player.Cd[1] <= 0) pressed |= Press.E;
         if (shortest < 126 && player.Cd[0] <= 0) pressed |= Press.Weapon;
+        if (player.InBasic && player.Cd[3] > .1f || player.SpinTime > 0 || player.ArtTime > 0) pressed &= Press.Attack;
         if (player.Cd[4] <= 0 && Array.Exists(data.Enemies, e => !e.Ranged && e.Windup > 0 && e.Windup < .17f && (e.Pos - player.Pos).Length <= e.Range + 15))
             pressed |= Press.Dodge;
         return new Command { Tick = data.Tick + 1, Player = 1, Move = move, Aim = aim, Buttons = pressed };
@@ -120,6 +121,8 @@ public sealed class MoonwellSmoke : MonoBehaviour
         {
             var id = f.Offers[i].Id;
             var score = id == Skill.Hunt ? 8 : id == Skill.Lightning ? 7 : id == Skill.Waves ? 6 : id == Skill.Bleed ? 5 : Blades.Passive(id) ? 3 : Blades.Active(id) ? 2 : 0;
+            if (Blades.Active(id) && f.Slots[2] == Skill.None && id != f.Slots[1] ||
+                Blades.Passive(id) && f.Slots[4] == Skill.None && id != f.Slots[3]) score += 5;
             if (score > high) { high = score; pick = i; }
         }
         return pick;
@@ -191,12 +194,14 @@ public sealed class MoonwellSmoke : MonoBehaviour
         game.active = Skill.MoonDraw;
         game.ShowSetupForTest();
         yield return Snap("02-setup");
+        game.StartTrial();
+        yield return Snap("25-arsenal");
         foreach (var ability in new[] { Skill.MoonDraw, Skill.Waves })
         {
             game.active = ability;
             game.StartTrial();
             int hold = ability == Skill.MoonDraw ? 53 : 1;
-            for (int frame = 0; frame < hold + 17; frame++)
+            for (int frame = 0; frame < hold + (ability == Skill.MoonDraw ? 17 : 21); frame++)
             {
                 Press keys = frame < hold ? Press.E : 0;
                 if (ability == Skill.Waves && frame == 0) keys |= Press.Attack;
@@ -209,6 +214,15 @@ public sealed class MoonwellSmoke : MonoBehaviour
         }
         game.StartTrial();
         yield return Snap("03-start");
+        for (int t=0;t<=23;t++)
+        {
+            game.Advance(new Command { Player=1, Tick=game.State.Tick+1, Aim=new V(0,-1), Buttons=t==0 || t==21 ? Press.Dodge : 0 });
+            game.Track();
+            if (t==18) yield return Snap("26-reserve");
+        }
+        if (game.State.Players[0].Dodges != 0) { Finish(15); yield break; }
+        yield return Snap("27-refill");
+        game.StartTrial();
         var iconTest=game.State.Players[0];
         iconTest.HpMax=9.5f;iconTest.Hp=7.5f;iconTest.Shield=2.5f;
         yield return Snap("17-shield");
@@ -245,7 +259,7 @@ public sealed class MoonwellSmoke : MonoBehaviour
             if(!halfHeart && s.Players[0].Hp%1==.5f){halfHeart=true;yield return Snap("15-half");}
             if(!final && s.Room==BladeSession.LastRoom && s.Enemies[0].PhaseNumber==3){final=true;yield return Snap("16-combo");}
             if(s.Room==1 && s.WaveDelay==32)yield return Snap("18-incoming");
-            if (s.Room == 26 && s.Wave == 3 && s.WaveDelay == 1)
+            if (s.Room == 16 && s.Wave == 3 && s.WaveDelay == 1)
             {
                 game.Advance(Bot(s)); game.Track();
                 yield return Snap("24-last-wave");
@@ -282,6 +296,61 @@ namespace RogueLike25D.GAS
 {
     public sealed partial class MoonwellGame
     {
+        internal void TestArsenal()
+        {
+            var matrix = GUI.matrix;
+            float z = zoom;
+            zoom = 1.78f;
+#if UNITY_EDITOR
+            GUI.matrix = Matrix4x4.Scale(Vector3.one / UnityEditor.EditorGUIUtility.pixelsPerPoint);
+#endif
+            Box(0,0,1800,1590,ink);
+            Text("月 泉 神 殿   /   兵 刃 连 招",50,22,1500,65,36,ivory,true);
+            Text("基础攻速 100%    /    每段攻击倍率与间隔",1080,27,660,53,23,mint);
+            int col = 0;
+            foreach (var id in new[] { Skill.Twins, Skill.Magic, Skill.Spear, Skill.Greatsword, Skill.Hammer })
+            {
+                float x = 30+col++*350;
+                var color = WeaponColor(id);
+                Box(x,109,335,5,color);
+                Text(Blades.Name(id),x,124,335,54,31,ivory);
+                Text(WeaponProfile.Chain(id),x,182,335,50,18,color);
+                var host = new BladeSession(213);
+                host.Join(1,Blades.Balanced,id,Skill.Waves,Skill.Bleed);
+                host.Begin();
+                int count = WeaponProfile.Count(id), captured = 0;
+                for (int j=0;j<180 && captured<count;j++)
+                {
+                    host.Submit(1,new Command {Player=1,Tick=j+1,Aim=new V(1,0),Buttons=Press.Attack});
+                    host.Step();
+                    var snap=host.Read();
+                    foreach (var cue in snap.Events)
+                    {
+                        if(cue.Kind!="slash")continue;
+                        var pose=snap.Players[0];
+                        var profile=WeaponProfile.Of(id,cue.ChainStep);
+                        float y=247+captured++*330;
+                        Box(x,y,335,321,new Color(.042f,.105f,.16f));
+                        Text("0"+captured,x+12,y+8,39,36,19,color);
+                        var foot=new Vector2(x+126,y+144);
+                        Ring(foot,23,6,ink,.4f);
+                        ArmedPose(pose,foot);
+                        StrikeFx(id,foot,Vector2.right,profile.Reach*zoom,.22f,cue.ChainStep);
+                        Text($"{profile.Damage:P0}   /   {profile.Period:0.00} s",x+12,y+280,310,32,21,ivory);
+                    }
+                }
+                if (captured!=count) throw new Exception("Missing combo pose "+id);
+            }
+            Text("连 招 操 作",1100,968,640,55,27,ivory,true);
+            Text("按住左键连续攻击，也可逐段点按。",1100,1045,640,44,23,mint,true);
+            Text("收招后 0.42 秒内再按左键，接续下一段。",1100,1103,640,44,23,mint,true);
+            Text("前摇闪避会取消本次伤害，后摇闪避保留命中。",1100,1161,640,44,23,mint,true);
+            Box(405,1318,1330,2,teal);
+            Text("近战判定",405,1360,270,52,27,ivory,true);
+            Text("长枪前两段沿直线刺出，末段横扫打断。战锤第二段在身前震地。",405,1423,1280,52,24,mint,true);
+            Text("各段会单独锁定出手方向。首领免疫控制。",405,1480,1280,52,24,mint,true);
+            GUI.matrix=matrix; zoom=z;
+        }
         internal void TestDraw(int width, int height)
         {
 #if UNITY_EDITOR
