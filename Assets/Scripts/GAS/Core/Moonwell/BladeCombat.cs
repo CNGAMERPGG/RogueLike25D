@@ -222,6 +222,8 @@ namespace RogueLike25D.Moonwell
                     bool winding = e.Windup > 0;
                     if (!landed)
                     {
+                        if (basic && (id == Greatsword || id == Hammer))
+                            Emit("weight", f.Pos, f.Pos + f.Aim, (int)id, f.Id, f.ChainStep);
                         landed = true; Gain(f, id == Magic ? 13 : 8);
                         if (f.Rank(Triple) > 0)
                         {
@@ -282,6 +284,7 @@ namespace RogueLike25D.Moonwell
         {
             for (int i = 0; i < f.Cd.Length; i++) f.Cd[i] = Down(f.Cd[i]);
             // Refill one charge at a time. Spending the reserve keeps the current timer.
+            if (f.Cd[3] < .00001f) f.Cd[3] = 0;
             if (f.Dodges < Fighter.MaxDodges && f.Cd[4] <= .00001f)
             {
                 f.Dodges++;
@@ -332,7 +335,7 @@ namespace RogueLike25D.Moonwell
                 if (f.Cd[3] <= .12f && next != 0) f.Buffered = next;
                 f.Facing = f.SwingAim;
                 var profile = WeaponProfile.Of(f.Slots[0], f.ChainStep);
-                if (f.Winding && f.BasicPhase >= profile.Contact)
+                if (f.Winding && f.ElapsedTicks >= profile.Timing.Impact(f.AttackTicks))
                 {
                     f.Winding = false;
                     V aim = f.Aim;
@@ -378,13 +381,14 @@ namespace RogueLike25D.Moonwell
                 }
                 return;
             }
-            if (((cmd.Buttons | edge) & Press.Attack) != 0 && f.SpinTime <= 0 && f.Guard <= 0 && f.ArtTime <= 0 && f.AttackTime <= 0 && f.ChargeSlot < 0 && f.HookDelay <= 0)
+            if (((cmd.Buttons | edge) & Press.Attack) != 0 && f.SpinTime <= 0 && f.Guard <= 0 && f.ArtTime <= 0 && f.AttackTime < .00001f && f.ChargeSlot < 0 && f.HookDelay <= 0)
             {
                 f.ChainStep = f.ChainWindow > 0 ? (f.ChainStep + 1) % WeaponProfile.Count(f.Slots[0]) : 0;
                 var profile = WeaponProfile.Of(f.Slots[0], f.ChainStep);
                 float rate = profile.Period * 100 / f.Stats[1];
                 if (f.RallyTime > 0) rate /= 1.2f + .07f * f.Rank(Rally);
                 if (f.Rank(Triple) > 0 && f.Fast > 0) { rate *= .65f; f.Fast--; }
+                rate = profile.Timing.Duration(rate / profile.Period) * Dt;
                 f.Cd[3] = f.BasicLength = rate;
                 f.SwingAim = f.Aim; f.Winding = true;
                 f.AttackTime = rate; f.ChainWindow = rate + .42f;

@@ -112,21 +112,21 @@ namespace RogueLike25D.GAS
         {
             var id = f.Slots[0];
             bool twin = id == Skill.Twins, spear = id == Skill.Spear, hammer = id == Skill.Hammer;
-            var profile = WeaponProfile.Of(id, f.ChainStep);
             bool spin = f.Spin > 0 || f.SpinTime > 0;
             bool art = f.ArtTime > 0;
-            bool attack = !spin && !art && f.BasicLength > 0 && f.Cd[3] > 0;
-            bool jab = attack && profile.Move == Motion.Thrust;
-            bool slam = attack && profile.Move == Motion.Slam;
-            bool moving = !attack && !spin && !art && f.Moving && f.ChargeSlot < 0;
-            V facing = attack || art ? f.SwingAim : moving ? f.Facing : f.Aim;
+            if (f.InBasic || (!spin && !art && !f.Moving && f.ChargeSlot < 0 && f.Dash <= 0 && f.AttackTime <= 0))
+            {
+                DrawCombo(f, feet);
+                return;
+            }
+            bool moving = !spin && !art && f.Moving && f.ChargeSlot < 0;
+            V facing = art ? f.SwingAim : moving ? f.Facing : f.Aim;
             var dir = new Vector2(facing.X, facing.Y).normalized;
             if (dir == Vector2.zero) dir = Vector2.right;
             float sign = dir.x < 0 ? -1 : 1;
             float length = spear ? 57 : hammer ? 39 : twin ? 27 : id == Skill.Magic ? 35 : 47;
-            float t = attack ? f.BasicPhase : art ? 1 - f.ArtTime / (spear ? .35f : .31f) : 0;
-            float hit = attack ? profile.Contact : 0;
-            float strike = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(hit - .2f, hit + .16f, t));
+            float t = art ? 1 - f.ArtTime / (spear ? .35f : .31f) : 0;
+            float strike = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-.2f, .16f, t));
             float settle = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.55f, 1, t));
             float lunge = 0, crouch = 0;
             int frame = 0;
@@ -144,20 +144,20 @@ namespace RogueLike25D.GAS
                 frame = turn > .5f ? 6 : 7;
                 crouch = 3;
             }
-            else if (attack || art)
+            else if (art)
             {
-                float drive = (1 - settle) * Mathf.Clamp01((t + .1f) / (hit + .1f));
-                frame = t < hit * .66f ? 7 : t < .64f ? 6 : 0;
-                if (jab || (spear && art))
+                float drive = 1 - settle;
+                frame = t < .64f ? 6 : 0;
+                if (spear)
                 {
                     angle = dir;
-                    lunge = (art ? 16 : !spear ? 13 : f.ChainStep == 1 ? 16 : 9) * drive - 4 * (1 - drive);
-                    frame = t < hit * .6f ? 0 : t < .67f ? (f.ChainStep == 1 ? 6 : 7) : 0;
-                    crouch = drive * (f.ChainStep == 1 ? 5 : 1);
+                    lunge = 16 * drive - 4 * (1 - drive);
+                    frame = t < .67f ? 6 : 0;
+                    crouch = drive;
                 }
-                else if (slam || hammer && art)
+                else if (hammer)
                 {
-                    float drop = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(hit - .24f, hit + .04f, t));
+                    float drop = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-.24f, .04f, t));
                     float tilt = Mathf.Lerp(-1.85f, .32f, drop);
                     angle = Rotate(dir, sign * tilt);
                     crouch = 6 * drop * (1 - settle) - 2 * (1 - drop);
@@ -165,14 +165,8 @@ namespace RogueLike25D.GAS
                 }
                 else
                 {
-                    if (profile.Move == Motion.Reverse) frame = strike < .5f ? 6 : 0;
-                    if (twin && f.ChainStep == 2) frame = 7;
-                    if (profile.Move == Motion.Cleave) frame = strike < .4f ? 0 : 7;
-                    float side = profile.Move == Motion.Reverse || profile.Move == Motion.Sweep ? -sign : sign;
-                    float sweep = profile.Move == Motion.Sweep ? 1.88f : twin ? 1.05f : id == Skill.Magic ? .88f : 1.4f;
-                    float bias = profile.Move == Motion.Cleave ? -.28f : 0;
-                    angle = Rotate(dir, side * (sweep * (2 * strike - 1) + bias));
-                    if (profile.Move == Motion.Sweep) frame = strike < .3f ? 0 : strike < .75f ? 6 : 7;
+                    float sweep = twin ? 1.05f : id == Skill.Magic ? .88f : 1.4f;
+                    angle = Rotate(dir, -sign * sweep * (2 * strike - 1));
                     lunge = drive * (twin ? 5 : id == Skill.Magic ? 7 : 4);
                     crouch = (twin ? 1 : 3) * Mathf.Sin(t * Mathf.PI);
                 }
@@ -186,16 +180,15 @@ namespace RogueLike25D.GAS
                 frame == 7 ? new Vector2(8, -11) : new Vector2(8, -12);
             hand.x *= sign;
             Vector2 wrist = pose + hand * (size / 39);
-            var off = spin ? -angle : attack && profile.Move == Motion.Cross ? Rotate(dir, sign * (1 - 2 * strike)) :
-                attack ? Rotate(dir, (f.ChainStep % 2 == 1 ? 1 : -1) * sign * 1.26f) : new Vector2(-sign, .62f);
+            var off = spin ? -angle : new Vector2(-sign, .62f);
             var other = pose + new Vector2(-5 * sign, -14) * zoom;
-            if (twin && !spin && (!attack || profile.Move != Motion.Cross)) Hold(id, other, off, length * zoom, true);
+            if (twin && !spin) Hold(id, other, off, length * zoom, true);
             bool behind = (angle.y < -.6f || angle.x * sign < -.15f) && !hammer;
             if (behind) Hold(id, wrist, angle, length * zoom, sign < 0);
             SpriteAt(moving ? 0 : 1, frame, pose, size, sign < 0,
                 f.HitFlash > 0 ? Fade(new Color(1, .025f, .02f), Mathf.Min(.87f, f.HitFlash * 5)) : (Color?)null);
             if (!behind) Hold(id, wrist, angle, length * zoom, sign < 0);
-            if (twin && (attack && profile.Move == Motion.Cross || spin)) Hold(id, other, off, length * zoom, true);
+            if (twin && spin) Hold(id, other, off, length * zoom, true);
         }
 
         void StrikeFx(Skill weaponId, Vector2 pos, Vector2 aim, float radius, float t, int step = 0)
@@ -203,6 +196,12 @@ namespace RogueLike25D.GAS
             var profile = WeaponProfile.Of(weaponId, step);
             var color = WeaponColor(weaponId);
             float alpha = Mathf.Clamp01(1 - t * t);
+            // The attack cue is ground-relative. Align blade trails with the hand, but leave the hammer crater on the floor.
+            if (profile.Move != Motion.Slam)
+            {
+                float height = profile.Move == Motion.Thrust && weaponId == Skill.Spear && step == 1 ? 12 : 17;
+                pos += Vector2.up * (height * zoom);
+            }
             float hand = 12 * zoom;
             Vector2 perp = new Vector2(-aim.y, aim.x);
             Vector2 tip = pos + aim * radius;
@@ -218,7 +217,7 @@ namespace RogueLike25D.GAS
             }
             else if (profile.Move == Motion.Slam)
             {
-                tip = pos + aim * radius * .7f;
+                tip = pos + aim * radius * .59f;
                 float r = radius * (.09f + .32f * t);
                 Ring(tip, r, 10 * alpha, Fade(color, alpha), .7f);
                 Ring(tip, r * .72f, 4, Fade(ivory, alpha), .7f);

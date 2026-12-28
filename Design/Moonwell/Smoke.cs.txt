@@ -109,7 +109,7 @@ public sealed class MoonwellSmoke : MonoBehaviour
         if (shortest < 190 && player.Cd[1] <= 0) pressed |= Press.E;
         if (shortest < 126 && player.Cd[0] <= 0) pressed |= Press.Weapon;
         if (player.InBasic && player.Cd[3] > .1f || player.SpinTime > 0 || player.ArtTime > 0) pressed &= Press.Attack;
-        if (player.Cd[4] <= 0 && Array.Exists(data.Enemies, e => !e.Ranged && e.Windup > 0 && e.Windup < .17f && (e.Pos - player.Pos).Length <= e.Range + 15))
+        if (player.CanDodge && (best.Boss || player.Dodges == Fighter.MaxDodges) && Array.Exists(data.Enemies, e => !e.Ranged && e.Windup > 0 && e.Windup < .17f && (e.Pos - player.Pos).Length <= e.Range + 15))
             pressed |= Press.Dodge;
         return new Command { Tick = data.Tick + 1, Player = 1, Move = move, Aim = aim, Buttons = pressed };
     }

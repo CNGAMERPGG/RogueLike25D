@@ -162,9 +162,44 @@ namespace RogueLike25D.Moonwell
 
     // Base stats at 100% attack speed. Hit timing and the rendered poses share one clock.
     public enum Motion { Cut, Reverse, Cross, Thrust, Sweep, Slam, Cleave }
+    // A tick is one simulation step. Trim preparation and recovery before touching the
+    // drive or the contact pose. Never let two damaging steps occupy the same tick.
+    public readonly struct ComboTiming
+    {
+        public readonly int Length, Contact, Drive, Hold;
+        readonly int start;
+        public ComboTiming(int length, int contact, int drive, int hold, int start = 0)
+        {
+            Length = length; Contact = contact; Drive = drive; Hold = hold;
+            this.start = start;
+        }
+        public int Duration(float timeScale)
+        {
+            // Round the boundaries, so rounding errors do not accumulate along a chain.
+            int first = (int)Math.Round(start * timeScale);
+            int end = (int)Math.Round((start + Length) * timeScale);
+            return Math.Max(Drive + Hold + 2, end - first);
+        }
+        public int Impact(int duration) =>
+            Math.Clamp((int)Math.Round((double)Contact * duration / Length), Drive, duration - Hold - 1);
+
+        // Map simulation ticks to the artist's 60 Hz track. The protected section is 1:1.
+        public int Sample(int elapsed, int duration)
+        {
+            int hit = Impact(duration);
+            if (elapsed < hit - Drive)
+                return elapsed * (Contact - Drive) / (hit - Drive);
+            if (elapsed <= hit + Hold)
+                return Contact + elapsed - hit;
+            int recovery = duration - hit - Hold;
+            return Contact + Hold + (elapsed - hit - Hold) * (Length - Contact - Hold) / recovery;
+        }
+    }
+
     public readonly struct WeaponProfile
     {
-        public readonly float Period, Damage, Reach, HalfAngle, Contact;
+        public readonly float Period, Damage, Reach, HalfAngle;
+        public readonly ComboTiming Timing;
         public readonly string Family;
         public readonly Motion Move;
         public static int Count(Skill id) => id == Skill.Twins ? 4 : id == Skill.Spear || id == Skill.Magic ? 3 : 2;
@@ -179,10 +214,10 @@ namespace RogueLike25D.Moonwell
                 default: return "斜劈 → 回旋横斩";
             }
         }
-        WeaponProfile(string family, float period, float damage, float reach, float angle, float contact, Motion move = Motion.Cut)
+        WeaponProfile(string family, float period, float damage, float reach, float angle, ComboTiming timing, Motion move = Motion.Cut)
         {
             Move = move; Family = family; Period = period; Damage = damage;
-            Reach = reach; HalfAngle = angle; Contact = contact;
+            Reach = reach; HalfAngle = angle; Timing = timing;
         }
         public static WeaponProfile Of(Skill id, int step = 0)
         {
@@ -191,26 +226,26 @@ namespace RogueLike25D.Moonwell
                 switch (id)
                 {
                     case Skill.Twins:
-                        if (step == 1) return new WeaponProfile("双剑", .21f, .55f, 49, .88f, .21f, Motion.Reverse);
-                        if (step == 2) return new WeaponProfile("双剑", .19f, .51f, 52, .66f, .22f);
-                        return new WeaponProfile("双剑", .32f, .87f, 55, 1.04f, .29f, Motion.Cross);
+                        if (step == 1) return new WeaponProfile("双剑", .21f, .55f, 49, .88f, new ComboTiming(13, 3, 2, 1, 14), Motion.Reverse);
+                        if (step == 2) return new WeaponProfile("双剑", .19f, .51f, 52, .66f, new ComboTiming(11, 3, 2, 1, 27));
+                        return new WeaponProfile("双剑", .32f, .87f, 55, 1.04f, new ComboTiming(19, 6, 3, 2, 38), Motion.Cross);
                     case Skill.Magic:
-                        return step == 1 ? new WeaponProfile("单手剑", .39f, .97f, 60, .91f, .26f, Motion.Reverse)
-                            : new WeaponProfile("单手剑", .52f, 1.38f, 73, 0, .32f, Motion.Thrust);
+                        return step == 1 ? new WeaponProfile("单手剑", .39f, .97f, 60, .91f, new ComboTiming(23, 6, 3, 2, 25), Motion.Reverse)
+                            : new WeaponProfile("单手剑", .52f, 1.38f, 73, 0, new ComboTiming(31, 10, 4, 2, 48), Motion.Thrust);
                     case Skill.Spear:
-                        return step == 1 ? new WeaponProfile("长柄", .43f, 1.18f, 91, 0, .22f, Motion.Thrust)
-                            : new WeaponProfile("长柄", .56f, 1.42f, 72, 1.39f, .33f, Motion.Sweep);
-                    case Skill.Greatsword: return new WeaponProfile("双手剑", .74f, 2.02f, 76, 1.65f, .4f, Motion.Sweep);
-                    case Skill.Hammer: return new WeaponProfile("大锤", .81f, 2.42f, 64, .88f, .45f, Motion.Slam);
+                        return step == 1 ? new WeaponProfile("长柄", .43f, 1.18f, 91, 0, new ComboTiming(26, 6, 3, 2, 27), Motion.Thrust)
+                            : new WeaponProfile("长柄", .56f, 1.42f, 72, 1.39f, new ComboTiming(34, 11, 4, 3, 53), Motion.Sweep);
+                    case Skill.Greatsword: return new WeaponProfile("双手剑", .74f, 2.02f, 76, 1.65f, new ComboTiming(45, 18, 5, 5, 38), Motion.Sweep);
+                    case Skill.Hammer: return new WeaponProfile("大锤", .81f, 2.42f, 64, .88f, new ComboTiming(49, 22, 5, 6, 41), Motion.Slam);
                 }
             }
             switch (id)
             {
-                case Skill.Twins: return new WeaponProfile("双剑", .23f, .57f, 48, .82f, .16f);
-                case Skill.Magic: return new WeaponProfile("单手剑", .42f, 1.03f, 58, .98f, .23f);
-                case Skill.Spear: return new WeaponProfile("长柄", .45f, 1.16f, 84, 0, .26f, Motion.Thrust);
-                case Skill.Greatsword: return new WeaponProfile("双手剑", .64f, 1.66f, 70, 1.19f, .31f, Motion.Cleave);
-                case Skill.Hammer: return new WeaponProfile("大锤", .69f, 1.88f, 60, .78f, .36f);
+                case Skill.Twins: return new WeaponProfile("双剑", .23f, .57f, 48, .82f, new ComboTiming(14, 2, 2, 1));
+                case Skill.Magic: return new WeaponProfile("单手剑", .42f, 1.03f, 58, .98f, new ComboTiming(25, 6, 3, 2));
+                case Skill.Spear: return new WeaponProfile("长柄", .45f, 1.16f, 84, 0, new ComboTiming(27, 7, 3, 2), Motion.Thrust);
+                case Skill.Greatsword: return new WeaponProfile("双手剑", .64f, 1.66f, 70, 1.19f, new ComboTiming(38, 12, 4, 4), Motion.Cleave);
+                case Skill.Hammer: return new WeaponProfile("大锤", .69f, 1.88f, 60, .78f, new ComboTiming(41, 15, 5, 5));
                 default: throw new ArgumentException("Unknown weapon");
             }
         }
@@ -257,7 +292,8 @@ namespace RogueLike25D.Moonwell
         public float DodgeInterval => 1.25f - .1f * Stack(Blessing.Current);
         public bool CanDodge => Dodges > 0 && Dash <= 0 && (Stagger <= 0 || InBasic);
         public bool Winding;
-        public float BasicPhase => BasicLength > 0 ? 1 - Cd[3] / BasicLength : 1;
+        public int AttackTicks => (int)Math.Round(BasicLength * BladeSession.Hz);
+        public int ElapsedTicks => Math.Max(0, AttackTicks - (int)Math.Round(Cd[3] * BladeSession.Hz));
         public RewardPage Page;
         public Loot Prize;
         public bool NextShield, Trained, Refreshed;

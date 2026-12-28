@@ -20,6 +20,8 @@ namespace RogueLike25D.GAS
         bool waitingForFirstMove;
         bool InRoom => Mode == Phase.Battle || Mode == Phase.Cleared;
 
+        float weightAt = -10;
+        Vector2 recoilAxis;
         float critAt = -10, slowAt = -10;
         int replacing = -1;
         float accumulated;
@@ -34,7 +36,7 @@ namespace RogueLike25D.GAS
         Font font;
         Texture2D room;
         Texture2D[] sheets;
-        internal bool Ready => room && Array.TrueForAll(sheets, t => t) && music.clip && sounds.Count == 21;
+        internal bool Ready => comboSheets.Count == 5 && room && Array.TrueForAll(sheets, t => t) && music.clip && sounds.Count == 21;
 
         public static void Open()
         {
@@ -44,6 +46,7 @@ namespace RogueLike25D.GAS
         void Awake()
         {
             Cursor.visible = true; Cursor.lockState = CursorLockMode.None;
+            LoadPoses();
             font = InkUI.Font();
             room = Resources.Load<Texture2D>("Moonwell/room");
             sheets = Array.ConvertAll(new[] { "run", "slash", "spin", "melee", "ranged" }, s => Resources.Load<Texture2D>("Moonwell/" + s));
@@ -80,7 +83,7 @@ namespace RogueLike25D.GAS
         {
             State = session.Read(); replacing = -1;
             waitingForFirstMove = State.Room == 1;
-            critAt = slowAt = -10;
+            critAt = slowAt = weightAt = -10;
 
             pending = 0; bufferedMove = default; accumulated = 0; releaseClick = Mouse.current?.leftButton.isPressed == true;
             visuals.Clear(); buttons.Clear(); Follow(1); Sound("learn");
@@ -130,6 +133,17 @@ namespace RogueLike25D.GAS
             foreach (var cue in State.Events)
             {
                 string name = cue.Kind;
+                if (name == "weight")
+                {
+                    if (cue.Owner == Local && Time.unscaledTime - weightAt >= .24f)
+                    {
+                        weightAt = Time.unscaledTime;
+                        var d = cue.To - cue.From;
+                        recoilAxis = cue.Value == (int)Skill.Hammer && cue.ChainStep == 1 ?
+                            new Vector2(0, 4) : new Vector2(d.X, d.Y) * 2.5f;
+                    }
+                    continue;
+                }
                 if (name == "crit" && cue.Owner == Local && Time.unscaledTime - critAt >= .48f)
                 {
                     critAt = Time.unscaledTime;
@@ -286,6 +300,11 @@ namespace RogueLike25D.GAS
                 {
                     float force = 6 * Mathf.Pow(1 - age / .16f, 2);
                     GUI.matrix = stable * Matrix4x4.Translate(new Vector3(Mathf.Sin(age * 119) * force, Mathf.Cos(age * 165) * force, 0));
+                }
+                else if (!paused && Mode == Phase.Battle && Time.unscaledTime - weightAt < .10f)
+                {
+                    float u = (Time.unscaledTime - weightAt) * 10;
+                    GUI.matrix = stable * Matrix4x4.Translate(recoilAxis * (Mathf.Cos(7 * u) * (1 - u)));
                 }
                 World();
                 GUI.matrix = stable;

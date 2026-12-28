@@ -55,7 +55,7 @@ class Program
         if (shortest < 190 && player.Cd[1] <= 0) pressed |= Press.E;
         if (shortest < 126 && player.Cd[0] <= 0) pressed |= Press.Weapon;
         if (player.InBasic && player.Cd[3] > .1f || player.SpinTime > 0 || player.ArtTime > 0) pressed &= Press.Attack;
-        if (player.Cd[4] <= 0 && Array.Exists(data.Enemies, e => !e.Ranged && e.Windup > 0 && e.Windup < .17f && (e.Pos - player.Pos).Length <= e.Range + 15))
+        if (player.CanDodge && (best.Boss || player.Dodges == Fighter.MaxDodges) && Array.Exists(data.Enemies, e => !e.Ranged && e.Windup > 0 && e.Windup < .17f && (e.Pos - player.Pos).Length <= e.Range + 15))
             pressed |= Press.Dodge;
         return new Command { Tick = data.Tick + 1, Player = 1, Move = move, Aim = aim, Buttons = pressed };
     }
@@ -440,6 +440,42 @@ class Program
         }
         Console.WriteLine("PASS weapon speed, damage order, reach, windup, spear and mid-game actives");
     }
+    static void CombatTiming()
+    {
+        foreach (var weapon in new[] { Twins, Magic, Spear, Greatsword, Hammer })
+        foreach (var speed in new[] { 80f, 100f, 135f, 225f, 500f })
+        {
+            var s = Open(Waves, Resolve, weapon);
+            var f = s.players[0];
+            f.Stats[1] = speed;
+            foreach (var e in s.enemies) { e.Speed = 0; e.Cooldown = 90; e.Pos = Court.Map(230, 500); }
+            for (int step = 0; step < WeaponProfile.Count(weapon); step++)
+            {
+                var timing = WeaponProfile.Of(weapon, step).Timing;
+                int total = timing.Duration(100f / speed), hit = timing.Impact(total);
+                int previous = -1;
+                for (int tick = 0; tick < total; tick++)
+                {
+                    var snapshot = Tick(s, Press.Attack);
+                    Check(f.InBasic && f.ChainStep == step && f.ElapsedTicks == tick, "combo timeline " + weapon + " " + speed + " " + tick);
+                    int frame = timing.Sample(tick, total);
+                    Check(frame >= previous && frame < timing.Length, "monotonic");
+                    previous = frame;
+                    if (tick >= hit - timing.Drive && tick <= hit + timing.Hold)
+                        Check(frame == timing.Contact + tick - hit, "preserve drive and hold");
+                    Check(snapshot.Events.Count(c => c.Kind == "slash") == (tick == hit ? 1 : 0), "one hit per action");
+                    Check(!snapshot.Events.Any(c => c.Kind == "weight"), "no camera recoil on miss");
+                }
+            }
+        }
+        foreach (var id in new[] { Greatsword, Hammer })
+        {
+            int total = Enumerable.Range(0, 2).Sum(j => WeaponProfile.Of(id, j).Timing.Duration(100f / 135));
+            Check(total == (id == Greatsword ? 61 : 67), "preview cadence at +35%");
+        }
+        Console.WriteLine("PASS 14 actions at 80/100/135/225/500% with fixed drive and bind");
+    }
+
     static void Chains()
     {
         foreach (var weapon in new[] { Twins, Magic, Spear, Greatsword, Hammer })
@@ -453,7 +489,7 @@ class Program
                 var snap = Tick(s, Press.Attack);
                 foreach (var ev in snap.Events.Where(x => x.Kind == "slash"))
                 {
-                    Check(ev.ChainStep == hits % count && f.BasicPhase >= WeaponProfile.Of(weapon, ev.ChainStep).Contact, "chain hit phase " + weapon);
+                    Check(ev.ChainStep == hits % count && f.ElapsedTicks == WeaponProfile.Of(weapon, ev.ChainStep).Timing.Impact(f.AttackTicks), "chain hit phase " + weapon);
                     hits++;
                 }
             }
@@ -513,6 +549,7 @@ class Program
     static void Main()
     {
         DodgeReserve();
+        CombatTiming();
         Chains();
         Arsenal();
         Arcs();
