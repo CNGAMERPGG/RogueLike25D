@@ -149,13 +149,16 @@ class Program
             Tick(s, Press.E);
             if (pair.Item1 == Parry)
             {
-                Check(f.Hp == f.HpMax && f.Counter > 0 && f.ReadyStrike, "parry");
-                Tick(s);
-                Tick(s, Press.E);
-                Check(f.Counter == 0 && f.Cd[1] > 0, "recast during cooldown");
+                Check(f.Hp == f.HpMax && f.Counter > 0 && f.Cd[1] == 0 && f.ReadyStrike, "parry");
+                Tick(s, Press.Attack);
+                Check(f.InBasic, "start attack before counter");
+                var counter = Tick(s, Press.E);
+                Check(!f.InBasic && f.Counter == 0 && f.Cd[1] == 0 && counter.Events.Any(c => c.Kind == "cut"), "counter keeps refund");
+                Tick(s); Tick(s, Press.E);
+                Check(f.Guard > 0 && f.Cd[1] > 0, "guard immediately after counter");
             }
             else if (pair.Item1 == Scale)
-                Check(f.Stored > 0 && f.Debt > 0 && f.Hp == f.HpMax, "mitigate and defer");
+                Check(f.Stored > 0 && f.Debt > 0 && f.Hp == f.HpMax && f.Cd[1] > 0, "mitigate and defer");
             else Check(f.Shield > 0 && enemy.Windup == 0, "interrupt and shield");
         }
     }
@@ -497,11 +500,7 @@ class Program
             for (int j = 0; j < 90; j++) Tick(s);
             Tick(s, Press.Attack);
             Check(f.ChainStep == 0 && f.Winding, "restart combo");
-            Tick(s, Press.E | Press.Weapon);
-            Check(f.InBasic && f.Cd[1] == 0 && f.Cd[0] == 0, "locked windup " + weapon);
             while (f.Winding) Tick(s);
-            Tick(s, Press.Weapon);
-            Check(f.InBasic && f.Cd[0] == 0, "locked recovery");
             Tick(s, Press.Dodge);
             Check(!f.InBasic && f.Buffered == 0 && f.Dash > 0 && f.ChainWindow == 0, "dodge recovery");
             s = Open(Waves, Resolve, weapon); f = s.players[0];
@@ -515,8 +514,71 @@ class Program
         bool struck = false;
         for (int i = 0; i < 14; i++) struck |= Tick(duel).Events.Any(c => c.Kind == "slash");
         Check(struck, "impact after hit");
-        Console.WriteLine("PASS all chains, both dodge cancels, releases, skill locks, impact during stagger");
+        Console.WriteLine("PASS all chains, both dodge cancels, releases, impact during stagger");
     }
+    static void SkillCancels()
+    {
+        foreach (var weapon in new[] { Twins, Magic, Spear, Greatsword, Hammer })
+        foreach (var key in new[] { Press.E, Press.R, Press.Weapon })
+        foreach (bool recovery in new[] { false, true })
+        {
+            var s = Open(Waves, Resolve, weapon);
+            var f = s.players[0];
+            f.Slots[2] = Draw; f.Levels[(int)Draw] = 1;
+            foreach (var e in s.enemies) { e.Speed = 0; e.Cooldown = 90; e.Pos = Court.Map(230, 500); }
+            Tick(s, Press.Attack);
+            int hit = WeaponProfile.Of(weapon).Timing.Impact(f.AttackTicks);
+            for (int t = 1; t < hit; t++) Tick(s);
+            if (recovery) Check(Tick(s).Events.Count(c => c.Kind == "slash") == 1, "impact before cancel");
+            var snap = Tick(s, key | Press.Attack);
+            Check(!f.InBasic && !f.Winding && f.ChainWindow == 0 && f.Buffered == 0 && f.Cd[3] == 0,
+                "cancel " + weapon + " " + key + " recovery=" + recovery);
+            Check(key == Press.Weapon ? f.Cd[0] > 0 && f.ArtTime > 0 : key == Press.E ? f.Waves > 0 : f.ChargeSlot == 2, "cast committed");
+            Check(!snap.Events.Any(c => c.Kind == "slash") && f.Rhythm == (recovery ? 1 : 0), "impact counted once");
+            for (int t = 0; t < 40; t++) Check(!Tick(s).Events.Any(c => c.Kind == "slash"), "no delayed impact");
+        }
+        var duel = Open(Shadow, Resolve, Hammer);
+        var p = duel.players[0];
+        foreach (var e in duel.enemies) { e.Pos = Court.Map(230, 500); e.Cooldown = 90; e.Speed = 0; }
+        p.Cd[0] = 2;
+        Tick(duel, Press.Attack);
+        var miss = Tick(duel, Press.E | Press.R | Press.Weapon);
+        Check(miss.Events.Any(c => c.Kind == "miss") && p.InBasic && p.Winding && p.Cd[1] == 0, "invalid casts keep windup");
+        while (p.Cd[3] > .11f) Tick(duel);
+        Tick(duel, Press.Attack);
+        Check(p.Buffered == Press.Attack, "late basic queued");
+        p.Slots[1] = Waves; p.Levels[(int)Waves] = 1;
+        Tick(duel, Press.E);
+        Check(p.Buffered == 0 && !p.InBasic && p.Waves > 0, "cancel clears queued attack");
+        Check(!Tick(duel).Players[0].InBasic, "no buffered restart");
+        Console.WriteLine("PASS 30 weapon/key/phase cancels, invalid skills, held and buffered attacks");
+    }
+
+    static void GuardCooldown()
+    {
+        var s = Open(Waves, Riposte, Hammer);
+        var f = s.players[0]; f.Pos = Court.Shrine;
+        f.Slots[2] = Parry; f.Levels[(int)Parry] = 1;
+        f.Cd[0] = f.Cd[1] = 8;
+        s.enemies.RemoveRange(1, s.enemies.Count - 1);
+        var e = s.enemies[0];
+        e.Pos = f.Pos + new V(100, 0); e.Ranged = true; e.Speed = 0; e.Cooldown = 0;
+        Tick(s, Press.Attack);
+        Check(e.Attack == Pattern.Bolt, "ranged setup");
+        e.Windup = .01f;
+        Tick(s, Press.R);
+        Check(!f.InBasic && f.Guard > 0 && f.Cd[2] > 0, "guard cancels before projectile");
+        e.Cooldown = 90;
+        for (int i = 0; i < 40 && f.Counter <= 0; i++) Tick(s);
+        Check(f.Counter > 0 && f.Cd[2] == 0 && f.Cd[0] > 0 && f.Cd[1] > 0 && f.Hp == f.HpMax, "projectile refunds only R");
+        for (int i = 0; i < 90; i++) Tick(s);
+        Tick(s, Press.R);
+        Check(f.Counter == 0 && f.Cd[2] > 0 && f.Guard > 0, "guard again after unused counter");
+        for (int i = 0; i < 55; i++) Tick(s);
+        Check(f.Cd[2] > 0 && f.Guard == 0 && f.Counter == 0 && f.AttackTime > 0, "miss keeps cooldown and short slash");
+        Console.WriteLine("PASS melee and projectile guard refunds, counter, expiry and whiff");
+    }
+
     static void DodgeReserve()
     {
         foreach (int rank in new[] { 0, 1, 3 })
@@ -551,6 +613,8 @@ class Program
         DodgeReserve();
         CombatTiming();
         Chains();
+        SkillCancels();
+        GuardCooldown();
         Arsenal();
         Arcs();
         Regression(); Hearts(); Tactics(); Attacks();

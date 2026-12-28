@@ -250,15 +250,23 @@ namespace RogueLike25D.Moonwell
 
             }
         }
+        static void CancelBasic(Fighter f)
+        {
+            if (!f.InBasic) return;
+            f.BasicLength = f.Cd[3] = f.ChainWindow = f.AttackTime = 0;
+            f.Winding = false;
+            f.Buffered = 0;
+        }
+
         void WeaponArt(Fighter f)
         {
+            CancelBasic(f);
             var id = f.Slots[0]; f.Cd[0] = Blades.Cooldown[(int)id];
             f.Empowered = f.Fury >= 100;
             float force = f.Empowered ? 1.5f : 1;
             if (id == Hammer) force *= .86f + .004f * f.Fury;
             if (f.Empowered) f.Fury = 10 * f.Rank(Resolve);
             else if (id == Hammer) f.Fury = 0;
-            f.BasicLength = 0; f.Winding = false;
             f.ArtTime = id == Spear ? .35f : .31f;
             f.SwingAim = f.Aim;
             if (id == Spear)
@@ -328,11 +336,28 @@ namespace RogueLike25D.Moonwell
                 DashTo(f, (move.Length > 0 ? move : f.Aim) * 104);
                 if (cancel) return;
             }
+            // Resolve valid casts before impact, including on the contact tick itself.
+            bool wasBasic = f.InBasic;
+            if (f.ChargeSlot >= 0)
+            {
+                f.Charge += Dt;
+                if ((cmd.Buttons & (f.ChargeSlot == 1 ? Press.E : Press.R)) == 0 || f.Charge >= 1.5f) ReleaseDraw(f);
+                return;
+            }
+            if (f.Stagger <= 0 && (edge & (Press.E | Press.R | Press.Weapon)) != 0)
+            {
+                if (f.Spin == 0 && f.SpinTime <= 0 && f.ArtTime <= 0)
+                {
+                    if ((edge & Press.E) != 0) Cast(f, 1);
+                    if ((edge & Press.R) != 0 && f.ChargeSlot < 0) Cast(f, 2);
+                    if (f.ChargeSlot >= 0) { f.ChainWindow = 0; return; }
+                    if ((edge & Press.Weapon) != 0 && f.Slots[0] != None && f.Cd[0] <= 0) WeaponArt(f);
+                    if (!f.InBasic && (f.ArtTime > 0 || f.AttackTime > 0)) f.ChainWindow = 0;
+                }
+            }
             if (f.InBasic)
             {
-                // A late tap can queue the next action, never shorten this one.
-                var next = edge & (Press.E | Press.R | Press.Weapon | Press.Attack);
-                if (f.Cd[3] <= .12f && next != 0) f.Buffered = next;
+                if (f.Cd[3] <= .12f && (edge & Press.Attack) != 0) f.Buffered = Press.Attack;
                 f.Facing = f.SwingAim;
                 var profile = WeaponProfile.Of(f.Slots[0], f.ChainStep);
                 if (f.Winding && f.ElapsedTicks >= profile.Timing.Impact(f.AttackTicks))
@@ -352,23 +377,6 @@ namespace RogueLike25D.Moonwell
             }
             edge |= f.Buffered;
             f.Buffered = 0;
-            if (f.ChargeSlot >= 0)
-            {
-                f.Charge += Dt;
-                if ((cmd.Buttons & (f.ChargeSlot == 1 ? Press.E : Press.R)) == 0 || f.Charge >= 1.5f) ReleaseDraw(f);
-                return;
-            }
-            if ((edge & (Press.E | Press.R | Press.Weapon)) != 0)
-            {
-                if (f.Spin == 0 && f.SpinTime <= 0 && f.ArtTime <= 0)
-                {
-                    if ((edge & Press.E) != 0) Cast(f, 1);
-                    if ((edge & Press.R) != 0 && f.ChargeSlot < 0) Cast(f, 2);
-                    if (f.ChargeSlot >= 0) { f.ChainWindow = 0; return; }
-                    if ((edge & Press.Weapon) != 0 && f.Cd[0] <= 0) WeaponArt(f);
-                    if (f.ArtTime > 0 || f.AttackTime > 0) f.ChainWindow = 0;
-                }
-            }
             if (f.Spin == 0) f.SpinTime = Down(f.SpinTime);
             if (f.Spin > 0)
             {
@@ -381,6 +389,8 @@ namespace RogueLike25D.Moonwell
                 }
                 return;
             }
+            // Holding attack must not restart a cancelled swing on the cast tick.
+            if (wasBasic) return;
             if (((cmd.Buttons | edge) & Press.Attack) != 0 && f.SpinTime <= 0 && f.Guard <= 0 && f.ArtTime <= 0 && f.AttackTime < .00001f && f.ChargeSlot < 0 && f.HookDelay <= 0)
             {
                 f.ChainStep = f.ChainWindow > 0 ? (f.ChainStep + 1) % WeaponProfile.Count(f.Slots[0]) : 0;

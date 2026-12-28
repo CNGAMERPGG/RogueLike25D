@@ -42,7 +42,13 @@ namespace RogueLike25D.Moonwell
             if (f.Hp <= 0) return;
             if (f.Guard > 0 || f.Dash > 0)
             {
-                if (f.Guard > 0) { f.Counter = 1.45f; f.Guard = 0; }
+                if (f.Guard > 0 && f.GuardSlot >= 0)
+                {
+                    // Only refund the action that opened this guard, never a dodge or shield.
+                    f.Cd[f.GuardSlot] = 0;
+                    if (f.Slots[f.GuardSlot] == Skill.Parry) f.Counter = 1.45f;
+                    f.Guard = 0;
+                }
                 if (f.Dash > 0) f.Fast = 3;
                 f.ReprisalReady = f.Stack(Blessing.Reprisal) > 0; f.ReadyStrike = f.Rank(Skill.Riposte) > 0;
                 f.Debt = Math.Max(0, f.Debt - .5f * f.Rank(Skill.Delay));

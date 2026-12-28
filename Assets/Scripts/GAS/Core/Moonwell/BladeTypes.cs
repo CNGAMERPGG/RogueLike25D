@@ -121,7 +121,7 @@ namespace RogueLike25D.Moonwell
         public static readonly string[] Descriptions ={
             "过关后选择新技能",
             "突进并推走首敌。撞墙破甲，撞敌则双方击飞。升级延长破甲。",
-            "架刀 0.85 秒，挡下攻击后再按穿身反击。落空短斩。升级提高反击伤害。",
+            "架刀 0.85 秒。格挡成功立即刷新冷却，1.45 秒内再按穿身反击。落空短斩。升级提高反击伤害。",
             "6 秒近战附雷，已有雷属性时向两侧放电。升级提高雷伤。",
             "6 秒内近战发射固定宽度的剑气，继承附魔。旋斩向四方发射。升级提高伤害，略微加宽。",
             "首击划伤，攻击流血目标必暴击，包括剑气。升级延长持续时间。",
@@ -291,7 +291,13 @@ namespace RogueLike25D.Moonwell
         public int Dodges = MaxDodges;
         public float DodgeInterval => 1.25f - .1f * Stack(Blessing.Current);
         public bool CanDodge => Dodges > 0 && Dash <= 0 && (Stagger <= 0 || InBasic);
+        internal int GuardSlot { get; private set; } = -1;
         public bool Winding;
+        internal void BeginGuard(int slot, float duration)
+        {
+            GuardSlot = slot;
+            Guard = duration;
+        }
         public int AttackTicks => (int)Math.Round(BasicLength * BladeSession.Hz);
         public int ElapsedTicks => Math.Max(0, AttackTicks - (int)Math.Round(Cd[3] * BladeSession.Hz));
         public RewardPage Page;

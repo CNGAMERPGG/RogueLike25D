@@ -18,18 +18,21 @@ namespace RogueLike25D.Moonwell
             if (id == None) return;
             if (id == Parry && f.Counter > 0)
             {
+                CancelBasic(f);
                 f.Counter = 0; V old = f.Pos; DashTo(f, f.Aim * 140);
                 CutLine(f, old, f.Pos, 1.6f + .36f * f.Rank(Parry)); return;
             }
             if (id == Shadow && f.Return > 0)
             {
+                CancelBasic(f);
                 f.Return = 0; V old = f.Pos; DashTo(f, f.Origin - old);
                 CutLine(f, old, f.Pos, 1.1f + .27f * f.Rank(Shadow)); return;
             }
-            if (id == Scale && f.Scale > 0) { ReleaseScale(f); return; }
+            if (id == Scale && f.Scale > 0) { CancelBasic(f); ReleaseScale(f); return; }
             if (f.Cd[slot] > 0) return;
             var target = Target(f, id == Hook ? 320 : 167, id == Shadow ? .05f : .76f);
             if (id == Shadow && target == null) { Emit("miss", f.Pos); return; }
+            CancelBasic(f);
             f.FocusTime = 3; f.Cd[slot] = Blades.Cooldown[(int)id]; Gain(f, 7);
             Emit("skill", f.Pos, f.Pos + f.Aim * 68, (int)id, f.Id);
             switch (id)
@@ -42,7 +45,7 @@ namespace RogueLike25D.Moonwell
                         Hit(f, target, Atk(f) * 1.38f); Push(f, target, f.Aim * 131);
                     }
                     break;
-                case Parry: f.Guard = .85f; break;
+                case Parry: f.BeginGuard(slot, .85f); break;
                 case Frost:
                     shots.RemoveAll(s => (s.Pos - f.Pos).Length <= 135);
                     foreach (var e in enemies)

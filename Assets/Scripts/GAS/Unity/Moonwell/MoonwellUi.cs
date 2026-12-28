@@ -101,7 +101,7 @@ namespace RogueLike25D.GAS
                 Text($"{profile.Family}   ·   首击 {profile.Damage:P0}   ·   间隔 {profile.Period:0.00} 秒", col + 320, y + 540, 450, 34, 18, gold);
             }
             string desc = Blades.Descriptions[(int)inspect];
-            if (Blades.Weapon(inspect)) desc = "左键    " + WeaponProfile.Chain(inspect) + "    ·    空格取消前后摇\n" + desc;
+            if (Blades.Weapon(inspect)) desc = "左键    " + WeaponProfile.Chain(inspect) + "    ·    技能或闪避取消前后摇\n" + desc;
             Text(desc, col + 25, y + 573, 750, 68, 18, ivory, true);
             Text("WASD 移动     鼠标瞄准     左键连斩     右键武器技     空格闪避     E / R 主动技", x, y + 684, 960, 36, 20, ivory, true);
             Text("清场后到中央祭坛按 F。普通关疗伤或领奖，每三关逛集市，第 5、10、15、19 关选技能或武器。", x, y + 718, 960, 34, 17, muted, true);
