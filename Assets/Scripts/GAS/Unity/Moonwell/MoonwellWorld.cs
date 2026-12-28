@@ -101,11 +101,38 @@ namespace RogueLike25D.GAS
                 Line(last, pt, thick, c); last = pt;
             }
         }
+        RenderTexture courtLayer;
+        Texture FloorLayer()
+        {
+            if (courtLayer && courtLayer.IsCreated()) return courtLayer;
+            if (!courtLayer) courtLayer = new RenderTexture(room.width, room.height, 0, RenderTextureFormat.ARGB32);
+            var shader = Resources.Load<Shader>("Moonwell/CourtLayers");
+            var layout = new Material(shader);
+            var a = Court.PoolCenters[0]; var b = Court.PoolCenters[1];
+            layout.SetVector("_Ponds", new Vector4(a.X, a.Y, b.X, b.Y));
+            layout.SetFloat("_Scale", Court.PondScale);
+            var prior = RenderTexture.active;
+            Graphics.Blit(room, courtLayer, layout);
+            RenderTexture.active = prior;
+            Destroy(layout);
+            return courtLayer;
+        }
+        // Anchor upright sprites at the feet. The back of the court reads slightly farther away.
+        float HeightAt(V pos, float units) => zoom * units * Mathf.Lerp(.91f, 1.09f, pos.Y / Court.Height);
         void World()
         {
             var top = ScreenPoint(default);
-            GUI.DrawTexture(new Rect(top.x, top.y, Court.Width * zoom, Court.Height * zoom), room);
+            GUI.DrawTexture(new Rect(top.x, top.y, Court.Width * zoom, Court.Height * zoom), FloorLayer());
             Pillars();
+            foreach (var pos in State.Arrivals)
+            {
+                var p = ScreenPoint(pos);
+                var t = State.WaveDelay / (float)BladeSession.ArrivalTicks;
+                Ring(p, 25 * zoom, 4, Fade(gold, .9f), .70f);
+                Ring(p, (26 + t * 27) * zoom, 3, Fade(gold, 1 - t), .70f);
+                for (int j = -1; j <= 1; j++)
+                    Line(p + Vector2.right * j * 16, p + new Vector2(j * 16, -(1 - t) * (j == 0 ? 95 : 63)), 5, Fade(ivory, .65f));
+            }
             if (Mode == Phase.Cleared) Shrine();
             foreach (var e in State.Enemies) if (e.Windup > 0) Warn(e);
             foreach (var wave in State.Waves) DrawWave(wave);
@@ -128,10 +155,10 @@ namespace RogueLike25D.GAS
                     Line(start, p, 23, Fade(tint, .38f));
                     Line(start, p, 4, ivory);
                     GUI.color = Fade(tint, .4f);
-                    SpriteAt(e.Ranged ? 4 : 3, 6, Vector2.Lerp(start, p, .57f), (e.Boss ? 134 : e.Ranged ? 52 : 45) * zoom, e.Dir.X < 0);
+                    SpriteAt(e.Ranged ? 4 : 3, 6, Vector2.Lerp(start, p, .57f), HeightAt(e.Pos, e.Boss ? 112 : e.Ranged ? 40 : 34), e.Dir.X < 0);
                     GUI.color = Color.white;
                 }
-                float size = (e.Boss ? 134 : e.Ranged ? 52 : 45) * zoom;
+                float size = HeightAt(e.Pos, e.Boss ? 112 : e.Ranged ? 40 : 34);
                 Ring(p, e.Radius * zoom, 8, Fade(ink, .62f), .37f);
                 int frame = e.Windup > 0 ? (e.Windup < e.Tell * .5f ? 5 : 4) : e.Strike > 0 ? (e.Strike > .18f ? 6 : 7) : e.Moving ? (State.Tick / 9 + e.Id) % 4 : 0;
                 if (e.Block > 0) Arc(p, new Vector2(e.Dir.X, e.Dir.Y), zoom * 32, 1.29f, 6, mint);
@@ -146,21 +173,22 @@ namespace RogueLike25D.GAS
             foreach (var f in State.Players)
             {
                 Vector2 p = DashTrail(f, ScreenPoint(f.Pos));
-                Ring(p, 15 * zoom, 8, Fade(ink, .74f), .4f);
-                Ring(p, 17 * zoom, 2, mint, .45f);
+                Ring(p, 12 * zoom, 7, Fade(ink, .74f), .4f);
+                Ring(p, 13 * zoom, 2, mint, .45f);
                 bool spinning = f.Spin > 0 || f.SpinTime > 0;
                 int type = spinning ? 2 : f.AttackTime > 0 || !f.Moving ? 1 : 0;
                 int frame = spinning ? ((int)((1 - f.SpinTime / (f.Slots[0] == Skill.Twins ? .33f : .49f)) * 8) & 7) :
                     f.AttackTime > 0 ? Mathf.Clamp(7 - (int)(f.AttackTime * 20), 1, 7) : f.Moving ? (int)(f.Stride / 11) % 8 : 0;
                 GUI.color = f.Dash > 0 ? Fade(mint, .64f) : f.Immunity > 0 && State.Tick % 8 < 4 ? Fade(Color.white, .56f) : Color.white;
-                SpriteAt(type, frame, p, 54 * zoom, f.Facing.X < 0, f.HitFlash > 0 ? Fade(new Color(1, .025f, .02f), Mathf.Min(.87f, f.HitFlash * 5)) : (Color?)null);
-                if (f.HitFlash > 0) Ring(p - Vector2.up * 24 * zoom, zoom * (45 - 50 * f.HitFlash), 6, Fade(red, f.HitFlash * 4)); GUI.color = Color.white;
+                SpriteAt(type, frame, p, HeightAt(f.Pos, 39), f.Facing.X < 0, f.HitFlash > 0 ? Fade(new Color(1, .025f, .02f), Mathf.Min(.87f, f.HitFlash * 5)) : (Color?)null);
+                if (f.HitFlash > 0) Ring(p - Vector2.up * 18 * zoom, zoom * (35 - 50 * f.HitFlash), 6, Fade(red, f.HitFlash * 4)); GUI.color = Color.white;
                 if (f.Guard > 0 || f.Shield > 0 || f.Scale > 0)
                 {
-                    var center = p - Vector2.up * 25 * zoom;
-                    Ring(center, 35 * zoom, 8, Fade(teal, .62f));
-                    Ring(center, 35 * zoom, 4, f.Shield > 0 ? mint : gold);
+                    var center = p - Vector2.up * 18 * zoom;
+                    Ring(center, 27 * zoom, 8, Fade(teal, .62f));
+                    Ring(center, 27 * zoom, 4, f.Shield > 0 ? mint : gold);
                 }
+                if (f.Stagger > 0) Bar(p.x - 27, p.y + 16, 54, 6, f.Stagger / .32f, red);
                 if (f.ChargeSlot > 0) Bar(p.x - 52, p.y + 21, 104, 9, f.Charge / .84f, gold);
                 if (f.Return > 0) Ring(ScreenPoint(f.Origin), 32, 3, mint, .6f);
                 if (f.Id == Local)

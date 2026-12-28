@@ -19,7 +19,7 @@ namespace RogueLike25D.GAS
         internal Skill weapon = Skill.Greatsword, active = Skill.Waves, passive = Skill.Bleed;
         bool waitingForFirstMove;
         bool InRoom => Mode == Phase.Battle || Mode == Phase.Cleared;
-        readonly int[] growth = new int[9];
+
         float critAt = -10, slowAt = -10;
         int replacing = -1;
         float accumulated;
@@ -81,7 +81,7 @@ namespace RogueLike25D.GAS
             State = session.Read(); replacing = -1;
             waitingForFirstMove = State.Room == 1;
             critAt = slowAt = -10;
-            Array.Clear(growth, 0, growth.Length);
+
             pending = 0; bufferedMove = default; accumulated = 0; releaseClick = Mouse.current?.leftButton.isPressed == true;
             visuals.Clear(); buttons.Clear(); Follow(1); Sound("learn");
         }
@@ -90,20 +90,35 @@ namespace RogueLike25D.GAS
             session = null; State = null; paused = wide = false;
             visuals.Clear(); buttons.Clear(); replacing = -1;
         }
+        void AfterReward(bool accepted)
+        {
+            if (!accepted) return;
+            var next = session.Read();
+            if (next.Room != State.Room) { NewRoom(); return; }
+            State = next; replacing = -1; buttons.Clear(); Sound("learn");
+        }
         internal void Skip()
         {
-            if (Mode == Phase.Reward && session.Skip(Local, State.Room)) NewRoom();
-        }
-        internal void Spend(int[] gain)
-        {
-            if (Mode == Phase.Reward && session.Allocate(Local, State.Room, gain)) NewRoom();
+            if (Mode == Phase.Reward) AfterReward(session.Skip(Local, State.Room));
         }
         internal void Pick(int index, int dest = -1)
         {
-            if (Mode != Phase.Reward || index < 0 || index >= Self.Offers.Length) return;
+            if (Mode != Phase.Reward || index < 0) return;
+            if (Self.Page == RewardPage.Fork)
+            {
+                if (index < 2) AfterReward(session.Claim(Local, State.Room, index == 0));
+                return;
+            }
+            if (Self.Page == RewardPage.Shop)
+            {
+                AfterReward(index == 7 ? session.Refresh(Local, State.Room) :
+                    index < 3 ? session.Buy(Local, State.Room, index) : session.Train(Local, State.Room, index - 2));
+                return;
+            }
+            if (index >= Self.Offers.Length) return;
             if (dest < 0) dest = BladeSession.SlotFor(Self, Self.Offers[index].Id);
             if (dest < 0) { replacing = index; Sound("pick"); return; }
-            if (session.Choose(Local, State.Room, index, dest)) NewRoom();
+            AfterReward(session.Choose(Local, State.Room, index, dest));
         }
         internal void Advance(Command command)
         {
@@ -149,6 +164,8 @@ namespace RogueLike25D.GAS
                     return;
                 }
             }
+            if (cue.Kind == "stagger" && cue.Owner == Local)
+                visuals.RemoveAll(v => v.Owner == Local && (v.Kind == "spin" || v.Kind == "dash" || v.Kind == "slash"));
             visuals.Add(cue);
         }
         V bufferedMove;
@@ -195,8 +212,9 @@ namespace RogueLike25D.GAS
             }
             if (Mode == Phase.Reward && key != null)
             {
+                if (Self.Page == RewardPage.Shop && key.rKey.wasPressedThisFrame) { Pick(7); return; }
                 if (key.xKey.wasPressedThisFrame && replacing < 0) { Skip(); return; }
-                if (!BladeSession.SkillRoom(State.Room)) return;
+
                 int index = key.digit1Key.wasPressedThisFrame ? 0 : key.digit2Key.wasPressedThisFrame ? 1 : key.digit3Key.wasPressedThisFrame ? 2 : -1;
                 if (index >= 0)
                 {

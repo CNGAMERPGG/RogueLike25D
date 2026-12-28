@@ -26,11 +26,19 @@ namespace RogueLike25D.Moonwell
         public static V Shrine => new V(Width / 2, Height / 2);
         public const float Reach = 70;
         public const int FirstPillar = 3;
+        public const float PondScale = 1.55f;
+        public static readonly V[] PoolCenters = { new V(488, 374), new V(1165, 578) };
         static V[] Pillar(float x, float y) => new[] {
             new V(x-28,y-18), new V(x-18,y-28),new V(x+18,y-28),new V(x+28,y-18),
             new V(x+28,y+18), new V(x+18,y+28),new V(x-18,y+28),new V(x-28,y+18) };
         static Court()
         {
+            for (int n = 0; n < PoolCenters.Length; n++)
+            {
+                var center = PoolCenters[n];
+                var pool = Walls[n + 1];
+                for (int i = 0; i < pool.Length; i++) pool[i] = center + (pool[i] - center) * PondScale;
+            }
             foreach (var polygon in Walls)
                 for (int i = 0; i < polygon.Length; i++) polygon[i] *= Scale;
         }
@@ -92,7 +100,7 @@ namespace RogueLike25D.Moonwell
         public const int Budget = 30, MaxRank = 5;
         public static readonly string[] Stats = { "攻击力", "攻击速度", "防御积累", "生命上限", "回复积累", "法术强度", "移动速度", "暴击几率", "暴击伤害" };
         public static readonly string[] Keys = { "Attack", "Haste", "Armor", "Health", "Regen", "Power", "Speed", "Crit", "Multiplier" };
-        public static readonly int[] Balanced = { 7, 5, 5, 0, 3, 3, 4, 2, 1 };
+        public static readonly int[] Balanced = { 8, 6, 5, 0, 3, 4, 4, 0, 0 };
         public static float Value(int i, int points)
         {
             switch (i)
@@ -103,9 +111,9 @@ namespace RogueLike25D.Moonwell
                 case 3: return 5 + .5f * Math.Min(points, 10);
                 case 4: return 2 + .5f * points;
                 case 5: return 6 * points;
-                case 6: return 184 + 6 * points;
-                case 7: return 5 + 4 * points;
-                default: return 150 + 10 * points;
+                case 6: return 112 + 2 * Math.Min(12, points);
+                case 7: return 5 + 5 * Math.Min(4, points);
+                default: return 150 + 12 * Math.Min(4, points);
             }
         }
         public static readonly string[] Names = { "空槽", "破潮突", "回浪势", "雷衣", "剑气纵横", "追血令", "钩月", "断潮拔刀", "碎甲踏", "逆鳞", "换影斩", "裂潮步", "三叠浪", "迟伤诀", "开刃", "鸣雷附刃", "背月", "锋回", "叩关", "战意不息", "寸劲", "玄潮大剑", "潮月双刃", "鸣雷魔剑", "祈潮战锤" };
@@ -170,13 +178,22 @@ namespace RogueLike25D.Moonwell
         public Offer[] Offers = Array.Empty<Offer>();
         public float Immunity, ContactGrace, ArmorCharge, RegenCharge, DrainCharge, ScaleCharge;
         public V Recoil;
+        public float Stagger, FocusTime;
+        public int DryRolls, Rhythm, Gold, BonusGold, Sold;
+        public RewardPage Page;
+        public Loot Prize;
+        public bool NextShield, Trained, Refreshed;
+        public bool SpringUsed, ReprisalReady;
+        public int[] Boons = new int[Blessings.Names.Length];
+        public Blessing[] Choices = Array.Empty<Blessing>();
+        public int Stack(Blessing b) => Boons[(int)b];
         public float HookDelay, Hp, Shield, Fury, HpMax, Debt, DebtTime, Charge, Hunt, Waves, Thunder, Guard, Counter, Return, Scale, Stored, Dash, SpinTime, AttackTime, HitFlash, ShieldTime, Stride, Idle;
         public bool Chosen, Moving, ReadyStrike, Empowered;
         public int Rank(Skill s) => Levels[(int)s];
         public Fighter Copy()
         {
             var f = (Fighter)MemberwiseClone();
-            f.Points = (int[])Points.Clone();
+            f.Points = (int[])Points.Clone(); f.Boons = (int[])Boons.Clone(); f.Choices = (Blessing[])Choices.Clone();
             f.Slots = (Skill[])Slots.Clone(); f.Levels = (int[])Levels.Clone();
             f.Stats = (float[])Stats.Clone(); f.Cd = (float[])Cd.Clone(); f.Offers = (Offer[])Offers.Clone();
             return f;
@@ -193,6 +210,7 @@ namespace RogueLike25D.Moonwell
         public Intent Intent;
         public int Stage, Chain;
         public int PhaseNumber => Hp > .7f * HpMax ? 1 : Hp > .35f * HpMax ? 2 : 3;
+        public float FlinchLock;
         public float Decide, Block, DefenseCd, Feint, Vulnerable, Sidestep, ContactLock;
         public bool Retaliate, FollowUp;
         public V Goal;
@@ -239,7 +257,8 @@ namespace RogueLike25D.Moonwell
     [Serializable]
     public sealed class Snapshot
     {
-        public int Tick, Room, Seed;
+        public int Tick, Room, Seed, Wave, WaveDelay;
+        public V[] Arrivals;
         public Phase Phase;
         public Fighter[] Players;
         public Enemy[] Enemies;
@@ -255,7 +274,10 @@ namespace RogueLike25D.Moonwell
         bool Submit(int owner, Command input);
         void Step();
         bool Choose(int owner, int room, int offer, int slot);
-        bool Allocate(int owner, int revision, int[] gain);
+        bool Claim(int owner, int revision, bool recover);
+        bool Buy(int owner, int revision, int index);
+        bool Train(int owner, int revision, int slot);
+        bool Refresh(int owner, int revision);
         bool Skip(int owner, int revision);
         Snapshot Read();
     }

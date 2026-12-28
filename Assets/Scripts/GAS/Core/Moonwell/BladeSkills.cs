@@ -30,7 +30,7 @@ namespace RogueLike25D.Moonwell
             if (f.Cd[slot] > 0) return;
             var target = Target(f, id == Hook ? 320 : 167, id == Shadow ? .05f : .76f);
             if (id == Shadow && target == null) { Emit("miss", f.Pos); return; }
-            f.Cd[slot] = Blades.Cooldown[(int)id]; Gain(f, 7);
+            f.FocusTime = 3; f.Cd[slot] = Blades.Cooldown[(int)id]; Gain(f, 7);
             Emit("skill", f.Pos, f.Pos + f.Aim * 68, (int)id, f.Id);
             switch (id)
             {
@@ -103,24 +103,71 @@ namespace RogueLike25D.Moonwell
             if (reverse) CutLine(f, f.Pos, from, .85f);
         }
 
-        // Use visible waypoints on both sides of a pond. Cache routing for a few ticks.
-        static readonly V[] Detours ={Court.Map(355,272),Court.Map(614,278),Court.Map(359,472),Court.Map(613,483),
-            Court.Map(1033,471),Court.Map(1290,468),Court.Map(1030,675),Court.Map(1290,656),Court.Map(846,449), Court.Map(300,500),Court.Map(445,485),Court.Map(309,648),Court.Map(455,649),Court.Map(1215,268),Court.Map(1365,268),Court.Map(1218,427),Court.Map(1374,427)};
-        static V Route(Enemy e, V goal)
+        // Cache the visibility graph once per collision radius. Dynamic endpoints only need
+        // a line-of-sight test to each visible corner, even for paths around both ponds.
+        sealed class Navigation
         {
-            if (Court.Clear(e.Pos, goal, e.Radius)) return goal;
-            float best = float.MaxValue; V result = goal;
-            foreach (var w in Detours)
+            readonly V[] nodes;
+            readonly float[,] costs;
+            readonly float radius;
+            internal Navigation(float size)
             {
-                if ((w - e.Pos).Length < 18 || !Court.Clear(e.Pos, w, e.Radius)) continue;
-                float cost = (e.Pos - w).Length + (goal - w).Length + (Court.Clear(w, goal, e.Radius) ? 0 : 670);
-                if (cost < best) { result = w; best = cost; }
+                radius = size;
+                var corners = new System.Collections.Generic.List<V> { Court.Shrine };
+                for (int k = 1; k < Court.Walls.Length; k++)
+                {
+                    var wall = Court.Walls[k];
+                    V center = default;
+                    foreach (var p in wall) center += p * (1f / wall.Length);
+                    foreach (var p in wall)
+                    {
+                        var corner = p + (p - center).Unit * (radius * 1.4f + 6);
+                        if (Court.Open(corner, radius)) corners.Add(corner);
+                    }
+                }
+                nodes = corners.ToArray();
+                int n = nodes.Length;
+                costs = new float[n, n];
+                for (int i = 0; i < n; i++)
+                    for (int j = 0; j < i; j++)
+                        costs[i, j] = costs[j, i] = Court.Clear(nodes[i], nodes[j], radius) ? (nodes[i] - nodes[j]).Length : float.PositiveInfinity;
+                for (int k = 0; k < n; k++)
+                    for (int i = 0; i < n; i++)
+                        for (int j = 0; j < n; j++) costs[i, j] = Math.Min(costs[i, j], costs[i, k] + costs[k, j]);
             }
-            return result;
+            public V Next(V pos, V goal)
+            {
+                float best = float.PositiveInfinity;
+                V result = goal;
+                Span<float> tails = stackalloc float[nodes.Length];
+                bool nearWall = !Court.Open(goal, radius);
+                for (int j = 0; j < nodes.Length; j++)
+                {
+                    float distance = (nodes[j] - goal).Length;
+                    tails[j] = Court.Clear(nodes[j], goal, nearWall ? 3 : radius) ? distance : 1000 + distance;
+                }
+                for (int i = 0; i < nodes.Length; i++)
+                {
+                    float start = (pos - nodes[i]).Length;
+                    if (start < 4 || !Court.Clear(pos, nodes[i], radius)) continue;
+                    for (int j = 0; j < nodes.Length; j++)
+                    {
+                        float sum = start + costs[i, j] + tails[j];
+                        if (sum < best) { best = sum; result = nodes[i]; }
+                    }
+                }
+                return result;
+            }
+        }
+        static readonly Navigation HeroRoute = new Navigation(12), SmallRoute = new Navigation(15), BossRoute = new Navigation(37);
+        public static V Waypoint(V pos, V goal, float radius)
+        {
+            if (Court.Clear(pos, goal, radius)) return goal;
+            return (radius == 12 ? HeroRoute : radius == 15 ? SmallRoute : BossRoute).Next(pos, goal);
         }
         void Think(Enemy e)
         {
-            e.Flash = Down(e.Flash); e.Shock = Down(e.Shock); e.Stun = Down(e.Stun); e.Air = Down(e.Air);
+            e.FlinchLock = Down(e.FlinchLock); e.Flash = Down(e.Flash); e.Shock = Down(e.Shock); e.Stun = Down(e.Stun); e.Air = Down(e.Air);
             e.ArmorTime = Down(e.ArmorTime); if (e.ArmorTime <= 0) e.Shred = 0;
             if (e.Bleed > 0)
             {
@@ -147,7 +194,7 @@ namespace RogueLike25D.Moonwell
                 var s = shots[i]; s.Life -= Dt; s.Pos += s.Dir * (Dt * 285);
                 if (!Court.Open(s.Pos, 4)) s.Life = 0;
                 if (s.Life > 0) foreach (var f in players)
-                    if (f.Hp > 0 && (f.Pos - s.Pos).Length < 20) { Hurt(f, s.Damage); s.Life = 0; break; }
+                    if (f.Hp > 0 && (f.Pos - s.Pos).Length < 20) { Hurt(f, s.Damage, s.Dir); s.Life = 0; break; }
                 if (s.Life <= 0) shots.RemoveAt(i); else shots[i] = s;
             }
         }

@@ -26,9 +26,12 @@ namespace RogueLike25D.Moonwell
         void Damage(Fighter f, Enemy e, float n, bool critical = false)
         {
             if (e.Hp <= 0 || n <= 0) return;
+            if (e.Hp < e.HpMax * .35f) n *= 1 + .15f * f.Stack(Blessing.Mercy);
+            if (e.Stun > 0 || e.Shred > 0 || e.Vulnerable > 0) n *= 1 + .18f * f.Stack(Blessing.Breaker);
+            if (f.FocusTime > 0) n *= 1 + .1f * f.Stack(Blessing.Focus);
             n *= 1 + e.Shred + (e.Vulnerable > 0 ? .35f : 0); e.Hp = Math.Max(0, e.Hp - n); e.Alert = true; e.Flash = .105f;
             Emit(critical ? "crit" : "hit", e.Pos, f.Pos, n, f.Id);
-            if (e.Hp <= 0) { f.Kills++; Gain(f, 8); Emit("break", e.Pos, default, 0, f.Id); }
+            if (e.Hp <= 0) { f.Kills++; f.Cd[0] = Math.Max(0, f.Cd[0] - .35f * f.Stack(Blessing.Tide)); Gain(f, 8); Emit("break", e.Pos, default, 0, f.Id); }
         }
         static void BleedOn(Fighter f, Enemy e, int rank)
         {
@@ -78,6 +81,16 @@ namespace RogueLike25D.Moonwell
             bool crit = (e.Stacks > 0 && f.Hunt > 0) || Roll(100) < f.Stats[7];
             Damage(f, e, baseDamage * (crit ? f.Stats[8] / 100 : 1), crit);
             if (!blade && !wave || e.Hp <= 0) return;
+            // Brief recoil between attacks. Only a committed finishing blow cancels a windup.
+            if (blade && !e.Boss && e.Travel <= 0 && e.FlinchLock <= 0 && e.Strike <= 0)
+            {
+                bool finisher = f.Spin > 0 || forceBack || f.ChargeSlot >= 0;
+                if (e.Windup <= 0 || finisher)
+                {
+                    e.FlinchLock = .86f;
+                    Interrupt(e, finisher ? .18f : .105f, false);
+                }
+            }
             if (f.Rank(Bleed) > 0) BleedOn(f, e, f.Rank(Bleed));
             bool electric = f.Rank(Lightning) > 0 || f.Slots[0] == Magic;
             if (electric || f.Thunder > 0) Zap(f, e);
@@ -221,14 +234,15 @@ namespace RogueLike25D.Moonwell
         void Control(Fighter f, Command cmd, Press edge)
         {
             for (int i = 0; i < f.Cd.Length; i++) f.Cd[i] = Down(f.Cd[i]);
-            f.Dash = Down(f.Dash); f.AttackTime = Down(f.AttackTime); f.HitFlash = Down(f.HitFlash);
+            f.FocusTime = Down(f.FocusTime); f.Dash = Down(f.Dash); f.AttackTime = Down(f.AttackTime); f.HitFlash = Down(f.HitFlash);
             f.Hunt = Down(f.Hunt); f.Waves = Down(f.Waves); f.Thunder = Down(f.Thunder);
             f.Counter = Down(f.Counter); f.Return = Down(f.Return); f.ShieldTime = Down(f.ShieldTime);
             if (f.ShieldTime <= 0) f.Shield = 0;
-            if (f.Guard > 0 && (f.Guard = Down(f.Guard)) <= 0) { Swing(f, 83, 1); f.AttackTime = .25f; }
-            if (f.Scale > 0 && (f.Scale = Down(f.Scale)) <= 0) ReleaseScale(f);
             TickHearts(f);
             if (f.Hp <= 0) return;
+            if (f.Stagger > 0) { f.Stagger = Down(f.Stagger); return; }
+            if (f.Guard > 0 && (f.Guard = Down(f.Guard)) <= 0) { Swing(f, 83, 1); f.AttackTime = .25f; }
+            if (f.Scale > 0 && (f.Scale = Down(f.Scale)) <= 0) ReleaseScale(f);
             if (f.HookDelay > 0 && (f.HookDelay = Down(f.HookDelay)) == 0)
             {
                 Swing(f, 96, 1 + .28f * f.Rank(Hook), true);
@@ -239,13 +253,13 @@ namespace RogueLike25D.Moonwell
             f.Moving = move.Length > .01f;
             if (f.Moving)
             {
-                float speed = f.Stats[6] * (f.ChargeSlot >= 0 ? .45f : f.Spin > 0 && f.Slots[0] == Greatsword ? .52f : 1);
+                float speed = f.Stats[6] * (f.ChargeSlot >= 0 ? .45f : f.Spin > 0 && f.Slots[0] == Greatsword ? .52f : f.AttackTime > 0 ? .68f : 1);
                 V old = f.Pos; f.Pos = Court.Move(old, move * (speed * Dt)); f.Stride += (f.Pos - old).Length;
             }
             f.Facing = f.Moving && f.AttackTime <= 0 ? move : f.Aim;
             if ((edge & Press.Dodge) != 0 && f.Cd[4] <= 0)
             {
-                f.Cd[4] = 1.5f; f.Dash = .29f; DashTo(f, (f.Moving ? move : f.Aim) * 104);
+                f.Cd[4] = 1.25f - .1f * f.Stack(Blessing.Current); f.Dash = .29f; DashTo(f, (f.Moving ? move : f.Aim) * 104);
             }
             if (f.ChargeSlot >= 0)
             {
@@ -276,7 +290,11 @@ namespace RogueLike25D.Moonwell
                 if (f.Rank(Triple) > 0 && f.Fast > 0) { rate *= .65f; f.Fast--; }
                 f.Cd[3] = rate; f.AttackTime = Math.Min(.34f, rate);
                 Emit("slash", f.Pos, f.Pos + f.Aim * 90, 0, f.Id);
-                Swing(f, twin ? 76 : hammer ? 95 : 103, twin ? .74f : hammer ? 1.52f : 1.1f);
+                float mult = twin ? .74f : hammer ? 1.52f : 1.1f;
+                f.Rhythm = (f.Rhythm + 1) % 3;
+                if (f.Rhythm == 0) mult *= 1 + .25f * f.Stack(Blessing.Tempo);
+                if (f.ReprisalReady) { mult *= 1 + .45f * f.Stack(Blessing.Reprisal); f.ReprisalReady = false; }
+                Swing(f, twin ? 76 : hammer ? 95 : 103, mult);
             }
         }
     }

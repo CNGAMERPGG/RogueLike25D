@@ -7,8 +7,7 @@ namespace RogueLike25D.Moonwell
 {
     public sealed partial class BladeSession : IBladeSession
     {
-        public const int Hz = 60, LastRoom = 31, StatReward = 2, StatCap = 22;
-        public static int Cap(int stat) => stat == 3 ? 10 : StatCap;
+        public const int Hz = 60, LastRoom = 31;
         public static bool SkillRoom(int number) => number > 0 && number < LastRoom && number % 5 == 0;
         const float Dt = 1f / Hz;
         internal readonly List<Fighter> players = new List<Fighter>();
@@ -19,7 +18,9 @@ namespace RogueLike25D.Moonwell
         readonly Dictionary<int, Press> previous = new Dictionary<int, Press>();
         readonly int seed;
         uint random;
-        int tick, room, nextId = 100;
+        int tick, room, nextId = 100, wave, waveDelay;
+        public const int ArrivalTicks = 78;
+        V[] arrivals = Array.Empty<V>();
         Phase phase;
 
         public BladeSession(int seed) { this.seed = seed; random = unchecked((uint)seed); }
@@ -34,6 +35,9 @@ namespace RogueLike25D.Moonwell
             {
                 Tick = tick,
                 Room = room,
+                Wave = wave,
+                WaveDelay = waveDelay,
+                Arrivals = (V[])arrivals.Clone(),
                 Seed = seed,
                 Phase = phase,
                 Players = new Fighter[players.Count],
@@ -50,7 +54,7 @@ namespace RogueLike25D.Moonwell
         public bool Join(int owner, int[] allocation, Skill weapon, Skill active, Skill passive)
         {
             if (phase != Phase.Setup || owner < 1 || owner > 99 || players.Count >= 4 || previous.ContainsKey(owner) ||
-               allocation == null || allocation.Length != 9 || !Blades.Weapon(weapon) || !Blades.Active(active) || !Blades.Passive(passive)) return false;
+               allocation == null || allocation.Length != 9 || allocation[7] != 0 || allocation[8] != 0 || !Blades.Weapon(weapon) || !Blades.Active(active) || !Blades.Passive(passive)) return false;
             int sum = 0;
             foreach (int i in allocation) { if (i < 0 || i > 10) return false; sum += i; }
             if (sum != Blades.Budget) return false;
@@ -75,22 +79,43 @@ namespace RogueLike25D.Moonwell
 
         // Six equally populated regions. Rotate through authored anchors within each region.
         static readonly V[][] Regions = {
-            new[]{ Court.Map(202,351), Court.Map(327,400), Court.Map(315,343) },
-            new[]{ Court.Map(510,219), Court.Map(802,239), Court.Map(684,380) },
+            new[]{ Court.Map(202,351), Court.Map(293,414), Court.Map(305,343) },
+            new[]{ Court.Map(517,213), Court.Map(802,239), Court.Map(684,380) },
             new[]{ Court.Map(1140,244), Court.Map(1430,340), Court.Map(1390,193) },
             new[]{ Court.Map(260,585), Court.Map(478,727), Court.Map(160,735) },
             new[]{ Court.Map(600,578), Court.Map(985,522), Court.Map(690,500) },
-            new[]{ Court.Map(1257,483), Court.Map(1440,577), Court.Map(1171,760) }
+            new[]{ Court.Map(1373,473), Court.Map(1440,577), Court.Map(1156,753) }
         };
+        int Sector(int slot) => (room + 2 * slot + wave - 2) % 6;
+        void PlanWave()
+        {
+            if (room == LastRoom) { arrivals = new[] { Court.Map(836, 302) }; return; }
+            arrivals = new V[3];
+            for (int i = 0; i < arrivals.Length; i++)
+            {
+                int region = Sector(i);
+                var anchors = Regions[region];
+                int first = (int)(((uint)seed + (uint)(room / 3 + 2 * region + room)) % 3);
+                float best = -1;
+                for (int j = 0; j < anchors.Length; j++)
+                {
+                    var p = anchors[(first + j) % anchors.Length];
+                    float safe = 185;
+                    foreach (var f in players) if (f.Hp > 0) safe = Math.Min(safe, (p - f.Pos).Length);
+                    if (safe > best) { best = safe; arrivals[i] = p; }
+                }
+            }
+        }
         void Populate()
         {
             bool boss = room == LastRoom;
             float progress = Math.Min(1, (room - 1) / 29f);
             int stage = Math.Min(6, 1 + (room - 1) / 5);
-            for (int region = 0; region < (boss ? 1 : Regions.Length); region++)
+            for (int i = 0; i < arrivals.Length; i++)
             {
-                bool ranged = !boss && (region + room) % 3 == 0;
-                var pos = boss ? Court.Map(836, 302) : Regions[region][(int)(((uint)seed + (uint)(room / 3 + 2 * region + room)) % 3)];
+                int region = boss ? 0 : Sector(i);
+                bool ranged = !boss && i == (room + wave) % 3;
+                var pos = arrivals[i];
                 float hp = (boss ? 7100 : (ranged ? 165 : 205) * (1 + .6f * progress)) * (1 + .65f * (players.Count - 1));
                 enemies.Add(new Enemy
                 {
@@ -98,7 +123,8 @@ namespace RogueLike25D.Moonwell
                     Pos = pos,
                     Sector = region,
                     Cycle = boss ? 0 : room + region,
-                    Alert = boss,
+                    Alert = true,
+                    ContactLock = wave == 2 ? .55f : 0,
                     Stage = stage,
                     Ranged = ranged,
                     Boss = boss,
@@ -106,13 +132,14 @@ namespace RogueLike25D.Moonwell
                     HpMax = hp,
                     Speed = boss ? 115 : (ranged ? 86 : 97) * (1 + .15f * progress),
                     Damage = boss ? 1.5f : 1,
-                    Cooldown = boss ? .46f : .5f - .064f * (stage - 1) + .05f * (region % 5)
+                    Cooldown = boss ? .46f : (wave == 2 ? .42f : 0) + .5f - .064f * (stage - 1) + .05f * (region % 5)
                 });
             }
+            arrivals = Array.Empty<V>();
         }
         void NextRoom()
         {
-            room++; phase = Phase.Battle;
+            room++; wave = 1; waveDelay = 0; phase = Phase.Battle;
             nextMelee = nextRanged = nextWindup = 0;
             shots.Clear(); crescents.Clear(); enemies.Clear(); zones.Clear(); commands.Clear(); cues.Clear();
             for (int i = 0; i < players.Count; i++)
@@ -125,6 +152,11 @@ namespace RogueLike25D.Moonwell
                     Levels = old.Levels,
                     Stats = old.Stats,
                     Points = old.Points,
+                    Boons = old.Boons,
+                    DryRolls = old.DryRolls,
+                    Gold = old.Gold,
+                    Shield = old.NextShield ? 1 : 0,
+                    ShieldTime = old.NextShield ? 12 : 0,
                     HpMax = old.HpMax,
                     ArmorCharge = old.ArmorCharge,
                     DrainCharge = old.DrainCharge,
@@ -134,10 +166,10 @@ namespace RogueLike25D.Moonwell
                     Fast = 3,
                     Pos = Court.Map(836 + (i % 2 == 0 ? -1 : 1) * (i == 0 ? 0 : 49), 685 - (i / 2) * 52)
                 };
-                f.Hp = Math.Min(old.HpMax, old.Hp <= 0 ? 2 : old.Hp + 1);
+                f.Hp = Math.Min(old.HpMax, old.Hp <= 0 ? 2 : old.Hp);
                 players[i] = f; previous[f.Id] = 0;
             }
-            Populate();
+            PlanWave(); Populate();
             foreach (var f in players) RestartTracking(f);
             Emit("room", players[0].Pos);
         }
@@ -178,13 +210,23 @@ namespace RogueLike25D.Moonwell
                 if (activate)
                 {
                     phase = Phase.Reward;
-                    foreach (var f in players) f.Offers = SkillRoom(room) ? Deal(f) : Array.Empty<Offer>();
+                    foreach (var f in players) OpenReward(f);
                     Emit("draw", Court.Shrine);
                 }
                 return;
             }
             TickWaves();
             TickZones();
+            if (waveDelay > 0)
+            {
+                if (!players.Exists(f => f.Hp > 0)) { phase = Phase.Lost; return; }
+                if (--waveDelay == 0)
+                {
+                    Populate();
+                    Emit("room", Court.Shrine);
+                }
+                return;
+            }
             foreach (var e in enemies) if (e.Hp > 0) Think(e);
             TickShots();
             Contacts();
@@ -193,11 +235,17 @@ namespace RogueLike25D.Moonwell
             if (!players.Exists(f => f.Hp > 0)) { phase = Phase.Lost; return; }
             if (enemies.Count != 0) return;
             shots.Clear(); zones.Clear(); crescents.Clear();
+            if (room != LastRoom && wave == 1)
+            {
+                wave = 2; waveDelay = ArrivalTicks; PlanWave();
+                Emit("warn", Court.Shrine);
+                return;
+            }
             if (room == LastRoom) { phase = Phase.Won; Emit("learn", players[0].Pos); return; }
             phase = Phase.Cleared;
             foreach (var f in players)
             {
-                f.Debt = f.SpinTime = f.AttackTime = f.Charge = f.HitFlash = f.Dash = f.Guard = f.Return = f.Scale = 0;
+                f.Stagger = f.Debt = f.SpinTime = f.AttackTime = f.Charge = f.HitFlash = f.Dash = f.Guard = f.Return = f.Scale = 0;
                 f.Spin = 0; f.ChargeSlot = -1;
             }
             Emit("learn", Court.Shrine);
@@ -208,7 +256,7 @@ namespace RogueLike25D.Moonwell
             var result = new List<Offer>();
             // One opportunity to improve an equipped skill, plus open draws even at full slots.
             var upgrades = new List<Skill>();
-            for (int i = 1; i < 5; i++) if (f.Slots[i] != None && f.Rank(f.Slots[i]) < Blades.MaxRank) upgrades.Add(f.Slots[i]);
+            for (int i = 1; i < 5; i++) if (f.Slots[i] != None && f.Rank(f.Slots[i]) < RankCap(room)) upgrades.Add(f.Slots[i]);
             if (upgrades.Count > 0)
             {
                 var id = upgrades[Roll(upgrades.Count)];
@@ -219,6 +267,7 @@ namespace RogueLike25D.Moonwell
             {
                 var id = (Skill)n;
                 if (Array.IndexOf(f.Slots, id) >= 0) continue;
+                if (room < 10 && (id == Hunt || id == Lightning && f.Rank(Hunt) > 0)) continue;
                 int weight = Blades.Weapon(id) ? 4 : 3;
                 if (n == 4 || n == 5 || n == 9 || n == 10 || n == 16 || n == 17) weight = 1 + room / 5;
                 if (Blades.Active(id) && f.Slots[2] == None || Blades.Passive(id) && f.Slots[4] == None) weight *= 2;
@@ -230,7 +279,7 @@ namespace RogueLike25D.Moonwell
                 if (Blades.Weapon(id)) bag.RemoveAll(Blades.Weapon);
                 int rank = 1;
                 if (!Blades.Weapon(id))
-                    for (int j = 0; j < 3; j++) if (Roll(100) < Math.Min(75, room * 2)) rank++;
+                    for (int j = 1; j < RankCap(room) - 1; j++) if (Roll(100) < Math.Min(80, room * 3)) rank++;
                 result.Add(new Offer(id, rank));
             }
             // Keep the guaranteed upgrade in slot one.
@@ -246,31 +295,14 @@ namespace RogueLike25D.Moonwell
         }
         public bool Choose(int owner, int revision, int offer, int slot)
         {
-            if (phase != Phase.Reward || revision != room || !SkillRoom(room) || offer < 0 || offer > 2) return false;
+            if (phase != Phase.Reward || revision != room || offer < 0 || offer > 2) return false;
             var f = players.Find(x => x.Id == owner);
-            if (f == null || f.Chosen) return false;
+            if (f == null || f.Chosen || f.Page != RewardPage.Skills || offer >= f.Offers.Length) return false;
             var card = f.Offers[offer];
             int dest = SlotFor(f, card.Id);
             if (dest >= 0 ? slot != dest : Blades.Active(card.Id) ? slot != 1 && slot != 2 : slot != 3 && slot != 4) return false;
             if (slot > 0) { f.Levels[(int)f.Slots[slot]] = 0; f.Levels[(int)card.Id] = card.Rank; }
             f.Slots[slot] = card.Id;
-            return Complete(f);
-        }
-        public bool Allocate(int owner, int revision, int[] gain)
-        {
-            if (phase != Phase.Reward || revision != room || SkillRoom(room) || gain == null || gain.Length != 9) return false;
-            var f = players.Find(p => p.Id == owner);
-            if (f == null || f.Chosen) return false;
-            int sum = 0;
-            for (int i = 0; i < 9; i++)
-            {
-                if (gain[i] < 0 || gain[i] > StatReward || f.Points[i] + gain[i] > Cap(i)) return false;
-                sum += gain[i];
-            }
-            if (sum != StatReward) return false;
-            for (int i = 0; i < 9; i++) f.Stats[i] = Blades.Value(i, f.Points[i] += gain[i]);
-            if (f.Hp > 0) f.Hp += f.Stats[3] - f.HpMax;
-            f.HpMax = f.Stats[3];
             return Complete(f);
         }
         public bool Skip(int owner, int revision)
@@ -281,6 +313,7 @@ namespace RogueLike25D.Moonwell
         }
         bool Complete(Fighter f)
         {
+            if (room % 3 == 0 && f.Page != RewardPage.Shop) { OpenShop(f); return true; }
             f.Chosen = true;
             if (players.TrueForAll(x => x.Chosen)) NextRoom();
             return true;

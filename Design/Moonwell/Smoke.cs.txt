@@ -75,33 +75,26 @@ public sealed class MoonwellSmoke : MonoBehaviour
         Destroy(tex); RenderTexture.active = old; RenderTexture.ReleaseTemporary(rt);
 
     }
-    static int[] GainFor(Fighter f)
+    static int RewardInput(Fighter f,int room)
     {
-        int[] gain=new int[9];
-        for(int n=0;n<BladeSession.StatReward;n++)
-            foreach(int stat in new[]{0,1,7,8,3,2,4,5,6})
-                if(f.Points[stat]+gain[stat]<BladeSession.Cap(stat)){gain[stat]++;break;}
-        return gain;
-    }
-    static V Seek(V pos, V goal)
-    {
-        if(Court.Clear(pos,goal,12))return (goal-pos).Unit;
-        V best=Court.Shrine;
-        float cost=float.MaxValue;
-        foreach(var p in new[]{Court.Map(352,275),Court.Map(619,265),Court.Map(350,475),Court.Map(613,483),
-            Court.Map(1030,468),Court.Map(1290,468),Court.Map(1030,685),Court.Map(1290,667),Court.Shrine})
+        if(f.Page==RewardPage.Fork)return f.Hp<=f.HpMax-1.5f?0:1;
+        if(f.Page!=RewardPage.Shop)return -1;
+        if(!f.Trained && f.Rank(f.Slots[1])<BladeSession.RankCap(room) && f.Gold>=BladeSession.Tuition(f.Rank(f.Slots[1])))return 3;
+        foreach(var b in new[]{Blessing.Edge,Blessing.Focus,Blessing.Tempo,Blessing.Mercy,Blessing.Spring,Blessing.Heart,Blessing.Precision,Blessing.Tide})
         {
-            float score=(pos-p).Length+(goal-p).Length+(Court.Clear(p,goal,12)?0:500);
-            if(score<cost && (p-pos).Length>9 && Court.Clear(pos,p,12)){cost=score;best=p;}
+            int index=Array.IndexOf(f.Choices,b);
+            if(index>=0 && (f.Sold&(1<<index))==0 && f.Gold>=BladeSession.Cost(b))return index;
         }
-        return (best-pos).Unit;
+        return -1;
     }
+    static V Seek(V pos,V goal)=> (BladeSession.Waypoint(pos,goal,12)-pos).Unit;
     static Command Bot(Snapshot data)
     {
         var player = data.Players[0];
         if(data.Phase==Phase.Cleared)
             return new Command{Tick=data.Tick+1,Player=1,Move=Seek(player.Pos,Court.Shrine),
                 Buttons=(player.Pos-Court.Shrine).Length<60?Press.Interact:0};
+        if(data.WaveDelay>0)return new Command{Player=1,Tick=data.Tick+1, Move=Seek(player.Pos,Court.Shrine)};
         Enemy best = null;
         float shortest = float.MaxValue;
         foreach (var e in data.Enemies)
@@ -110,8 +103,9 @@ public sealed class MoonwellSmoke : MonoBehaviour
             if (dist < shortest) { best = e; shortest = dist; }
         }
         var aim = (best.Pos - player.Pos).Unit;
-        V move=shortest>59?Seek(player.Pos,best.Pos):default;
-        Press pressed = Press.Attack;
+        V move=shortest>59 || !Court.Clear(player.Pos,best.Pos)?Seek(player.Pos,best.Pos):default;
+        Press pressed = shortest<114?Press.Attack:0;
+        if(player.Slots[2]!=Skill.None && shortest<134 && player.Cd[2]<=0)pressed|=Press.R;
         if (shortest < 190 && player.Cd[1] <= 0) pressed |= Press.E;
         if (shortest < 126 && player.Cd[0] <= 0) pressed |= Press.Weapon;
         if (player.Cd[4] <= 0 && Array.Exists(data.Enemies, e => !e.Ranged && e.Windup > 0 && e.Windup < .17f && (e.Pos - player.Pos).Length <= e.Range + 15))
@@ -177,7 +171,7 @@ public sealed class MoonwellSmoke : MonoBehaviour
             var diff = game.State.Players[0].Pos - before;
             float displacement = key == Key.W ? -diff.Y : key == Key.S ? diff.Y : key == Key.A ? -diff.X : diff.X;
             Debug.Log("MOON input " + key + " mouse=" + (Mouse.current != null) + " ticks=" + (game.State.Tick - startTick) + " movement=" + displacement);
-            if (displacement < 8 || game.State.Tick <= startTick) { Finish(12); yield break; }
+            if (displacement < 6 || game.State.Tick <= startTick) { Finish(12); yield break; }
             InputSystem.QueueStateEvent(kb, new KeyboardState());
             InputSystem.Update();
             int released = game.State.Tick;
@@ -202,21 +196,26 @@ public sealed class MoonwellSmoke : MonoBehaviour
         iconTest.HpMax=9.5f;iconTest.Hp=7.5f;iconTest.Shield=2.5f;
         yield return Snap("17-shield");
         game.StartTrial();
-        bool halfHeart=false,final=false,warned=false,shot=false,flash=false,rain=false,crit=false,arc=false;
+        bool fork=false,shop=false,rare=false,halfHeart=false,final=false,warned=false,shot=false,flash=false,rain=false,crit=false,arc=false;
         while (game.State.Tick < 90000)
         {
             var s = game.State;
             if (s.Phase == Phase.Reward)
             {
                 Debug.Log("MOON clear " + s.Room + " " + s.Tick);
-                if (!BladeSession.SkillRoom(s.Room))
+                var customer=s.Players[0];
+                if(customer.Page!=RewardPage.Skills)
                 {
-                    if(s.Room==1)yield return Snap("05-attributes");
-                    game.Spend(GainFor(s.Players[0]));continue;
+                    if(!fork && customer.Page==RewardPage.Fork){fork=true;yield return Snap("05-fork");}
+                    if(!shop && customer.Page==RewardPage.Shop){shop=true;yield return Snap("20-shop");}
+                    if(!rare && customer.Page==RewardPage.Shop && Array.Exists(customer.Choices,Blessings.Rare)){rare=true;yield return Snap("19-rare");}
+                    int input=RewardInput(customer,s.Room);
+                    if(input<0)game.Skip();else game.Pick(input);
+                    continue;
                 }
                 if (s.Room==5)yield return Snap("05-reward");
                 int index = Favor(s); game.Pick(index);
-                if (game.State.Phase == Phase.Reward)
+                if (game.State.Phase == Phase.Reward && game.State.Players[0].Page==RewardPage.Skills)
                     game.Pick(index, Blades.Active(s.Players[0].Offers[index].Id) ? 2 : 4);
                 continue;
             }
@@ -228,6 +227,7 @@ public sealed class MoonwellSmoke : MonoBehaviour
             if (s.Phase != Phase.Battle) break;
             if(!halfHeart && s.Players[0].Hp%1==.5f){halfHeart=true;yield return Snap("15-half");}
             if(!final && s.Room==BladeSession.LastRoom && s.Enemies[0].PhaseNumber==3){final=true;yield return Snap("16-combo");}
+            if(s.Room==1 && s.WaveDelay==32)yield return Snap("18-incoming");
             if (s.Tick == 65) yield return Snap("04-spin");
             if (!warned && s.Room >= 3 && Array.Exists(s.Enemies, e => e.Windup > .25f && e.Windup < .55f))
             { warned = true; yield return Snap("06-warn"); }

@@ -210,7 +210,7 @@ namespace RogueLike25D.Moonwell
         {
             var delta = e.Goal - e.Pos;
             if (delta.Length < 5) return;
-            if ((e.PathTime = Down(e.PathTime)) <= 0) { e.Waypoint = Route(e, e.Goal); e.PathTime = .18f; }
+            if ((e.PathTime = Down(e.PathTime)) <= 0 || (e.Pos - e.Waypoint).Length < 4) { e.Waypoint = Waypoint(e.Pos, e.Goal, e.Radius); e.PathTime = .18f; }
             var dir = (e.Waypoint - e.Pos).Unit;
             if (e.Intent == Intent.Pursue && delta.Length < e.Radius + 22) dir = default;
             foreach (var other in enemies) if (other != e)

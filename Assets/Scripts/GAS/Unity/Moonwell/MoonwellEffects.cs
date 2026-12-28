@@ -19,6 +19,7 @@ namespace RogueLike25D.GAS
         void DisposeEffects()
         {
             foreach (var rt in masks) if (rt) { rt.Release(); Destroy(rt); }
+            if (courtLayer) { courtLayer.Release(); Destroy(courtLayer); }
             if (lantern) Destroy(lantern);
             foreach (var heart in hearts) if (heart) Destroy(heart);
             foreach (var t in digits) if (t) Destroy(t);
@@ -189,7 +190,7 @@ namespace RogueLike25D.GAS
                 for (int k = 0; k < 4; k++)
                 {
                     GUI.color = Fade(mint, (.15f + .08f * k) * opacity);
-                    SpriteAt(1, 3, Vector2.Lerp(a, head, k / 4f), 54 * zoom, dir.x < 0);
+                    SpriteAt(1, 3, Vector2.Lerp(a, head, k / 4f), HeightAt(f.Pos, 39), dir.x < 0);
                 }
                 GUI.color = Color.white;
                 var p = a - Vector2.up * 20; var tip = head - Vector2.up * 20 + dir * 35;

@@ -17,6 +17,8 @@ namespace RogueLike25D.Moonwell
             if (amount <= 0) return;
             f.Hp = Math.Max(0, f.Hp - amount);
             f.HitFlash = .23f;
+            if (f.Hp > 0 && f.Hp <= 2 && f.Stack(Blessing.Spring) > 0 && !f.SpringUsed)
+            { f.SpringUsed = true; f.Hp += .5f * f.Stack(Blessing.Spring); Emit("spring", f.Pos); }
             Emit(f.Hp <= 0 ? "fall" : "hurt", f.Pos, default, amount, f.Id);
         }
         void TickHearts(Fighter f)
@@ -35,14 +37,14 @@ namespace RogueLike25D.Moonwell
             }
             ChargeHeal(f, ref f.RegenCharge, f.Stats[4] * Dt);
         }
-        void Hurt(Fighter f, float amount)
+        void Hurt(Fighter f, float amount, V direction, bool contact = false)
         {
             if (f.Hp <= 0) return;
             if (f.Guard > 0 || f.Dash > 0)
             {
                 if (f.Guard > 0) { f.Counter = 1.45f; f.Guard = 0; }
                 if (f.Dash > 0) f.Fast = 3;
-                f.ReadyStrike = f.Rank(Skill.Riposte) > 0;
+                f.ReprisalReady = f.Stack(Blessing.Reprisal) > 0; f.ReadyStrike = f.Rank(Skill.Riposte) > 0;
                 f.Debt = Math.Max(0, f.Debt - .5f * f.Rank(Skill.Delay));
                 f.ContactGrace = Math.Max(f.ContactGrace, .25f);
                 Gain(f, 20); Emit("guard", f.Pos, default, 0, f.Id); return;
@@ -63,6 +65,14 @@ namespace RogueLike25D.Moonwell
             {
                 if (f.ArmorCharge >= 100) { f.ArmorCharge -= 100; amount -= .5f; }
                 f.ArmorCharge += f.Stats[2];
+            }
+            if (amount > 0)
+            {
+                f.Stagger = contact ? .12f : amount >= 1.5f ? .32f : amount >= 1 ? .26f : .18f;
+                f.Recoil = direction.Unit * (contact ? 22 : amount >= 1 ? 27 : 14);
+                f.Spin = 0; f.ChargeSlot = -1; f.Moving = false;
+                f.Charge = f.AttackTime = f.SpinTime = f.HookDelay = 0;
+                Emit("stagger", f.Pos, default, f.Stagger, f.Id);
             }
             int rank = f.Rank(Skill.Delay);
             if (amount > 0 && rank > 0)
@@ -85,9 +95,8 @@ namespace RogueLike25D.Moonwell
                     var delta = f.Pos - e.Pos;
                     if (f.Hp <= 0 || f.Dash > 0 || f.Immunity > 0 || f.ContactGrace > 0 ||
                         delta.Length > e.Radius + 12 || !Court.Clear(f.Pos, e.Pos)) continue;
-                    Hurt(f, .5f);
                     var n = delta.Length < .01f ? e.Dir : delta.Unit;
-                    f.Recoil = n * (e.Boss ? 39 : 22);
+                    Hurt(f, .5f, n, true);
                     if (!e.Boss && e.Windup <= 0)
                         Travel(e, Court.Move(e.Pos, n * (-17), e.Radius, false), .13f, true);
                     e.ContactLock = .8f;

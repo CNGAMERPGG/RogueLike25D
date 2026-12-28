@@ -66,13 +66,14 @@ namespace RogueLike25D.GAS
                 Text(Blades.Stats[i], x + 26, row, 121, 38, 20, ivory, true);
                 string suffix = StatSuffix(i);
                 Text(Blades.Value(i, points[i]).ToString("0.##") + suffix, x + 146, row, 90, 38, 20, mint);
+                if (i >= 7) { Text("仅稀有奖励", x + 240, row, 210, 38, 18, gold); continue; }
                 Button("−", x + 264, row, 40, 38, points[i] > 0 ? () => points[index]-- : (Action)null);
                 Text(points[i].ToString(), x + 304, row, 80, 38, 22, gold);
                 Button("+", x + 384, row, 40, 38, free > 0 && points[i] < 10 ? () => points[index]++ : (Action)null);
             }
             Button("清空", x + 25, y + 598, 120, 41, () => Array.Clear(points, 0, 9));
             Button("均衡", x + 161, y + 598, 130, 41, () => points = (int[])Blades.Balanced.Clone());
-            Button("强攻", x + 307, y + 598, 144, 41, () => points = new[] { 10, 8, 3, 0, 0, 0, 3, 4, 2 });
+            Button("强攻", x + 307, y + 598, 144, 41, () => points = new[] { 10, 10, 4, 0, 0, 2, 4, 0, 0 });
             float col = x + 505;
             Panel(col, y + 78, 805, 580, teal);
             Skill inspect = Skill.None;
@@ -95,23 +96,24 @@ namespace RogueLike25D.GAS
             Text(Blades.Name(inspect) + (Blades.Cooldown[(int)inspect] > 0 ? "    ·    冷却 " + Blades.Cooldown[(int)inspect] + " 秒" : ""), col + 25, y + 540, 730, 34, 20, mint, true);
             Text(Blades.Descriptions[(int)inspect], col + 25, y + 573, 746, 66, 19, ivory, true);
             Text("WASD 移动     鼠标瞄准     左键连斩     右键武器技     空格闪避     E / R 主动技", x, y + 684, 960, 36, 20, ivory, true);
-            Text("清场后到中央祭坛按 F。普通关分配属性，每五关选技能或武器。", x, y + 718, 960, 34, 17, muted, true);
+            Text("清场后到中央祭坛按 F。普通关疗伤或领奖，每三关逛集市，每五关选技能或武器。", x, y + 718, 960, 34, 17, muted, true);
             Button(free == 0 ? "进入神殿   →" : "还需分配 " + free + " 点", x + 1000, y + 680, 310, 66, free == 0 ? StartTrial : (Action)null, free == 0, 25);
         }
         void Hud()
         {
             var f = Self;
             Hearts(f);
-            string buffs = (f.Waves > 0 ? "剑气 " : "") + (f.Hunt > 0 ? "追血 " : "") + (f.Thunder > 0 ? "雷衣 " : "") + (f.Scale > 0 ? "逆鳞 " : "") + (f.ReadyStrike ? "锋回 " : "") + (f.Fury >= 100 ? "战意已满" : "");
+            string buffs = (f.ReprisalReady ? "回身 " : "") + (f.FocusTime > 0 && f.Stack(Blessing.Focus) > 0 ? "共鸣 " : "") + (f.Waves > 0 ? "剑气 " : "") + (f.Hunt > 0 ? "追血 " : "") + (f.Thunder > 0 ? "雷衣 " : "") + (f.Scale > 0 ? "逆鳞 " : "") + (f.ReadyStrike ? "锋回 " : "") + (f.Fury >= 100 ? "战意已满" : "");
             if (buffs.Length > 0) FloatText(buffs, 179, 159, gold, 20);
-            Panel(w / 2 - 152, 19, 304, 53, teal);
-            Text("第 " + State.Room + " / " + BladeSession.LastRoom + " 关     ·     敌人 " + State.Enemies.Length, w / 2 - 149, 20, 298, 50, 21, ivory);
+            string wave = State.Room == BladeSession.LastRoom ? "首领战" : State.WaveDelay > 0 ? "下一波  " + (State.WaveDelay / 60f).ToString("0.0") + " 秒" : "第 " + State.Wave + " / 2 波    敌人 " + State.Enemies.Length;
+            Panel(w / 2 - 185, 19, 370, 53, teal);
+            Text("第 " + State.Room + " / " + BladeSession.LastRoom + " 关    ·    " + wave, w / 2 - 181, 20, 362, 50, 20, State.WaveDelay > 0 ? gold : ivory);
             Box(w - 271, 23, 248, 42, panel);
             Text("M  全图    /    Esc  暂停配装", w - 271, 23, 248, 42, 17, muted);
             if (Mode == Phase.Cleared)
             {
                 bool near = (f.Pos - Court.Shrine).Length <= Court.Reach;
-                string reward = BladeSession.SkillRoom(State.Room) ? "技能或武器" : "基础属性 +2";
+                string reward = BladeSession.SkillRoom(State.Room) ? "技能或武器" : "疗伤或随机奖励";
                 Panel(w / 2 - 267, h - 100, 534, 72, gold);
                 Text((near ? "[ F ]  激活祭坛" : "前往中央祭坛") + "     ·     " + reward, w / 2 - 265, h - 99, 530, 69, 23, near ? mint : ivory);
                 return;
@@ -137,47 +139,123 @@ namespace RogueLike25D.GAS
         {
             float x = w / 2 - 532, y = h / 2 - 331;
             Box(0, 0, w, h, Fade(ink, .77f)); Panel(x, y, 1064, 662, teal);
-            Text("已暂停    /    当前配装", x, y + 22, 1064, 50, 30, gold);
+            Text("当前配装    ·    " + Self.Gold + " 金    ·    暴击 " + Self.Stats[7] + "%    /    暴伤 " + Self.Stats[8] + "%", x, y + 22, 1064, 50, 30, gold);
             for (int i = 0; i < 5; i++)
             {
                 var id = Self.Slots[i]; float row = y + 85 + i * 82;
                 Text(labels[i] + "   " + Blades.Name(id) + (Self.Rank(id) > 0 ? "  Lv." + Self.Rank(id) : ""), x + 34, row, 286, 74, 20, mint, true);
                 Text(Blades.Descriptions[(int)id], x + 327, row, 690, 74, 18, ivory, true);
             }
-            Text("防御蓄满抵挡半颗心，恢复蓄满回复半颗心。过关回复一颗心，战意满值强化武器技。", x, y + 501, 1064, 38, 19, muted);
+            string list = "";
+            for (int i = 0; i < Self.Boons.Length; i++) if (Self.Boons[i] > 0) list += Blessings.Names[i] + " " + Self.Boons[i] + "    ";
+            Text(list == "" ? "防御蓄满抵挡半颗心，恢复蓄满回复半颗心。每三关逛集市，战意满值强化武器技。" : "赐福    " + list, x + 35, y + 493, 994, 61, 17, muted);
             Button("返回模式选择", x + 88, y + 564, 242, 61, Exit);
             Button("重新配装", x + 411, y + 564, 242, 61, ResetBuild);
             Button("继续战斗", x + 734, y + 564, 242, 61, () => paused = false, true);
         }
-        void AttributeReward(float cx, float cy)
+        void LootIcon(Loot loot, float x, float y, Color tone)
         {
-            int free = BladeSession.StatReward;
-            foreach (int point in growth) free -= point;
-            Panel(cx - 350, cy - 343, 700, 686, teal);
-            Text("第 " + State.Room + " 关    /    基础属性", cx - 330, cy - 326, 660, 51, 30, ivory);
-            Text("剩余 " + free + " 点    ·    生命上限 10 颗    ·    其他属性最多 22 点", cx - 310, cy - 273, 620, 35, 19, gold);
-            for (int i = 0; i < 9; i++)
+            var p = new Vector2(x, y);
+            if (loot == Loot.Coins)
             {
-                int stat = i;
-                float y = cy - 220 + i * 49;
-                int total = Self.Points[i] + growth[i];
-                string suffix = StatSuffix(i);
-                string val = Self.Stats[i].ToString("0.##") + suffix;
-                if (growth[i] > 0) val += "  →  " + Blades.Value(i, total).ToString("0.##") + suffix;
-                Text(Blades.Stats[i], cx - 306, y, 150, 39, 20, ivory, true);
-                Text(val, cx - 165, y, 240, 39, 20, growth[i] > 0 ? mint : muted);
-                Button("−", cx + 109, y, 48, 39, growth[i] > 0 ? () => growth[stat]-- : (Action)null);
-                Text(total.ToString(), cx + 159, y, 91, 39, 20, gold);
-                Button("+", cx + 254, y, 48, 39, free > 0 && total < BladeSession.Cap(i) ? () => growth[stat]++ : (Action)null);
+                for (int i = 2; i >= 0; i--)
+                {
+                    var q = p + Vector2.up * (i * 8 - 7);
+                    Ring(q, 26, 11, ink, .59f);
+                    Ring(q, 21, 13, tone, .59f);
+                    Ring(q, 12, 13, teal, .59f);
+                    Box(q.x - 6, q.y - 4, 12, 8, gold);
+                }
             }
-            Button("跳过  X", cx - 299, cy + 251, 188, 56, Skip);
-            Button(free == 0 ? "确认加点，进入下一关" : "还需分配 " + free + " 点", cx - 88, cy + 251, 387, 56, free == 0 ? () => Spend(growth) : (Action)null, free == 0);
+            else
+            {
+                int count = loot == Loot.SkillDraft ? 3 : 1;
+                for (int i = 0; i < count; i++)
+                {
+                    float dx = x + (i - (count - 1) * .5f) * 18;
+                    float dy = y + (i == 1 ? -5 : 2);
+                    if (count == 3) Panel(dx - 16, dy - 24, 32, 48, tone);
+                    float r = count == 1 ? 23 : 9;
+                    for (int j = 0; j < 4; j++) Line(new Vector2(dx, dy) + Rotate(Vector2.up, j * Mathf.PI / 2) * r, new Vector2(dx, dy) + Rotate(Vector2.up, (j + 1) * Mathf.PI / 2) * r, 4, tone);
+                    Box(dx - 3, dy - 3, 6, 6, ivory);
+                }
+            }
+        }
+        void Fork(float cx, float cy)
+        {
+            bool full = Self.Hp >= Self.HpMax;
+            bool coins = Self.Prize == Loot.Coins;
+            bool skill = Self.Prize == Loot.SkillDraft;
+            Color tint = coins ? gold : skill ? new Color(.79f, .72f, 1) : mint;
+            string title = coins ? Self.BonusGold + " 枚金币" : skill ? "额外技能选择" : Blessings.Names[(int)Self.Choices[0]];
+            string desc = coins ? "存入钱袋，留到集市购买祝福或修炼已有技能。" : skill ? "从技能和武器中三选一，可强化已装备技能。" : Blessings.Effects[(int)Self.Choices[0]];
+            Text("月 泉 祭 坛", cx - 420, cy - 286, 840, 63, 36, ivory);
+            Text("第 " + State.Room + " 关清理完毕    ·    已收入 10 金    ·    持有 " + Self.Gold + " 金", cx - 450, cy - 226, 900, 40, 19, gold);
+            for (int i = 0; i < 2; i++)
+            {
+                int index = i;
+                float x = cx - 428 + i * 440;
+                var area = new Rect(x, cy - 149, 416, 332);
+                bool hot = area.Contains(pointer);
+                Color tone = i == 0 ? mint : tint;
+                buttons.Add((area, () => Pick(index)));
+                Panel(x, cy - 149, 416, 332, hot ? ivory : tone);
+                Box(x + 150, cy - 149, 116, 5, tone);
+                if (i == 0)
+                {
+                    if (full) HeartRow(x + 187, cy - 111, 1, 1, 42, true);
+                    else HeartRow(x + 165, cy - 111, 2, 2, 41);
+                }
+                else LootIcon(Self.Prize, x + 208, cy - 90, tint);
+                Text(i == 0 ? (full ? "月华护盾" : "饮泉疗伤") : title, x, cy - 53, 416, 49, 29, tone);
+                Text(i == 0 ? (full ? "生命已满，下一关开始时获得 1 颗护盾心，持续 12 秒。" : "恢复 2 颗心\n当前生命 " + Self.Hp + "  /  " + Self.HpMax) : desc, x + 40, cy + 1, 336, 91, 20, ivory);
+                Box(x + 31, cy + 107, 354, 51, hot ? tone : ink);
+                Text(i == 0 ? (full ? "[ 1 ]  获得护盾" : "[ 1 ]  恢复生命") : "[ 2 ]  领取奖励", x, cy + 107, 416, 51, 20, hot ? ink : tone);
+            }
+            Text(State.Room % 3 == 0 ? "选择后进入月泉集市" : "下一次集市在第 " + (State.Room / 3 * 3 + 3) + " 关结束后", cx - 375, cy + 202, 750, 38, 19, muted);
+            Button("跳过   X", cx - 103, cy + 259, 206, 46, Skip);
+        }
+        void Shop(float cx, float cy)
+        {
+            Text("月 泉 集 市", cx - 400, cy - 366, 800, 60, 34, ivory);
+            Text("钱袋   " + Self.Gold + " 金     ·     暴击率 " + Self.Stats[7] + "%     ·     暴击伤害 " + Self.Stats[8] + "%", cx - 470, cy - 307, 940, 37, 20, gold);
+            for (int i = 0; i < Self.Choices.Length; i++)
+            {
+                int index = i;
+                var b = Self.Choices[i]; bool rare = Blessings.Rare(b);
+                int price = BladeSession.Cost(b);
+                float x = cx - 502 + i * 340;
+                bool sold = (Self.Sold & (1 << i)) != 0;
+                var tone = sold ? muted : rare ? gold : mint;
+                Panel(x, cy - 247, 324, 278, tone);
+                Box(x + 2, cy - 245, 320, 42, Fade(tone, .1f));
+                Text((rare ? "稀有" : "祝福") + "    ·    " + (Self.Stack(b) == 0 ? "新获得" : "已持有 " + Self.Stack(b) + " 级"), x, cy - 243, 324, 38, 17, tone);
+                Text(Blessings.Names[(int)b], x, cy - 195, 324, 45, 28, ivory);
+                Text(Blessings.Effects[(int)b], x + 26, cy - 150, 272, 102, 19, muted);
+                Button(sold ? "已售出" : "[ " + (i + 1) + " ]    " + price + " 金" + (Self.Gold < price ? "   ·   不足" : ""), x + 27, cy - 36, 270, 46, sold || Self.Gold < price ? null : (Action)(() => Pick(index)), false, 18);
+            }
+            if (Self.Choices.Length == 0) Text("本阶段祝福已收集完毕", cx - 300, cy - 140, 600, 42, 25, mint);
+            int cap = BladeSession.RankCap(State.Room);
+            Text("指定修炼     /     每次集市限 1 次    ·    当前技能上限 " + cap + " 级", cx - 450, cy + 55, 900, 45, 21, ivory);
+            for (int i = 1; i <= 4; i++)
+            {
+                int slot = i; var id = Self.Slots[i]; int rank = Self.Rank(id);
+                float x = cx - 502 + (i - 1) * 254;
+                int cost = BladeSession.Tuition(rank);
+                bool allowed = rank > 0 && rank < cap && !Self.Trained && Self.Gold >= cost;
+                Text(Blades.Name(id) + (rank > 0 ? "   Lv." + rank : ""), x, cy + 107, 244, 41, 19, muted);
+                string title = rank == 0 ? "未装备" : Self.Trained ? "已修炼" : rank >= cap ? "已达阶段上限" : "升一级   " + cost + " 金";
+                Button(title, x, cy + 155, 242, 48, allowed ? (Action)(() => Pick(slot + 2)) : null, false, 18);
+            }
+            Button(Self.Refreshed ? "已刷新" : "[ R ]  刷新   10 金", cx - 314, cy + 257, 287, 57, Self.Refreshed || Self.Gold < BladeSession.RefreshCost ? null : (Action)(() => Pick(7)));
+            Button("[ X ]  进入下一关", cx + 27, cy + 257, 287, 57, Skip, true);
         }
         void Rewards()
         {
             Box(0, 0, w, h, Fade(ink, .76f)); float cx = w / 2, cy = h / 2;
-            if (!BladeSession.SkillRoom(State.Room)) { AttributeReward(cx, cy); return; }
-            Text("第 " + State.Room + " 关已清理    /    选择战利品", cx - 475, cy - 294, 950, 65, 34, ivory);
+            if (Self.Page == RewardPage.Fork) { Fork(cx, cy); return; }
+            if (Self.Page == RewardPage.Shop) { Shop(cx, cy); return; }
+            Text("第 " + State.Room + " 关    /    技能与武器    ·    上限 " + BladeSession.RankCap(State.Room) + " 级", cx - 475, cy - 294, 950, 65, 34, ivory);
             for (int i = 0; i < 3; i++)
             {
                 int index = i; float x = cx - 495 + i * 335;

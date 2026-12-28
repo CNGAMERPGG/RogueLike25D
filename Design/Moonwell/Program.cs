@@ -16,27 +16,19 @@ class Program
         Check(s.Submit(1, new Command { Player = 1, Tick = s.Read().Tick + 1, Buttons = button, Aim = new V(1, 0) }), "input");
         s.Step(); return s.Read();
     }
-    static int[] GainFor(Fighter f)
+    static int RewardInput(Fighter f, int room)
     {
-        int[] gain = new int[9];
-        for (int n = 0; n < BladeSession.StatReward; n++)
-            foreach (int stat in new[] { 0, 1, 7, 8, 3, 2, 4, 5, 6 })
-                if (f.Points[stat] + gain[stat] < BladeSession.Cap(stat)) { gain[stat]++; break; }
-        return gain;
-    }
-    static V Seek(V pos, V goal)
-    {
-        if (Court.Clear(pos, goal, 12)) return (goal - pos).Unit;
-        V best = Court.Shrine;
-        float cost = float.MaxValue;
-        foreach (var p in new[]{Court.Map(352,275),Court.Map(619,265),Court.Map(350,475),Court.Map(613,483),
-            Court.Map(1030,468),Court.Map(1290,468),Court.Map(1030,685),Court.Map(1290,667),Court.Shrine})
+        if (f.Page == RewardPage.Fork) return f.Hp <= f.HpMax - 1.5f ? 0 : 1;
+        if (f.Page != RewardPage.Shop) return -1;
+        if (!f.Trained && f.Rank(f.Slots[1]) < BladeSession.RankCap(room) && f.Gold >= BladeSession.Tuition(f.Rank(f.Slots[1]))) return 3;
+        foreach (var b in new[] { Blessing.Edge, Blessing.Focus, Blessing.Tempo, Blessing.Mercy, Blessing.Spring, Blessing.Heart, Blessing.Precision, Blessing.Tide })
         {
-            float score = (pos - p).Length + (goal - p).Length + (Court.Clear(p, goal, 12) ? 0 : 500);
-            if (score < cost && (p - pos).Length > 9 && Court.Clear(pos, p, 12)) { cost = score; best = p; }
+            int index = Array.IndexOf(f.Choices, b);
+            if (index >= 0 && (f.Sold & (1 << index)) == 0 && f.Gold >= BladeSession.Cost(b)) return index;
         }
-        return (best - pos).Unit;
+        return -1;
     }
+    static V Seek(V pos, V goal) => (BladeSession.Waypoint(pos, goal, 12) - pos).Unit;
     static Command Bot(Snapshot data)
     {
         var player = data.Players[0];
@@ -48,6 +40,7 @@ class Program
                 Move = Seek(player.Pos, Court.Shrine),
                 Buttons = (player.Pos - Court.Shrine).Length < 60 ? Press.Interact : 0
             };
+        if (data.WaveDelay > 0) return new Command { Player = 1, Tick = data.Tick + 1, Move = Seek(player.Pos, Court.Shrine) };
         Enemy best = null;
         float shortest = float.MaxValue;
         foreach (var e in data.Enemies)
@@ -56,8 +49,9 @@ class Program
             if (dist < shortest) { best = e; shortest = dist; }
         }
         var aim = (best.Pos - player.Pos).Unit;
-        V move = shortest > 59 ? Seek(player.Pos, best.Pos) : default;
-        Press pressed = Press.Attack;
+        V move = shortest > 59 || !Court.Clear(player.Pos, best.Pos) ? Seek(player.Pos, best.Pos) : default;
+        Press pressed = shortest < 114 ? Press.Attack : 0;
+        if (player.Slots[2] != Skill.None && shortest < 134 && player.Cd[2] <= 0) pressed |= Press.R;
         if (shortest < 190 && player.Cd[1] <= 0) pressed |= Press.E;
         if (shortest < 126 && player.Cd[0] <= 0) pressed |= Press.Weapon;
         if (player.Cd[4] <= 0 && Array.Exists(data.Enemies, e => !e.Ranged && e.Windup > 0 && e.Windup < .17f && (e.Pos - player.Pos).Length <= e.Range + 15))
@@ -85,10 +79,12 @@ class Program
         {
             if (data.Phase == Phase.Reward)
             {
-                if (!BladeSession.SkillRoom(data.Room))
+                if (data.Players[0].Page != RewardPage.Skills)
                 {
-                    Check(host.Allocate(1, data.Room, GainFor(data.Players[0])), "level");
-                    data = host.Read(); continue;
+                    var player = data.Players[0]; int input = RewardInput(player, data.Room);
+                    bool ok = player.Page == RewardPage.Fork ? host.Claim(1, data.Room, input == 0) :
+                        input < 0 ? host.Skip(1, data.Room) : input >= 3 ? host.Train(1, data.Room, input - 2) : host.Buy(1, data.Room, input);
+                    Check(ok, "settlement"); data = host.Read(); continue;
                 }
                 var f = data.Players[0]; int index = Favor(data);
                 var id = f.Offers[index].Id;
@@ -109,6 +105,14 @@ class Program
     {
         s.enemies.Clear(); s.Step();
         if (s.Read().Phase == Phase.Won) return;
+        var waiting = s.Read();
+        Check(waiting.Phase == Phase.Battle && waiting.Enemies.Length == 0 && waiting.Arrivals.Length == 3, "defer reward");
+        s.players[0].Pos = Court.Shrine;
+        Tick(s, Press.Interact);
+        for (int i = 1; i < BladeSession.ArrivalTicks; i++) s.Step();
+        Check(s.enemies.Count == 3 && s.enemies.Count(e => e.Ranged) == 1 && s.Read().Wave == 2, "second wave");
+        foreach (var e in s.enemies) Check(Court.Open(e.Pos, e.Radius), "wave spawn " + e.Pos.X + " " + e.Pos.Y);
+        s.enemies.Clear(); s.Step();
         Check(s.Read().Phase == Phase.Cleared && s.players[0].Offers.Length == 0, "no instant reward");
         s.players[0].Pos = Court.Map(836, 685); Tick(s, Press.Interact); Check(s.Read().Phase == Phase.Cleared, "too far"); Tick(s);
         s.players[0].Pos = Court.Shrine; Tick(s, Press.Interact);
@@ -231,10 +235,11 @@ class Program
         Check(f.Hp == 4 && f.ArmorCharge < 100, "defense ready");
         f.RegenCharge = 99.999f; Tick(s);
         Check(f.Hp == 4.5f, "half recovery");
-        int[] heartGain = { 1, 0, 0, 1, 0, 0, 0, 0, 0 };
         Clear(s);
-        Check(s.Allocate(1, 1, heartGain) && s.players[0].HpMax == 5.5f && s.players[0].Hp == 5.5f, "growth");
-        Clear(s); s.players[0].Points[3] = 10; Check(!s.Allocate(1, 2, heartGain), "life cap");
+        f.Prize = Loot.Boon; f.Choices = new[] { Blessing.Heart };
+        Check(s.Claim(1, 1, false) && s.players[0].HpMax == 5.5f && s.players[0].Hp == 5f, "growth");
+        Clear(s); s.players[0].HpMax = 10; s.players[0].Prize = Loot.Boon; s.players[0].Choices = new[] { Blessing.Heart };
+        Check(!s.Claim(1, 2, false), "life cap");
         s = Duel(); f = s.players[0]; e = s.enemies[0];
         e.Pos = f.Pos + new V(85, 0); e.Cycle = 0; e.Cooldown = 0;
         for (int i = 0; i < 83; i++) Tick(s);
@@ -306,9 +311,50 @@ class Program
         Check(!Court.Clear(Court.Map(290, 573), Court.Map(440, 573)), "cover collision");
         Console.WriteLine("PASS six tiers, simultaneous attack budgets, guard counter, phase 3 punish window");
     }
+    static void Regression()
+    {
+        var locked = (int[])Blades.Balanced.Clone(); locked[0]--; locked[7] = 1;
+        Check(!new BladeSession(7).Join(1, locked, Twins, Waves, Bleed), "rare stat cannot be bought in setup");
+        Check(Blades.Value(6, 4) == 120 && Blades.Value(6, 22) < 140, "walking speed");
+        foreach (var pool in Court.PoolCenters)
+        {
+            var p = Court.Map(pool.X - 176, pool.Y);
+            var goal = Court.Map(pool.X + 176, pool.Y);
+            Check(!Court.Clear(p, goal), "pond blocks");
+            for (int i = 0; i < 240 && (goal - p).Length > 6; i++) p = Court.Move(p, Seek(p, goal) * 2);
+            Check((goal - p).Length <= 6, "route around pond " + pool.X);
+        }
+        var s = Duel(); var f = s.players[0];
+        f.Spin = 2; f.SpinTime = .25f; f.AttackTime = .2f;
+        Tick(s);
+        Check(f.Stagger > 0 && f.Spin == 0 && f.AttackTime == 0, "recoil breaks spin");
+        var b = Tick(s, Press.E | Press.Weapon | Press.Dodge | Press.Attack);
+        Check(f.Cd.All(x => x == 0) && !b.Events.Any(x => x.Kind == "slash"), "lockout");
+        for (int i = 0; i < 14; i++) Tick(s);
+        Tick(s, Press.Dodge); Check(f.Dash > 0, "recovered");
+        s = Duel(); f = s.players[0]; f.Shield = .5f; f.ShieldTime = 3; Tick(s);
+        Check(f.Hp == 5 && f.Stagger == 0, "shield resists stagger");
+        s = Open();
+        for (int i = 1; i <= 30; i++)
+        {
+            Clear(s);
+            f = s.players[0];
+            if (f.Page == RewardPage.Fork) { f.Prize = Loot.Coins; f.BonusGold = 25; Check(s.Claim(1, i, false), "coins"); }
+            else Check(s.Skip(1, i), "pass");
+            if (i % 3 == 0)
+            {
+                int rank = f.Rank(Waves);
+                bool allowed = rank < BladeSession.RankCap(i);
+                Check(s.Train(1, i, 1) == allowed && !s.Train(1, i, 1) && !s.Train(1, i, 2), "train limits");
+                Check(s.Skip(1, i), "shop done");
+            }
+        }
+        Check(s.players[0].Rank(Waves) == 5, "starter can reach max through training alone");
+        Console.WriteLine("PASS two pond routes, stagger, training, setup restrictions");
+    }
     static void Main()
     {
-        Hearts(); Tactics(); Attacks();
+        Regression(); Hearts(); Tactics(); Attacks();
         Defense();
         FullRun();
         var s = new BladeSession(37);
@@ -324,10 +370,10 @@ class Program
         for (int i = 1; i <= 4; i++)
         {
             var pl = s.Read().Players[i - 1];
-            Check(!s.Choose(i, 1, 0, 0) && !s.Allocate(i, 2, GainFor(pl)) && !s.Allocate(i, 1, new int[9]), "invalid reward");
-            Check(s.Read().Room == 1 && s.Allocate(i, 1, GainFor(pl)) && !s.Skip(i, 1), "party barrier");
+            Check(!s.Choose(i, 1, 0, 0) && !s.Claim(i, 2, false) && !s.Buy(i, 1, 3), "invalid reward");
+            Check(s.Read().Room == 1 && s.Claim(i, 1, true) && !s.Skip(i, 1), "party barrier");
         }
-        Check(s.Read().Room == 2 && s.players[0].Stats[0] == Blades.Value(0, 9), "stat carry");
+        Check(s.Read().Room == 2 && s.players[0].Gold == 10 && s.players[0].Shield == 1, "stat carry");
         Check(!Court.Open(Court.Map(500, 380)) && !Court.Clear(Court.Map(360, 380), Court.Map(600, 380)) && !Court.Open(default), "pond");
         for (int i = 1; i <= 10; i++)
         {
@@ -345,7 +391,7 @@ class Program
         for (int step = 0; step < 22 && mob.Stacks == 0; step++) combo = Tick(s);
         Check(combo.Events.Any(c => c.Kind == "crit") && combo.Events.Any(c => c.Kind == "bolt"), "crit + bolt");
         Check(mob.Stun > 0 && mob.Stacks > 0 && mob.Windup == 0, "electrocution");
-        for (int n = 1; n < 5; n++) { Clear(s); Check(s.Skip(1, n), "skip"); }
+        for (int n = 1; n < 5; n++) { Clear(s); Check(s.Skip(1, n), "skip"); if (n == 3) Check(s.Skip(1, n), "exit"); }
         Clear(s); f = s.players[0]; f.Offers[0] = new Offer(Parry, 3);
         Check(!s.Choose(1, 5, 0, 3) && s.Choose(1, 5, 0, 2) && s.players[0].Rank(Hunt) == 0 && s.players[0].Rank(Parry) == 3, "replacement");
         for (int seed = 1; seed <= 100; seed++)
@@ -354,14 +400,36 @@ class Program
             for (int room = 1; room <= BladeSession.LastRoom; room++)
             {
                 foreach (var e in s.enemies) Check(Court.Open(e.Pos, e.Radius), "spawn " + room + " " + e.Pos.X);
-                if (room < BladeSession.LastRoom) Check(s.enemies.Count == 6 && s.enemies.Count(e => e.Ranged) == 2 && s.enemies.GroupBy(e => e.Sector).Count() == 6 && s.enemies.GroupBy(e => e.Sector).Select(g => g.Count()).Distinct().Count() == 1, "density");
+                if (room < BladeSession.LastRoom) Check(s.enemies.Count == 3 && s.enemies.Count(e => e.Ranged) == 1, "density");
                 Clear(s); if (room == BladeSession.LastRoom) break; f = s.players[0];
-                if (!BladeSession.SkillRoom(room)) { Check(s.Skip(1, room), "skip stats"); continue; }
-                Check(f.Offers[0].Rank == f.Rank(f.Offers[0].Id) + 1 || f.Slots.Skip(1).All(id => id == None || f.Rank(id) == 5), "guarantee");
-                Check(f.Offers.Select(x => x.Id).Distinct().Count() == 3, "unique");
-                foreach (var o in f.Offers) Check(f.Rank(o.Id) > 0 ? o.Rank == f.Rank(o.Id) + 1 && o.Rank <= 5 : o.Rank < 5, "rank");
-                int place = BladeSession.SlotFor(f, f.Offers[0].Id);
-                Check(s.Choose(1, room, 0, place < 0 ? (Blades.Active(f.Offers[0].Id) ? 1 : 3) : place), "pick");
+                if (f.Page == RewardPage.Fork)
+                {
+                    Check(!BladeSession.SkillRoom(room) && (f.Prize != Loot.Boon || !Blessings.Rare(f.Choices[0])), "fork");
+                    Check(s.Claim(1, room, false), "take prize");
+                }
+                if (!f.Chosen && f.Page == RewardPage.Skills)
+                {
+                    Check(f.Offers[0].Rank == f.Rank(f.Offers[0].Id) + 1 || f.Slots.Skip(1).All(id => id == None || f.Rank(id) >= BladeSession.RankCap(room)), "guarantee");
+                    Check(f.Offers.Select(x => x.Id).Distinct().Count() == 3, "unique");
+                    foreach (var o in f.Offers) Check(f.Rank(o.Id) > 0 ? o.Rank == f.Rank(o.Id) + 1 && o.Rank <= BladeSession.RankCap(room) : o.Rank < BladeSession.RankCap(room), "rank");
+                    int place = BladeSession.SlotFor(f, f.Offers[0].Id);
+                    Check(s.Choose(1, room, 0, place < 0 ? (Blades.Active(f.Offers[0].Id) ? 1 : 3) : place), "pick");
+                }
+                if (room % 3 == 0)
+                {
+                    Check(f.Page == RewardPage.Shop && f.Choices.Distinct().Count() == f.Choices.Length, "market");
+                    Check(f.Choices.Count(Blessings.Rare) <= (room < 10 ? 0 : 1) && f.DryRolls <= 2, "rare");
+                    int gold = f.Gold;
+                    if (f.Gold >= 10 && seed % 2 == 1) Check(s.Refresh(1, room) && !s.Refresh(1, room) && f.Gold == gold - 10, "refresh");
+                    for (int j = f.Choices.Length - 1; j >= 0; j--)
+                    {
+                        int cost = BladeSession.Cost(f.Choices[j]);
+                        int cash = f.Gold;
+                        Check(s.Buy(1, room, j) == (cash >= cost) && !s.Buy(1, room, j) && f.Gold == (cash >= cost ? cash - cost : cash), "purchase");
+                    }
+                    Check(s.Skip(1, room), "shop exit");
+                }
+                Check(s.Read().Room == room + 1 && f.Stats[7] <= 25 && f.Stats[8] <= 198, "caps");
             }
             Check(s.Read().Phase == Phase.Won, "end");
         }
