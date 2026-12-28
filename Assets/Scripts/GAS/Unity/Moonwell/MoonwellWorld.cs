@@ -1,0 +1,236 @@
+using System.Collections.Generic;
+using RogueLike25D.Moonwell;
+using UnityEngine;
+
+namespace RogueLike25D.GAS
+{
+    public sealed partial class MoonwellGame
+    {
+        // Source rectangles and foot pivots on the five approved Moonwell sheets.
+        readonly int[,] frames ={
+            {14,0,435,424,272,400},
+            {448,0,862,424,708,395},
+            {888,0,1289,424,1145,395},
+            {1346,0,1748,424,1580,411},
+            {13,460,435,865,269,837},
+            {448,460,855,868,704,833},
+            {892,460,1292,867,1148,833},
+            {1344,460,1745,865,1582,845},
+            {23,0,430,422,213,383},
+            {452,0,799,418,665,383},
+            {903,0,1250,414,1108,383},
+            {1354,0,1763,420,1546,383},
+            {22,464,466,874,177,822},
+            {470,460,898,860,629,822},
+            {904,460,1328,860,1073,822},
+            {1350,469,1754,864,1536,822},
+            {15,25,456,414,228,356},
+            {478,25,902,418,662,355},
+            {907,25,1329,421,1102,345},
+            {1330,25,1747,420,1567,346},
+            {0,489,410,856,243,799},
+            {424,490,870,850,659,802},
+            {886,490,1340,845,1104,802},
+            {1350,490,1774,850,1566,798},
+            {0,0,442,439,204,344},
+            {444,0,886,439,648,344},
+            {887,0,1329,439,1090,344},
+            {1331,0,1773,439,1534,344},
+            {0,444,442,883,196,796},
+            {444,444,886,883,632,796},
+            {887,444,1329,883,1086,796},
+            {1331,444,1773,883,1541,796},
+            {0,0,442,439,219,355},
+            {444,0,886,439,662,355},
+            {887,0,1329,439,1108,355},
+            {1331,0,1773,439,1547,355},
+            {0,444,442,883,221,799},
+            {444,444,886,883,663,799},
+            {887,444,1329,883,1080,799},
+            {1331,444,1773,883,1551,799}
+        };
+        readonly int[] heights = { 290, 267, 233, 210, 330 };
+        readonly List<Cue> visuals = new List<Cue>();
+        float scale, w, h, zoom;
+        Vector2 focus;
+        void Resize()
+        {
+            scale = Mathf.Max(.01f, Mathf.Min(Screen.width / 1440f, Screen.height / 810f));
+            w = Screen.width / scale; h = Screen.height / scale;
+            zoom = wide ? Mathf.Min(w / Court.Width, h / Court.Height) : Mathf.Max(1440f / 760, w / Court.Width, h / Court.Height);
+        }
+        void Follow(float blend)
+        {
+            var p = Self.Pos; float x = w / (2 * zoom), y = h / (2 * zoom);
+            var next = new Vector2(Mathf.Clamp(p.X, x, Court.Width - x), Mathf.Clamp(p.Y - 19, y, Court.Height - y));
+            focus = Vector2.Lerp(focus, next, blend);
+        }
+        Vector2 ScreenPoint(V p)
+        {
+            var center = wide ? new Vector2(Court.Width * .5f, Court.Height * .5f) : focus;
+            return (new Vector2(p.X, p.Y) - center) * zoom + new Vector2(w / 2, h / 2);
+        }
+        void SpriteAt(int type, int frame, Vector2 p, float size, bool left = false)
+        {
+            var sheet = sheets[type]; int i = type * 8 + frame;
+            float l = frames[i, 0], u = frames[i, 1], r = frames[i, 2], b = frames[i, 3], px = frames[i, 4], py = frames[i, 5], s = size / heights[type];
+            var dst = new Rect(p.x + (left ? px - r : l - px) * s, p.y + (u - py) * s, (r - l) * s, (b - u) * s);
+            var uv = new Rect((left ? r : l) / sheet.width, 1 - b / sheet.height, (left ? l - r : r - l) / sheet.width, (b - u) / sheet.height);
+            GUI.DrawTextureWithTexCoords(dst, sheet, uv);
+        }
+        void Line(Vector2 a, Vector2 b, float width, Color c)
+        {
+            var d = b - a; if (d.sqrMagnitude < .1f) return;
+            var old = GUI.matrix;
+            GUI.matrix = old * Matrix4x4.TRS(a, Quaternion.Euler(0, 0, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg), Vector3.one);
+            Box(0, -width / 2, d.magnitude, width, c); GUI.matrix = old;
+        }
+        void Ring(Vector2 p, float r, float thick, Color c, float squash = 1)
+        {
+            var last = p + Vector2.right * r;
+            for (int i = 1; i <= 24; i++)
+            {
+                float t = i * Mathf.PI / 12;
+                var pt = p + new Vector2(Mathf.Cos(t), Mathf.Sin(t) * squash) * r;
+                Line(last, pt, thick, c); last = pt;
+            }
+        }
+        void Warn(Enemy e)
+        {
+            Vector2 a = ScreenPoint(e.Pos), b = ScreenPoint(e.Aim);
+            var d = b - a; float t = 1 - e.Windup / e.Tell;
+            float thickness = (e.Boss ? 96 : e.Ranged ? 12 : 50) * zoom;
+            Line(a, b, thickness, Fade(red, .28f));
+            Line(a, a + d * t, thickness, Fade(red, .42f));
+            if (e.Ranged)
+            {
+                for (float i = 0; i < d.magnitude; i += 23) Line(a + d.normalized * i, a + d.normalized * Mathf.Min(i + 15, d.magnitude), 4, gold);
+                Ring(b, 18, 3, red);
+            }
+            else
+            {
+                Vector2 off = new Vector2(-d.y, d.x).normalized * thickness * .5f;
+                Line(a + off, b + off, 3, red); Line(a - off, b - off, 3, red);
+                Line(b - off, b + off, 3, gold);
+                Line(a + d * t - off, a + d * t + off, 3, ivory);
+            }
+        }
+        void World()
+        {
+            var top = ScreenPoint(default);
+            GUI.DrawTexture(new Rect(top.x, top.y, Court.Width * zoom, Court.Height * zoom), room);
+            foreach (var e in State.Enemies) if (e.Windup > 0) Warn(e);
+            foreach (var e in State.Enemies)
+            {
+                var p = ScreenPoint(e.Pos);
+                if (!wide && (p.x < 0 || p.x > w || p.y < 0 || p.y > h))
+                {
+                    var mid = new Vector2(w / 2, h / 2); var d = p - mid;
+                    var at = mid + d * Mathf.Min((w / 2 - 38) / Mathf.Max(.01f, Mathf.Abs(d.x)), (h / 2 - 110) / Mathf.Max(.01f, Mathf.Abs(d.y)));
+                    var unit = d.normalized; var side = new Vector2(-unit.y, unit.x);
+                    Color tint = e.Ranged ? gold : red;
+                    Line(at - unit * 10 - side * 7, at, 4, tint); Line(at - unit * 10 + side * 7, at, 4, tint);
+                    continue;
+                }
+                float size = (e.Boss ? 134 : e.Ranged ? 52 : 45) * zoom;
+                Ring(p, e.Radius * zoom, 8, Fade(ink, .62f), .37f);
+                int frame = e.Windup > 0 ? (e.Windup < e.Tell * .5f ? 5 : 4) : e.Strike > 0 ? (e.Strike > .18f ? 6 : 7) : e.Moving ? (State.Tick / 9 + e.Id) % 4 : 0;
+                p.y -= Mathf.Sin(e.Air / .42f * Mathf.PI) * 27 * zoom;
+                GUI.color = e.Flash > 0 ? new Color(1, .52f, .52f) : Color.white;
+                SpriteAt(e.Ranged ? 4 : 3, frame, p, size, e.Dir.X < 0); GUI.color = Color.white;
+                float bw = e.Boss ? 156 : 64;
+                Bar(p.x - bw / 2, p.y - size - 12, bw, 7, e.Hp / e.HpMax, red);
+                string status = e.Stun > 0 ? "僵直" : e.Stacks > 0 ? "流血 ×" + e.Stacks : e.Shred > 0 ? "破甲" : e.Boss ? "巨钳守卫" : "";
+                if (status.Length > 0) FloatText(status, p.x, p.y - size - 28, gold, 16);
+            }
+            foreach (var f in State.Players)
+            {
+                Vector2 p = ScreenPoint(f.Pos);
+                Ring(p, 15 * zoom, 8, Fade(ink, .74f), .4f);
+                Ring(p, 17 * zoom, 2, mint, .45f);
+                bool spinning = f.Spin > 0 || f.SpinTime > 0;
+                int type = spinning ? 2 : f.AttackTime > 0 || !f.Moving ? 1 : 0;
+                int frame = spinning ? ((int)((1 - f.SpinTime / (f.Slots[0] == Skill.Twins ? .33f : .49f)) * 8) & 7) :
+                    f.AttackTime > 0 ? Mathf.Clamp(7 - (int)(f.AttackTime * 20), 1, 7) : f.Moving ? (int)(f.Stride / 11) % 8 : 0;
+                GUI.color = f.HitFlash > 0 ? new Color(1, .35f, .3f) : f.Dash > 0 ? Fade(mint, .64f) : Color.white;
+                SpriteAt(type, frame, p, 54 * zoom, f.Facing.X < 0); GUI.color = Color.white;
+                if (f.Guard > 0 || f.Shield > 0 || f.Scale > 0) Ring(p + Vector2.up * 25 * zoom, 35 * zoom, 4, gold);
+                if (f.ChargeSlot > 0) Bar(p.x - 52, p.y + 21, 104, 9, f.Charge / .84f, gold);
+                if (f.Return > 0) Ring(ScreenPoint(f.Origin), 32, 3, mint, .6f);
+                if (f.Id == Local)
+                {
+                    var aim = new Vector2(f.Aim.X, f.Aim.Y);
+                    var side = new Vector2(-aim.y, aim.x);
+                    Line(p + (aim * 22 + side * 4) * zoom, p + aim * 30 * zoom, 3, gold);
+                    Line(p + (aim * 22 - side * 4) * zoom, p + aim * 30 * zoom, 3, gold);
+                }
+            }
+            foreach (var shot in State.Shots)
+            {
+                var p = ScreenPoint(shot.Pos); Line(ScreenPoint(shot.Pos - shot.Dir * 22), p, 11, red);
+                Ring(p, 10, 7, red); Box(p.x - 6, p.y - 6, 12, 12, ivory);
+            }
+            foreach (var cue in visuals) Effect(cue);
+        }
+        static int Duration(Cue e)
+        {
+            switch (e.Kind)
+            {
+                case "crack": return 240;
+                case "skill": case "miss": case "guard": return 43;
+                case "crit": case "hit": case "hurt": case "breakGuard": return 34;
+                case "spin": return 57;
+                default: return 14;
+            }
+        }
+        void Effect(Cue e)
+        {
+            float t = (float)(State.Tick - e.Tick) / Duration(e);
+            var p = ScreenPoint(e.From); var b = ScreenPoint(e.To);
+            var c = Fade(mint, 1 - t);
+            switch (e.Kind)
+            {
+                case "hit":
+                case "crit":
+                case "hurt":
+                    bool crit = e.Kind == "crit"; p.y -= zoom * 56 + 48 + 66 * t; p.x += ((e.Tick % 5) - 2) * 15;
+                    p.y = Mathf.Max(35, p.y);
+                    FloatText((crit ? "✦ " : "") + Mathf.CeilToInt(e.Value), p.x, p.y, Fade(crit ? gold : e.Kind == "hurt" ? red : ivory, 1 - t * t), crit ? 38 : 23); break;
+                case "skill":
+                case "guard":
+                case "miss":
+                case "breakGuard":
+                    string title = e.Kind == "skill" ? Blades.Name((Skill)(int)e.Value) : e.Kind == "guard" ? "化解" : e.Kind == "miss" ? "没有目标" : "破势";
+                    FloatText(title, p.x, p.y - 118 - t * 40, Fade(gold, 1 - t * t), 22); break;
+                case "bolt":
+                    var prior = p;
+                    for (int i = 1; i <= 8; i++)
+                    {
+                        var pt = Vector2.Lerp(p, b, i / 8f) + new Vector2(0, i == 8 ? 0 : i % 2 == 0 ? 9 : -9);
+                        Line(prior, pt, 5, Fade(gold, 1 - t)); prior = pt;
+                    }
+                    break;
+                case "crack": case "quake": Ring(p, e.Value * zoom * (e.Kind == "crack" ? 1 : .42f + .58f * t), 4, Fade(gold, 1 - t)); break;
+                case "spin": Ring(ScreenPoint(Self.Pos), zoom * (Self.Slots[0] == Skill.Twins ? 114 : 129), 3, Fade(mint, .62f * (1 - t))); break;
+                case "break": Ring(p, zoom * (6 + 22 * t), 4, Fade(gold, 1 - t)); break;
+                case "slash":
+                    var dir = (b - p).normalized; var side = new Vector2(-dir.y, dir.x); var last = p - side * zoom * 81;
+                    for (int j = 1; j <= 12; j++)
+                    {
+                        float a = (j - 6) * Mathf.PI / 12;
+                        var end = p + (dir * Mathf.Cos(a) + side * Mathf.Sin(a)) * zoom * (81 + 18 * t);
+                        Line(last, end, j <= 6 ? j : 13 - j, c); last = end;
+                    }
+                    break;
+                case "cut":
+                case "hook":
+                case "wave":
+                case "wake":
+                case "dash":
+                case "stab":
+                    Line(p, b, e.Kind == "hook" ? 4 : 18, Fade(e.Kind == "stab" ? red : mint, .44f * (1 - t)));
+                    Line(p, b, 3, Fade(ivory, 1 - t)); break;
+            }
+        }
+    }
+}

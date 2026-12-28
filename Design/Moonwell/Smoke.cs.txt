@@ -1,0 +1,183 @@
+using System;
+using System.IO;
+using System.Collections;
+using UnityEngine;
+using RogueLike25D.Moonwell;
+using RogueLike25D.GAS;
+
+// Validation copy only. Place under Assets in the isolated project, run with -moonwell-verify.
+public sealed class MoonwellSmoke : MonoBehaviour
+{
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Boot()
+    {
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-moonwell-verify") < 0) return;
+        var go = new GameObject("Moonwell tests"); DontDestroyOnLoad(go);
+        go.AddComponent<MoonwellSmoke>();
+    }
+    static void Finish(int code)
+    {
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.Exit(code);
+#else
+        Application.Quit(code);
+#endif
+    }
+    float start;
+    void Update() { if (Time.realtimeSinceStartup - start > 30) Finish(8); }
+    string folder;
+    IEnumerator Snap(string file)
+    {
+        yield return null;
+        int width = Screen.width, height = Screen.height;
+#if UNITY_EDITOR
+        width=file=="05-reward"?1280:1800;
+        height=file=="05-reward"?720:1125;
+#else
+        if (FindAnyObjectByType<MoonwellGame>()) yield break;
+#endif
+        var rt = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32);
+        var old = RenderTexture.active;
+        var game = FindAnyObjectByType<MoonwellGame>();
+        if (game)
+        {
+            RenderTexture.active = rt; GL.Clear(true, true, Color.black);
+            GL.PushMatrix(); GL.LoadPixelMatrix(0, width, height, 0);
+            var g = typeof(GUIUtility);
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+            var state = Activator.CreateInstance(g.Assembly.GetType("UnityEngine.ObjectGUIState"), true);
+            g.GetMethod("BeginContainer", flags).Invoke(null, new[] { state });
+            try
+            {
+                Event.current = new Event { type = EventType.Repaint };
+                GUI.BeginGroup(new Rect(0, 0, Mathf.Max(1600,width), Mathf.Max(1000,height)));
+                game.TestDraw(width, height);
+                GUI.EndGroup();
+            }
+            finally
+            {
+                g.GetMethod("EndContainer", flags).Invoke(null, null);
+                (state as IDisposable)?.Dispose(); GL.PopMatrix();
+            }
+        }
+        else
+        {
+            Canvas.ForceUpdateCanvases();
+            UnityEngine.Rendering.RenderPipeline.SubmitRenderRequest(Camera.main, new UnityEngine.Rendering.Universal.UniversalRenderPipeline.SingleCameraRequest { destination = rt });
+        }
+        RenderTexture.active = rt;
+        var tex = new Texture2D(width, height, TextureFormat.RGB24, false);
+        tex.ReadPixels(new Rect(0, 0, width, height), 0, 0); tex.Apply();
+        File.WriteAllBytes(Path.Combine(folder, file + ".png"), tex.EncodeToPNG());
+        Debug.Log("MOON screen " + file + " " + tex.GetPixel(width / 2, height / 2));
+        Destroy(tex); RenderTexture.active = old; RenderTexture.ReleaseTemporary(rt);
+
+    }
+    static Command Bot(Snapshot data)
+    {
+        var player = data.Players[0];
+        Enemy best = null;
+        float shortest = float.MaxValue;
+        foreach (var e in data.Enemies)
+        {
+            float dist = (player.Pos - e.Pos).Length;
+            if (dist < shortest) { best = e; shortest = dist; }
+        }
+        var aim = (best.Pos - player.Pos).Unit;
+        V move = shortest > 59 ? aim : default;
+        if (!Court.Clear(player.Pos, best.Pos, 12))
+        {
+            V center = best.Pos.X > 900 ? new V(1026, 460) : new V(634, 473);
+            move = (center - player.Pos).Unit;
+        }
+        Press pressed = Press.Attack;
+        if (shortest < 190 && player.Cd[1] <= 0) pressed |= Press.E;
+        if (shortest < 126 && player.Cd[0] <= 0) pressed |= Press.Weapon;
+        if (player.Cd[4] <= 0 && Array.Exists(data.Enemies, e => !e.Ranged && e.Windup > 0 && e.Windup < .17f && (e.Pos - player.Pos).Length <= e.Range + 15))
+            pressed |= Press.Dodge;
+        return new Command { Tick = data.Tick + 1, Player = 1, Move = move, Aim = aim, Buttons = pressed };
+    }
+    static int Favor(Snapshot data)
+    {
+        var f = data.Players[0];
+        int pick = 0, high = -1;
+        for (int i = 0; i < 3; i++)
+        {
+            var id = f.Offers[i].Id;
+            var score = id == Skill.Lightning ? 7 : id == Skill.Waves ? 6 : id == Skill.Bleed ? 5 : Blades.Passive(id) ? 3 : Blades.Active(id) ? 2 : 0;
+            if (score > high) { high = score; pick = i; }
+        }
+        return pick;
+    }
+    IEnumerator Start()
+    {
+        start = Time.realtimeSinceStartup;
+        var args = Environment.GetCommandLineArgs(); folder = args[Array.IndexOf(args, "-moonwell-verify") + 1];
+        Directory.CreateDirectory(folder);
+        Application.runInBackground = true;
+        for (int i = 0; i < 12; i++) yield return null;
+        yield return Snap("01-menu");
+        var menu = FindAnyObjectByType<CharacterSelection>();
+        menu.TrialButton.onClick.Invoke();
+        for (int i = 0; i < 8; i++) yield return null;
+        var game = FindAnyObjectByType<MoonwellGame>();
+        game.ManualClock = true;
+        Debug.Log("MOON ready " + game.Ready);
+        if (!game.Ready) { Finish(4); yield break; }
+        yield return Snap("02-setup");
+        game.StartTrial();
+        yield return Snap("03-start");
+        bool warned = false, shot = false;
+        while (game.State.Tick < 24000)
+        {
+            var s = game.State;
+            if (s.Phase == Phase.Reward)
+            {
+                Debug.Log("MOON clear " + s.Room + " " + s.Tick);
+                if (s.Room == 1) yield return Snap("05-reward");
+                int index = Favor(s); game.Pick(index);
+                if (game.State.Phase == Phase.Reward)
+                    game.Pick(index, Blades.Active(s.Players[0].Offers[index].Id) ? 2 : 4);
+                continue;
+            }
+            if (s.Phase != Phase.Battle) break;
+            if (s.Tick == 65) yield return Snap("04-spin");
+            if (!warned && s.Room >= 3 && Array.Exists(s.Enemies, e => e.Windup > .25f && e.Windup < .55f))
+            { warned = true; yield return Snap("06-warn"); }
+            if (!shot && s.Room == 10 && s.Enemies[0].Windup > 0) { shot = true; yield return Snap("07-boss"); }
+            game.Advance(Bot(s));
+            game.Track();
+            if (s.Tick % 39 == 0) yield return null;
+        }
+        yield return Snap("08-finish");
+        if (game.State.Phase != Phase.Won) { Finish(5); yield break; }
+        game.StartTrial(); if (game.State.Room != 1) { Finish(6); yield break; }
+        for (int i = 0; i < 10000 && game.State.Phase == Phase.Battle; i++)
+            game.Advance(new Command { Player = 1, Tick = game.State.Tick + 1 });
+        if (game.State.Phase != Phase.Lost) { Finish(9); yield break; }
+        yield return Snap("09-failure");
+        game.Exit();
+        for (int i = 0; i < 120 && !CharacterSelection.IsOpen; i++) yield return null;
+        if (!CharacterSelection.IsOpen) { Finish(7); yield break; }
+        yield return Snap("10-return");
+        Debug.Log("MOON PASS full run, restart, loss, return");
+        Finish(0);
+    }
+}
+namespace RogueLike25D.GAS
+{
+    public sealed partial class MoonwellGame
+    {
+        internal void TestDraw(int width, int height)
+        {
+#if UNITY_EDITOR
+            var dpi=UnityEditor.EditorGUIUtility.pixelsPerPoint;
+            scale=Mathf.Min(width/1440f,height/810f)/dpi;
+            w=width/(dpi*scale);h=height/(dpi*scale);if(State!=null)Follow(1);
+            DrawView();
+            Debug.Log("MOON button count "+buttons.Count+" size "+width+"x"+height);
+#endif
+        }
+        internal void Track() { Follow(.18f); }
+    }
+}
