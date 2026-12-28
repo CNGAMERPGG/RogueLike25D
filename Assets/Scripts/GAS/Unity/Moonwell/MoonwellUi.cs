@@ -132,28 +132,18 @@ namespace RogueLike25D.GAS
                 Text("WASD 移动即开战", w / 2 - 303, h - 173, 263, 56, 21, ivory);
                 Button("[ P ]  初始加点与配装  ·  30 点", w / 2 - 24, h - 168, 325, 47, ResetBuild, true, 19);
             }
-            for (int i = 0; i < 4; i++)
+            // Leave room for the local charge meter at the southern edge of the court.
+            bool raise = Mathf.Abs(localFoot.x - w / 2) < 336 && localFoot.y + 52 > h - 94;
+            float row = raise ? 170 : h;
+            for (int i = 0; i < 3; i++)
             {
-                float x = w / 2 - 374 + i * 188; var id = i < 3 ? f.Slots[i] : Skill.None;
+                float x = w / 2 - 278 + i * 188; var id = f.Slots[i];
                 bool recast = id == Skill.Shadow && f.Return > 0 || id == Skill.Parry && f.Counter > 0 || id == Skill.Scale && f.Scale > 0;
-                float cd = i == 3 ? f.Cd[4] : f.Cd[i];
-                if (i == 3)
-                {
-                    var chargeColor = f.Dodges > 0 ? mint : muted;
-                    Panel(x, h - 91, 180, 73, f.Dodges > 0 ? teal : muted);
-                    Text("空格" + (cd > 0 ? "    " + cd.ToString("0.0") + " s" : ""), x, h - 87, 180, 22, 16, chargeColor);
-                    Text($"闪避   {f.Dodges} / {Fighter.MaxDodges}", x, h - 65, 180, 29, 19, ivory);
-                    for (int j = 0; j < Fighter.MaxDodges; j++)
-                    {
-                        float filled = j < f.Dodges ? 1 : j == f.Dodges ? 1 - cd / f.DodgeInterval : 0;
-                        Bar(x + 12 + j * 80, h - 33, 76, 9, filled, j < f.Dodges ? mint : gold);
-                    }
-                    continue;
-                }
+                float cd = f.Cd[i];
                 var tint = recast ? gold : cd > 0 ? muted : mint;
-                Panel(x, h - 91, 180, 73, recast ? gold : teal);
-                Text(labels[i] + "   " + (recast ? "再按" : cd > 0 ? cd.ToString("0.0") + " s" : ""), x, h - 87, 180, 27, 17, tint);
-                Text(Blades.Name(id) + (i > 0 && id != Skill.None ? "  " + f.Rank(id) : ""), x, h - 61, 180, 35, 20, ivory);
+                Panel(x, row - 91, 180, 73, recast ? gold : teal);
+                Text(labels[i] + "   " + (recast ? "再按" : cd > 0 ? cd.ToString("0.0") + " s" : ""), x, row - 87, 180, 27, 17, tint);
+                Text(Blades.Name(id) + (i > 0 && id != Skill.None ? "  " + f.Rank(id) : ""), x, row - 61, 180, 35, 20, ivory);
             }
         }
         void PauseScreen()

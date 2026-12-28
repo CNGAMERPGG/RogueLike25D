@@ -189,6 +189,7 @@ namespace RogueLike25D.GAS
                 f.HitFlash > 0 ? Fade(new Color(1, .025f, .02f), Mathf.Min(.87f, f.HitFlash * 5)) : (Color?)null);
             if (!behind) Hold(id, wrist, angle, length * zoom, sign < 0);
             if (twin && spin) Hold(id, other, off, length * zoom, true);
+            Imbue(f, wrist, wrist + angle.normalized * length * zoom);
         }
 
         void StrikeFx(Skill weaponId, Vector2 pos, Vector2 aim, float radius, float t, int step = 0)

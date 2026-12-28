@@ -62,7 +62,7 @@ namespace RogueLike25D.GAS
             Resize();
             StartTrial();
         }
-        void OnDestroy() { if (font) Destroy(font); DisposeEffects(); }
+        void OnDestroy() { if (font) Destroy(font); DisposeEffects(); DisposeStatus(); }
         internal void Exit()
         {
             if (leaving) return;
@@ -172,14 +172,14 @@ namespace RogueLike25D.GAS
                 }
                 if (name == "impact" || name == "nova") name = "ice";
                 if (name == "sweep") name = "stab";
-                if (name == "quake") name = "spin";
+                if (name == "quake" || name == "rupture") name = "spin";
                 if (name == "dash") name = "step";
-                if (name == "cut") name = "slash";
+                if (name == "cut" || name == "riposte") name = "slash";
                 if (name == "pierce" || (name == "slash" && cue.Value == (int)Skill.Spear)) name = "stab";
                 if (name == "slash" && cue.Value == (int)Skill.Hammer) name = "spin";
                 if (name == "star" || name == "frost") name = "ice";
                 if (name == "skill") name = "mark";
-                if (name == "hook" || name == "wake") name = "wave";
+                if (name == "hook" || name == "wake" || name == "echoHit") name = "wave";
                 if (name == "crack" || name == "breakGuard") name = "ice";
                 Sound(name);
                 Present(cue);
@@ -188,6 +188,11 @@ namespace RogueLike25D.GAS
         }
         void Present(Cue cue)
         {
+            // Consume exactly the fissure that the simulation detonated.
+            if (cue.Kind == "rupture")
+                for (int i = visuals.Count - 1; i >= 0; --i)
+                    if (visuals[i].Kind == "crack" && (visuals[i].From - cue.From).Length < .01f)
+                    { visuals.RemoveAt(i); break; }
             // Combine simultaneous blade, wave and elemental damage on the same target for display only.
             if (cue.Kind == "hit" || cue.Kind == "crit")
             {

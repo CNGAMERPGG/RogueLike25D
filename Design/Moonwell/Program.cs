@@ -617,8 +617,23 @@ class Program
         }
         Console.WriteLine("PASS reserve, cooldown continuity, no third cancel, three recharge speeds");
     }
+    static void StatusWindows()
+    {
+        var s = Open(); var f = s.players[0]; f.Pos = Court.Shrine;
+        f.Slots[2] = Frost; f.Levels[(int)Frost] = 1;
+        var a = s.enemies[0]; var boss = s.enemies[1];
+        a.Pos = f.Pos + new V(62, 0); boss.Pos = f.Pos - new V(62, 0); boss.Boss = true;
+        a.Hp = boss.Hp = 5000; a.Cooldown = boss.Cooldown = 10;
+        var frost = Tick(s, Press.R);
+        Check(a.Frozen > .7f && a.Frozen == a.Stun && boss.Frozen == 0 && boss.Stun == 0, "freeze respects control immunity");
+        Check(frost.Events.Any(c => c.Kind == "resist") && boss.Poise > 0, "boss poise cue");
+        int thaw = 0;
+        for (int i = 0; i < 60; i++) thaw += Tick(s).Events.Count(c => c.Kind == "thaw");
+        Check(thaw == 1 && a.Frozen == 0, "one shatter on thaw");
+    }
     static void Main()
     {
+        StatusWindows();
         DodgeReserve();
         CombatTiming();
         Chains();
@@ -663,6 +678,9 @@ class Program
         for (int step = 0; step < 22 && mob.Stacks == 0; step++) combo = Tick(s);
         Check(combo.Events.Any(c => c.Kind == "crit") && combo.Events.Any(c => c.Kind == "bolt"), "crit + bolt");
         Check(mob.Stun > 0 && mob.Stacks > 0 && mob.Windup == 0, "electrocution");
+        Check(mob.Paralyzed > 0 && combo.Events.Any(c => c.Kind == "conduct"), "shock pulse");
+        for (int t = 0; t < 24; t++) Tick(s);
+        Check(mob.Paralyzed == 0 && mob.Shock > 0 && mob.Stacks > 0, "control ends before reaction cooldown");
         for (int n = 1; n < 5; n++) { Clear(s); Check(s.Skip(1, n), "skip"); if (n == 3) Check(s.Skip(1, n), "exit"); }
         Clear(s); f = s.players[0]; f.Offers[0] = new Offer(Parry, 3);
         Check(!s.Choose(1, 5, 0, 3) && s.Choose(1, 5, 0, 2) && s.players[0].Rank(Hunt) == 0 && s.players[0].Rank(Parry) == 3, "replacement");

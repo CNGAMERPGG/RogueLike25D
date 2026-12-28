@@ -52,7 +52,9 @@ namespace RogueLike25D.Moonwell
                         if (InCone(f, e, 135, -1.1f))
                         {
                             Hit(f, e, MagicDamage(f) * (.85f + .22f * f.Rank(Frost)));
-                            Interrupt(e, .65f + .13f * f.Rank(Frost), false);
+                            float freeze = .65f + .13f * f.Rank(Frost);
+                            Interrupt(e, freeze, false);
+                            if (!e.Boss && e.Hp > 0) e.Frozen = Math.Max(e.Frozen, freeze);
                         }
                     Emit("frost", f.Pos, default, 135, f.Id);
                     break;
@@ -106,6 +108,7 @@ namespace RogueLike25D.Moonwell
         {
             f.Scale = 0;
             foreach (var e in enemies) if (InCone(f, e, 133, -.12f)) Hit(f, e, 1.55f * Atk(f) + f.Stored);
+            Emit("releaseScale", f.Pos, f.Pos + f.Aim * 133, f.Stored);
             f.Stored = 0; f.AttackTime = .32f; Emit("cut", f.Pos, f.Pos + f.Aim * 133);
         }
         void CutLine(Fighter f, V a, V b, float mult)
@@ -194,7 +197,10 @@ namespace RogueLike25D.Moonwell
         }
         void Think(Enemy e)
         {
-            e.FlinchLock = Down(e.FlinchLock); e.Flash = Down(e.Flash); e.Shock = Down(e.Shock); e.Stun = Down(e.Stun); e.Air = Down(e.Air);
+            e.FlinchLock = Down(e.FlinchLock); e.Flash = Down(e.Flash); e.Shock = Down(e.Shock); e.Stun = Down(e.Stun);
+            if (e.Air > 0 && (e.Air = Down(e.Air)) == 0) Emit("land", e.Pos);
+            e.Paralyzed = Down(e.Paralyzed);
+            if (e.Frozen > 0 && (e.Frozen = Down(e.Frozen)) == 0) Emit("thaw", e.Pos);
             e.ArmorTime = Down(e.ArmorTime); if (e.ArmorTime <= 0) e.Shred = 0;
             if (e.Bleed > 0)
             {

@@ -319,6 +319,7 @@ namespace RogueLike25D.Moonwell
             return f;
         }
     }
+    public enum BoltStyle { Weapon, Strike, Conduct, Fork }
     public enum Pattern { Thrust, Sweep, Bolt, Rain, Nova, Barrage, Heavy, Fan }
     public enum Intent { Pursue, Flank, Ambush, Intercept, Screen, Retreat, Strafe, Cover, Crossfire, Lure, Hop, Block, Attack, Recover }
     [Serializable]
@@ -330,6 +331,8 @@ namespace RogueLike25D.Moonwell
         public Intent Intent;
         public int Stage, Chain;
         public int PhaseNumber => Hp > .7f * HpMax ? 1 : Hp > .35f * HpMax ? 2 : 3;
+        // Presentation sub-timers of Stun. Shock is the reaction lockout, never the control duration.
+        public float Frozen, Paralyzed;
         public float FlinchLock;
         public float Decide, Block, DefenseCd, Feint, Vulnerable, Sidestep, ContactLock;
         public bool Retaliate, FollowUp;

@@ -230,6 +230,18 @@ public sealed class MoonwellSmoke : MonoBehaviour
         var iconTest=game.State.Players[0];
         iconTest.HpMax=9.5f;iconTest.Hp=7.5f;iconTest.Shield=2.5f;
         yield return Snap("17-shield");
+        var foes=game.State.Enemies;
+        iconTest.Pos=Court.Shrine;
+        iconTest.Dodges=1;iconTest.Cd[4]=.65f;iconTest.Thunder=2;iconTest.RallyTime=2;
+        foes[0].Pos=iconTest.Pos+new V(94,-34);
+        foes[0].Frozen=.55f;foes[0].Stacks=3;foes[0].Shred=.24f;
+        foes[1].Pos=iconTest.Pos+new V(-99,-34);
+        foes[1].Paralyzed=.3f;foes[1].WeakOwner=1;foes[1].Vulnerable=.34f;
+        for(int i=0;i<36;i++)game.Track();
+        yield return Snap("28-marks");
+        iconTest.ChargeSlot=1;iconTest.Charge=.49f;iconTest.Dodges=0;iconTest.Cd[4]=.29f;
+        game.TestReaction(foes[1].Pos,foes[0].Pos);
+        yield return Snap("29-conduct");
         game.StartTrial();
         bool fork=false,shop=false,rare=false,halfHeart=false,final=false,warned=false,shot=false,flash=false,rain=false,crit=false,arc=false;
         while (game.State.Tick < 90000)
@@ -385,6 +397,12 @@ namespace RogueLike25D.GAS
 #endif
         }
         internal void ShowSetupForTest() { ResetBuild(); }
+        internal void TestReaction(V a,V b)
+        {
+            Present(new Cue { Kind="bolt", From=Self.Pos, To=a, Tick=State.Tick, Value=(int)BoltStyle.Strike });
+            Present(new Cue { Kind="bolt", From=a, To=b, Tick=State.Tick, Value=(int)BoltStyle.Conduct });
+            Present(new Cue { Kind="conduct", From=a, Tick=State.Tick });
+        }
         internal void Track() { Follow(.18f); }
     }
 }

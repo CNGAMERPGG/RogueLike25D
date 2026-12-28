@@ -50,6 +50,7 @@ namespace RogueLike25D.GAS
             {1331,444,1773,883,1551,799}
         };
         readonly int[] heights = { 290, 267, 233, 210, 330 };
+        readonly List<(Enemy enemy, Vector2 head)> enemyLabels = new List<(Enemy, Vector2)>();
         readonly List<Cue> visuals = new List<Cue>();
         float scale, w, h, zoom;
         Vector2 focus;
@@ -122,6 +123,8 @@ namespace RogueLike25D.GAS
         void World()
         {
             var top = ScreenPoint(default);
+            localFoot = ScreenPoint(Self.Pos);
+            enemyLabels.Clear();
             GUI.DrawTexture(new Rect(top.x, top.y, Court.Width * zoom, Court.Height * zoom), FloorLayer());
             Pillars();
             foreach (var pos in State.Arrivals)
@@ -136,6 +139,7 @@ namespace RogueLike25D.GAS
             if (Mode == Phase.Cleared) Shrine();
             foreach (var e in State.Enemies) if (e.Windup > 0) Warn(e);
             foreach (var wave in State.Waves) DrawWave(wave);
+            foreach (var cue in visuals) if (GroundCue(cue)) Effect(cue);
             foreach (var e in State.Enemies)
             {
                 var p = ScreenPoint(e.Pos);
@@ -164,15 +168,14 @@ namespace RogueLike25D.GAS
                 if (e.Block > 0) Arc(p, new Vector2(e.Dir.X, e.Dir.Y), zoom * 32, 1.29f, 6, mint);
                 if (e.Sidestep > 0) p.y -= Mathf.Sin(e.Sidestep / .19f * Mathf.PI) * 16 * zoom;
                 p.y -= Mathf.Sin(e.Air / .42f * Mathf.PI) * 27 * zoom;
-                SpriteAt(e.Ranged ? 4 : 3, frame, p, size, e.Dir.X < 0, e.Flash > 0 ? Fade(Color.white, Mathf.Min(.98f, e.Flash * 16)) : (Color?)null);
-                float bw = e.Boss ? 156 : 64;
-                Bar(p.x - bw / 2, p.y - size - 12, bw, 7, e.Hp / e.HpMax, red);
-                string status = e.Vulnerable > 0 ? "虚弱" : e.Block > 0 ? "架盾" : e.Feint > 0 ? "佯攻" : e.Windup > 0 && e.Attack == Pattern.Heavy ? "重扫" : e.Stun > 0 ? "僵直" : e.Stacks > 0 ? "流血 ×" + e.Stacks : e.Shred > 0 ? "破甲" : e.Boss ? "巨钳守卫  ·  " + e.PhaseNumber : "";
-                if (status.Length > 0) FloatText(status, p.x, p.y - size - 28, gold, 16);
+                SpriteAt(e.Ranged ? 4 : 3, frame, p, size, e.Dir.X < 0, e.Flash > 0 ? Fade(Color.white, Mathf.Min(.98f, e.Flash * 16)) : StatusTint(e));
+                EnemyStatus(e, p, size);
+                enemyLabels.Add((e, p + Up * size));
             }
             foreach (var f in State.Players)
             {
                 Vector2 p = DashTrail(f, ScreenPoint(f.Pos));
+                if (f.Id == Local) localFoot = p;
                 Ring(p, 12 * zoom, 7, Fade(ink, .74f), .4f);
                 Ring(p, 13 * zoom, 2, mint, .45f);
                 bool chargingDraw = f.ChargeSlot > 0 && f.Slots[f.ChargeSlot] == Skill.MoonDraw;
@@ -197,31 +200,14 @@ namespace RogueLike25D.GAS
                 }
                 ArmedPose(f, p);
                 if (f.HitFlash > 0) Ring(p - Vector2.up * 18 * zoom, zoom * (35 - 50 * f.HitFlash), 6, Fade(red, f.HitFlash * 4)); GUI.color = Color.white;
-                if (f.Guard > 0 || f.Shield > 0 || f.Scale > 0)
-                {
-                    var center = p - Vector2.up * 18 * zoom;
-                    Ring(center, 27 * zoom, 8, Fade(teal, .62f));
-                    Ring(center, 27 * zoom, 4, f.Shield > 0 ? mint : gold);
-                }
-                if (f.Stagger > 0) Bar(p.x - 27, p.y + 16, 54, 6, f.Stagger / .32f, red);
-                if (f.ChargeSlot > 0) Bar(p.x - 52, p.y + 21, 104, 9, f.Charge / .84f, gold);
-                if (f.Return > 0) Ring(ScreenPoint(f.Origin), 32, 3, mint, .6f);
-                if (f.Id == Local && f.ChainWindow > 0 && Mode == Phase.Battle)
-                {
-                    int total = WeaponProfile.Count(f.Slots[0]);
-                    for (int j = 0; j < total; j++)
-                    {
-                        float x = p.x + (j - total * .5f) * 14;
-                        Box(x, p.y + 31, 12, 6, ink);
-                        if (j <= f.ChainStep) Box(x + 1, p.y + 32, 10, 4, j == f.ChainStep && f.Winding ? gold : WeaponColor(f.Slots[0]));
-                    }
-                }
+                PlayerStatus(f, p);
                 if (f.Id == Local)
                 {
                     var aim = new Vector2(f.Aim.X, f.Aim.Y);
                     var side = new Vector2(-aim.y, aim.x);
-                    Line(p + (aim * 22 + side * 4) * zoom, p + aim * 30 * zoom, 3, gold);
-                    Line(p + (aim * 22 - side * 4) * zoom, p + aim * 30 * zoom, 3, gold);
+                    float reach = aim.y > .25f ? Mathf.Max(30, 57 / zoom / Mathf.Max(.65f, aim.y)) : 30;
+                    Line(p + (aim * (reach - 8) + side * 4) * zoom, p + aim * reach * zoom, 3, gold);
+                    Line(p + (aim * (reach - 8) - side * 4) * zoom, p + aim * reach * zoom, 3, gold);
                 }
             }
             foreach (var shot in State.Shots)
@@ -230,13 +216,27 @@ namespace RogueLike25D.GAS
                 Ring(p, 10, 7, red); Box(p.x - 6, p.y - 6, 12, 12, ivory);
             }
             // Enemy sweeps are emitted after damage. Keep the parry above their trails.
-            foreach (var cue in visuals) if (cue.Kind != "parry") Effect(cue);
+            foreach (var cue in visuals) if (cue.Kind != "parry" && !GroundCue(cue)) Effect(cue);
             foreach (var cue in visuals) if (cue.Kind == "parry") Effect(cue);
+            // Telegraph labels and status icons must survive overlapping lightning and area hits.
+            foreach (var label in enemyLabels)
+            {
+                var e = label.enemy;
+                float bw = e.Boss ? 156 : 64;
+                var head = label.head;
+                head.y = Mathf.Max(40, head.y);
+                Bar(head.x - bw / 2, head.y - 12, bw, 7, e.Hp / e.HpMax, red);
+                StatusRow(e, head + Up * 25);
+            }
+            if (Mode == Phase.Battle) FootMeters(Self, localFoot);
         }
         static int Duration(Cue e)
         {
             switch (e.Kind)
             {
+                case "ripple": return 17;
+                case "thaw": case "drain": case "rupture": case "wall": case "evade": case "riposte": return 24;
+                case "recover": case "spring": return 39;
                 case "parry": return 32;
                 case "star": return 29;
                 case "slash": return e.Value == (int)Skill.Twins ? 7 : 13;
@@ -252,6 +252,7 @@ namespace RogueLike25D.GAS
             float t = (float)(State.Tick - e.Tick) / Duration(e);
             var p = ScreenPoint(e.From); var b = ScreenPoint(e.To);
             var c = Fade(mint, 1 - t);
+            StatusImpact(e, p, b, t);
             switch (e.Kind)
             {
                 case "parry":
@@ -275,15 +276,7 @@ namespace RogueLike25D.GAS
                 case "breakGuard":
                     string title = e.Kind == "block" ? "格挡" : e.Kind == "defer" ? "迟伤" : e.Kind == "skill" ? Blades.Name((Skill)(int)e.Value) : e.Kind == "guard" ? "化解" : e.Kind == "miss" ? "没有目标" : "破势";
                     FloatText(title, p.x, p.y - 118 - t * 40, Fade(gold, 1 - t * t), 22); break;
-                case "bolt":
-                    var prior = p;
-                    for (int i = 1; i <= 8; i++)
-                    {
-                        var pt = Vector2.Lerp(p, b, i / 8f) + new Vector2(0, i == 8 ? 0 : i % 2 == 0 ? 9 : -9);
-                        Line(prior, pt, 5, Fade(gold, 1 - t)); prior = pt;
-                    }
-                    break;
-                case "crack": case "quake": Ring(p, e.Value * zoom * (e.Kind == "crack" ? 1 : .42f + .58f * t), 4, Fade(gold, 1 - t)); break;
+                case "quake": Ring(p, e.Value * zoom * (.42f + .58f * t), 4, Fade(gold, 1 - t)); break;
                 case "spin": Ring(ScreenPoint(Self.Pos), zoom * (Self.Slots[0] == Skill.Twins ? 114 : 129), 3, Fade(mint, .62f * (1 - t))); break;
                 case "break": Ring(p, zoom * (6 + 22 * t), 4, Fade(gold, 1 - t)); break;
                 case "star":
@@ -306,7 +299,6 @@ namespace RogueLike25D.GAS
                     break;
                 case "cut":
                 case "hook":
-                case "wake":
                 case "stab":
                     Line(p, b, e.Kind == "hook" ? 4 : 18, Fade(e.Kind == "stab" ? red : mint, .44f * (1 - t)));
                     Line(p, b, 3, Fade(ivory, 1 - t)); break;

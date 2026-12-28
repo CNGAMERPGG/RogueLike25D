@@ -18,8 +18,9 @@ namespace RogueLike25D.Moonwell
         static float Atk(Fighter f) => f.Stats[0];
         static float Spell(Fighter f) => f.Stats[5];
         static float MagicDamage(Fighter f) => Atk(f) * .6f + Spell(f) * .85f;
-        static void Shred(Enemy e, float secs, float amount)
+        void Shred(Enemy e, float secs, float amount)
         {
+            if (amount > e.Shred) Emit("shred", e.Pos);
             e.ArmorTime = Math.Max(e.ArmorTime, secs);
             e.Shred = Math.Max(e.Shred, amount);
         }
@@ -31,6 +32,7 @@ namespace RogueLike25D.Moonwell
             if (f.FocusTime > 0) n *= 1 + .1f * f.Stack(Blessing.Focus);
             n *= 1 + e.Shred + (e.Vulnerable > 0 ? .35f : 0); e.Hp = Math.Max(0, e.Hp - n); e.Alert = true; e.Flash = .105f;
             Emit(critical ? "crit" : "hit", e.Pos, f.Pos, n, f.Id);
+            if (e.Hp <= 0 && e.Frozen > 0) Emit("thaw", e.Pos);
             if (e.Hp <= 0) { f.Kills++; f.Cd[0] = Math.Max(0, f.Cd[0] - .35f * f.Stack(Blessing.Tide)); Gain(f, 8); Emit("break", e.Pos, default, 0, f.Id); }
         }
         static void BleedOn(Fighter f, Enemy e, int rank)
@@ -42,6 +44,7 @@ namespace RogueLike25D.Moonwell
         {
             if (e.Boss)
             {
+                Emit("resist", e.Pos);
                 e.Poise += lift ? 34 : 16;
                 if (e.Poise >= 100) { e.Poise = 0; Shred(e, 3, .45f); Emit("breakGuard", e.Pos); }
                 return;
@@ -55,16 +58,18 @@ namespace RogueLike25D.Moonwell
             if (e.Hp <= 0) return;
             float power = MagicDamage(f) * (.32f + .09f * f.Rank(Lightning) + .075f * f.Rank(Thunder) * (f.Thunder > 0 ? 1 : 0));
             Damage(f, e, power);
-            Emit("bolt", f.Pos, e.Pos);
+            Emit("bolt", f.Pos, e.Pos, (int)BoltStyle.Strike, f.Id);
             if (e.Stacks == 0 || e.Shock > 0) return;
             e.Shock = .8f; Interrupt(e, .36f, false);
+            if (!e.Boss) e.Paralyzed = .36f;
+            Emit("conduct", e.Pos);
             Enemy next = null; float best = 148;
             foreach (var target in enemies)
             {
                 var dist = (target.Pos - e.Pos).Length;
                 if (target != e && target.Hp > 0 && dist < best && Court.Clear(target.Pos, e.Pos)) { best = dist; next = target; }
             }
-            if (next != null) { Emit("bolt", e.Pos, next.Pos); Damage(f, next, power * 1.45f); }
+            if (next != null) { Emit("bolt", e.Pos, next.Pos, (int)BoltStyle.Conduct, f.Id); Damage(f, next, power * 1.45f); }
         }
 
         // Derived hits inherit element and crit but never spawn more waves, counters or attack stacks.
@@ -78,17 +83,18 @@ namespace RogueLike25D.Moonwell
                 Emit("block", e.Pos); return;
             }
             if (f.Hunt > 0 && e.Stacks == 0) BleedOn(f, e, 0);
+            if (e.Stacks > 0 && f.Hunt > 0) Emit("hunt", e.Pos);
             bool crit = (e.Stacks > 0 && f.Hunt > 0) || Roll(100) < f.Stats[7];
             if (blade && e.Hp > .75f * e.HpMax) baseDamage *= 1 + .18f * f.Rank(Ambush);
             Damage(f, e, baseDamage * (crit ? f.Stats[8] / 100 : 1), crit);
             if (blade && f.Rank(Siphon) > 0 && ++f.LeechHits % 4 == 0)
-                ChargeHeal(f, ref f.DrainCharge, 12 + 8 * f.Rank(Siphon));
+                Drain(f, e, 12 + 8 * f.Rank(Siphon));
             if (blade && f.Rank(Reverb) > 0)
                 foreach (var other in enemies)
                     if (other != e && other.Hp > 0 && (other.Pos - e.Pos).Length <= 78 && Court.Clear(e.Pos, other.Pos))
                     {
                         Damage(f, other, baseDamage * (.09f + .06f * f.Rank(Reverb)));
-                        Emit("wake", e.Pos, other.Pos);
+                        Emit("echoHit", e.Pos, other.Pos);
                     }
             if (!blade && !wave || e.Hp <= 0) return;
             // Brief recoil between attacks. Only a committed finishing blow cancels a windup.
@@ -108,16 +114,16 @@ namespace RogueLike25D.Moonwell
             if (electric && f.Thunder > 0)
                 foreach (var t in enemies)
                     if (t != e && t.Hp > 0 && (t.Pos - e.Pos).Length < 110 && Court.Clear(t.Pos, e.Pos))
-                    { Damage(f, t, MagicDamage(f) * .37f); Emit("bolt", e.Pos, t.Pos); }
+                    { Damage(f, t, MagicDamage(f) * .37f); Emit("bolt", e.Pos, t.Pos, (int)BoltStyle.Fork, f.Id); }
             if (f.ReadyStrike)
             {
                 f.ReadyStrike = false; Damage(f, e, Atk(f) * (.55f + .2f * f.Rank(Riposte)));
-                Emit("cut", e.Pos + e.Dir * (-35), e.Pos); back = true;
+                Emit("riposte", e.Pos + e.Dir * (-35), e.Pos); back = true;
             }
             if (f.Rank(Back) > 0)
             {
                 if (back) e.WeakOwner = f.Id;
-                else if (e.WeakOwner == f.Id) { e.WeakOwner = 0; Damage(f, e, Atk(f) * (.75f + .25f * f.Rank(Back))); }
+                else if (e.WeakOwner == f.Id) { e.WeakOwner = 0; Emit("weakHit", e.Pos); Damage(f, e, Atk(f) * (.75f + .25f * f.Rank(Back))); }
             }
             if (f.Rank(Edge) > 0)
             {
@@ -126,6 +132,11 @@ namespace RogueLike25D.Moonwell
             }
         }
 
+        void Drain(Fighter f, Enemy e, float points)
+        {
+            if (points > 0 && f.Hp > 0 && f.Hp < f.HpMax) Emit("drain", e.Pos, f.Pos, 0, f.Id);
+            ChargeHeal(f, ref f.DrainCharge, points);
+        }
         void BarrierFor(Fighter f, bool collision)
         {
             if (f.Rank(Barrier) == 0) return;
@@ -148,12 +159,13 @@ namespace RogueLike25D.Moonwell
             Interrupt(e, collision ? .54f : .23f, collision); BarrierFor(f, collision);
             Travel(e, end, .18f, true);
             Emit("push", start, end);
+            if (wall) Emit("wall", end);
             for (int i = zones.Count - 1; i >= 0; i--)
             {
                 var z = zones[i];
                 if (z.Crack && (z.A - Court.Nearest(z.A, start, end)).Length < 106)
                 {
-                    zones.RemoveAt(i); Emit("quake", z.A, default, 134);
+                    zones.RemoveAt(i); Emit("rupture", z.A, default, 134);
                     foreach (var t in enemies) if (t.Hp > 0 && (t.Pos - z.A).Length < 134 && Court.Clear(t.Pos, z.A))
                     { Interrupt(t, .6f, true); Damage(z.Owner, t, Atk(z.Owner) * 1.45f); }
                 }
@@ -165,7 +177,11 @@ namespace RogueLike25D.Moonwell
             f.Pos = Court.Move(old, delta, 12, false);
             f.ContactGrace = Math.Max(f.ContactGrace, .24f); f.Recoil = default;
             Emit("dash", old, f.Pos, 0, f.Id);
-            if (f.Rank(Wake) > 0) zones.Add(new Zone { Owner = f, A = old, B = f.Pos, Life = .29f });
+            if (f.Rank(Wake) > 0)
+            {
+                Emit("ripple", old, f.Pos);
+                zones.Add(new Zone { Owner = f, A = old, B = f.Pos, Life = .29f });
+            }
         }
         void TickZones()
         {
@@ -242,10 +258,10 @@ namespace RogueLike25D.Moonwell
                     }
                     if (heavy && id == Hammer)
                     {
-                        if (winding) ChargeHeal(f, ref f.DrainCharge, 100);
+                        if (winding) Drain(f, e, 100);
                         Push(f, e, delta.Unit * 102);
                     }
-                    if (heavy && id == Magic) ChargeHeal(f, ref f.DrainCharge, Math.Min(100, (before - e.Hp) * 1.3f));
+                    if (heavy && id == Magic) Drain(f, e, Math.Min(100, (before - e.Hp) * 1.3f));
                 }
 
             }

@@ -420,7 +420,8 @@ def bake_pose(w,step,tick,view):
         fist(ha)
     box=im.getbbox()
     assert min(box[:2])>0 and box[2]<W and box[3]<H,(w,step,tick,view,box)
-    return im.crop(box),box[0]-X,box[1]-Y
+    tip=add(ha,vec(a,[36,53,70,76,46][w]*sq))
+    return im.crop(box),box[0]-X,box[1]-Y,list(map(round,(*ha,*tip)))
 
 
 def generate(out):
@@ -440,7 +441,7 @@ def generate(out):
         x=y=4
         height=0
         for i in sorted(range(len(frames)),key=lambda n:-frames[n][0].height):
-            src,dx,dy=frames[i]
+            src,dx,dy,_=frames[i]
             if x+src.width+4>width:
                 y+=height+8
                 x=4
@@ -453,7 +454,7 @@ def generate(out):
         name='Combo'+kind
         high=(y+height+7)//4*4
         sheet.crop((0,0,width,high)).save(out/(name+'.png'))
-        data.append(dict(name=name,rows=high,timing=sum(tracks[w],[]),boxes=sum(boxes,[])))
+        data.append(dict(name=name,rows=high,timing=sum(tracks[w],[]),boxes=sum(boxes,[]),anchors=[n for frame in frames for n in frame[3]]))
         print(name,len(frames),width,high,flush=True)
     (out/'ComboFrames.json').write_text(json.dumps(dict(clips=data),separators=(',',':'))+'\n',encoding='utf8')
 

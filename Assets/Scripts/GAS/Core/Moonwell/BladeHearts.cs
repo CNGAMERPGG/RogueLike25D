@@ -5,11 +5,13 @@ namespace RogueLike25D.Moonwell
     public sealed partial class BladeSession
     {
         // Life and shields are exact multiples of half a heart. Fractional gains live only in meters.
-        static void ChargeHeal(Fighter f, ref float meter, float points)
+        void ChargeHeal(Fighter f, ref float meter, float points)
         {
             if (f.Hp <= 0 || f.Hp >= f.HpMax) return;
+            float before = f.Hp;
             meter += points;
             while (meter >= 100 && f.Hp < f.HpMax) { meter -= 100; f.Hp += .5f; }
+            if (f.Hp > before) Emit("recover", f.Pos, default, f.Hp - before, f.Id);
             meter = Math.Min(meter, 99.99f);
         }
         void LoseHearts(Fighter f, float amount)
@@ -18,7 +20,7 @@ namespace RogueLike25D.Moonwell
             f.Hp = Math.Max(0, f.Hp - amount);
             f.HitFlash = .23f;
             if (f.Hp > 0 && f.Hp <= 2 && f.Stack(Blessing.Spring) > 0 && !f.SpringUsed)
-            { f.SpringUsed = true; f.Hp += .5f * f.Stack(Blessing.Spring); Emit("spring", f.Pos); }
+            { f.SpringUsed = true; f.Hp += .5f * f.Stack(Blessing.Spring); Emit("spring", f.Pos, default, 0, f.Id); }
             Emit(f.Hp <= 0 ? "fall" : "hurt", f.Pos, default, amount, f.Id);
         }
         void TickHearts(Fighter f)
@@ -52,8 +54,9 @@ namespace RogueLike25D.Moonwell
                     Emit("parry", f.Pos, f.Pos + towardAttack, 0, f.Id);
                 }
                 else Emit("guard", f.Pos, default, 0, f.Id);
-                if (f.Dash > 0) f.Fast = 3;
+                if (f.Dash > 0) { f.Fast = 3; Emit("evade", f.Pos, f.Pos - direction.Unit * 38, 0, f.Id); }
                 f.ReprisalReady = f.Stack(Blessing.Reprisal) > 0; f.ReadyStrike = f.Rank(Skill.Riposte) > 0;
+                if (f.Debt > 0 && f.Rank(Skill.Delay) > 0) Emit("cleanse", f.Pos);
                 f.Debt = Math.Max(0, f.Debt - .5f * f.Rank(Skill.Delay));
                 f.ContactGrace = Math.Max(f.ContactGrace, .25f);
                 Gain(f, 20); return;
@@ -67,9 +70,11 @@ namespace RogueLike25D.Moonwell
                 f.ScaleCharge -= saved;
                 f.Stored = Math.Min(42 + 24 * f.Rank(Skill.Scale), f.Stored + saved * 48);
                 amount -= saved;
+                if (saved > 0) Emit("store", f.Pos);
             }
             float absorbed = Math.Min(amount, f.Shield);
             f.Shield -= absorbed; amount -= absorbed;
+            if (absorbed > 0) Emit("absorb", f.Pos, f.Pos - direction.Unit, f.Shield);
             if (amount > 0)
             {
                 if (f.ArmorCharge >= 100) { f.ArmorCharge -= 100; amount -= .5f; }

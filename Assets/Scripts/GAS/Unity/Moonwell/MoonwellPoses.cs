@@ -15,7 +15,7 @@ namespace RogueLike25D.GAS
         {
             public string name;
             public int rows;
-            public int[] timing, boxes;
+            public int[] timing, boxes, anchors;
             [NonSerialized] public Texture2D texture;
             [NonSerialized] public int[] start;
             [NonSerialized] public int stride;
@@ -36,7 +36,7 @@ namespace RogueLike25D.GAS
                     start[j] = stride;
                     stride += timingData.Length + 1;
                 }
-                if (boxes.Length != 5 * stride * 6) throw new InvalidOperationException(name);
+                if (boxes.Length != 5 * stride * 6 || anchors.Length != 5 * stride * 4) throw new InvalidOperationException(name);
             }
         }
 
@@ -65,7 +65,7 @@ namespace RogueLike25D.GAS
             return sheet;
         }
 
-        Texture2D ComboFrame(Fighter f, Vector2 foot, out Rect rect, out Rect uv)
+        Texture2D ComboFrame(Fighter f, Vector2 foot, out Rect rect, out Rect uv, out Vector2 grip, out Vector2 tip)
         {
             Skill id = f.Slots[0];
             PoseSheet sheet = Sheet(id);
@@ -85,10 +85,15 @@ namespace RogueLike25D.GAS
             }
             bool left = facing.X < 0;
             int view = 2 + Mathf.RoundToInt(Mathf.Atan2(facing.Y, Mathf.Abs(facing.X)) * (4 / Mathf.PI));
-            int i = (view * sheet.stride + index) * 6;
+            int frame = view * sheet.stride + index;
+            int i = frame * 6;
             int[] b = sheet.boxes;
             int x = b[i], y = b[i + 1], width = b[i + 2], height = b[i + 3], dx = b[i + 4], dy = b[i + 5];
             float s = HeightAt(f.Pos, 39) / 84;
+            int k = frame * 4;
+            float sx = left ? -s : s;
+            grip = foot + new Vector2(sheet.anchors[k] * sx, sheet.anchors[k + 1] * s);
+            tip = foot + new Vector2(sheet.anchors[k + 2] * sx, sheet.anchors[k + 3] * s);
             rect = new Rect(foot.x + (left ? -dx - width : dx) * s, foot.y + dy * s, width * s, height * s);
             uv = new Rect((left ? x + width : x) / 2048f, 1 - (y + height) / (float)sheet.rows,
                 (left ? -width : width) / 2048f, height / (float)sheet.rows);
@@ -97,12 +102,13 @@ namespace RogueLike25D.GAS
 
         void DrawCombo(Fighter f, Vector2 foot)
         {
-            var texture = ComboFrame(f, foot, out var rect, out var uv);
+            var texture = ComboFrame(f, foot, out var rect, out var uv, out var grip, out var tip);
             var old = GUI.color;
             if (f.HitFlash > 0)
                 GUI.color = old * Color.Lerp(Color.white, new Color(3.5f, .08f, .08f), Mathf.Clamp01(f.HitFlash * 6));
             GUI.DrawTextureWithTexCoords(rect, texture, uv);
             GUI.color = old;
+            Imbue(f, grip, tip);
         }
     }
 }
