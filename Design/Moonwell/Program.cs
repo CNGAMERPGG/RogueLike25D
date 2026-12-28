@@ -146,9 +146,11 @@ class Program
                 Check(f.Empowered && f.Fury >= 10 && f.Fury < 100, "resolve");
                 continue;
             }
-            Tick(s, Press.E);
+            var response = Tick(s, Press.E);
             if (pair.Item1 == Parry)
             {
+                var spark = response.Events.Single(c => c.Kind == "parry");
+                Check(spark.Owner == f.Id && (spark.To - spark.From).X > .99f && !response.Events.Any(c => c.Kind == "guard"), "directional parry only");
                 Check(f.Hp == f.HpMax && f.Counter > 0 && f.Cd[1] == 0 && f.ReadyStrike, "parry");
                 Tick(s, Press.Attack);
                 Check(f.InBasic, "start attack before counter");
@@ -361,6 +363,11 @@ class Program
         Tick(s, Press.Dodge); Check(f.Dash > 0, "recovered");
         s = Duel(); f = s.players[0]; f.Shield = .5f; f.ShieldTime = 3; Tick(s);
         Check(f.Hp == 5 && f.Stagger == 0, "shield resists stagger");
+        Check(!s.Read().Events.Any(c => c.Kind == "parry"), "shield is not a parry");
+        s = Duel(); f = s.players[0]; f.Dash = .2f;
+        s.enemies[0].Windup = .01f; s.enemies[0].Attack = Pattern.Sweep;
+        var dodge = Tick(s);
+        Check(dodge.Events.Any(c => c.Kind == "guard") && !dodge.Events.Any(c => c.Kind == "parry"), "dodge is not a parry");
         s = Open();
         for (int i = 1; i < BladeSession.LastRoom; i++)
         {
@@ -570,11 +577,13 @@ class Program
         Check(!f.InBasic && f.Guard > 0 && f.Cd[2] > 0, "guard cancels before projectile");
         e.Cooldown = 90;
         for (int i = 0; i < 40 && f.Counter <= 0; i++) Tick(s);
+        var block = s.Read().Events.Single(c => c.Kind == "parry");
+        Check(block.Owner == f.Id && (block.To - block.From).X > .99f, "ranged spark faces source");
         Check(f.Counter > 0 && f.Cd[2] == 0 && f.Cd[0] > 0 && f.Cd[1] > 0 && f.Hp == f.HpMax, "projectile refunds only R");
         for (int i = 0; i < 90; i++) Tick(s);
         Tick(s, Press.R);
         Check(f.Counter == 0 && f.Cd[2] > 0 && f.Guard > 0, "guard again after unused counter");
-        for (int i = 0; i < 55; i++) Tick(s);
+        for (int i = 0; i < 55; i++) Check(!Tick(s).Events.Any(c => c.Kind == "parry"), "no parry on miss");
         Check(f.Cd[2] > 0 && f.Guard == 0 && f.Counter == 0 && f.AttackTime > 0, "miss keeps cooldown and short slash");
         Console.WriteLine("PASS melee and projectile guard refunds, counter, expiry and whiff");
     }

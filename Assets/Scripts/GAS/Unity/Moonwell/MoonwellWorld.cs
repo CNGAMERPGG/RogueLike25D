@@ -229,12 +229,15 @@ namespace RogueLike25D.GAS
                 var p = ScreenPoint(shot.Pos); Line(ScreenPoint(shot.Pos - shot.Dir * 22), p, 11, red);
                 Ring(p, 10, 7, red); Box(p.x - 6, p.y - 6, 12, 12, ivory);
             }
-            foreach (var cue in visuals) Effect(cue);
+            // Enemy sweeps are emitted after damage. Keep the parry above their trails.
+            foreach (var cue in visuals) if (cue.Kind != "parry") Effect(cue);
+            foreach (var cue in visuals) if (cue.Kind == "parry") Effect(cue);
         }
         static int Duration(Cue e)
         {
             switch (e.Kind)
             {
+                case "parry": return 32;
                 case "star": return 29;
                 case "slash": return e.Value == (int)Skill.Twins ? 7 : 13;
                 case "crack": return 240;
@@ -251,6 +254,8 @@ namespace RogueLike25D.GAS
             var c = Fade(mint, 1 - t);
             switch (e.Kind)
             {
+                case "parry":
+                    ParryFlash(p, (b - p).normalized, t); break;
                 case "hit":
                 case "crit":
                 case "hurt":

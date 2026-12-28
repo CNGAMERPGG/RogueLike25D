@@ -86,6 +86,47 @@ namespace RogueLike25D.GAS
                 Line(a, b, thickness * (taper ? .12f + .88f * Mathf.Sin((i - .5f) * Mathf.PI / 24) : 1), color); a = b;
             }
         }
+        void ParryFlash(Vector2 feet, Vector2 dir, float t)
+        {
+            if (dir.sqrMagnitude < .1f) dir = Vector2.right;
+            var center = feet - Vector2.up * (18 * zoom);
+            var contact = center + dir * (27 * zoom);
+            float life = Mathf.Clamp01(1 - t * 1.65f);
+            if (life > 0)
+            {
+                float spread = 1 - life * life;
+                float radius = (27 + 19 * spread) * zoom;
+                Arc(center, dir, radius, 1.35f, 17 * life, Fade(teal, life), true);
+                Arc(center, dir, radius, 1.32f, 11 * life, Fade(gold, life), true);
+                Arc(center, dir, radius + 2, 1.16f, 5 * life, Fade(Color.white, life), true);
+                Arc(center, dir, radius + 7 + 12 * spread, 1.05f, 4 * life, Fade(mint, life), true);
+
+                // Split sparks along the tangent, leaving the fighter's silhouette readable.
+                for (int j = 0; j < 14; j++)
+                {
+                    var ray = Rotate(dir, (j % 2 == 0 ? 1 : -1) * (.18f + (j / 2) * .31f));
+                    float length = 22 + (j * 17 % 32);
+                    var tip = contact + ray * (zoom * (9 + length * (.22f + .78f * spread)));
+                    var tail = tip - ray * (zoom * length * .34f * life);
+                    Line(tail, tip, 4 * life, Fade(j % 3 == 0 ? mint : gold, life));
+                    Box(tip.x - 2, tip.y - 2, 4, 4, Fade(ivory, life));
+                }
+                float flash = Mathf.Clamp01(1 - t * 4);
+                if (flash > 0)
+                {
+                    for (int i = 0; i < 4; i++)
+                    {
+                        var axis = Rotate(dir, .3f + i * Mathf.PI / 4);
+                        var span = axis * ((i % 2 == 0 ? 22 : 11) * zoom * flash);
+                        Line(contact - span, contact + span, 9 * flash, Fade(gold, flash));
+                        Line(contact - span, contact + span, 4 * flash, Fade(Color.white, flash));
+                    }
+                    Box(contact.x - 7, contact.y - 7, 14, 14, Fade(Color.white, flash));
+                }
+            }
+            FloatText("完美格挡", feet.x, feet.y - 139 - 32 * t, Fade(gold, 1 - t * t), 26);
+        }
+
         void DrawWave(Crescent wave)
         {
             float intensity = Mathf.Clamp01((wave.Reach - wave.Distance) / 48);

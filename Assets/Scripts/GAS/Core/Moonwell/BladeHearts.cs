@@ -48,12 +48,15 @@ namespace RogueLike25D.Moonwell
                     f.Cd[f.GuardSlot] = 0;
                     if (f.Slots[f.GuardSlot] == Skill.Parry) f.Counter = 1.45f;
                     f.Guard = 0;
+                    var towardAttack = direction.Length > .001f ? direction.Unit * -1 : f.Aim;
+                    Emit("parry", f.Pos, f.Pos + towardAttack, 0, f.Id);
                 }
+                else Emit("guard", f.Pos, default, 0, f.Id);
                 if (f.Dash > 0) f.Fast = 3;
                 f.ReprisalReady = f.Stack(Blessing.Reprisal) > 0; f.ReadyStrike = f.Rank(Skill.Riposte) > 0;
                 f.Debt = Math.Max(0, f.Debt - .5f * f.Rank(Skill.Delay));
                 f.ContactGrace = Math.Max(f.ContactGrace, .25f);
-                Gain(f, 20); Emit("guard", f.Pos, default, 0, f.Id); return;
+                Gain(f, 20); return;
             }
             if (f.Immunity > 0) return;
             f.Immunity = .8f;

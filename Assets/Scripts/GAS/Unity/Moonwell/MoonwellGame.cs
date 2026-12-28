@@ -20,12 +20,16 @@ namespace RogueLike25D.GAS
         bool waitingForFirstMove;
         bool InRoom => Mode == Phase.Battle || Mode == Phase.Cleared;
 
+        const float ParryStop = .065f;
+        float parryAt = -10;
+        Vector2 parryAxis;
+        AudioSource parryImpact;
         float weightAt = -10;
         Vector2 recoilAxis;
         float critAt = -10, slowAt = -10;
         int replacing = -1;
         float accumulated;
-        Press pending;
+        Press pending, downAtParry, repeatAfterParry;
         bool paused, wide, leaving, releaseClick;
         internal bool ManualClock { get; set; }
         Vector2 pointer;
@@ -53,6 +57,8 @@ namespace RogueLike25D.GAS
             music = gameObject.AddComponent<AudioSource>(); music.volume = .24f; music.loop = true;
             music.clip = Resources.Load<AudioClip>("Moonwell/Audio/Moonwell"); music.Play();
             fx = gameObject.AddComponent<AudioSource>();
+            parryImpact = gameObject.AddComponent<AudioSource>();
+            parryImpact.pitch = .76f;
             foreach (var clip in Resources.LoadAll<AudioClip>("Moonwell/Audio"))
                 if (clip != music.clip) sounds[clip.name] = clip;
             Time.timeScale = 1;
@@ -73,6 +79,16 @@ namespace RogueLike25D.GAS
             played[key] = Time.unscaledTime;
             fx.PlayOneShot(clip, key == "hit" || key == "warn" || key == "step" ? .32f : .56f);
         }
+        void ParryFeedback(Cue cue)
+        {
+            if (cue.Owner != Local || Time.unscaledTime - parryAt < .24f) return;
+            parryAt = Time.unscaledTime;
+            var d = cue.From - cue.To;
+            parryAxis = new Vector2(d.X, d.Y).normalized;
+            // Keep the steel ring clear of ordinary shield and dodge feedback.
+            if (sounds.TryGetValue("guard", out var ring)) fx.PlayOneShot(ring, .84f);
+            if (sounds.TryGetValue("hit", out var impact)) parryImpact.PlayOneShot(impact, .58f);
+        }
         internal void StartTrial()
         {
             var host = new BladeSession(ManualClock ? 213 : Guid.NewGuid().GetHashCode());
@@ -83,9 +99,9 @@ namespace RogueLike25D.GAS
         {
             State = session.Read(); replacing = -1;
             waitingForFirstMove = State.Room == 1;
-            critAt = slowAt = weightAt = -10;
+            critAt = slowAt = weightAt = parryAt = -10;
 
-            pending = 0; bufferedMove = default; accumulated = 0; releaseClick = Mouse.current?.leftButton.isPressed == true;
+            pending = downAtParry = repeatAfterParry = 0; bufferedMove = default; accumulated = 0; releaseClick = Mouse.current?.leftButton.isPressed == true;
             visuals.Clear(); buttons.Clear(); Follow(1); Sound("learn");
         }
         void ResetBuild()
@@ -133,6 +149,15 @@ namespace RogueLike25D.GAS
             foreach (var cue in State.Events)
             {
                 string name = cue.Kind;
+                if (name == "parry")
+                {
+                    ParryFeedback(cue);
+                    if (cue.Owner == Local) downAtParry = command.Buttons & (Press.E | Press.R);
+                    visuals.RemoveAll(v => v.Owner == cue.Owner && v.Kind == "skill" && v.Value == (int)Skill.Parry);
+                    Present(cue);
+                    continue;
+                }
+                if (name == "guard") name = "mark";
                 if (name == "weight")
                 {
                     if (cue.Owner == Local && Time.unscaledTime - weightAt >= .24f)
@@ -221,7 +246,7 @@ namespace RogueLike25D.GAS
             {
                 if (InRoom)
                 {
-                    paused = !paused; pending = 0; bufferedMove = default; buttons.Clear();
+                    paused = !paused; pending = downAtParry = repeatAfterParry = 0; bufferedMove = default; buttons.Clear();
                 }
                 else if (Mode == Phase.Setup) Exit();
                 else if (replacing >= 0) replacing = -1;
@@ -257,16 +282,19 @@ namespace RogueLike25D.GAS
                 if (key.mKey.wasPressedThisFrame) wide = !wide;
                 if (key.fKey.wasPressedThisFrame) pending |= Press.Interact;
                 if (key.spaceKey.wasPressedThisFrame) pending |= Press.Dodge;
-                if (key.eKey.wasPressedThisFrame) pending |= Press.E;
-                if (key.rKey.wasPressedThisFrame) pending |= Press.R;
+                if (key.eKey.wasPressedThisFrame) { pending |= Press.E; repeatAfterParry |= downAtParry & Press.E; }
+                if (key.rKey.wasPressedThisFrame) { pending |= Press.R; repeatAfterParry |= downAtParry & Press.R; }
                 if (key.eKey.isPressed) held |= Press.E;
                 if (key.rKey.isPressed) held |= Press.R;
             }
             pending |= held;
             if (waitingForFirstMove && move.Length == 0 && pending == 0) { Follow(1); return; }
             // Only the solo adapter dilates simulation time. The authority stays at 60 Hz.
-            float rate = Mode == Phase.Battle && Time.unscaledTime - slowAt < .115f ? .38f : 1;
-            accumulated += Mathf.Min(.15f, Time.unscaledDeltaTime) * BladeSession.Hz * rate;
+            float afterStop = Time.unscaledTime - parryAt - ParryStop;
+            if (afterStop <= 0) return; // inputs above are retained for the counter
+            float rate = Mode == Phase.Battle && afterStop > .10f && Time.unscaledTime - slowAt < .115f ? .38f : 1;
+            float elapsed = Mathf.Min(Time.unscaledDeltaTime, afterStop);
+            accumulated += Mathf.Min(.15f, elapsed) * BladeSession.Hz * rate;
             while (accumulated >= 1 && InRoom)
             {
                 var direction = bufferedMove.Length > 0 ? bufferedMove : move;
@@ -276,8 +304,18 @@ namespace RogueLike25D.GAS
                     var delta = pointer - ScreenPoint(Self.Pos);
                     aim = new V(delta.x, delta.y).Unit;
                 }
-                Advance(new Command { Player = Local, Tick = State.Tick + 1, Move = direction, Aim = aim, Buttons = held | pending });
-                bufferedMove = default; pending = 0; accumulated--;
+                // A release and second tap can both happen inside hit stop. Submit the
+                // release first so the simulation sees a fresh press on the next tick.
+                var retry = repeatAfterParry;
+                downAtParry = repeatAfterParry = 0;
+                Advance(new Command { Player = Local, Tick = State.Tick + 1, Move = direction, Aim = aim, Buttons = (held | pending) & ~retry });
+                bufferedMove = default; pending = retry; accumulated--;
+                if (Time.unscaledTime - parryAt < ParryStop)
+                {
+                    // Don't simulate past contact in a long frame or catch up after hit stop.
+                    accumulated %= 1;
+                    break;
+                }
             }
             Follow(1 - Mathf.Exp(-Time.unscaledDeltaTime * 11));
         }
@@ -296,7 +334,14 @@ namespace RogueLike25D.GAS
             {
                 var stable = GUI.matrix;
                 float age = Time.unscaledTime - critAt;
-                if (!paused && Mode == Phase.Battle && age >= 0 && age < .16f)
+                float parryAge = Time.unscaledTime - parryAt;
+                if (!paused && Mode == Phase.Battle && parryAge < .16f)
+                {
+                    float u = parryAge / .16f;
+                    float kick = 3.8f * Mathf.Cos(u * 13) * (1 - u) * (1 - u);
+                    GUI.matrix = stable * Matrix4x4.Translate(parryAxis * kick);
+                }
+                else if (!paused && Mode == Phase.Battle && age >= 0 && age < .16f)
                 {
                     float force = 6 * Mathf.Pow(1 - age / .16f, 2);
                     GUI.matrix = stable * Matrix4x4.Translate(new Vector3(Mathf.Sin(age * 119) * force, Mathf.Cos(age * 165) * force, 0));

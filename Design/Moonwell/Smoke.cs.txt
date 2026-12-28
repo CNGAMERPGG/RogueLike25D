@@ -191,6 +191,10 @@ public sealed class MoonwellSmoke : MonoBehaviour
         InputSystem.settings.editorInputBehaviorInPlayMode = inputMode;
 #endif
         game.ManualClock = true;
+        game.active = Skill.Parry;
+        game.StartTrial();
+        if (!game.TestParry()) { Debug.LogError("MOON parry feedback failed"); Finish(16); yield break; }
+        yield return Snap("27-parry");
         game.active = Skill.MoonDraw;
         game.ShowSetupForTest();
         yield return Snap("02-setup");
@@ -296,6 +300,23 @@ namespace RogueLike25D.GAS
 {
     public sealed partial class MoonwellGame
     {
+        internal bool TestParry()
+        {
+            // Exercise the same command path as play, without mutating the authority.
+            for (int t = 0; t < 600 && Mode == Phase.Battle && Self.Counter <= 0; t++)
+            {
+                bool incoming = Array.Exists(State.Shots, s => (Self.Pos - s.Pos).Length < 85) ||
+                    Array.Exists(State.Enemies, e => e.Windup > 0 && e.Windup < .18f && (Self.Pos - e.Pos).Length < 170);
+                Advance(new Command { Player = Local, Tick = State.Tick + 1, Aim = new V(0, -1),
+                    Buttons = incoming && Self.Cd[1] <= 0 ? Press.E : 0 });
+            }
+            Follow(1);
+            bool ok = Self.Counter > 0 && Self.Cd[1] == 0 && parryAt == Time.unscaledTime &&
+                parryAxis.sqrMagnitude > .99f && visuals.Exists(v => v.Kind == "parry") &&
+                !visuals.Exists(v => v.Kind == "guard") && sounds.ContainsKey("guard") && sounds.ContainsKey("hit");
+            Debug.Log("MOON parry presentation " + ok);
+            return ok;
+        }
         internal void TestArsenal()
         {
             var matrix = GUI.matrix;
