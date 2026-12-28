@@ -27,7 +27,7 @@ namespace RogueLike25D.Moonwell
         void Damage(Fighter f, Enemy e, float n, bool critical = false)
         {
             if (e.Hp <= 0 || n <= 0) return;
-            n *= 1 + e.Shred; e.Hp = Math.Max(0, e.Hp - n); e.Flash = .105f;
+            n *= 1 + e.Shred; e.Hp = Math.Max(0, e.Hp - n); e.Alert = true; e.Flash = .105f;
             Emit(critical ? "crit" : "hit", e.Pos, f.Pos, n, f.Id);
             if (e.Hp <= 0) { f.Kills++; Gain(f, 8); Emit("break", e.Pos, default, 0, f.Id); }
         }
@@ -44,7 +44,7 @@ namespace RogueLike25D.Moonwell
                 if (e.Poise >= 100) { e.Poise = 0; Shred(e, 3, .45f); Emit("breakGuard", e.Pos); }
                 return;
             }
-            e.Windup = e.Strike = 0; e.Cooldown = Math.Max(.45f, e.Cooldown);
+            e.Windup = e.Strike = 0; e.Travel = 0; e.Marks = Array.Empty<V>(); e.Cooldown = Math.Max(.45f, e.Cooldown);
             e.Stun = Math.Max(e.Stun, duration); if (lift) e.Air = .42f;
         }
         void Zap(Fighter f, Enemy e)
@@ -108,20 +108,22 @@ namespace RogueLike25D.Moonwell
             if (e.Hp <= 0) return;
             if (e.Boss) { Interrupt(e, .4f, true); BarrierFor(f, false); return; }
             V start = e.Pos;
-            e.Pos = Court.Move(start, delta, e.Radius, false);
-            bool wall = (e.Pos - start - delta).Length > 2;
+            V end = Court.Move(start, delta, e.Radius, false);
+            bool wall = (end - start - delta).Length > 2;
             bool collision = wall;
             if (wall) Shred(e, 2 + .6f * f.Rank(Surge), .32f);
             foreach (var other in enemies)
             {
-                if (other == e || other.Hp <= 0 || (Court.Nearest(other.Pos, start, e.Pos) - other.Pos).Length > other.Radius + e.Radius) continue;
+                if (other == e || other.Hp <= 0 || (Court.Nearest(other.Pos, start, end) - other.Pos).Length > other.Radius + e.Radius) continue;
                 collision = true; Interrupt(other, .5f, true); Damage(f, other, Atk(f) * .75f); break;
             }
             Interrupt(e, collision ? .54f : .23f, collision); BarrierFor(f, collision);
+            Travel(e, end, .18f, true);
+            Emit("push", start, end);
             for (int i = zones.Count - 1; i >= 0; i--)
             {
                 var z = zones[i];
-                if (z.Crack && (z.A - Court.Nearest(z.A, start, e.Pos)).Length < 106)
+                if (z.Crack && (z.A - Court.Nearest(z.A, start, end)).Length < 106)
                 {
                     zones.RemoveAt(i); Emit("quake", z.A, default, 134);
                     foreach (var t in enemies) if (t.Hp > 0 && (t.Pos - z.A).Length < 134 && Court.Clear(t.Pos, z.A))
@@ -133,7 +135,7 @@ namespace RogueLike25D.Moonwell
         {
             V old = f.Pos;
             f.Pos = Court.Move(old, delta, 12, false);
-            Emit("dash", old, f.Pos);
+            Emit("dash", old, f.Pos, 0, f.Id);
             if (f.Rank(Wake) > 0) zones.Add(new Zone { Owner = f, A = old, B = f.Pos, Life = .29f });
         }
         void TickZones()
@@ -161,21 +163,11 @@ namespace RogueLike25D.Moonwell
         {
             var id = f.Slots[0];
             bool wave = f.Waves > 0, landed = false;
-            if (wave)
-            {
-                for (int j = 0; j < (circle ? 4 : 1); j++)
-                {
-                    var dir = j == 0 ? f.Aim : j == 1 ? new V(-f.Aim.Y, f.Aim.X) : j == 2 ? f.Aim * -1 : new V(f.Aim.Y, -f.Aim.X);
-                    Emit("wave", f.Pos, Court.Move(f.Pos, dir * 243, 3, false));
-                }
-            }
+            if (wave) LaunchWave(f, circle);
             foreach (var e in enemies)
             {
                 var delta = e.Pos - f.Pos;
                 bool close = InCone(f, e, radius, circle ? -1.01f : id == Twins ? .32f : .02f);
-                float dot = delta.Unit.Dot(f.Aim);
-                bool ranged = wave && delta.Length < 243 + e.Radius && (circle ? Math.Abs(dot) > .90f || Math.Abs(dot) < .43f : dot > .90f) && Court.Clear(f.Pos, e.Pos);
-                if (!close && !ranged) continue;
                 if (close)
                 {
                     bool winding = e.Windup > 0;
@@ -196,7 +188,7 @@ namespace RogueLike25D.Moonwell
                     }
                     if (heavy && id == Magic) Heal(f, Math.Min(f.HpMax * .09f, MagicDamage(f) * .48f));
                 }
-                if (ranged) Hit(f, e, Atk(f) * (.42f + .135f * f.Rank(Waves)) + Spell(f) * .38f, false, true);
+
             }
         }
         void WeaponArt(Fighter f)
@@ -232,6 +224,11 @@ namespace RogueLike25D.Moonwell
             {
                 float loss = Math.Min(f.Debt, f.Debt * Dt / Math.Max(Dt, f.DebtTime)); f.Debt -= loss; f.DebtTime = Down(f.DebtTime);
                 f.Hp = Math.Max(0, f.Hp - loss); if (f.Hp <= 0) { Emit("fall", f.Pos); return; }
+            }
+            if (f.HookDelay > 0 && (f.HookDelay = Down(f.HookDelay)) == 0)
+            {
+                Swing(f, 96, 1 + .28f * f.Rank(Hook), true);
+                Emit("quake", f.Pos, default, 96);
             }
             Heal(f, f.Stats[4] * Dt);
             if (cmd.Aim.Length > .001f) f.Aim = cmd.Aim.Unit;

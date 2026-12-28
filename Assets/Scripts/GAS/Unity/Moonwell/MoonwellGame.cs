@@ -17,6 +17,10 @@ namespace RogueLike25D.GAS
         Phase Mode => State == null ? Phase.Setup : State.Phase;
         internal int[] points = (int[])Blades.Balanced.Clone();
         internal Skill weapon = Skill.Greatsword, active = Skill.Waves, passive = Skill.Bleed;
+        bool waitingForFirstMove;
+        bool InRoom => Mode == Phase.Battle || Mode == Phase.Cleared;
+        readonly int[] growth = new int[9];
+        float critAt = -10, slowAt = -10;
         int replacing = -1;
         float accumulated;
         Press pending;
@@ -52,7 +56,7 @@ namespace RogueLike25D.GAS
             Resize();
             StartTrial();
         }
-        void OnDestroy() { if (font) Destroy(font); }
+        void OnDestroy() { if (font) Destroy(font); DisposeEffects(); }
         internal void Exit()
         {
             if (leaving) return;
@@ -75,6 +79,9 @@ namespace RogueLike25D.GAS
         void NewRoom()
         {
             State = session.Read(); replacing = -1;
+            waitingForFirstMove = State.Room == 1;
+            critAt = slowAt = -10;
+            Array.Clear(growth, 0, growth.Length);
             pending = 0; bufferedMove = default; accumulated = 0; releaseClick = Mouse.current?.leftButton.isPressed == true;
             visuals.Clear(); buttons.Clear(); Follow(1); Sound("learn");
         }
@@ -83,15 +90,24 @@ namespace RogueLike25D.GAS
             session = null; State = null; paused = wide = false;
             visuals.Clear(); buttons.Clear(); replacing = -1;
         }
+        internal void Skip()
+        {
+            if (Mode == Phase.Reward && session.Skip(Local, State.Room)) NewRoom();
+        }
+        internal void Spend(int[] gain)
+        {
+            if (Mode == Phase.Reward && session.Allocate(Local, State.Room, gain)) NewRoom();
+        }
         internal void Pick(int index, int dest = -1)
         {
-            if (Mode != Phase.Reward) return;
+            if (Mode != Phase.Reward || index < 0 || index >= Self.Offers.Length) return;
             if (dest < 0) dest = BladeSession.SlotFor(Self, Self.Offers[index].Id);
             if (dest < 0) { replacing = index; Sound("pick"); return; }
             if (session.Choose(Local, State.Room, index, dest)) NewRoom();
         }
         internal void Advance(Command command)
         {
+            waitingForFirstMove = false;
             if (!session.Submit(Local, command)) throw new InvalidOperationException("Rejected local input");
             session.Step(); State = session.Read();
             for (int i = visuals.Count - 1; i >= 0; i--)
@@ -99,6 +115,13 @@ namespace RogueLike25D.GAS
             foreach (var cue in State.Events)
             {
                 string name = cue.Kind;
+                if (name == "crit" && cue.Owner == Local && Time.unscaledTime - critAt >= .48f)
+                {
+                    critAt = Time.unscaledTime;
+                    if (critAt - slowAt >= 1.4f) slowAt = critAt;
+                }
+                if (name == "impact" || name == "nova") name = "ice";
+                if (name == "sweep") name = "stab";
                 if (name == "quake") name = "spin";
                 if (name == "dash") name = "step";
                 if (name == "cut") name = "slash";
@@ -162,7 +185,7 @@ namespace RogueLike25D.GAS
             }
             if (key?.escapeKey.wasPressedThisFrame == true)
             {
-                if (Mode == Phase.Battle)
+                if (InRoom)
                 {
                     paused = !paused; pending = 0; bufferedMove = default; buttons.Clear();
                 }
@@ -172,6 +195,8 @@ namespace RogueLike25D.GAS
             }
             if (Mode == Phase.Reward && key != null)
             {
+                if (key.xKey.wasPressedThisFrame && replacing < 0) { Skip(); return; }
+                if (!BladeSession.SkillRoom(State.Room)) return;
                 int index = key.digit1Key.wasPressedThisFrame ? 0 : key.digit2Key.wasPressedThisFrame ? 1 : key.digit3Key.wasPressedThisFrame ? 2 : -1;
                 if (index >= 0)
                 {
@@ -180,7 +205,8 @@ namespace RogueLike25D.GAS
                 }
                 return;
             }
-            if (Mode != Phase.Battle || paused) return;
+            if (!InRoom || paused) return;
+            if (waitingForFirstMove && key?.pKey.wasPressedThisFrame == true) { ResetBuild(); return; }
 
             // A missing device must not stall the simulation or suppress other devices.
             var move = Movement(key);
@@ -194,6 +220,7 @@ namespace RogueLike25D.GAS
             if (key != null)
             {
                 if (key.mKey.wasPressedThisFrame) wide = !wide;
+                if (key.fKey.wasPressedThisFrame) pending |= Press.Interact;
                 if (key.spaceKey.wasPressedThisFrame) pending |= Press.Dodge;
                 if (key.eKey.wasPressedThisFrame) pending |= Press.E;
                 if (key.rKey.wasPressedThisFrame) pending |= Press.R;
@@ -201,8 +228,11 @@ namespace RogueLike25D.GAS
                 if (key.rKey.isPressed) held |= Press.R;
             }
             pending |= held;
-            accumulated += Mathf.Min(.15f, Time.unscaledDeltaTime) * BladeSession.Hz;
-            while (accumulated >= 1 && Mode == Phase.Battle)
+            if (waitingForFirstMove && move.Length == 0 && pending == 0) { Follow(1); return; }
+            // Only the solo adapter dilates simulation time. The authority stays at 60 Hz.
+            float rate = Mode == Phase.Battle && Time.unscaledTime - slowAt < .115f ? .38f : 1;
+            accumulated += Mathf.Min(.15f, Time.unscaledDeltaTime) * BladeSession.Hz * rate;
+            while (accumulated >= 1 && InRoom)
             {
                 var direction = bufferedMove.Length > 0 ? bufferedMove : move;
                 var aim = direction.Length > 0 ? direction.Unit : Self.Aim;
@@ -229,8 +259,16 @@ namespace RogueLike25D.GAS
             if (Mode == Phase.Setup) Setup();
             else
             {
+                var stable = GUI.matrix;
+                float age = Time.unscaledTime - critAt;
+                if (!paused && Mode == Phase.Battle && age >= 0 && age < .16f)
+                {
+                    float force = 6 * Mathf.Pow(1 - age / .16f, 2);
+                    GUI.matrix = stable * Matrix4x4.Translate(new Vector3(Mathf.Sin(age * 119) * force, Mathf.Cos(age * 165) * force, 0));
+                }
                 World();
-                if (Mode == Phase.Battle)
+                GUI.matrix = stable;
+                if (InRoom)
                 {
                     Hud();
                     if (paused) PauseScreen();

@@ -7,7 +7,8 @@ namespace RogueLike25D.Moonwell
 {
     public sealed partial class BladeSession : IBladeSession
     {
-        public const int Hz = 60, LastRoom = 10;
+        public const int Hz = 60, LastRoom = 31, StatReward = 2, StatCap = 22;
+        public static bool SkillRoom(int number) => number > 0 && number < LastRoom && number % 5 == 0;
         const float Dt = 1f / Hz;
         internal readonly List<Fighter> players = new List<Fighter>();
         internal readonly List<Enemy> enemies = new List<Enemy>();
@@ -37,6 +38,7 @@ namespace RogueLike25D.Moonwell
                 Players = new Fighter[players.Count],
                 Enemies = new Enemy[enemies.Count],
                 Shots = shots.ToArray(),
+                Waves = crescents.ConvertAll(c => c.Shape).ToArray(),
                 Events = cues.ToArray()
             };
             for (int i = 0; i < players.Count; i++) s.Players[i] = players[i].Copy();
@@ -51,7 +53,7 @@ namespace RogueLike25D.Moonwell
             int sum = 0;
             foreach (int i in allocation) { if (i < 0 || i > 10) return false; sum += i; }
             if (sum != Blades.Budget) return false;
-            var f = new Fighter { Id = owner, Slots = new[] { weapon, active, None, passive, None } };
+            var f = new Fighter { Points = (int[])allocation.Clone(), Id = owner, Slots = new[] { weapon, active, None, passive, None } };
             f.Levels[(int)active] = f.Levels[(int)passive] = 1;
             var attributes = new GameplayAttributeSet();
             for (int i = 0; i < 9; i++)
@@ -70,19 +72,46 @@ namespace RogueLike25D.Moonwell
             NextRoom(); return true;
         }
 
-        // Each row is a finite encounter. Positive entries are guards, negative entries are casters.
-        static readonly int[][] Encounters ={
-            new[]{1,2,3},new[]{1,3,-4},new[]{2,-3,4,5},new[]{1,-2,4,6,-7},
-            new[]{2,3,-4,5,7,-8},new[]{1,-3,4,5,-6,8},
-            new[]{1,2,-4,5,-6,7,8},new[]{1,-2,3,-4,5,6,-7,8},
-            new[]{1,2,-3,4,-5,6,7,-8,9},new[]{10}
+        // Six equally populated regions. Rotate through authored anchors within each region.
+        static readonly V[][] Regions = {
+            new[]{ Court.Map(202,351), Court.Map(327,400), Court.Map(322,286) },
+            new[]{ Court.Map(510,219), Court.Map(802,239), Court.Map(684,380) },
+            new[]{ Court.Map(1140,244), Court.Map(1430,340), Court.Map(1390,193) },
+            new[]{ Court.Map(260,585), Court.Map(478,727), Court.Map(160,735) },
+            new[]{ Court.Map(610,568), Court.Map(957,535), Court.Map(728,485) },
+            new[]{ Court.Map(1257,483), Court.Map(1440,577), Court.Map(1171,760) }
         };
-        static readonly V[] Spawn ={default,new V(433,635),new V(322,351),new V(674,485),new V(735,257),
-            new V(957,467),new V(1050,317),new V(1274,668),new V(1461,283),new V(966,734),new V(997,397)};
+        void Populate()
+        {
+            bool boss = room == LastRoom;
+            int perZone = room <= 15 ? 2 : 3;
+            for (int region = 0; region < (boss ? 1 : Regions.Length); region++)
+                for (int i = 0; i < (boss ? 1 : perZone); i++)
+                {
+                    bool ranged = !boss && i == 0 && (region + room) % 3 != 0;
+                    var pos = boss ? Court.Map(836, 302) : Regions[region][(room + region + i) % 3];
+                    float hp = (boss ? 7100 : (97 + room * 8) * (ranged ? .81f : 1)) * (1 + .65f * (players.Count - 1));
+                    enemies.Add(new Enemy
+                    {
+                        Id = nextId++,
+                        Pos = pos,
+                        Sector = region,
+                        Cycle = room + region + i,
+                        Alert = boss,
+                        Ranged = ranged,
+                        Boss = boss,
+                        Hp = hp,
+                        HpMax = hp,
+                        Speed = boss ? 115 : (ranged ? 64 : 80) + room * 1.35f,
+                        Damage = boss ? 43 : (ranged ? 8 : 14) + room * .68f,
+                        Cooldown = .46f + .09f * ((region + 2 * i) % 5)
+                    });
+                }
+        }
         void NextRoom()
         {
             room++; phase = Phase.Battle;
-            shots.Clear(); enemies.Clear(); zones.Clear(); commands.Clear(); cues.Clear();
+            shots.Clear(); crescents.Clear(); enemies.Clear(); zones.Clear(); commands.Clear(); cues.Clear();
             for (int i = 0; i < players.Count; i++)
             {
                 var old = players[i];
@@ -92,62 +121,77 @@ namespace RogueLike25D.Moonwell
                     Slots = old.Slots,
                     Levels = old.Levels,
                     Stats = old.Stats,
+                    Points = old.Points,
                     HpMax = old.HpMax,
                     Kills = old.Kills,
                     Fury = old.Fury,
                     Fast = 3,
-                    Pos = new V(room == LastRoom ? 595 : 219 + i * 37, room == LastRoom ? 455 + i * 40 : 717 - i * 28)
+                    Pos = Court.Map(836 + (i % 2 == 0 ? -1 : 1) * (i == 0 ? 0 : 49), 685 - (i / 2) * 52)
                 };
                 f.Hp = Math.Min(old.HpMax, Math.Max(old.Hp, room == 1 ? old.HpMax : old.HpMax * .2f) + (room == 1 ? 0 : .22f * old.HpMax));
                 players[i] = f; previous[f.Id] = 0;
             }
-            foreach (int index in Encounters[room - 1])
-            {
-                bool ranged = index < 0, boss = room == LastRoom;
-                float hp = (boss ? 3500 : (131 + room * 31) * (ranged ? .79f : 1)) * (1 + .65f * (players.Count - 1));
-                enemies.Add(new Enemy
-                {
-                    Id = nextId++,
-                    Pos = Spawn[Math.Abs(index)],
-                    Ranged = ranged,
-                    Boss = boss,
-                    Hp = hp,
-                    HpMax = hp,
-                    Speed = boss ? 77 : (ranged ? 63 : 75) + room * 3,
-                    Damage = boss ? 45 : (ranged ? 9 : 15) + room * 1.65f,
-                    Cooldown = .45f
-                });
-            }
+            Populate();
             Emit("room", players[0].Pos);
         }
         public bool Submit(int owner, Command input)
         {
-            if (phase != Phase.Battle || input.Player != owner || input.Tick != tick + 1 || !previous.ContainsKey(owner) ||
-                commands.ContainsKey(owner) || !input.Move.Valid || !input.Aim.Valid || ((int)input.Buttons & ~31) != 0) return false;
+            if ((phase != Phase.Battle && phase != Phase.Cleared) || input.Player != owner || input.Tick != tick + 1 || !previous.ContainsKey(owner) ||
+                commands.ContainsKey(owner) || !input.Move.Valid || !input.Aim.Valid || ((int)input.Buttons & ~63) != 0) return false;
             commands.Add(owner, input); return true;
         }
         public void Step()
         {
-            if (phase != Phase.Battle) return;
+            if (phase != Phase.Battle && phase != Phase.Cleared) return;
             tick++; cues.Clear();
+            bool activate = false;
             foreach (var f in players)
             {
                 commands.TryGetValue(f.Id, out var cmd);
-                if (f.Hp > 0) Control(f, cmd, cmd.Buttons & ~previous[f.Id]);
+                if (f.Hp > 0)
+                {
+                    var edge = cmd.Buttons & ~previous[f.Id];
+                    if (phase == Phase.Cleared)
+                    {
+                        var move = cmd.Move.Unit;
+                        var old = f.Pos;
+                        f.Pos = Court.Move(f.Pos, move * (Math.Max(255, f.Stats[6]) * Dt));
+                        f.Stride += (f.Pos - old).Length;
+                        f.Moving = move.Length > 0;
+                        if (f.Moving) f.Facing = move;
+                        if ((edge & Press.Interact) != 0 && (f.Pos - Court.Shrine).Length <= Court.Reach) activate = true;
+                    }
+                    else Control(f, cmd, edge);
+                }
                 previous[f.Id] = cmd.Buttons;
             }
             commands.Clear();
+            if (phase == Phase.Cleared)
+            {
+                if (activate)
+                {
+                    phase = Phase.Reward;
+                    foreach (var f in players) f.Offers = SkillRoom(room) ? Deal(f) : Array.Empty<Offer>();
+                    Emit("draw", Court.Shrine);
+                }
+                return;
+            }
+            TickWaves();
             TickZones();
             foreach (var e in enemies) if (e.Hp > 0) Think(e);
             TickShots();
             enemies.RemoveAll(e => e.Hp <= 0);
             if (!players.Exists(f => f.Hp > 0)) { phase = Phase.Lost; return; }
             if (enemies.Count != 0) return;
-            shots.Clear(); zones.Clear();
+            shots.Clear(); zones.Clear(); crescents.Clear();
             if (room == LastRoom) { phase = Phase.Won; Emit("learn", players[0].Pos); return; }
-            phase = Phase.Reward;
-            foreach (var f in players) { f.Debt = 0; f.ChargeSlot = -1; f.Offers = Deal(f); }
-            Emit("draw", players[0].Pos);
+            phase = Phase.Cleared;
+            foreach (var f in players)
+            {
+                f.Debt = f.SpinTime = f.AttackTime = f.Charge = f.HitFlash = f.Dash = f.Guard = f.Return = f.Scale = 0;
+                f.Spin = 0; f.ChargeSlot = -1;
+            }
+            Emit("learn", Court.Shrine);
         }
 
         Offer[] Deal(Fighter f)
@@ -167,7 +211,7 @@ namespace RogueLike25D.Moonwell
                 var id = (Skill)n;
                 if (Array.IndexOf(f.Slots, id) >= 0) continue;
                 int weight = Blades.Weapon(id) ? 4 : 3;
-                if (n == 4 || n == 5 || n == 9 || n == 10 || n == 16 || n == 17) weight = 1 + room / 2;
+                if (n == 4 || n == 5 || n == 9 || n == 10 || n == 16 || n == 17) weight = 1 + room / 5;
                 if (Blades.Active(id) && f.Slots[2] == None || Blades.Passive(id) && f.Slots[4] == None) weight *= 2;
                 for (int j = 0; j < weight; j++) bag.Add(id);
             }
@@ -177,10 +221,10 @@ namespace RogueLike25D.Moonwell
                 if (Blades.Weapon(id)) bag.RemoveAll(Blades.Weapon);
                 int rank = 1;
                 if (!Blades.Weapon(id))
-                    for (int j = 0; j < 3; j++) if (Roll(100) < Math.Max(0, (room - 2) * 10)) rank++;
+                    for (int j = 0; j < 3; j++) if (Roll(100) < Math.Min(75, room * 2)) rank++;
                 result.Add(new Offer(id, rank));
             }
-            int at = Roll(3); var swap = result[0]; result[0] = result[at]; result[at] = swap;
+            // Keep the guaranteed upgrade in slot one.
             return result.ToArray();
         }
         public static int SlotFor(Fighter f, Skill id)
@@ -193,14 +237,42 @@ namespace RogueLike25D.Moonwell
         }
         public bool Choose(int owner, int revision, int offer, int slot)
         {
-            if (phase != Phase.Reward || revision != room || offer < 0 || offer > 2) return false;
+            if (phase != Phase.Reward || revision != room || !SkillRoom(room) || offer < 0 || offer > 2) return false;
             var f = players.Find(x => x.Id == owner);
             if (f == null || f.Chosen) return false;
             var card = f.Offers[offer];
             int dest = SlotFor(f, card.Id);
             if (dest >= 0 ? slot != dest : Blades.Active(card.Id) ? slot != 1 && slot != 2 : slot != 3 && slot != 4) return false;
             if (slot > 0) { f.Levels[(int)f.Slots[slot]] = 0; f.Levels[(int)card.Id] = card.Rank; }
-            f.Slots[slot] = card.Id; f.Chosen = true;
+            f.Slots[slot] = card.Id;
+            return Complete(f);
+        }
+        public bool Allocate(int owner, int revision, int[] gain)
+        {
+            if (phase != Phase.Reward || revision != room || SkillRoom(room) || gain == null || gain.Length != 9) return false;
+            var f = players.Find(p => p.Id == owner);
+            if (f == null || f.Chosen) return false;
+            int sum = 0;
+            for (int i = 0; i < 9; i++)
+            {
+                if (gain[i] < 0 || gain[i] > StatReward || f.Points[i] + gain[i] > StatCap) return false;
+                sum += gain[i];
+            }
+            if (sum != StatReward) return false;
+            for (int i = 0; i < 9; i++) f.Stats[i] = Blades.Value(i, f.Points[i] += gain[i]);
+            if (f.Hp > 0) f.Hp += f.Stats[3] - f.HpMax;
+            f.HpMax = f.Stats[3];
+            return Complete(f);
+        }
+        public bool Skip(int owner, int revision)
+        {
+            if (phase != Phase.Reward || revision != room) return false;
+            var f = players.Find(p => p.Id == owner);
+            return f != null && !f.Chosen && Complete(f);
+        }
+        bool Complete(Fighter f)
+        {
+            f.Chosen = true;
             if (players.TrueForAll(x => x.Chosen)) NextRoom();
             return true;
         }

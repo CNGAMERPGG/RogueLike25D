@@ -18,10 +18,18 @@ namespace RogueLike25D.Moonwell
         public bool Valid => !float.IsNaN(X) && !float.IsNaN(Y) && Math.Abs(X) < 10000 && Math.Abs(Y) < 10000;
     }
 
-    // Simulation coordinates are the original room pixels, independent of any player's camera.
+    // Simulation coordinates are scaled from the room art, independent of any player's camera.
     public static class Court
     {
-        public const int Width = 1672, Height = 941;
+        public const float Scale = .8f, Width = 1672 * Scale, Height = 941 * Scale;
+        public static V Map(float x, float y) => new V(x, y) * Scale;
+        public static V Shrine => new V(Width / 2, Height / 2);
+        public const float Reach = 70;
+        static Court()
+        {
+            foreach (var polygon in Walls)
+                for (int i = 0; i < polygon.Length; i++) polygon[i] *= Scale;
+        }
         public static readonly V[][] Walls ={
             new V[]{new V(48,602),new V(90,572),new V(170,546),new V(170,439),new V(104,388),new V(105,319),new V(146,287),new V(278,287),new V(353,230),new V(412,230),new V(412,174),new V(448,157),new V(916,157),new V(955,191),new V(955,222),new V(1030,222),new V(1085,182),new V(1085,141),new V(1144,103),new V(1254,103),new V(1300,130),new V(1328,130),new V(1493,151),new V(1538,175),new V(1560,175),new V(1610,213),new V(1611,301),new V(1471,402),new V(1471,477),new V(1542,520),new V(1606,522),new V(1610,598),new V(1566,638),new V(1523,638),new V(1499,654),new V(1434,654),new V(1356,705),new V(1280,705),new V(1230,755),new V(1230,814),new V(1174,855),new V(951,855),new V(854,800),new V(771,800),new V(748,782),new V(748,738),new V(616,738),new V(560,777),new V(560,818),new V(514,838),new V(273,838),new V(222,807),new V(155,807),new V(108,805),new V(108,789),new V(49,740)},
             new V[]{new V(403,340),new V(455,315),new V(518,315),new V(573,343),new V(573,395),new V(528,432),new V(449,432),new V(403,397)},
@@ -67,7 +75,7 @@ namespace RogueLike25D.Moonwell
         public static bool Clear(V a, V b, float radius = 3) => (Move(a, b - a, radius, false) - b).Length < .1f;
     }
 
-    public enum Phase { Setup, Battle, Reward, Won, Lost }
+    public enum Phase { Setup, Battle, Cleared, Reward, Won, Lost }
     public enum Skill
     {
         None, Surge, Parry, Thunder, Waves, Hunt, Hook, Draw, Quake, Scale, Shadow,
@@ -130,7 +138,7 @@ namespace RogueLike25D.Moonwell
         public static bool Weapon(Skill s) => (int)s >= 21 && (int)s <= 24;
     }
 
-    [Flags] public enum Press { Attack = 1, Weapon = 2, E = 4, R = 8, Dodge = 16 }
+    [Flags] public enum Press { Attack = 1, Weapon = 2, E = 4, R = 8, Dodge = 16, Interact = 32 }
     [Serializable]
     public struct Command
     {
@@ -151,31 +159,58 @@ namespace RogueLike25D.Moonwell
         public int Id, Hits, ComboTarget, Combo, Fast, Spin, ChargeSlot = -1, Kills;
         public V Pos, Aim = new V(1, 0), Facing = new V(1, 0), Origin;
         public Skill[] Slots = new Skill[5]; // weapon, E, R, two passives
+        public int[] Points = new int[9];
         public int[] Levels = new int[25];
         public float[] Cd = new float[5], Stats = new float[9];
         public Offer[] Offers = Array.Empty<Offer>();
-        public float Hp, Shield, Fury, HpMax, Debt, DebtTime, Charge, Hunt, Waves, Thunder, Guard, Counter, Return, Scale, Stored, Dash, SpinTime, AttackTime, HitFlash, ShieldTime, Stride, Idle;
+        public float HookDelay, Hp, Shield, Fury, HpMax, Debt, DebtTime, Charge, Hunt, Waves, Thunder, Guard, Counter, Return, Scale, Stored, Dash, SpinTime, AttackTime, HitFlash, ShieldTime, Stride, Idle;
         public bool Chosen, Moving, ReadyStrike, Empowered;
         public int Rank(Skill s) => Levels[(int)s];
         public Fighter Copy()
         {
             var f = (Fighter)MemberwiseClone();
+            f.Points = (int[])Points.Clone();
             f.Slots = (Skill[])Slots.Clone(); f.Levels = (int[])Levels.Clone();
             f.Stats = (float[])Stats.Clone(); f.Cd = (float[])Cd.Clone(); f.Offers = (Offer[])Offers.Clone();
             return f;
         }
     }
+    public enum Pattern { Thrust, Sweep, Bolt, Rain, Nova, Barrage }
     [Serializable]
     public sealed class Enemy
     {
         public int Id, Target, BleedOwner, Stacks, WeakOwner;
-        public bool Ranged, Boss, Moving;
+        public bool Ranged, Boss, Moving, Alert;
+        public Pattern Attack;
+        public int Cycle, Sector, Contacts;
+        public float Travel, TravelMax;
+        public V Start, End;
+        public V[] Marks = Array.Empty<V>();
+        public float ImpactRadius => Boss ? 62 : 44;
+        public float HalfAngle => Boss ? 1.85f : 1.27f;
+        public float SweepRadius => Boss ? 226 : 116;
+        public float Width => Boss ? 54 : 25;
+        public bool Pushed;
         public V Pos, Dir = new V(-1, 0), Aim, Origin, Waypoint;
         public float Hp, HpMax, Damage, Speed, Cooldown, Windup, Strike, Stun, Air, Bleed, BleedDamage, BleedTick, Shock, ArmorTime, Shred, Flash, Poise, PathTime;
         public float Radius => Boss ? 37 : 15;
-        public float Range => Boss ? 245 : Ranged ? 315 : 121;
-        public float Tell => Ranged ? .55f : 1.2f;
-        public Enemy Copy() => (Enemy)MemberwiseClone();
+        public float Range => Boss ? 345 : Ranged ? 326 : 121;
+        public float Tell => Attack == Pattern.Rain ? (Boss ? .87f : 1.03f) :
+            Boss ? (Attack == Pattern.Barrage ? .38f : .66f) : Ranged ? .23f : Attack == Pattern.Sweep ? .95f : 1.1f;
+        public Enemy Copy()
+        {
+            var e = (Enemy)MemberwiseClone();
+            if (Marks.Length > 0) e.Marks = (V[])Marks.Clone();
+            return e;
+        }
+    }
+    [Serializable]
+    public struct Crescent
+    {
+        public V Origin, Dir;
+        public int Owner;
+        public float Radius;
+        public const float Max = 256, HalfAngle = 1.11f;
     }
     [Serializable] public struct Shot { public int Id; public V Pos, Dir; public float Damage, Life; }
     [Serializable]
@@ -194,6 +229,7 @@ namespace RogueLike25D.Moonwell
         public Fighter[] Players;
         public Enemy[] Enemies;
         public Shot[] Shots;
+        public Crescent[] Waves;
         public Cue[] Events;
     }
     // A transport supplies the authenticated owner separately. Only the authority rolls and resolves.
@@ -204,6 +240,8 @@ namespace RogueLike25D.Moonwell
         bool Submit(int owner, Command input);
         void Step();
         bool Choose(int owner, int room, int offer, int slot);
+        bool Allocate(int owner, int revision, int[] gain);
+        bool Skip(int owner, int revision);
         Snapshot Read();
     }
 }

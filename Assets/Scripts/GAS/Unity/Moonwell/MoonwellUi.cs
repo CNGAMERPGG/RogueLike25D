@@ -94,7 +94,7 @@ namespace RogueLike25D.GAS
             Text(Blades.Name(inspect) + (Blades.Cooldown[(int)inspect] > 0 ? "    ·    冷却 " + Blades.Cooldown[(int)inspect] + " 秒" : ""), col + 25, y + 540, 730, 34, 20, mint, true);
             Text(Blades.Descriptions[(int)inspect], col + 25, y + 573, 746, 66, 19, ivory, true);
             Text("WASD 移动     鼠标瞄准     左键连斩     右键武器技     空格闪避     E / R 主动技", x, y + 684, 960, 36, 20, ivory, true);
-            Text("每关清敌后挑选一张奖励。主动、被动各两槽，装满后可以替换。", x, y + 718, 960, 34, 17, muted, true);
+            Text("清场后到中央祭坛按 F。普通关分配属性，每五关选技能或武器。", x, y + 718, 960, 34, 17, muted, true);
             Button(free == 0 ? "进入神殿   →" : "还需分配 " + free + " 点", x + 1000, y + 680, 310, 66, free == 0 ? StartTrial : (Action)null, free == 0, 25);
         }
         void Hud()
@@ -108,9 +108,23 @@ namespace RogueLike25D.GAS
             string buffs = (f.Waves > 0 ? "剑气 " : "") + (f.Hunt > 0 ? "追血 " : "") + (f.Thunder > 0 ? "雷衣 " : "") + (f.Scale > 0 ? "逆鳞 " : "") + (f.ReadyStrike ? "锋回 " : "") + (f.Fury >= 100 ? "战意已满" : "");
             if (buffs.Length > 0) FloatText(buffs, 174, 140, gold, 20);
             Panel(w / 2 - 152, 19, 304, 53, teal);
-            Text("第 " + State.Room + " / 10 关     ·     敌人 " + State.Enemies.Length, w / 2 - 149, 20, 298, 50, 21, ivory);
+            Text("第 " + State.Room + " / " + BladeSession.LastRoom + " 关     ·     敌人 " + State.Enemies.Length, w / 2 - 149, 20, 298, 50, 21, ivory);
             Box(w - 271, 23, 248, 42, panel);
             Text("M  全图    /    Esc  暂停配装", w - 271, 23, 248, 42, 17, muted);
+            if (Mode == Phase.Cleared)
+            {
+                bool near = (f.Pos - Court.Shrine).Length <= Court.Reach;
+                string reward = BladeSession.SkillRoom(State.Room) ? "技能或武器" : "基础属性 +2";
+                Panel(w / 2 - 267, h - 100, 534, 72, gold);
+                Text((near ? "[ F ]  激活祭坛" : "前往中央祭坛") + "     ·     " + reward, w / 2 - 265, h - 99, 530, 69, 23, near ? mint : ivory);
+                return;
+            }
+            if (waitingForFirstMove && !paused)
+            {
+                Panel(w / 2 - 316, h - 178, 632, 68, teal);
+                Text("WASD 移动即开战", w / 2 - 303, h - 173, 263, 56, 21, ivory);
+                Button("[ P ]  初始加点与配装  ·  30 点", w / 2 - 24, h - 168, 325, 47, ResetBuild, true, 19);
+            }
             for (int i = 0; i < 4; i++)
             {
                 float x = w / 2 - 374 + i * 188; var id = i < 3 ? f.Slots[i] : Skill.None;
@@ -138,9 +152,34 @@ namespace RogueLike25D.GAS
             Button("重新配装", x + 411, y + 564, 242, 61, ResetBuild);
             Button("继续战斗", x + 734, y + 564, 242, 61, () => paused = false, true);
         }
+        void AttributeReward(float cx, float cy)
+        {
+            int free = BladeSession.StatReward;
+            foreach (int point in growth) free -= point;
+            Panel(cx - 350, cy - 343, 700, 686, teal);
+            Text("第 " + State.Room + " 关    /    基础属性", cx - 330, cy - 326, 660, 51, 30, ivory);
+            Text("剩余 " + free + " 点    ·    每项最多 " + BladeSession.StatCap + " 点", cx - 310, cy - 273, 620, 35, 19, gold);
+            for (int i = 0; i < 9; i++)
+            {
+                int stat = i;
+                float y = cy - 220 + i * 49;
+                int total = Self.Points[i] + growth[i];
+                string suffix = i == 1 || i == 7 || i == 8 ? "%" : "";
+                string val = Self.Stats[i].ToString("0.##") + suffix;
+                if (growth[i] > 0) val += "  →  " + Blades.Value(i, total).ToString("0.##") + suffix;
+                Text(Blades.Stats[i], cx - 306, y, 150, 39, 20, ivory, true);
+                Text(val, cx - 165, y, 240, 39, 20, growth[i] > 0 ? mint : muted);
+                Button("−", cx + 109, y, 48, 39, growth[i] > 0 ? () => growth[stat]-- : (Action)null);
+                Text(total.ToString(), cx + 159, y, 91, 39, 20, gold);
+                Button("+", cx + 254, y, 48, 39, free > 0 && total < BladeSession.StatCap ? () => growth[stat]++ : (Action)null);
+            }
+            Button("跳过  X", cx - 299, cy + 251, 188, 56, Skip);
+            Button(free == 0 ? "确认加点，进入下一关" : "还需分配 " + free + " 点", cx - 88, cy + 251, 387, 56, free == 0 ? () => Spend(growth) : (Action)null, free == 0);
+        }
         void Rewards()
         {
             Box(0, 0, w, h, Fade(ink, .76f)); float cx = w / 2, cy = h / 2;
+            if (!BladeSession.SkillRoom(State.Room)) { AttributeReward(cx, cy); return; }
             Text("第 " + State.Room + " 关已清理    /    选择战利品", cx - 475, cy - 294, 950, 65, 34, ivory);
             for (int i = 0; i < 3; i++)
             {
@@ -154,6 +193,7 @@ namespace RogueLike25D.GAS
                 Panel(x, cy - 191, 320, 363, hot ? ivory : tone);
                 Box(x + 115, cy - 191, 90, 5, tone);
                 string cat = item ? "武器" : Blades.Active(id) ? "主动技能" : "被动技能";
+                if (Self.Rank(id) > 0) cat = "已装备  ·  升级";
                 Text(cat, x, cy - 166, 320, 36, 19, tone);
                 Text(Blades.Name(id), x, cy - 121, 320, 51, 30, ivory);
                 string rank = item ? "替换 " + Blades.Name(Self.Slots[0]) : Self.Rank(id) > 0 ? "Lv." + Self.Rank(id) + "  →  Lv." + card.Rank : "新技能  Lv." + card.Rank;
@@ -173,6 +213,7 @@ namespace RogueLike25D.GAS
             }
             else
             {
+                Button("跳过本次选择   X", cx - 136, cy + 277, 272, 51, Skip);
                 string slots = "";
                 for (int i = 1; i < 5; i++) slots += labels[i] + "  " + Blades.Name(Self.Slots[i]) + "     ";
                 Text(slots, cx - 615, cy + 203, 1230, 56, 19, ivory);
@@ -182,7 +223,7 @@ namespace RogueLike25D.GAS
         {
             Box(0, 0, w, h, Fade(ink, .75f)); float x = w / 2, y = h / 2;
             Panel(x - 416, y - 180, 832, 360, gold);
-            Text(Mode == Phase.Won ? "月泉已澄    /    十关通晓" : "试炼未竟", x - 410, y - 146, 820, 72, 37, gold);
+            Text(Mode == Phase.Won ? "月泉已澄    /    试炼完成" : "试炼未竟", x - 410, y - 146, 820, 72, 37, gold);
             Text("第 " + State.Room + " 关     ·     击败 " + Self.Kills + " 名守卫     ·     战斗 " + State.Tick / 60 + " 秒", x - 410, y - 53, 820, 58, 22, ivory);
             Button("返回模式选择", x - 368, y + 63, 224, 65, Exit);
             Button("重新配装", x - 112, y + 63, 224, 65, ResetBuild);

@@ -51,7 +51,11 @@ namespace RogueLike25D.Moonwell
                     {
                         Emit("hook", f.Pos, target.Pos);
                         if (target.Boss) { DashTo(f, target.Pos - f.Pos - (target.Pos - f.Pos).Unit * 54); Interrupt(target, .2f, false); }
-                        else Push(f, target, f.Pos - target.Pos + (target.Pos - f.Pos).Unit * 42);
+                        else
+                        {
+                            Push(f, target, f.Pos - target.Pos + (target.Pos - f.Pos).Unit * 42);
+                            f.HookDelay = .19f; break;
+                        }
                     }
                     else
                     {
@@ -124,8 +128,8 @@ namespace RogueLike25D.Moonwell
         }
 
         // Use visible waypoints on both sides of a pond. Cache routing for a few ticks.
-        static readonly V[] Detours ={new V(355,272),new V(614,278),new V(359,472),new V(613,483),
-            new V(1033,471),new V(1290,468),new V(1030,675),new V(1290,656),new V(846,449)};
+        static readonly V[] Detours ={Court.Map(355,272),Court.Map(614,278),Court.Map(359,472),Court.Map(613,483),
+            Court.Map(1033,471),Court.Map(1290,468),Court.Map(1030,675),Court.Map(1290,656),Court.Map(846,449)};
         static V Route(Enemy e, V goal)
         {
             if (Court.Clear(e.Pos, goal, e.Radius)) return goal;
@@ -154,23 +158,16 @@ namespace RogueLike25D.Moonwell
                 if (e.Bleed <= 0) { e.Stacks = 0; e.BleedDamage = 0; }
             }
             e.Moving = false;
-            if (e.Stun > 0 || e.Hp <= 0) return;
+            if (e.Hp <= 0) return;
+            if (e.Travel > 0) { TickTravel(e); return; }
+            if (e.Stun > 0) return;
             e.Cooldown = Down(e.Cooldown); e.Strike = Down(e.Strike);
             if (e.Strike > 0) return;
             if (e.Windup > 0)
             {
                 e.Windup = Down(e.Windup);
                 if (e.Windup > 0) return;
-                e.Strike = .39f; e.Cooldown = e.Boss ? .72f : e.Ranged ? 2.25f : 1.22f;
-                Emit(e.Ranged ? "orb" : "stab", e.Pos, e.Aim);
-                if (e.Ranged) shots.Add(new Shot { Id = nextId++, Pos = e.Pos, Dir = e.Dir, Damage = e.Damage, Life = 2.2f });
-                else
-                {
-                    foreach (var f in players)
-                        if ((Court.Nearest(f.Pos, e.Pos, e.Aim) - f.Pos).Length < (e.Boss ? 48 : 25) && Court.Clear(e.Pos, f.Pos)) Hurt(f, e.Damage);
-                    e.Pos = Court.Move(e.Pos, e.Dir * (e.Boss ? 103 : 64), e.Radius, false);
-                }
-                return;
+                Release(e); return;
             }
             Fighter nearest = null; float distance = float.MaxValue;
             foreach (var f in players)
@@ -179,15 +176,15 @@ namespace RogueLike25D.Moonwell
                 if (f.Hp > 0 && d < distance) { distance = d; nearest = f; }
             }
             if (nearest == null) return;
+            if (!e.Alert && distance > 375 && enemies.Count > 3) return;
+            e.Alert = true;
             e.Target = nearest.Id;
             var dir = (nearest.Pos - e.Pos).Unit;
             if (dir.Length > .1f) e.Dir = dir;
-            bool sight = distance <= e.Range && Court.Clear(e.Pos, nearest.Pos);
+            bool sight = distance <= (e.Boss ? 465 : e.Range) && Court.Clear(e.Pos, nearest.Pos);
             if (sight && e.Cooldown <= 0)
             {
-                e.Origin = e.Pos; e.Windup = e.Tell;
-                e.Aim = Court.Move(e.Pos, e.Dir * (e.Ranged ? distance : e.Range), 3, false);
-                Emit("warn", e.Pos, e.Aim); return;
+                Prepare(e, nearest, distance); return;
             }
             e.PathTime = Down(e.PathTime);
             if (!sight || distance > e.Range * .66f)

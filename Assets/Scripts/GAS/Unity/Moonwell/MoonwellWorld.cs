@@ -70,13 +70,19 @@ namespace RogueLike25D.GAS
             var center = wide ? new Vector2(Court.Width * .5f, Court.Height * .5f) : focus;
             return (new Vector2(p.X, p.Y) - center) * zoom + new Vector2(w / 2, h / 2);
         }
-        void SpriteAt(int type, int frame, Vector2 p, float size, bool left = false)
+        void SpriteAt(int type, int frame, Vector2 p, float size, bool left = false, Color? flash = null)
         {
             var sheet = sheets[type]; int i = type * 8 + frame;
             float l = frames[i, 0], u = frames[i, 1], r = frames[i, 2], b = frames[i, 3], px = frames[i, 4], py = frames[i, 5], s = size / heights[type];
             var dst = new Rect(p.x + (left ? px - r : l - px) * s, p.y + (u - py) * s, (r - l) * s, (b - u) * s);
             var uv = new Rect((left ? r : l) / sheet.width, 1 - b / sheet.height, (left ? l - r : r - l) / sheet.width, (b - u) / sheet.height);
             GUI.DrawTextureWithTexCoords(dst, sheet, uv);
+            if (flash.HasValue)
+            {
+                GUI.color = flash.Value;
+                GUI.DrawTextureWithTexCoords(dst, Mask(type), uv);
+                GUI.color = Color.white;
+            }
         }
         void Line(Vector2 a, Vector2 b, float width, Color c)
         {
@@ -95,31 +101,13 @@ namespace RogueLike25D.GAS
                 Line(last, pt, thick, c); last = pt;
             }
         }
-        void Warn(Enemy e)
-        {
-            Vector2 a = ScreenPoint(e.Pos), b = ScreenPoint(e.Aim);
-            var d = b - a; float t = 1 - e.Windup / e.Tell;
-            float thickness = (e.Boss ? 96 : e.Ranged ? 12 : 50) * zoom;
-            Line(a, b, thickness, Fade(red, .28f));
-            Line(a, a + d * t, thickness, Fade(red, .42f));
-            if (e.Ranged)
-            {
-                for (float i = 0; i < d.magnitude; i += 23) Line(a + d.normalized * i, a + d.normalized * Mathf.Min(i + 15, d.magnitude), 4, gold);
-                Ring(b, 18, 3, red);
-            }
-            else
-            {
-                Vector2 off = new Vector2(-d.y, d.x).normalized * thickness * .5f;
-                Line(a + off, b + off, 3, red); Line(a - off, b - off, 3, red);
-                Line(b - off, b + off, 3, gold);
-                Line(a + d * t - off, a + d * t + off, 3, ivory);
-            }
-        }
         void World()
         {
             var top = ScreenPoint(default);
             GUI.DrawTexture(new Rect(top.x, top.y, Court.Width * zoom, Court.Height * zoom), room);
+            if (Mode == Phase.Cleared) Shrine();
             foreach (var e in State.Enemies) if (e.Windup > 0) Warn(e);
+            foreach (var wave in State.Waves) DrawWave(wave);
             foreach (var e in State.Enemies)
             {
                 var p = ScreenPoint(e.Pos);
@@ -132,12 +120,21 @@ namespace RogueLike25D.GAS
                     Line(at - unit * 10 - side * 7, at, 4, tint); Line(at - unit * 10 + side * 7, at, 4, tint);
                     continue;
                 }
+                if (e.Travel > 0)
+                {
+                    var start = ScreenPoint(e.Start);
+                    var tint = e.Pushed ? mint : red;
+                    Line(start, p, 23, Fade(tint, .38f));
+                    Line(start, p, 4, ivory);
+                    GUI.color = Fade(tint, .4f);
+                    SpriteAt(e.Ranged ? 4 : 3, 6, Vector2.Lerp(start, p, .57f), (e.Boss ? 134 : e.Ranged ? 52 : 45) * zoom, e.Dir.X < 0);
+                    GUI.color = Color.white;
+                }
                 float size = (e.Boss ? 134 : e.Ranged ? 52 : 45) * zoom;
                 Ring(p, e.Radius * zoom, 8, Fade(ink, .62f), .37f);
                 int frame = e.Windup > 0 ? (e.Windup < e.Tell * .5f ? 5 : 4) : e.Strike > 0 ? (e.Strike > .18f ? 6 : 7) : e.Moving ? (State.Tick / 9 + e.Id) % 4 : 0;
                 p.y -= Mathf.Sin(e.Air / .42f * Mathf.PI) * 27 * zoom;
-                GUI.color = e.Flash > 0 ? new Color(1, .52f, .52f) : Color.white;
-                SpriteAt(e.Ranged ? 4 : 3, frame, p, size, e.Dir.X < 0); GUI.color = Color.white;
+                SpriteAt(e.Ranged ? 4 : 3, frame, p, size, e.Dir.X < 0, e.Flash > 0 ? Fade(Color.white, Mathf.Min(.98f, e.Flash * 16)) : (Color?)null);
                 float bw = e.Boss ? 156 : 64;
                 Bar(p.x - bw / 2, p.y - size - 12, bw, 7, e.Hp / e.HpMax, red);
                 string status = e.Stun > 0 ? "僵直" : e.Stacks > 0 ? "流血 ×" + e.Stacks : e.Shred > 0 ? "破甲" : e.Boss ? "巨钳守卫" : "";
@@ -145,15 +142,16 @@ namespace RogueLike25D.GAS
             }
             foreach (var f in State.Players)
             {
-                Vector2 p = ScreenPoint(f.Pos);
+                Vector2 p = DashTrail(f, ScreenPoint(f.Pos));
                 Ring(p, 15 * zoom, 8, Fade(ink, .74f), .4f);
                 Ring(p, 17 * zoom, 2, mint, .45f);
                 bool spinning = f.Spin > 0 || f.SpinTime > 0;
                 int type = spinning ? 2 : f.AttackTime > 0 || !f.Moving ? 1 : 0;
                 int frame = spinning ? ((int)((1 - f.SpinTime / (f.Slots[0] == Skill.Twins ? .33f : .49f)) * 8) & 7) :
                     f.AttackTime > 0 ? Mathf.Clamp(7 - (int)(f.AttackTime * 20), 1, 7) : f.Moving ? (int)(f.Stride / 11) % 8 : 0;
-                GUI.color = f.HitFlash > 0 ? new Color(1, .35f, .3f) : f.Dash > 0 ? Fade(mint, .64f) : Color.white;
-                SpriteAt(type, frame, p, 54 * zoom, f.Facing.X < 0); GUI.color = Color.white;
+                GUI.color = f.Dash > 0 ? Fade(mint, .64f) : Color.white;
+                SpriteAt(type, frame, p, 54 * zoom, f.Facing.X < 0, f.HitFlash > 0 ? Fade(new Color(1, .025f, .02f), Mathf.Min(.87f, f.HitFlash * 5)) : (Color?)null);
+                if (f.HitFlash > 0) Ring(p - Vector2.up * 24 * zoom, zoom * (45 - 50 * f.HitFlash), 6, Fade(red, f.HitFlash * 4)); GUI.color = Color.white;
                 if (f.Guard > 0 || f.Shield > 0 || f.Scale > 0) Ring(p + Vector2.up * 25 * zoom, 35 * zoom, 4, gold);
                 if (f.ChargeSlot > 0) Bar(p.x - 52, p.y + 21, 104, 9, f.Charge / .84f, gold);
                 if (f.Return > 0) Ring(ScreenPoint(f.Origin), 32, 3, mint, .6f);
@@ -193,9 +191,14 @@ namespace RogueLike25D.GAS
                 case "hit":
                 case "crit":
                 case "hurt":
-                    bool crit = e.Kind == "crit"; p.y -= zoom * 56 + 48 + 66 * t; p.x += ((e.Tick % 5) - 2) * 15;
-                    p.y = Mathf.Max(35, p.y);
-                    FloatText((crit ? "✦ " : "") + Mathf.CeilToInt(e.Value), p.x, p.y, Fade(crit ? gold : e.Kind == "hurt" ? red : ivory, 1 - t * t), crit ? 38 : 23); break;
+                    DamageNumber(e, p, t); break;
+                case "sweep":
+                case "nova":
+                    Arc(p, (b - p).normalized, e.Value * zoom * (.84f + .16f * t), e.Kind == "nova" ? Mathf.PI : e.Value > 170 ? 1.85f : 1.27f, 15, Fade(red, 1 - t), true);
+                    break;
+                case "impact":
+                    Ring(p, zoom * e.Value * (.6f + .4f * t), 15, Fade(red, 1 - t));
+                    Line(p - Vector2.up * 120 * (1 - t), p, 12, Fade(gold, 1 - t)); break;
                 case "skill":
                 case "guard":
                 case "miss":
@@ -224,9 +227,7 @@ namespace RogueLike25D.GAS
                     break;
                 case "cut":
                 case "hook":
-                case "wave":
                 case "wake":
-                case "dash":
                 case "stab":
                     Line(p, b, e.Kind == "hook" ? 4 : 18, Fade(e.Kind == "stab" ? red : mint, .44f * (1 - t)));
                     Line(p, b, 3, Fade(ivory, 1 - t)); break;

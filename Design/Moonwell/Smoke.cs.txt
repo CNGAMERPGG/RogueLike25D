@@ -26,7 +26,7 @@ public sealed class MoonwellSmoke : MonoBehaviour
 #endif
     }
     float start;
-    void Update() { if (Time.realtimeSinceStartup - start > 30) Finish(8); }
+    void Update() { if (Time.realtimeSinceStartup - start > 160) Finish(8); }
     string folder;
     IEnumerator Snap(string file)
     {
@@ -75,9 +75,33 @@ public sealed class MoonwellSmoke : MonoBehaviour
         Destroy(tex); RenderTexture.active = old; RenderTexture.ReleaseTemporary(rt);
 
     }
+    static int[] GainFor(Fighter f)
+    {
+        int[] gain=new int[9];
+        for(int n=0;n<BladeSession.StatReward;n++)
+            foreach(int stat in new[]{0,1,7,8,3,2,4,5,6})
+                if(f.Points[stat]+gain[stat]<BladeSession.StatCap){gain[stat]++;break;}
+        return gain;
+    }
+    static V Seek(V pos, V goal)
+    {
+        if(Court.Clear(pos,goal,12))return (goal-pos).Unit;
+        V best=Court.Shrine;
+        float cost=float.MaxValue;
+        foreach(var p in new[]{Court.Map(352,275),Court.Map(619,265),Court.Map(350,475),Court.Map(613,483),
+            Court.Map(1030,468),Court.Map(1290,468),Court.Map(1030,685),Court.Map(1290,667),Court.Shrine})
+        {
+            float score=(pos-p).Length+(goal-p).Length+(Court.Clear(p,goal,12)?0:500);
+            if(score<cost && (p-pos).Length>9 && Court.Clear(pos,p,12)){cost=score;best=p;}
+        }
+        return (best-pos).Unit;
+    }
     static Command Bot(Snapshot data)
     {
         var player = data.Players[0];
+        if(data.Phase==Phase.Cleared)
+            return new Command{Tick=data.Tick+1,Player=1,Move=Seek(player.Pos,Court.Shrine),
+                Buttons=(player.Pos-Court.Shrine).Length<60?Press.Interact:0};
         Enemy best = null;
         float shortest = float.MaxValue;
         foreach (var e in data.Enemies)
@@ -86,12 +110,7 @@ public sealed class MoonwellSmoke : MonoBehaviour
             if (dist < shortest) { best = e; shortest = dist; }
         }
         var aim = (best.Pos - player.Pos).Unit;
-        V move = shortest > 59 ? aim : default;
-        if (!Court.Clear(player.Pos, best.Pos, 12))
-        {
-            V center = best.Pos.X > 900 ? new V(1026, 460) : new V(634, 473);
-            move = (center - player.Pos).Unit;
-        }
+        V move=shortest>59?Seek(player.Pos,best.Pos):default;
         Press pressed = Press.Attack;
         if (shortest < 190 && player.Cd[1] <= 0) pressed |= Press.E;
         if (shortest < 126 && player.Cd[0] <= 0) pressed |= Press.Weapon;
@@ -106,7 +125,7 @@ public sealed class MoonwellSmoke : MonoBehaviour
         for (int i = 0; i < 3; i++)
         {
             var id = f.Offers[i].Id;
-            var score = id == Skill.Lightning ? 7 : id == Skill.Waves ? 6 : id == Skill.Bleed ? 5 : Blades.Passive(id) ? 3 : Blades.Active(id) ? 2 : 0;
+            var score = id == Skill.Hunt ? 8 : id == Skill.Lightning ? 7 : id == Skill.Waves ? 6 : id == Skill.Bleed ? 5 : Blades.Passive(id) ? 3 : Blades.Active(id) ? 2 : 0;
             if (score > high) { high = score; pick = i; }
         }
         return pick;
@@ -177,27 +196,41 @@ public sealed class MoonwellSmoke : MonoBehaviour
         yield return Snap("02-setup");
         game.StartTrial();
         yield return Snap("03-start");
-        bool warned = false, shot = false;
-        while (game.State.Tick < 24000)
+        bool warned=false,shot=false,flash=false,rain=false,crit=false,arc=false;
+        while (game.State.Tick < 90000)
         {
             var s = game.State;
             if (s.Phase == Phase.Reward)
             {
                 Debug.Log("MOON clear " + s.Room + " " + s.Tick);
-                if (s.Room == 1) yield return Snap("05-reward");
+                if (!BladeSession.SkillRoom(s.Room))
+                {
+                    if(s.Room==1)yield return Snap("05-attributes");
+                    game.Spend(GainFor(s.Players[0]));continue;
+                }
+                if (s.Room==5)yield return Snap("05-reward");
                 int index = Favor(s); game.Pick(index);
                 if (game.State.Phase == Phase.Reward)
                     game.Pick(index, Blades.Active(s.Players[0].Offers[index].Id) ? 2 : 4);
                 continue;
             }
+            if(s.Phase==Phase.Cleared)
+            {
+                if(s.Room==1 && (s.Players[0].Pos-Court.Shrine).Length<60)yield return Snap("05-shrine");
+                game.Advance(Bot(s)); game.Track();continue;
+            }
             if (s.Phase != Phase.Battle) break;
             if (s.Tick == 65) yield return Snap("04-spin");
             if (!warned && s.Room >= 3 && Array.Exists(s.Enemies, e => e.Windup > .25f && e.Windup < .55f))
             { warned = true; yield return Snap("06-warn"); }
-            if (!shot && s.Room == 10 && s.Enemies[0].Windup > 0) { shot = true; yield return Snap("07-boss"); }
+            if (!shot && s.Room == BladeSession.LastRoom && s.Enemies[0].Windup > 0) { shot = true; yield return Snap("07-boss"); }
+            if(!flash && Array.Exists(s.Enemies,e=>e.Flash>.08f)){flash=true;yield return Snap("11-hit");}
+            if(!rain && Array.Exists(s.Enemies,e=>e.Attack==Pattern.Rain && e.Windup>.4f)){rain=true;yield return Snap("12-rain");}
+            if(!crit && Array.Exists(s.Events,e=>e.Kind=="crit")){crit=true;yield return Snap("13-crit");}
+            if(!arc && s.Waves.Length>0 && s.Waves[0].Radius>136){arc=true;yield return Snap("14-crescent");}
             game.Advance(Bot(s));
             game.Track();
-            if (s.Tick % 39 == 0) yield return null;
+            if (s.Tick % 95 == 0) yield return null;
         }
         yield return Snap("08-finish");
         if (game.State.Phase != Phase.Won) { Finish(5); yield break; }
