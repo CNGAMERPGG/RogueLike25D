@@ -87,14 +87,19 @@ namespace RogueLike25D.GAS
             if (to.Kind == Part.Slot)
             {
                 var option = PaletteCell(false, (int)draft.Selected.Move);
-                if (option.width > 0) FocusPad(option);
+                if (option.width <= 0) option = PaletteCell(false, (int)WeaveMove.Weapon);
+                FocusPad(option);
             }
             else if (to.Kind == Part.Socket)
             {
                 int id = draft.TraitAt(to.Bar, to.Id);
-                for (int i = 0; id < 0 && i < WeaveTraits.Count(to.Bar); i++)
-                    if (draft.OffersTrait(to.Bar, i)) id = i;
-                if (id >= 0) FocusPad(TraitOption(id));
+                if (id < 0 || !draft.SpareTrait(to.Bar, id))
+                {
+                    id = -1;
+                    for (int i = 0; i < WeaveTraits.Count(to.Bar); i++)
+                        if (draft.SpareTrait(to.Bar, i)) { id = i; break; }
+                }
+                FocusPad(id >= 0 ? TraitOption(id) : TraitCell(to.Bar, to.Id));
             }
             else FocusWeaveSelection();
         }

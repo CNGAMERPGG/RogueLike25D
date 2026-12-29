@@ -25,9 +25,9 @@ namespace RogueLike25D.GAS
         internal Rect TraitOption(int id)
         {
             int bar = draft.TraitBar;
-            if (bar < 0 || draft.ViewingPerks || !draft.OffersTrait(bar, id)) return HiddenCell;
+            if (bar < 0 || draft.ViewingPerks || !draft.SpareTrait(bar, id)) return HiddenCell;
             int at = 0;
-            for (int i = 0; i < id; i++) if (draft.OffersTrait(bar, i)) at++;
+            for (int i = 0; i < id; i++) if (draft.SpareTrait(bar, i)) at++;
             // Three rows accommodate all 21 weapon traits, including starter gifts.
             int columns = bar == WeaveTraits.Weapon ? 7 : 6;
             float step = 1182f / columns;
@@ -196,10 +196,12 @@ namespace RogueLike25D.GAS
             for (int i = at; i < at + size; i++) if (draft.Traits[i] >= 0) equipped = true;
             if (equipped)
                 Button("清空本栏", x + 1032, y + 12, 163, 43, draft.ClearTraits, false, 17);
+            bool hasOptions = false;
             for (int i = 0; i < WeaveTraits.Count(pool); i++)
             {
                 Rect r = TraitOption(i);
                 if (r.width <= 0) continue;
+                hasOptions = true;
                 var option = WeaveTraits.Get(pool, i);
                 int used = Array.IndexOf(draft.Traits, i, at, size);
                 bool current = i == selected, hot = r.Contains(pointer);
@@ -211,9 +213,11 @@ namespace RogueLike25D.GAS
                     Text("备", r.x + 4, r.y, 32, r.height, 16, gold);
                 if (pool == WeaveTraits.Weapon)
                     PaletteMark(r, WeaveLoom.TraitGrade(pool, i), saved.Loom?.AllowsTrait(pool, i) == false);
-                if (draft.Loom?.IsJourney == true) StockBadge(r, used >= 0 ? 0 : 1);
+                if (draft.Loom?.IsJourney == true) StockBadge(r, 1);
                 Text(option.Name, r.x + 30, r.y + 4, r.width - 60, r.height - 6, option.Name.Length > 5 ? 16 : 18, current ? color : ivory);
             }
+            if (!hasOptions)
+                Text("本栏词条已全部装配。卸下后可重新选择。", x + 24, y + 412, 1172, 68, 19, muted);
             int inspect = hover.Kind == Part.Trait ? hover.Id : selected;
             if (hover.Kind == Part.Socket) inspect = draft.TraitAt(hover.Bar, hover.Id);
             var detail = inspect < 0 ? null : WeaveTraits.Get(pool, inspect);

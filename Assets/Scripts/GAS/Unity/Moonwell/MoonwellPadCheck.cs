@@ -82,6 +82,22 @@ namespace RogueLike25D.GAS
                 Tap(GamepadButton.South);
                 Check(view.rulesOpen && view.preBattle && Self.Forge.Family == 1, "select twins");
                 view.VerifyPadPaths("starter");
+                view.NavigatePad(1, 0);
+                view.NavigatePad(1, 0);
+                yield return null;
+                Tap(GamepadButton.South);
+                Check(view.draft.Slot == 2 && view.SelectedPadArea == view.PaletteCell(false, (int)WeaveMove.Weapon),
+                    "spent sweep focuses visible fallback");
+                view.NavigatePad(1, 0);
+                yield return null;
+                Tap(GamepadButton.South);
+                Check(view.draft.Selected.Move == WeaveMove.Thrust && view.PaletteCell(false, (int)WeaveMove.Thrust).width == 0 &&
+                    view.SelectedPadArea == view.WeaveCell(0, 2), "focus returns to slot when tile disappears");
+                yield return null;
+                Tap(GamepadButton.North);
+                Check(view.draft.Selected.Move == WeaveMove.Sweep, "undo spent tile");
+                view.NavigatePad(-1, 0);
+                view.NavigatePad(-1, 0);
                 yield return null;
                 Tap(GamepadButton.West);
                 yield return null;

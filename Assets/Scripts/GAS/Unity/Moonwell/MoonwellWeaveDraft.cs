@@ -40,6 +40,10 @@ namespace RogueLike25D.GAS
         internal bool Offers(WeaveMove move) => Loom?.AllowsMove(Bar, move)
             ?? (move != WeaveMove.Native || Bar != 0) && (move != WeaveMove.Parry || Bar != 2);
         internal bool OffersTrait(int bar, int id) => Loom?.AllowsTrait(bar, id) != false;
+        // Equipped traits are still owned and can be moved between sockets.
+        internal bool SpareTrait(int bar, int id) => OffersTrait(bar, id) &&
+            (Loom?.IsJourney != true || Array.IndexOf(Traits, id, WeaveTraits.Start(bar), WeaveTraits.Limit(bar)) < 0);
+
         // Read the detached draft, not the last submitted build. Both modifier
         // sockets and all three bindings share the same inventory.
         internal int Available(WeaveMove move)
@@ -395,6 +399,8 @@ namespace RogueLike25D.GAS
                 if (!Offers(WeaveMove.Refresh)) return -1;
                 int next = DefenseLink(Selected.Move, Bar, Art) != WeaveLink.Input ? Slot + 1 : Slot;
                 if (next == 0 || next >= Size(Bar)) return -1;
+                if (Available(WeaveMove.Refresh) == 0 && (next >= Cards.Length || Cards[next].Move != WeaveMove.Refresh))
+                    return -1;
                 var link = DefenseLink(Cards[next - 1].Move, Bar, Art);
                 return link != WeaveLink.Input && Loom?.Allows(link) != false ? next : -1;
             }

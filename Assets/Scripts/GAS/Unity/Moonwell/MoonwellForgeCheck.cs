@@ -66,7 +66,7 @@ namespace RogueLike25D.GAS
                     Self.Forge.WeaveStep.Cards[0].Move != WeaveMove.Native || !Self.Forge.Trait(3, WeaveLoom.WeaponTrait(style)))
                     throw new InvalidOperationException("Starter bar mismatch " + style);
                 for (int i = 0; i < WeavePlan.Moves.Length; i++)
-                    if ((view.PaletteCell(false, i).width > 0) != (i <= (int)WeaveMove.Thrust))
+                    if ((view.PaletteCell(false, i).width > 0) != (i == (int)WeaveMove.Weapon || i == (int)WeaveMove.Thrust))
                         throw new InvalidOperationException("Starter attack palette " + i);
                 if (view.TraitCell(0, 0).width > 0 || view.PaletteCell(true, (int)WeaveMod.Blood).width <= 0 ||
                     view.PaletteCell(true, (int)WeaveMod.Thunder).width > 0)
@@ -77,26 +77,50 @@ namespace RogueLike25D.GAS
                     if (stock.Available(WeaveMove.Sweep) != 0 || stock.Available(WeaveMove.Weapon) != int.MaxValue ||
                         stock.Available(WeaveMove.Refresh) != 0 || stock.Available(WeaveMod.Blood) != 1)
                         throw new InvalidOperationException("Incorrect remaining counts");
+                    var attack = view.PaletteCell(false, (int)WeaveMove.Weapon);
+                    var thrust = view.PaletteCell(false, (int)WeaveMove.Thrust);
+                    if (Mathf.Abs(thrust.xMin - attack.xMax - 6) > .1f) throw new InvalidOperationException("Uncompacted row");
+                    Click(thrust);
+                    if (view.PaletteCell(false, (int)WeaveMove.Thrust).width > 0 || view.TakeWeave(thrust.center) ||
+                        view.PaletteCell(false, (int)WeaveMove.Weapon).width <= 0)
+                        throw new InvalidOperationException("Stale action hit target or no fallback");
+                    stock.Undo();
                     stock.Place(0, 0, WeaveMove.Sweep);
                     if (stock.Bars[0][0].Move != WeaveMove.Weapon || stock.Warning == null)
                         throw new InvalidOperationException("Empty stack accepted");
                     stock.Place(0, 2, WeaveMove.Weapon);
-                    if (stock.Available(WeaveMove.Sweep) != 1) throw new InvalidOperationException("Return to stock");
+                    if (stock.Available(WeaveMove.Sweep) != 1 || view.PaletteCell(false, (int)WeaveMove.Sweep).width <= 0)
+                        throw new InvalidOperationException("Return to stock");
                     stock.Undo();
-                    if (stock.Available(WeaveMove.Sweep) != 0) throw new InvalidOperationException("Stock undo");
+                    if (stock.Available(WeaveMove.Sweep) != 0 || view.PaletteCell(false, (int)WeaveMove.Sweep).width > 0)
+                        throw new InvalidOperationException("Stock undo");
                     view.OpenTraitShop(WeaveLoom.MoveShelf);
                     if (!view.BuyOffer((int)WeaveMove.Sweep) || stock.Available(WeaveMove.Sweep) != 1)
                         throw new InvalidOperationException("Stack purchase");
                     view.CloseTraitShop();
-                    stock.Place(0, 0, WeaveMove.Sweep);
+                    Click(view.WeaveCell(0, 0));
+                    Click(view.PaletteCell(false, (int)WeaveMove.Sweep));
+                    if (view.PaletteCell(false, (int)WeaveMove.Sweep).width > 0) throw new InvalidOperationException("Visible spent copy");
                     if (stock.Available(WeaveMove.Sweep) != 0 || stock.Bars[0][0].Move != WeaveMove.Sweep)
                         throw new InvalidOperationException("Cannot equip purchased copy");
-                    Debug.Log("[STOCK] PASS empty stack, remove, undo, buy and equip");
+                    Tab(3);
+                    int gift = WeaveLoom.WeaponTrait(style);
+                    if (view.TraitOption(gift).width > 0 || view.TraitCell(3, 0).width <= 0)
+                        throw new InvalidOperationException("Equipped gift must only be in its socket");
+                    stock.EquipTrait(3, 0, -1);
+                    Click(view.TraitOption(gift));
+                    if (stock.TraitAt(3, 0) != gift || view.TraitOption(gift).width > 0)
+                        throw new InvalidOperationException("Gift must leave picker on equip");
+                    Debug.Log("[STOCK] PASS hide depleted candidates, compact hits, undo, shop and re-equip");
                 }
                 if (style == 0)
                 {
                     var opening = view.draft;
                     Click(view.WeaveCell(0, 2));
+                    Click(view.PaletteCell(true, (int)WeaveMod.Blood));
+                    if (opening.Selected.Mod != WeaveMod.Blood || view.PaletteCell(true, (int)WeaveMod.Blood).width > 0)
+                        throw new InvalidOperationException("Depleted modifier");
+                    Click(view.PaletteCell(true, (int)WeaveMod.None));
                     Click(view.PaletteCell(true, (int)WeaveMod.Blood));
                     if (opening.Selected.Mod != WeaveMod.Blood) throw new InvalidOperationException("Opening finisher");
                     view.OpenTraitShop(0);
@@ -115,9 +139,15 @@ namespace RogueLike25D.GAS
                         opening.TraitAt(0, 0) != 4 || opening.TraitAt(0, 1) != 5 || !opening.OffersTrait(0, 6))
                         throw new InvalidOperationException("Purchase, auto-equip or draft retention");
                     Click(view.TraitCell(0, 0));
-                    Click(view.TraitOption(6));
-                    if (opening.TraitAt(0, 0) != 6) throw new InvalidOperationException("Replace stocked trait");
+                    var spare = view.TraitOption(6);
+                    if (view.TraitOption(4).width > 0 || view.TraitOption(5).width > 0)
+                        throw new InvalidOperationException("Equipped exclusive still visible");
+                    Click(spare);
+                    if (view.TraitOption(6).width > 0 || view.TraitOption(4) != spare || opening.TraitAt(0, 0) != 6) throw new InvalidOperationException("Replace stocked trait");
                     Tab(1);
+                    if (view.PaletteCell(false, (int)WeaveMove.Refresh).width > 0 ||
+                        view.PaletteCell(false, (int)WeaveMove.Parry).width > 0 || opening.RefreshSlot < 0)
+                        throw new InvalidOperationException("Hide used guard and refund without losing socket actions");
                     Click(view.PaletteCell(false, (int)WeaveMove.Charge));
                     if (opening.Cards[0].Move != WeaveMove.Charge || opening.Cards[1].Link != WeaveLink.Charged)
                         throw new InvalidOperationException("Charged follow-up");

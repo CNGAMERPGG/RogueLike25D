@@ -297,9 +297,11 @@ namespace RogueLike25D.GAS
         }
         bool InPalette(bool mod, int i)
         {
-            if (mod) return draft.Loom?.Allows((WeaveMod)i) != false;
-            if (i == (int)WeaveMove.Refresh) return draft.RefreshSlot >= 0;
-            return draft.Offers((WeaveMove)i);
+            // Drawing, pointer hits and pad navigation all use this compacted list.
+            if (mod) return draft.Available((WeaveMod)i) > 0;
+            var move = (WeaveMove)i;
+            if (!draft.Offers(move) || draft.Available(move) == 0) return false;
+            return move != WeaveMove.Refresh || draft.RefreshSlot >= 0;
         }
         internal Rect PaletteCell(bool mod, int id)
         {
@@ -312,7 +314,7 @@ namespace RogueLike25D.GAS
                 if (i == id) at = shown;
                 shown++;
             }
-            if (shown < 2) return HiddenCell;
+            // Even when only one choice remains, keep basic attacks and modifier removal accessible.
             float stride = Mathf.Min(158, 1078f / shown);
             return new Rect(BoardX + 124 + at * stride, BoardY + (mod ? 482 : 424), stride - 6, 49);
         }
@@ -588,12 +590,13 @@ namespace RogueLike25D.GAS
                 if (b.Loom?.IsJourney == true && b.Loom.Stage <= 2)
                 {
                     how = "选中上方一格，再选下方动作替换。选 ＋ 追加一招。";
-                    if (bar == 0 && cards.Length == 3 && cards[2].Move == WeaveMove.Sweep && cards[2].Mod == WeaveMod.None)
+                    if (bar == 0 && cards.Length == 3 && cards[2].Move == WeaveMove.Sweep &&
+                        cards[2].Mod == WeaveMod.None && draft.Available(WeaveMod.Blood) > 0)
                         how = padMode ? "按 A 选中第三格的横斩，再向下选「流血」。" : "试试选中第三格的横斩，再点下方「流血」。也可以把动作直接拖进格子。";
                 }
                 if (draft.ParryAt(start)) how = "选中格挡后可换成其他动作，后招按新的起手衔接。";
                 if (paired || card.Move == WeaveMove.Refresh)
-                    how = bar == 1 && paired ? "选「蓄力斩」替换格挡，或只替换刷新，让完美格挡触发反击。" :
+                    how = bar == 1 && paired && draft.Available(WeaveMove.Charge) > 0 ? "选「蓄力斩」替换格挡，或只替换刷新，让完美格挡触发反击。" :
                         "把刷新换成攻击，" + (bar == 2 ? "完美闪避" : "完美格挡") + "时就会自动反击。";
                 if (card.Move == WeaveMove.Charge) how = "选中下一格替换后招。蓄力未满时不会触发「蓄满后」。";
                 Text(how, x + 28, y + 367, 954, 48, 18, muted, true);
@@ -641,15 +644,11 @@ namespace RogueLike25D.GAS
                     int count = mod ? draft.Available((WeaveMod)j) : draft.Available((WeaveMove)j);
                     float inset = stocked ? 20 : 4;
                     Text(title, r.x, r.y + inset, r.width, r.height - inset - 1, r.width < 85 ? 15 : 17,
-                        on ? mint : count == 0 && !hot ? muted : ivory);
+                        on ? mint : ivory);
                     bool fresh = mod ? saved.Loom?.Allows((WeaveMod)j) == false : saved.Loom?.AllowsMove(bar, (WeaveMove)j) == false;
                     PaletteMark(r, tier, fresh);
                     if (stocked) StockBadge(r, count);
-                    if (hot)
-                    {
-                        hint = mod ? WeavePlan.ModDetails[j] : MoveHelp(bar, (WeaveMove)j);
-                        if (stocked && count == 0) hint += "   已全部装配，替换后可在其他槽位使用。";
-                    }
+                    if (hot) hint = mod ? WeavePlan.ModDetails[j] : MoveHelp(bar, (WeaveMove)j);
                     if (hot && mod && !WeaveDraft.CanModify(card.Move)) hint += "   请先选择攻击动作。";
                 }
             }
