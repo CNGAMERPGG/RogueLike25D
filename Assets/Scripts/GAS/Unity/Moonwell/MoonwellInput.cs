@@ -63,6 +63,8 @@ namespace RogueLike25D.GAS
                 Buttons = (held | pending) & ~repeatAfterParry };
         }
 
+        internal void HoldArt() => held |= Press.Weapon;
+
         internal void Accepted()
         {
             bufferedMove = default;

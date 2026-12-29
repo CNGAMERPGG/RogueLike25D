@@ -2,7 +2,7 @@ using System;
 
 namespace RogueLike25D.Moonwell
 {
-    public enum RewardAction { Skip, Recover, Claim, Choose, Buy, Train, Refresh }
+    public enum RewardAction { Skip, Recover, Claim, Choose, Buy, Train, Refresh, Forge }
 
     // No player ID in reward payloads. The host binds the sender to a seat.
     [Serializable]

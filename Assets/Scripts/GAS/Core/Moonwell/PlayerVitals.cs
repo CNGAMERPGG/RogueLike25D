@@ -51,7 +51,7 @@ namespace RogueLike25D.Moonwell
         public void Hurt(Fighter f, float amount, V direction, bool contact = false)
         {
             if (f.Hp <= 0) return;
-            if (f.Guard > 0 || f.Dash > 0)
+            if ((f.Guard > 0 && (f.Forge == null || f.Aim.Dot(direction.Unit) <= .05f)) || f.Dash > 0)
             {
                 if (f.Guard > 0 && f.GuardSlot >= 0)
                 {
@@ -72,6 +72,15 @@ namespace RogueLike25D.Moonwell
             }
             if (f.Immunity > 0) return;
             f.Immunity = .8f;
+            if (f.Forge != null && f.Forge.Sanctuary)
+            {
+                var build = f.Forge;
+                build.GuardMeter += amount * .25f;
+                float saved = .5f * (int)(build.GuardMeter * 2);
+                build.GuardMeter -= saved;
+                build.Saved += saved;
+                amount -= saved;
+            }
             if (f.Scale > 0)
             {
                 f.ScaleCharge += amount * .55f;

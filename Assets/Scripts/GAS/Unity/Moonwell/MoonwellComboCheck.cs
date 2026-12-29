@@ -16,6 +16,7 @@ namespace RogueLike25D.GAS
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-moonwell-combo-check") < 0) return;
             Application.runInBackground = true;
             ManualClock = true;
+            view.forgeMode = false;
             StartCoroutine(CheckComboPlayer());
         }
 

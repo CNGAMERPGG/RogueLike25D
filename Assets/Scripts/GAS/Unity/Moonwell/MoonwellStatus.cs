@@ -44,7 +44,7 @@ namespace RogueLike25D.GAS
             }
             y += 13;
             if (f.Stagger > 0) { Bar(x - 27, y, 54, 7, f.Stagger / .32f, red); y += 9; }
-            if (f.ChargeSlot > 0) Bar(x - 52, y, 104, 9, f.Charge / .84f, gold);
+            if (f.ChargeSlot > 0) Bar(x - 52, y, 104, 9, f.Charge / (f.Forge == null ? .84f : f.Forge.Art == 1 ? 1.2f : f.Forge.Art == 14 ? 2 : 1), gold);
             else if (f.ChainWindow > 0)
             {
                 int total = WeaponProfile.Count(f.Slots[0]);
@@ -269,7 +269,8 @@ namespace RogueLike25D.GAS
 
         void Imbue(Fighter f, Vector2 hand, Vector2 tip)
         {
-            bool electric = f.Thunder > 0 || f.Rank(Skill.Lightning) > 0 || f.Slots[0] == Skill.Magic;
+            if (f.Forge != null) ForgeEdge(f,hand,tip);
+            bool electric = f.Forge != null ? f.Forge.Has(3,1) || f.Forge.Weapon == 28 : f.Thunder > 0 || f.Rank(Skill.Lightning) > 0 || f.Slots[0] == Skill.Magic;
             if (electric && (f.Thunder > 0 || State.Tick % 42 < 12 || f.InBasic))
                 Current(hand, tip, Shock, f.Thunder > 0 ? .94f : .63f, 5);
             if (f.FocusTime > 0 && f.Stack(Blessing.Focus) > 0)

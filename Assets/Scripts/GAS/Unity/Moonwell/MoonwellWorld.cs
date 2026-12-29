@@ -164,6 +164,8 @@ namespace RogueLike25D.GAS
                 }
                 float size = HeightAt(e.Pos, e.Boss ? 112 : e.Ranged ? 40 : 34);
                 Ring(p, e.Radius * zoom, 8, Fade(ink, .62f), .37f);
+                if(e.Burn>0) Ring(p, e.Radius*zoom, 3, gold, .46f);
+                if(e.Wet>0||e.Frost>0) Ring(p,(e.Radius+4)*zoom, 2, mint,.46f);
                 int frame = MoonwellPoses.EnemyFrame(e, State.Tick);
                 if (e.Block > 0) Arc(p, new Vector2(e.Dir.X, e.Dir.Y), zoom * 32, 1.29f, 6, mint);
                 if (e.Sidestep > 0) p.y -= Mathf.Sin(e.Sidestep / .19f * Mathf.PI) * 16 * zoom;
@@ -178,11 +180,12 @@ namespace RogueLike25D.GAS
                 if (f.Id == Local) localFoot = p;
                 Ring(p, 12 * zoom, 7, Fade(ink, .74f), .4f);
                 Ring(p, 13 * zoom, 2, mint, .45f);
-                bool chargingDraw = f.ChargeSlot > 0 && f.Slots[f.ChargeSlot] == Skill.MoonDraw;
+                bool chargingDraw = f.ChargeSlot > 0 && (f.Forge != null || f.Slots[f.ChargeSlot] == Skill.MoonDraw);
+                if (f.Forge != null) ForgeWorld(f,p);
                 GUI.color = f.Dash > 0 ? Fade(mint, .64f) : f.Immunity > 0 && State.Tick % 8 < 4 ? Fade(Color.white, .56f) : Color.white;
                 if (chargingDraw)
                 {
-                    float power = Mathf.Clamp01(f.Charge / .84f);
+                    float power = Mathf.Clamp01(f.Charge / (f.Forge == null ? .84f : f.Forge.Art == 1 ? 1.2f : f.Forge.Art == 14 ? 2 : 1));
                     var aim = new Vector2(f.Aim.X, f.Aim.Y);
                     var blade = p + (aim * 18 + Vector2.up * 14) * zoom;
                     for (int j = 0; j < 7; j++)

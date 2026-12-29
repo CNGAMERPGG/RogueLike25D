@@ -53,13 +53,19 @@ namespace RogueLike25D.Moonwell
         void OpenReward(Fighter f)
         {
             f.Gold += Stipend;
-            if (rooms.Plan.SkillReward) { OpenSkills(f); return; }
+            if (f.Forge != null) { ForgeDeal(f); return; }
+            OrdinaryFork(f);
+        }
+        void OrdinaryFork(Fighter f)
+        {
+            if (f.Forge == null && rooms.Plan.SkillReward) { OpenSkills(f); return; }
             f.Page = RewardPage.Fork;
             int die = Roll(100);
             f.Prize = die < 40 ? Loot.Coins : die < (room < 6 ? 55 : 78) ? Loot.SkillDraft : Loot.Boon;
             if (room >= 6 && f.DraftWait >= 2) f.Prize = Loot.SkillDraft;
             f.DraftWait = f.Prize == Loot.SkillDraft ? 0 : f.DraftWait + 1;
             var pool = Pool(f, false);
+            if (f.Forge != null && f.Prize == Loot.SkillDraft) f.Prize = Loot.Coins;
             if (f.Prize == Loot.Boon && pool.Count == 0) f.Prize = Loot.Coins;
             if (f.Prize == Loot.Coins) f.BonusGold = 22 + Roll(10) + room / 5;
             if (f.Prize == Loot.Boon) f.Choices = new[] { pool[Roll(pool.Count)] };
@@ -138,6 +144,15 @@ namespace RogueLike25D.Moonwell
         {
             var f = Customer(owner, revision, RewardPage.Shop);
             if (f == null || f.Trained || slot < 1 || slot > 4) return false;
+            if (f.Forge != null)
+            {
+                if (slot > 2) return false;
+                int level = slot == 1 ? f.Forge.Level : f.Forge.StepLevel;
+                if (level >= Math.Min(3,RankCap(room)) || f.Gold < Tuition(level)) return false;
+                f.Gold -= Tuition(level); f.Trained = true;
+                if (slot == 1) f.Forge.Level++; else f.Forge.StepLevel++;
+                return true;
+            }
             var id = f.Slots[slot]; int rank = f.Rank(id);
             if (id == Skill.None || rank >= RankCap(room) || f.Gold < Tuition(rank)) return false;
             f.Gold -= Tuition(rank); f.Levels[(int)id]++; f.Trained = true; return true;

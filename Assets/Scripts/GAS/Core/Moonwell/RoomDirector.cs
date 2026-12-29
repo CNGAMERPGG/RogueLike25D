@@ -62,7 +62,7 @@ namespace RogueLike25D.Moonwell
         {
             var f = new Fighter
             {
-                Id = old.Id,
+                Id = old.Id, Forge = old.Forge,
                 Slots = old.Slots,
                 Levels = old.Levels,
                 Stats = old.Stats,

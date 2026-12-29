@@ -101,6 +101,7 @@ namespace RogueLike25D.Moonwell
                 var f = RoomDirector.Enter(players[i], i);
                 players[i] = f; previous[f.Id] = 0;
             }
+            BeginForgeRoom();
             rooms.Start(room + 1);
             tactics.BeginRoom();
             Emit("room", players[0].Pos);
@@ -132,6 +133,7 @@ namespace RogueLike25D.Moonwell
                         if (f.Moving) f.Facing = move;
                         if ((edge & Press.Interact) != 0 && (f.Pos - Court.Shrine).Length <= Court.Reach) activate = true;
                     }
+                    else if (f.Forge != null) forge[f.Id].Tick(cmd, edge);
                     else Control(f, cmd, edge);
                 }
                 previous[f.Id] = cmd.Buttons;
@@ -155,9 +157,12 @@ namespace RogueLike25D.Moonwell
                 if (rooms.TickArrival()) Emit("room", Court.Shrine);
                 return;
             }
+            BeforeForgeAI();
             tactics.Tick(tick);
+            AfterForgeAI();
             TickShots();
             Contacts();
+            foreach (var fighter in forge.Values) fighter.Feedback();
             tactics.Observe(cues);
             enemies.RemoveAll(e => e.Hp <= 0);
             if (!players.Exists(f => f.Hp > 0)) { phase = Phase.Lost; return; }
@@ -192,7 +197,7 @@ namespace RogueLike25D.Moonwell
         {
             if (phase != Phase.Reward || revision != room || offer < 0 || offer > 2) return false;
             var f = players.Find(x => x.Id == owner);
-            if (f == null || f.Chosen || f.Page != RewardPage.Skills || offer >= f.Offers.Length) return false;
+            if (f == null || f.Chosen || f.Forge != null || f.Page != RewardPage.Skills || offer >= f.Offers.Length) return false;
             var card = f.Offers[offer];
             int dest = SlotFor(f, card.Id);
             if (dest >= 0 ? slot != dest : Blades.Active(card.Id) ? slot != 1 && slot != 2 : slot != 3 && slot != 4) return false;

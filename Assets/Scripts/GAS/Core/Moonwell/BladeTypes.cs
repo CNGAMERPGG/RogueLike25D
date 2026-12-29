@@ -214,6 +214,7 @@ namespace RogueLike25D.Moonwell
     [Serializable]
     public sealed class Fighter
     {
+        public ForgeBuild Forge;
         public int Id, Hits, ComboTarget, Combo, Fast, Spin, ChargeSlot = -1, Kills;
         public V Pos, Aim = new V(1, 0), Facing = new V(1, 0), Origin;
         public Skill[] Slots = new Skill[5]; // weapon, E, R, two passives
@@ -235,7 +236,7 @@ namespace RogueLike25D.Moonwell
         public V SwingAim;
         public const int MaxDodges = 2;
         public int Dodges = MaxDodges;
-        public float DodgeInterval => 1.25f - .1f * Stack(Blessing.Current);
+        public float DodgeInterval => Math.Max(.5f, (Forge?.Interval ?? 1.25f) - .1f * Stack(Blessing.Current));
         public bool CanDodge => Dodges > 0 && Dash <= 0 && (Stagger <= 0 || InBasic);
         internal int GuardSlot { get; private set; } = -1;
         public bool Winding;
@@ -259,6 +260,7 @@ namespace RogueLike25D.Moonwell
         public Fighter Copy()
         {
             var f = (Fighter)MemberwiseClone();
+            f.Forge = Forge?.Copy();
             f.Points = (int[])Points.Clone(); f.Boons = (int[])Boons.Clone(); f.Choices = (Blessing[])Choices.Clone();
             f.Slots = (Skill[])Slots.Clone(); f.Levels = (int[])Levels.Clone();
             f.Stats = (float[])Stats.Clone(); f.Cd = (float[])Cd.Clone(); f.Offers = (Offer[])Offers.Clone();
@@ -295,6 +297,7 @@ namespace RogueLike25D.Moonwell
         public bool Pushed;
         public V Pos, Dir = new V(-1, 0), Aim, Origin, Waypoint;
         public float Hp, HpMax, Damage, Speed, Cooldown, Windup, Strike, Stun, Air, Bleed, BleedDamage, BleedTick, Shock, ArmorTime, Shred, Flash, Poise, PathTime;
+        public float Burn, Wet, Frost, Slow;
         public float Radius => Profile.Radius;
         public float Range => Profile.Range;
         public float Tell => Profile.Tell;

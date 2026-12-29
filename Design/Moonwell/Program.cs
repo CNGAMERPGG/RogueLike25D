@@ -720,6 +720,7 @@ class Program
     }
     static void Main(string[] args)
     {
+        if (args.Contains("--forge")) { ForgeChecks.Run(); return; }
         if (args.Contains("--client")) { ClientChecks.Run(); return; }
         if (args.Contains("--modules")) { ModuleChecks.Run(); return; }
         if (args.Contains("--combat")) { CombatChecks.Run(); return; }

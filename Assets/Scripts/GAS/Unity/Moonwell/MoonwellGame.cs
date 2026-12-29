@@ -55,7 +55,8 @@ namespace RogueLike25D.GAS
         {
             if (view.remote) return;
             var host = new MatchHost(ManualClock ? 213 : Guid.NewGuid().GetHashCode());
-            if (!host.Join(1, view.points, view.weapon, view.active, view.passive) || !host.Begin()) return;
+            if (!host.Join(1, view.points, view.weapon, view.active, view.passive) ||
+                (view.forgeMode && !host.EquipForge(1,view.setupBuild)) || !host.Begin()) return;
             Attach(host.Connect(1), host);
         }
 
@@ -158,6 +159,14 @@ namespace RogueLike25D.GAS
                 else Reward(RewardAction.Train, slot: index - 2);
                 return;
             }
+            if (Self.Forge != null)
+            {
+                var build = Self.Forge;
+                if (index >= build.Deals.Length) return;
+                if (dest < 0) dest = build.Slot(build.Deals[index] / 100, State.Room);
+                if (dest < 0) { view.replacing = index; audioBus.Play("pick"); return; }
+                Reward(RewardAction.Forge,index,dest); return;
+            }
             if (index >= Self.Offers.Length) return;
             if (dest < 0) dest = BladeSession.SlotFor(Self, Self.Offers[index].Id);
             if (dest < 0) { view.replacing = index; audioBus.Play("pick"); return; }
@@ -219,6 +228,7 @@ namespace RogueLike25D.GAS
                 if (index >= 0)
                 {
                     if (view.replacing < 0) Pick(index);
+                    else if (Self.Forge != null) Pick(view.replacing,index);
                     else if (index < 2) Pick(view.replacing, (Blades.Active(Self.Offers[view.replacing].Id) ? 1 : 3) + index);
                 }
                 return;
@@ -228,6 +238,7 @@ namespace RogueLike25D.GAS
 
             if (key?.mKey.wasPressedThisFrame == true) view.wide = !view.wide;
             controls.Sample(key, mouse);
+            if (Self.Forge != null && mouse?.rightButton.isPressed == true) controls.HoldArt();
             if (view.waitingForFirstMove && !controls.HasInput) { view.Follow(1); return; }
 
             if (view.remote)

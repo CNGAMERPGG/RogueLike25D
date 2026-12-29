@@ -23,6 +23,8 @@ namespace RogueLike25D.Moonwell
             return true;
         }
 
+        public bool EquipForge(int owner, ForgeBuild build) => session.EquipForge(owner, build);
+
         public bool Begin()
         {
             if (!session.Begin()) return false;
@@ -80,6 +82,7 @@ namespace RogueLike25D.Moonwell
                     player.LastDraft = player.OlderDraft = default;
                     player.LastShelf = player.OlderShelf = 0;
                     if (player.Id == Owner) continue;
+                    if (player.Forge != null) player.Forge.Deals = Array.Empty<int>();
                     player.Offers = Array.Empty<Offer>();
                     player.Choices = Array.Empty<Blessing>();
                     player.BonusGold = player.Sold = 0;
@@ -106,6 +109,7 @@ namespace RogueLike25D.Moonwell
                 var s = host.session;
                 switch (r.Action)
                 {
+                    case RewardAction.Forge: return s.ForgePick(Owner,r.Room,r.Index,r.Slot);
                     case RewardAction.Skip: return s.Skip(Owner, r.Room);
                     case RewardAction.Recover: return s.Claim(Owner, r.Room, true);
                     case RewardAction.Claim: return s.Claim(Owner, r.Room, false);

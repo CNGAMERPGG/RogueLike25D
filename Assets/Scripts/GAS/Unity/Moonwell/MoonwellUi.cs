@@ -75,6 +75,8 @@ namespace RogueLike25D.GAS
             Button("清空", x + 25, y + 598, 120, 41, () => Array.Clear(points, 0, 9));
             Button("均衡", x + 161, y + 598, 130, 41, () => points = (int[])Blades.Balanced.Clone());
             Button("强攻", x + 307, y + 598, 144, 41, () => points = new[] { 10, 10, 4, 0, 0, 2, 4, 0, 0 });
+            Button(forgeMode ? "切换经典版" : "切换新版", x + 925, y + 6, 175, 41, () => forgeMode = !forgeMode, false, 18);
+            if (forgeMode) { ForgeSetup(x,y,free); return; }
             float col = x + 505;
             Panel(col, y + 78, 805, 580, teal);
             Skill inspect = Skill.None;
@@ -125,7 +127,7 @@ namespace RogueLike25D.GAS
             var f = Self;
             Hearts(f);
             string buffs = (f.RallyTime > 0 ? "振军 " : "") + (f.ReprisalReady ? "回身 " : "") + (f.FocusTime > 0 && f.Stack(Blessing.Focus) > 0 ? "共鸣 " : "") + (f.Waves > 0 ? "剑气 " : "") + (f.Hunt > 0 ? "追血 " : "") + (f.Thunder > 0 ? "雷衣 " : "") + (f.Scale > 0 ? "逆鳞 " : "") + (f.ReadyStrike ? "锋回 " : "") + (f.Fury >= 100 ? "战意已满" : "");
-            if (buffs.Length > 0) FloatText(buffs, 179, 159, gold, 20);
+            if (buffs.Length > 0) FloatText(buffs, 179, f.Forge == null ? 159 : 190, gold, 20);
             string wave = State.Room == BladeSession.LastRoom ? "首领战" : State.WaveDelay > 0 ? "下一波  " + (State.WaveDelay / 60f).ToString("0.0") + " 秒" : "第 " + State.Wave + " / " + BladeSession.WaveCount(State.Room) + " 波    敌人 " + State.Enemies.Length;
             Panel(w / 2 - 185, 19, 370, 53, teal);
             Text("第 " + State.Room + " / " + BladeSession.LastRoom + " 关    ·    " + wave, w / 2 - 181, 20, 362, 50, 20, State.WaveDelay > 0 ? gold : ivory);
@@ -134,7 +136,7 @@ namespace RogueLike25D.GAS
             if (Mode == Phase.Cleared)
             {
                 bool near = (f.Pos - Court.Shrine).Length <= Court.Reach;
-                string reward = BladeSession.SkillRoom(State.Room) ? "技能或武器" : "疗伤或随机奖励";
+                string reward = f.Forge != null ? "战士强化三选一" : BladeSession.SkillRoom(State.Room) ? "技能或武器" : "疗伤或随机奖励";
                 Panel(w / 2 - 267, h - 100, 534, 72, gold);
                 Text((near ? "[ F ]  激活祭坛" : "前往中央祭坛") + "     ·     " + reward, w / 2 - 265, h - 99, 530, 69, 23, near ? mint : ivory);
                 return;
@@ -148,6 +150,7 @@ namespace RogueLike25D.GAS
             // Leave room for the local charge meter at the southern edge of the court.
             bool raise = Mathf.Abs(localFoot.x - w / 2) < 336 && localFoot.y + 52 > h - 94;
             float row = raise ? 170 : h;
+            if (f.Forge != null) { ForgeHud(f,row); return; }
             for (int i = 0; i < 3; i++)
             {
                 float x = w / 2 - 278 + i * 188; var id = f.Slots[i];
@@ -161,6 +164,7 @@ namespace RogueLike25D.GAS
         }
         void PauseScreen()
         {
+            if (Self.Forge != null) { ForgePause(); return; }
             float x = w / 2 - 532, y = h / 2 - 331;
             Box(0, 0, w, h, Fade(ink, .77f)); Panel(x, y, 1064, 662, teal);
             Text("当前配装    ·    " + Self.Gold + " 金    ·    暴击 " + Self.StatValue(Stat.Crit) + "%    /    暴伤 " + Self.StatValue(Stat.Multiplier) + "%", x, y + 22, 1064, 50, 30, gold);
@@ -259,15 +263,15 @@ namespace RogueLike25D.GAS
                 Button(sold ? "已售出" : "[ " + (i + 1) + " ]    " + price + " 金" + (Self.Gold < price ? "   ·   不足" : ""), x + 27, cy - 36, 270, 46, sold || Self.Gold < price ? null : (Action)(() => menu.Pick(index)), false, 18);
             }
             if (Self.Choices.Length == 0) Text("本阶段祝福已收集完毕", cx - 300, cy - 140, 600, 42, 25, mint);
-            int cap = BladeSession.RankCap(State.Room);
+            int cap = Self.Forge != null ? Math.Min(3,BladeSession.RankCap(State.Room)) : BladeSession.RankCap(State.Room);
             Text("指定修炼     /     每次集市限 1 次    ·    当前技能上限 " + cap + " 级", cx - 450, cy + 55, 900, 45, 21, ivory);
-            for (int i = 1; i <= 4; i++)
+            for (int i = 1; i <= (Self.Forge == null ? 4 : 2); i++)
             {
-                int slot = i; var id = Self.Slots[i]; int rank = Self.Rank(id);
-                float x = cx - 502 + (i - 1) * 254;
+                int slot = i; var id = Self.Slots[i]; int rank = Self.Forge == null ? Self.Rank(id) : i==1 ? Self.Forge.Level : Self.Forge.StepLevel;
+                float x = cx - (Self.Forge==null ? 502 : 249) + (i - 1) * 254;
                 int cost = BladeSession.Tuition(rank);
                 bool allowed = rank > 0 && rank < cap && !Self.Trained && Self.Gold >= cost;
-                Text(Blades.Name(id) + (rank > 0 ? "   Lv." + rank : ""), x, cy + 107, 244, 41, 19, muted);
+                Text((Self.Forge==null ? Blades.Name(id) : Self.Forge.Card(i).Name) + (rank > 0 ? "   Lv." + rank : ""), x, cy + 107, 244, 41, 19, muted);
                 string title = rank == 0 ? "未装备" : Self.Trained ? "已修炼" : rank >= cap ? "已达阶段上限" : "升一级   " + cost + " 金";
                 Button(title, x, cy + 155, 242, 48, allowed ? (Action)(() => menu.Pick(slot + 2)) : null, false, 18);
             }
@@ -285,6 +289,7 @@ namespace RogueLike25D.GAS
             Box(0, 0, w, h, Fade(ink, .76f)); float cx = w / 2, cy = h / 2;
             if (Self.Page == RewardPage.Fork) { Fork(cx, cy); return; }
             if (Self.Page == RewardPage.Shop) { Shop(cx, cy); return; }
+            if (Self.Forge != null) { ForgeChoice(cx,cy); return; }
             Text("第 " + State.Room + " 关    /    技能与武器    ·    上限 " + BladeSession.RankCap(State.Room) + " 级", cx - 475, cy - 294, 950, 65, 34, ivory);
             for (int i = 0; i < 3; i++)
             {
