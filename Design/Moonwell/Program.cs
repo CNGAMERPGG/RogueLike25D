@@ -631,8 +631,35 @@ class Program
         for (int i = 0; i < 60; i++) thaw += Tick(s).Events.Count(c => c.Kind == "thaw");
         Check(thaw == 1 && a.Frozen == 0, "one shatter on thaw");
     }
-    static void Main()
+    static void CatalogChecks()
     {
+        var starters = SkillCatalog.Starters(SkillKind.Active);
+        Check(starters.SequenceEqual(new[] { Surge, Parry, Thunder, Waves, Hunt, Hook, Draw, Quake, Scale, Shadow, MoonDraw }), "active order");
+        Check(SkillCatalog.Starters(SkillKind.Weapon).SequenceEqual(new[] { Greatsword, Twins, Magic, Hammer, Spear }), "weapon order");
+        Check(SkillCatalog.Starters(SkillKind.Passive).Count == 10, "passives");
+        foreach (var def in SkillCatalog.All)
+        {
+            var s = new BladeSession(4);
+            bool valid = s.Join(1, Blades.Balanced, def.Kind == SkillKind.Weapon ? def.Id : Magic,
+                def.Kind == SkillKind.Active ? def.Id : Waves, def.Kind == SkillKind.Passive ? def.Id : Bleed);
+            Check(valid == def.Starter, "starter " + def.Id);
+        }
+        Check(!new BladeSession(1).Join(1, Blades.Balanced, Magic, (Skill)999, Bleed), "unknown skill");
+        var f = new Fighter();
+        Check(SkillCatalog.Get(Frost).Draft.Weight(5, f) == 0 && SkillCatalog.Get(Frost).Draft.Weight(6, f) == 5, "midgame unlock");
+        Check(SkillCatalog.Get(Hunt).Draft.Weight(6, f) == 0 && SkillCatalog.Get(Lightning).Draft.Weight(6, f) == 3, "hunt gate");
+        f.Levels[(int)Hunt] = 1;
+        Check(SkillCatalog.Get(Lightning).Draft.Weight(6, f) == 0 && SkillCatalog.Get(Lightning).Draft.Weight(7, f) == 3, "synergy gate");
+        var hand = new DraftHand(); hand.Add(Surge);
+        var other = new DraftHand(); other.Add((Skill)((int)Surge + 64));
+        Check(!hand.Overlaps(other), "ID collision at +64");
+        other.Add(Surge); Check(hand.Overlaps(other), "repeat blocked");
+        Console.WriteLine("PASS skill catalog, starter eligibility, unlocks, stable draft IDs");
+    }
+    static void Main(string[] args)
+    {
+        CatalogChecks();
+        if (args.Contains("--catalog")) { Arsenal(); return; }
         StatusWindows();
         DodgeReserve();
         CombatTiming();
@@ -700,7 +727,7 @@ class Program
                 if (!f.Chosen && f.Page == RewardPage.Skills)
                 {
                     Check(f.Offers[0].Rank == f.Rank(f.Offers[0].Id) + 1 || f.Slots.Skip(1).All(id => id == None || f.Rank(id) >= BladeSession.RankCap(room)), "guarantee");
-                    Check((f.LastDraft & f.OlderDraft) == 0, "repeated draft");
+                    Check(!f.LastDraft.Overlaps(f.OlderDraft), "repeated draft");
                     Check(f.Offers.Select(x => x.Id).Distinct().Count() == 3, "unique");
                     foreach (var o in f.Offers) Check(f.Rank(o.Id) > 0 ? o.Rank == f.Rank(o.Id) + 1 && o.Rank <= BladeSession.RankCap(room) : o.Rank < BladeSession.RankCap(room), "rank");
                     int place = BladeSession.SlotFor(f, f.Offers[0].Id);

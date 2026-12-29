@@ -48,6 +48,7 @@ namespace RogueLike25D.GAS
             return hot;
         }
         static string StatSuffix(int i) => i == 3 ? " 颗" : i == 4 ? "%/秒" : i == 2 ? "%/击" : i == 1 || i >= 7 ? "%" : "";
+        readonly int[] setupPages = new int[3];
         void Setup()
         {
             GUI.DrawTexture(new Rect(0, 0, w, h), room, ScaleMode.ScaleAndCrop);
@@ -82,11 +83,23 @@ namespace RogueLike25D.GAS
                 float row = y + (group == 0 ? 94 : group == 1 ? 203 : 365);
                 var current = group == 0 ? weapon : group == 1 ? active : passive;
                 Text(group == 0 ? "武器   /   右键" : group == 1 ? "初始主动   /   E" : "初始被动", col + 25, row, 350, 36, 21, gold, true);
-                int count = group == 0 ? 5 : group == 1 ? 11 : 10;
+                var kind = group == 0 ? SkillKind.Weapon : group == 1 ? SkillKind.Active : SkillKind.Passive;
+                var options = SkillCatalog.Starters(kind);
                 int columns = group == 1 ? 6 : 5;
+                int pageSize = columns * (group == 0 ? 1 : 2);
+                int pages = (options.Count + pageSize - 1) / pageSize;
+                int page = setupPages[group];
+                if (pages > 1)
+                {
+                    int index = group;
+                    Button("‹", col + 604, row, 43, 36, () => setupPages[index] = (page + pages - 1) % pages);
+                    Text((page + 1) + "/" + pages, col + 649, row, 80, 36, 18, ivory);
+                    Button("›", col + 730, row, 43, 36, () => setupPages[index] = (page + 1) % pages);
+                }
+                int count = Math.Min(pageSize, options.Count - page * pageSize);
                 for (int i = 0; i < count; i++)
                 {
-                    var id = group == 0 && i == 4 ? Skill.Spear : i == 10 ? Skill.MoonDraw : (Skill)((group == 0 ? 21 : group == 1 ? 1 : 11) + i);
+                    var id = options[page * pageSize + i];
                     float cell = 760f / columns;
                     if (Button(Blades.Name(id), col + 25 + (i % columns) * cell, row + 42 + i / columns * 52, cell - 8, 44,
                         () => { if (Blades.Weapon(id)) weapon = id; else if (Blades.Active(id)) active = id; else passive = id; }, current == id, 19)) inspect = id;
@@ -94,13 +107,13 @@ namespace RogueLike25D.GAS
             }
             if (inspect == Skill.None) inspect = weapon;
             Box(col + 23, y + 531, 757, 1, teal);
-            Text(Blades.Name(inspect) + (Blades.Cooldown[(int)inspect] > 0 ? "    ·    冷却 " + Blades.Cooldown[(int)inspect] + " 秒" : ""), col + 25, y + 540, 730, 34, 20, mint, true);
+            Text(Blades.Name(inspect) + (SkillCatalog.Get(inspect).Cooldown > 0 ? "    ·    冷却 " + SkillCatalog.Get(inspect).Cooldown + " 秒" : ""), col + 25, y + 540, 730, 34, 20, mint, true);
             if (Blades.Weapon(inspect))
             {
                 var profile = WeaponProfile.Of(inspect);
                 Text($"{profile.Family}   ·   首击 {profile.Damage:P0}   ·   间隔 {profile.Period:0.00} 秒", col + 320, y + 540, 450, 34, 18, gold);
             }
-            string desc = Blades.Descriptions[(int)inspect];
+            string desc = SkillCatalog.Get(inspect).Description;
             if (Blades.Weapon(inspect)) desc = "左键    " + WeaponProfile.Chain(inspect) + "    ·    技能或闪避取消前后摇\n" + desc;
             Text(desc, col + 25, y + 573, 750, 68, 18, ivory, true);
             Text("WASD 移动     鼠标瞄准     左键连斩     右键武器技     空格闪避     E / R 主动技", x, y + 684, 960, 36, 20, ivory, true);
@@ -155,7 +168,7 @@ namespace RogueLike25D.GAS
             {
                 var id = Self.Slots[i]; float row = y + 85 + i * 82;
                 Text(labels[i] + "   " + Blades.Name(id) + (Self.Rank(id) > 0 ? "  Lv." + Self.Rank(id) : ""), x + 34, row, 286, 74, 20, mint, true);
-                Text(Blades.Descriptions[(int)id], x + 327, row, 690, 74, 18, ivory, true);
+                Text(SkillCatalog.Get(id).Description, x + 327, row, 690, 74, 18, ivory, true);
             }
             string list = "";
             for (int i = 0; i < Self.Boons.Length; i++) if (Self.Boons[i] > 0) list += Blessings.Names[i] + " " + Self.Boons[i] + "    ";
@@ -284,7 +297,7 @@ namespace RogueLike25D.GAS
                 Text(Blades.Name(id), x, cy - 121, 320, 51, 30, ivory);
                 string rank = item ? "替换 " + Blades.Name(Self.Slots[0]) : Self.Rank(id) > 0 ? "Lv." + Self.Rank(id) + "  →  Lv." + card.Rank : "新技能  Lv." + card.Rank;
                 Text(rank, x, cy - 61, 320, 37, 20, tone);
-                Text((item ? WeaponProfile.Chain(id) + "\n" : "") + Blades.Descriptions[(int)id], x + 24, cy - 17, 272, 118, item ? 17 : 19, ivory);
+                Text((item ? WeaponProfile.Chain(id) + "\n" : "") + SkillCatalog.Get(id).Description, x + 24, cy - 17, 272, 118, item ? 17 : 19, ivory);
                 Text("[ " + (index + 1) + " ]   " + (BladeSession.SlotFor(Self, id) < 0 ? "选择替换槽" : "选择"), x, cy + 108, 320, 41, 19, hot ? gold : muted);
             }
             if (replacing >= 0)

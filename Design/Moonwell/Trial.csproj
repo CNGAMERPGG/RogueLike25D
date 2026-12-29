@@ -6,6 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Assets/Scripts/GAS/Core/*.cs" />
-    <Compile Include="../../Assets/Scripts/GAS/Core/Moonwell/*.cs" />
+    <Compile Include="../../Assets/Scripts/GAS/Core/Moonwell/**/*.cs" />
   </ItemGroup>
 </Project>

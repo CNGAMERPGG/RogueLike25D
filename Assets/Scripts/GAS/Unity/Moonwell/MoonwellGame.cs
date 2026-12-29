@@ -39,7 +39,7 @@ namespace RogueLike25D.GAS
         Font font;
         Texture2D room;
         Texture2D[] sheets;
-        internal bool Ready => comboSheets.Count == 5 && room && Array.TrueForAll(sheets, t => t) && music.clip && sounds.Count == 22 && sounds.ContainsKey("parry");
+        internal bool Ready => comboSheets.Count == SkillCatalog.WeaponCount && room && Array.TrueForAll(sheets, t => t) && music.clip && sounds.Count == 22 && sounds.ContainsKey("parry");
 
         public static void Open()
         {

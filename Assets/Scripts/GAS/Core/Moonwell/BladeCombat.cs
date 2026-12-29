@@ -277,7 +277,7 @@ namespace RogueLike25D.Moonwell
         void WeaponArt(Fighter f)
         {
             CancelBasic(f);
-            var id = f.Slots[0]; f.Cd[0] = Blades.Cooldown[(int)id];
+            var id = f.Slots[0]; f.Cd[0] = SkillCatalog.Get(id).Cooldown;
             f.Empowered = f.Fury >= 100;
             float force = f.Empowered ? 1.5f : 1;
             if (id == Hammer) force *= .86f + .004f * f.Fury;

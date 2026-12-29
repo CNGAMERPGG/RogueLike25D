@@ -54,7 +54,9 @@ namespace RogueLike25D.Moonwell
         public bool Join(int owner, int[] allocation, Skill weapon, Skill active, Skill passive)
         {
             if (phase != Phase.Setup || owner < 1 || owner > 99 || players.Count >= 4 || previous.ContainsKey(owner) ||
-               allocation == null || allocation.Length != 9 || allocation[7] != 0 || allocation[8] != 0 || active >= Frost || passive >= Frost || !Blades.Weapon(weapon) || !Blades.Active(active) || !Blades.Passive(passive)) return false;
+               allocation == null || allocation.Length != 9 || allocation[7] != 0 || allocation[8] != 0 ||
+               !SkillCatalog.CanStart(weapon, SkillKind.Weapon) || !SkillCatalog.CanStart(active, SkillKind.Active) ||
+               !SkillCatalog.CanStart(passive, SkillKind.Passive)) return false;
             int sum = 0;
             foreach (int i in allocation) { if (i < 0 || i > 10) return false; sum += i; }
             if (sum != Blades.Budget) return false;
@@ -264,52 +266,7 @@ namespace RogueLike25D.Moonwell
             Emit("learn", Court.Shrine);
         }
 
-        Offer[] Deal(Fighter f)
-        {
-            var result = new List<Offer>();
-            // One opportunity to improve an equipped skill, plus open draws even at full slots.
-            var upgrades = new List<Skill>();
-            for (int i = 1; i < 5; i++) if (f.Slots[i] != None && f.Rank(f.Slots[i]) < RankCap(room)) upgrades.Add(f.Slots[i]);
-            if (upgrades.Count > 0)
-            {
-                if (upgrades.Count > 1) upgrades.Remove(f.LastUpgrade);
-                var id = upgrades[Roll(upgrades.Count)];
-                f.LastUpgrade = id;
-                result.Add(new Offer(id, f.Rank(id) + 1));
-            }
-            var bag = new List<Skill>();
-            for (int n = 1; n < Blades.Names.Length; n++)
-            {
-                var id = (Skill)n;
-                if (Array.IndexOf(f.Slots, id) >= 0) continue;
-                if ((f.LastDraft & (1UL << n)) != 0 || (f.OlderDraft & (1UL << n)) != 0) continue;
-                if (room < 6 && id >= Frost) continue;
-                if (room < 7 && (id == Hunt || id == Lightning && f.Rank(Hunt) > 0)) continue;
-                int weight = Blades.Weapon(id) ? 4 : 3;
-                if (n == 4 || n == 5 || n == 9 || n == 10 || n == 16 || n == 17) weight = 1 + room / 4;
-                if (id >= Frost) weight = 5;
-                if (Blades.Active(id) && f.Slots[2] == None || Blades.Passive(id) && f.Slots[4] == None) weight *= 2;
-                for (int j = 0; j < weight; j++) bag.Add(id);
-            }
-            f.OlderDraft = f.LastDraft;
-            f.LastDraft = 0;
-            while (result.Count < 3)
-            {
-                // The first midgame draft slot introduces a new mechanic when possible.
-                var fresh = room >= 6 && room <= 14 && f.LastDraft == 0 ? bag.FindAll(x => x >= Frost) : null;
-                var source = fresh != null && fresh.Count > 0 ? fresh : bag;
-                Skill id = source[Roll(source.Count)];
-                f.LastDraft |= 1UL << (int)id;
-                bag.RemoveAll(x => x == id);
-                if (Blades.Weapon(id)) bag.RemoveAll(Blades.Weapon);
-                int rank = 1;
-                if (!Blades.Weapon(id))
-                    for (int j = 1; j < RankCap(room) - 1; j++) if (Roll(100) < Math.Min(80, room * 4)) rank++;
-                result.Add(new Offer(id, rank));
-            }
-            // Keep the guaranteed upgrade in slot one.
-            return result.ToArray();
-        }
+        Offer[] Deal(Fighter f) => SkillDraft.Deal(f, room, Roll);
         public static int SlotFor(Fighter f, Skill id)
         {
             if (Blades.Weapon(id)) return 0;

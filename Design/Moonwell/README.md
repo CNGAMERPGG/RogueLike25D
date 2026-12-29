@@ -4,6 +4,22 @@
 
 从旧的 GASDemo 或 RogueLike25D 场景按 Play，编辑器也会临时进入 Moonwell，停止后保留之前的编辑场景。打包场景顺序为 Moonwell、GASDemo。按 Esc → 返回模式选择 可进入旧版剑士、枪手选择界面。
 
+## 协作开发 · 查配置
+
+纯 C# 目录位于 Assets/Scripts/GAS/Core/Moonwell。查询无需创建战局，示例可直接在引用 RogueLike25D.Moonwell 的代码中使用。
+
+```csharp
+var ring = SkillCatalog.Get(Skill.Frost);
+var cooldown = ring.Cooldown;
+var selectable = SkillCatalog.Starters(SkillKind.Active);
+var secondHit = SkillCatalog.Get(Skill.Spear).Strikes[1];
+```
+
+- WarriorSkills.cs 配置主被动，WarriorWeapons.cs 配置武器和每一段连招。SkillCatalog.Get 返回只读定义，运行中的等级、冷却和蓄力仍属于各自玩家。开局资格 Starter 和掉落规则 Draft 各自独立，例如追血令可开局选择，第 7 关才进入抽卡池。
+- 新增条目时在 BladeTypes.cs 的 Skill 末尾分配未使用的非负编号，不改变旧值。登记定义后，开局校验、配装、说明和抽卡读取相同数据。目录按编号排序，技能注册顺序不影响随机抽取。新武器仍需对应的动画和武器技实现。
+- SkillDraft.cs 负责抽卡和近期去重，权重与已有技能协同限制由 DraftRule 声明。只使用战局提供的随机函数。等级上限和商店经济仍由 BladeRewards.cs 控制。
+- 定向验证用 `dotnet run --project Design/Moonwell/Trial.csproj -- --catalog`。添加初始选项时同步核对预期顺序，UI 超出单页后自动分页。
+
 ## 本地游戏
 
 - 在前七项属性中自由分配 30 点，暴击几率与暴击伤害只能靠稀有祝福提高，单项 0～10，必须用完。左侧可清空或选预设。武器、主动、被动各带一件进入。悬浮看具体效果。

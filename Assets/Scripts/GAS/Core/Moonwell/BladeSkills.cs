@@ -33,7 +33,7 @@ namespace RogueLike25D.Moonwell
             var target = Target(f, id == Hook ? 320 : 167, id == Shadow ? .05f : .76f);
             if (id == Shadow && target == null) { Emit("miss", f.Pos); return; }
             CancelBasic(f);
-            f.FocusTime = 3; f.Cd[slot] = Blades.Cooldown[(int)id]; Gain(f, 7);
+            f.FocusTime = 3; f.Cd[slot] = SkillCatalog.Get(id).Cooldown; Gain(f, 7);
             Emit("skill", f.Pos, f.Pos + f.Aim * 68, (int)id, f.Id);
             switch (id)
             {

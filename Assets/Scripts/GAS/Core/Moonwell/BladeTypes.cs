@@ -91,10 +91,39 @@ namespace RogueLike25D.Moonwell
     public enum Phase { Setup, Battle, Cleared, Reward, Won, Lost }
     public enum Skill
     {
-        None, Surge, Parry, Thunder, Waves, Hunt, Hook, Draw, Quake, Scale, Shadow,
-        Wake, Triple, Delay, Bleed, Lightning, Back, Riposte, Barrier, Resolve, Edge,
-        Greatsword, Twins, Magic, Hammer, MoonDraw, Spear,
-        Frost, Starfall, Rally, Siphon, Ambush, Reverb
+        None = 0,
+        Surge = 1,
+        Parry = 2,
+        Thunder = 3,
+        Waves = 4,
+        Hunt = 5,
+        Hook = 6,
+        Draw = 7,
+        Quake = 8,
+        Scale = 9,
+        Shadow = 10,
+        Wake = 11,
+        Triple = 12,
+        Delay = 13,
+        Bleed = 14,
+        Lightning = 15,
+        Back = 16,
+        Riposte = 17,
+        Barrier = 18,
+        Resolve = 19,
+        Edge = 20,
+        Greatsword = 21,
+        Twins = 22,
+        Magic = 23,
+        Hammer = 24,
+        MoonDraw = 25,
+        Spear = 26,
+        Frost = 27,
+        Starfall = 28,
+        Rally = 29,
+        Siphon = 30,
+        Ambush = 31,
+        Reverb = 32
     }
     public static class Blades
     {
@@ -117,47 +146,10 @@ namespace RogueLike25D.Moonwell
                 default: return 150 + 12 * Math.Min(4, points);
             }
         }
-        public static readonly string[] Names = { "空槽", "破潮突", "回浪势", "雷衣", "剑气纵横", "追血令", "钩月", "断潮拔刀", "碎甲踏", "逆鳞", "换影斩", "裂潮步", "三叠浪", "迟伤诀", "开刃", "鸣雷附刃", "背月", "锋回", "叩关", "战意不息", "寸劲", "玄潮大剑", "潮月双刃", "鸣雷魔剑", "祈潮战锤", "拔刀斩", "流星长枪", "凝霜环", "落星印", "振军", "饮露", "先手", "震荡" };
-        public static readonly string[] Descriptions ={
-            "过关后选择新技能",
-            "突进并推走首敌。撞墙破甲，撞敌则双方击飞。升级延长破甲。",
-            "架刀 0.85 秒。格挡成功立即刷新冷却，1.45 秒内再按穿身反击。落空短斩。升级提高反击伤害。",
-            "6 秒近战附雷，已有雷属性时向两侧放电。升级提高雷伤。",
-            "6 秒内近战发射固定宽度的剑气，继承附魔。旋斩向四方发射。升级提高伤害，略微加宽。",
-            "首击划伤，攻击流血目标必暴击，包括剑气。升级延长持续时间。",
-            "钩回首敌。碰墙或首领改为自身拉近，落地横扫。升级提高横扫伤害。",
-            "按住蓄力，松开穿身拔刀。斩中蓄力敌人追加回斩。升级提高伤害。",
-            "震地破甲，留下裂缝。敌人被推拉经过时引爆击飞。升级提高破甲。",
-            "积攒 55% 减伤，满半心抵扣并蓄力。再按或 3 秒后附加到劈斩。升级提高上限。",
-            "切至目标背后斩击，再按返回影子并沿途回斩。升级提高回斩伤害。",
-            "闪避和突进留下延迟爆开的水痕，同批不重复命中。升级提高伤害。",
-            "前三击加速，连续三击同一目标使其流血。完美闪避重置加速。升级提高流血伤害。",
-            "半心伤害延后 3 秒结算，完美格挡或闪避可消除。升级延长宽限并提高消除量。",
-            "近战命中造成流血，叠至 3 层后刷新。升级提高每层伤害。",
-            "近战附雷。对流血目标触发感电，打断普通敌人并跳电。升级提高雷伤。",
-            "背击留下破绽，下次正面命中消耗破绽并追加重击。升级提高重击伤害。",
-            "完美格挡或闪避后，下一次近战追加一次背击。升级提高追击伤害。",
-            "推拉或积累首领破势时获得护盾，碰撞翻倍。同次只触发一次。升级提高盾量或持续时间。",
-            "满战意释放武器技能后，保留部分战意。升级提高保留量。",
-            "刀锋外缘削甲，贴身命中则额外积累战意。升级提高削甲。",
-            "宽斩。右键旋转两圈，每圈触发近战特效，可缓慢移动。",
-            "快速交替连斩。右键放出三圈环刃，可自由移动。",
-            "挥砍积累额外战意。右键突刺放电吸血，满战意沿剑路扩散。",
-            "重击。右键消耗战意震退敌人，撞墙破甲。命中蓄力敌人时恢复生命。",
-            "按住蓄力，松开向前放出逐渐展开的斩波。蓄力提高射程、范围和伤害。升级提高伤害。",
-            "长柄直刺。右键贯穿前排，推退并破甲。满战意时刺得更远。",
-            "震碎身边飞弹，冻结附近敌人。升级提高伤害和控制时间。",
-            "向前刻下星印，短暂延迟后爆炸。升级提高爆炸伤害。",
-            "获得半颗护盾心，5 秒内加快普攻。升级提高攻速加成。",
-            "每四次近战命中积累回复，满 100 回复半颗心。升级提高积累。",
-            "近战攻击高于 75% 生命的敌人时伤害提高。升级提高增伤。",
-            "近战命中溅射周围其他敌人。升级提高溅射伤害。"
-        };
-        public static readonly float[] Cooldown = { 0, 4, 5, 10, 10, 11, 5, 4, 6, 8, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4.5f, 4, 4.8f, 5, 5.5f, 4.4f, 8, 6, 11, 0, 0, 0 };
-        public static string Name(Skill s) => Names[(int)s];
-        public static bool Active(Skill s) => s == Skill.MoonDraw || (s >= Skill.Frost && s <= Skill.Rally) || (int)s >= 1 && (int)s <= 10;
-        public static bool Passive(Skill s) => (s >= Skill.Siphon && s <= Skill.Reverb) || (int)s >= 11 && (int)s <= 20;
-        public static bool Weapon(Skill s) => s == Skill.Spear || (int)s >= 21 && (int)s <= 24;
+        public static string Name(Skill s) => SkillCatalog.Get(s).Name;
+        public static bool Active(Skill s) => SkillCatalog.Is(s, SkillKind.Active);
+        public static bool Passive(Skill s) => SkillCatalog.Is(s, SkillKind.Passive);
+        public static bool Weapon(Skill s) => SkillCatalog.Is(s, SkillKind.Weapon);
     }
 
     // Base stats at 100% attack speed. Hit timing and the rendered poses share one clock.
@@ -202,52 +194,19 @@ namespace RogueLike25D.Moonwell
         public readonly ComboTiming Timing;
         public readonly string Family;
         public readonly Motion Move;
-        public static int Count(Skill id) => id == Skill.Twins ? 4 : id == Skill.Spear || id == Skill.Magic ? 3 : 2;
-        public static string Chain(Skill id)
-        {
-            switch (id)
-            {
-                case Skill.Twins: return "左斩 → 右斩 → 快切 → 十字斩";
-                case Skill.Magic: return "横斩 → 反挑 → 雷刺";
-                case Skill.Spear: return "直刺 → 探枪 → 扫腿";
-                case Skill.Hammer: return "横抡 → 震地";
-                default: return "斜劈 → 回旋横斩";
-            }
-        }
-        WeaponProfile(string family, float period, float damage, float reach, float angle, ComboTiming timing, Motion move = Motion.Cut)
+        public static int Count(Skill id) => SkillCatalog.Get(id).Strikes.Count;
+        public static string Chain(Skill id) => SkillCatalog.Get(id).Chain;
+
+        public WeaponProfile(string family, float period, float damage, float reach, float angle, ComboTiming timing, Motion move = Motion.Cut)
         {
             Move = move; Family = family; Period = period; Damage = damage;
             Reach = reach; HalfAngle = angle; Timing = timing;
         }
         public static WeaponProfile Of(Skill id, int step = 0)
         {
-            if (step > 0)
-            {
-                switch (id)
-                {
-                    case Skill.Twins:
-                        if (step == 1) return new WeaponProfile("双剑", .21f, .55f, 49, .88f, new ComboTiming(13, 3, 2, 1, 14), Motion.Reverse);
-                        if (step == 2) return new WeaponProfile("双剑", .19f, .51f, 52, .66f, new ComboTiming(11, 3, 2, 1, 27));
-                        return new WeaponProfile("双剑", .32f, .87f, 55, 1.04f, new ComboTiming(19, 6, 3, 2, 38), Motion.Cross);
-                    case Skill.Magic:
-                        return step == 1 ? new WeaponProfile("单手剑", .39f, .97f, 60, .91f, new ComboTiming(23, 6, 3, 2, 25), Motion.Reverse)
-                            : new WeaponProfile("单手剑", .52f, 1.38f, 73, 0, new ComboTiming(31, 10, 4, 2, 48), Motion.Thrust);
-                    case Skill.Spear:
-                        return step == 1 ? new WeaponProfile("长柄", .43f, 1.18f, 91, 0, new ComboTiming(26, 6, 3, 2, 27), Motion.Thrust)
-                            : new WeaponProfile("长柄", .56f, 1.42f, 72, 1.39f, new ComboTiming(34, 11, 4, 3, 53), Motion.Sweep);
-                    case Skill.Greatsword: return new WeaponProfile("双手剑", .74f, 2.02f, 76, 1.65f, new ComboTiming(45, 18, 5, 5, 38), Motion.Sweep);
-                    case Skill.Hammer: return new WeaponProfile("大锤", .81f, 2.42f, 64, .88f, new ComboTiming(49, 22, 5, 6, 41), Motion.Slam);
-                }
-            }
-            switch (id)
-            {
-                case Skill.Twins: return new WeaponProfile("双剑", .23f, .57f, 48, .82f, new ComboTiming(14, 2, 2, 1));
-                case Skill.Magic: return new WeaponProfile("单手剑", .42f, 1.03f, 58, .98f, new ComboTiming(25, 6, 3, 2));
-                case Skill.Spear: return new WeaponProfile("长柄", .45f, 1.16f, 84, 0, new ComboTiming(27, 7, 3, 2), Motion.Thrust);
-                case Skill.Greatsword: return new WeaponProfile("双手剑", .64f, 1.66f, 70, 1.19f, new ComboTiming(38, 12, 4, 4), Motion.Cleave);
-                case Skill.Hammer: return new WeaponProfile("大锤", .69f, 1.88f, 60, .78f, new ComboTiming(41, 15, 5, 5));
-                default: throw new ArgumentException("Unknown weapon");
-            }
+            var strikes = SkillCatalog.Get(id).Strikes;
+            if (strikes.Count == 0) throw new ArgumentException("Unknown weapon");
+            return strikes[Math.Max(0, Math.Min(step, strikes.Count - 1))];
         }
     }
 
@@ -273,7 +232,7 @@ namespace RogueLike25D.Moonwell
         public V Pos, Aim = new V(1, 0), Facing = new V(1, 0), Origin;
         public Skill[] Slots = new Skill[5]; // weapon, E, R, two passives
         public int[] Points = new int[9];
-        public int[] Levels = new int[Blades.Names.Length];
+        public int[] Levels = new int[SkillCatalog.LevelCapacity];
         public float[] Cd = new float[5], Stats = new float[9];
         public Offer[] Offers = Array.Empty<Offer>();
         public float Immunity, ContactGrace, ArmorCharge, RegenCharge, DrainCharge, ScaleCharge;
@@ -283,7 +242,8 @@ namespace RogueLike25D.Moonwell
         public float ChainWindow;
         public Press Buffered;
         public bool InBasic => BasicLength > 0 && Cd[3] > 0;
-        public ulong LastDraft, OlderDraft, LastShelf, OlderShelf;
+        public DraftHand LastDraft, OlderDraft;
+        public ulong LastShelf, OlderShelf;
         public Skill LastUpgrade;
         public float BasicLength, RallyTime, ArtTime;
         public V SwingAim;
