@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using RogueLike25D.GAS.Core;
 
 namespace RogueLike25D.Moonwell
 {
@@ -128,24 +127,11 @@ namespace RogueLike25D.Moonwell
     public static class Blades
     {
         public const int Budget = 30, MaxRank = 5;
-        public static readonly string[] Stats = { "攻击力", "攻击速度", "防御积累", "生命上限", "回复积累", "法术强度", "移动速度", "暴击几率", "暴击伤害" };
-        public static readonly string[] Keys = { "Attack", "Haste", "Armor", "Health", "Regen", "Power", "Speed", "Crit", "Multiplier" };
-        public static readonly int[] Balanced = { 8, 6, 5, 0, 3, 4, 4, 0, 0 };
-        public static float Value(int i, int points)
-        {
-            switch (i)
-            {
-                case 0: return 18 + 2 * points;
-                case 1: return 100 + 7 * points;
-                case 2: return 8 + 2 * points;
-                case 3: return 5 + .5f * Math.Min(points, 10);
-                case 4: return 2 + .5f * points;
-                case 5: return 6 * points;
-                case 6: return 112 + 2 * Math.Min(12, points);
-                case 7: return 5 + 5 * Math.Min(4, points);
-                default: return 150 + 12 * Math.Min(4, points);
-            }
-        }
+        // Compatibility for the existing editor and setup UI.
+        public static readonly string[] Stats = CombatAttributes.Labels;
+        public static readonly string[] Keys = CombatAttributes.Keys;
+        public static readonly int[] Balanced = CombatAttributes.Balanced;
+        public static float Value(int i, int points) => CombatAttributes.Value((Stat)i, points);
         public static string Name(Skill s) => SkillCatalog.Get(s).Name;
         public static bool Active(Skill s) => SkillCatalog.Is(s, SkillKind.Active);
         public static bool Passive(Skill s) => SkillCatalog.Is(s, SkillKind.Passive);

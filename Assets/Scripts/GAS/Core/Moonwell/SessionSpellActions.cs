@@ -8,7 +8,7 @@ namespace RogueLike25D.Moonwell
         readonly ISpellActions spellActions;
 
         // One adapter per authoritative session. Queries preserve simulation order, including crit rolls.
-        sealed class SessionSpellActions : ISpellActions
+        sealed class SessionSpellActions : ISpellActions, IElementActions
         {
             readonly BladeSession host;
             internal SessionSpellActions(BladeSession host) { this.host = host; }
@@ -29,19 +29,31 @@ namespace RogueLike25D.Moonwell
                 throw new ArgumentException("Unknown spell target " + id);
             }
 
-            public void SpellHit(int owner, int target, float damage)
+            Fighter Owner(int id)
             {
-                foreach (var f in host.players)
-                    if (f.Id == owner) { host.Hit(f, Find(target), damage); return; }
-                throw new ArgumentException("Unknown spell owner " + owner);
+                foreach (var f in host.players) if (f.Id == id) return f;
+                throw new ArgumentException("Unknown spell owner " + id);
             }
 
-            public void Freeze(int target, float seconds)
+            public void SpellHit(int owner, int target, float damage) =>
+                host.combat.Hits.Resolve(Owner(owner), Find(target), damage, HitKind.Spell);
+
+            public void ApplyBleed(int owner, int target, int rank)
             {
                 var e = Find(target);
-                host.Interrupt(e, seconds, false);
-                if (e.Hp > 0 && !e.Boss) e.Frozen = Math.Max(e.Frozen, seconds);
+                if (e.Hp > 0) EnemyEffects.ApplyBleed(Owner(owner), e, rank);
             }
+
+            public void Strike(int owner, int target, float power) =>
+                host.combat.Reactions.Strike(Owner(owner), Find(target), power);
+
+            public void Shred(int target, float seconds, float amount)
+            {
+                var e = Find(target);
+                if (e.Hp > 0) host.combat.Effects.Shred(e, seconds, amount);
+            }
+
+            public void Freeze(int target, float seconds) => host.combat.Effects.Freeze(Find(target), seconds);
 
             public void Pulse(AreaPulse pulse) => host.cues.Add(new Cue {
                 Kind = Cue.Area, Source = pulse.Source, Owner = pulse.Owner, Tick = host.tick,

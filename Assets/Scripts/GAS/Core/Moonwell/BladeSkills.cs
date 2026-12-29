@@ -34,11 +34,12 @@ namespace RogueLike25D.Moonwell
             var target = definition.Execute == null ? Target(f, id == Hook ? 320 : 167, id == Shadow ? .05f : .76f) : null;
             if (id == Shadow && target == null) { Emit("miss", f.Pos); return; }
             CancelBasic(f);
-            f.FocusTime = 3; f.Cd[slot] = definition.Cooldown; Gain(f, 7);
+            f.Cd[slot] = definition.Cooldown;
+            FighterBuffs.OnCast(f);
             Emit("skill", f.Pos, f.Pos + f.Aim * 68, (int)id, f.Id);
             if (definition.Execute != null)
             {
-                definition.Execute(new SpellCast(f.Id, f.Pos, f.Rank(id), MagicDamage(f)), spellActions);
+                definition.Execute(new SpellCast(f.Id, f.Pos, f.Rank(id), f.MagicDamage()), spellActions);
                 return;
             }
             switch (id)
@@ -48,7 +49,7 @@ namespace RogueLike25D.Moonwell
                     else
                     {
                         DashTo(f, target.Pos - f.Pos - (target.Pos - f.Pos).Unit * 30);
-                        Hit(f, target, Atk(f) * 1.38f); Push(f, target, f.Aim * 131);
+                        combat.Hits.Resolve(f, target, f.StatValue(Stat.Attack) * 1.38f, HitKind.Spell); Push(f, target, f.Aim * 131);
                     }
                     break;
                 case Parry: f.BeginGuard(slot, .85f); break;
@@ -58,18 +59,17 @@ namespace RogueLike25D.Moonwell
                     Emit("star", center, default, 98, f.Id);
                     break;
                 case Rally:
-                    f.RallyTime = 5;
-                    f.Shield = Math.Max(.5f, f.Shield); f.ShieldTime = Math.Max(5, f.ShieldTime);
+                    FighterBuffs.ApplyRally(f);
                     Emit("guard", f.Pos);
                     break;
-                case Thunder: f.Thunder = 6; break;
-                case Waves: f.Waves = 6; break;
-                case Hunt: f.Hunt = 3.5f + .6f * f.Rank(Hunt); break;
+                case Thunder: FighterBuffs.ApplyThunder(f); break;
+                case Waves: FighterBuffs.ApplyWaves(f); break;
+                case Hunt: FighterBuffs.ApplyHunt(f); break;
                 case Hook:
                     if (target != null)
                     {
                         Emit("hook", f.Pos, target.Pos);
-                        if (target.Boss) { DashTo(f, target.Pos - f.Pos - (target.Pos - f.Pos).Unit * 54); Interrupt(target, .2f, false); }
+                        if (target.Boss) { DashTo(f, target.Pos - f.Pos - (target.Pos - f.Pos).Unit * 54); combat.Effects.Interrupt(target, .2f, false); }
                         else
                         {
                             Push(f, target, f.Pos - target.Pos + (target.Pos - f.Pos).Unit * 42);
@@ -87,21 +87,21 @@ namespace RogueLike25D.Moonwell
                 case Draw: f.Charge = 0; f.ChargeSlot = slot; break;
                 case Quake:
                     foreach (var e in enemies) if (InCone(f, e, 110, -1.1f))
-                    { Shred(e, 4, .13f + .06f * f.Rank(Quake)); Hit(f, e, Atk(f) + Spell(f) * .35f); }
+                    { combat.Effects.Shred(e, 4, .13f + .06f * f.Rank(Quake)); combat.Hits.Resolve(f, e, f.StatValue(Stat.Attack) + f.StatValue(Stat.Power) * .35f, HitKind.Spell); }
                     zones.Add(new Zone { Owner = f, A = f.Pos, Life = 4, Crack = true });
                     Emit("crack", f.Pos, default, 106); break;
-                case Scale: f.Scale = 3; f.Stored = 0; break;
+                case Scale: FighterBuffs.BeginScale(f); break;
                 case Shadow:
                     f.Origin = f.Pos; f.Return = 3;
                     DashTo(f, target.Pos - target.Dir * 43 - f.Pos);
-                    Hit(f, target, Atk(f) * 1.2f, true, false, true);
+                    combat.Hits.Resolve(f, target, f.StatValue(Stat.Attack) * 1.2f, HitKind.Backstab);
                     Emit("cut", f.Pos, target.Pos); break;
             }
         }
         void ReleaseScale(Fighter f)
         {
             f.Scale = 0;
-            foreach (var e in enemies) if (InCone(f, e, 133, -.12f)) Hit(f, e, 1.55f * Atk(f) + f.Stored);
+            foreach (var e in enemies) if (InCone(f, e, 133, -.12f)) combat.Hits.Resolve(f, e, 1.55f * f.StatValue(Stat.Attack) + f.Stored, HitKind.Spell);
             Emit("releaseScale", f.Pos, f.Pos + f.Aim * 133, f.Stored);
             f.Stored = 0; f.AttackTime = .32f; Emit("cut", f.Pos, f.Pos + f.Aim * 133);
         }
@@ -111,7 +111,7 @@ namespace RogueLike25D.Moonwell
             foreach (var e in enemies)
             {
                 var point = Court.Nearest(e.Pos, a, b);
-                if ((e.Pos - point).Length <= e.Radius + 33 && Court.Clear(point, e.Pos)) Hit(f, e, Atk(f) * mult);
+                if ((e.Pos - point).Length <= e.Radius + 33 && Court.Clear(point, e.Pos)) combat.Hits.Resolve(f, e, f.StatValue(Stat.Attack) * mult, HitKind.Spell);
             }
             f.AttackTime = .27f;
         }
@@ -191,22 +191,7 @@ namespace RogueLike25D.Moonwell
         }
         void Think(Enemy e)
         {
-            e.FlinchLock = Down(e.FlinchLock); e.Flash = Down(e.Flash); e.Shock = Down(e.Shock); e.Stun = Down(e.Stun);
-            if (e.Air > 0 && (e.Air = Down(e.Air)) == 0) Emit("land", e.Pos);
-            e.Paralyzed = Down(e.Paralyzed);
-            if (e.Frozen > 0 && (e.Frozen = Down(e.Frozen)) == 0) Emit(Cue.Thaw, e.Pos);
-            e.ArmorTime = Down(e.ArmorTime); if (e.ArmorTime <= 0) e.Shred = 0;
-            if (e.Bleed > 0)
-            {
-                e.Bleed = Down(e.Bleed); e.BleedTick -= Dt;
-                if (e.BleedTick <= 0)
-                {
-                    e.BleedTick = .5f;
-                    var source = players.Find(p => p.Id == e.BleedOwner);
-                    if (source != null) Damage(source, e, e.Stacks * e.BleedDamage);
-                }
-                if (e.Bleed <= 0) { e.Stacks = 0; e.BleedDamage = 0; }
-            }
+            combat.Effects.Tick(e);
             e.Moving = false;
             if (e.Hp <= 0) return;
             e.ContactLock = Down(e.ContactLock);
@@ -221,7 +206,7 @@ namespace RogueLike25D.Moonwell
                 var s = shots[i]; s.Life -= Dt; s.Pos += s.Dir * (Dt * 285);
                 if (!Court.Open(s.Pos, 4)) s.Life = 0;
                 if (s.Life > 0) foreach (var f in players)
-                    if (f.Hp > 0 && (f.Pos - s.Pos).Length < 20) { Hurt(f, s.Damage, s.Dir); s.Life = 0; break; }
+                    if (f.Hp > 0 && (f.Pos - s.Pos).Length < 20) { combat.Vitals.Hurt(f, s.Damage, s.Dir); s.Life = 0; break; }
                 if (s.Life <= 0) shots.RemoveAt(i); else shots[i] = s;
             }
         }

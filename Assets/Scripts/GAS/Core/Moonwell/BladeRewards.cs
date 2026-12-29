@@ -146,20 +146,7 @@ namespace RogueLike25D.Moonwell
         {
             if (!Available(f, b)) return false;
             int level = ++f.Boons[(int)b];
-            switch (b)
-            {
-                case Blessing.Haste: f.Stats[1] += 9; break;
-                case Blessing.Sorcery: f.Stats[5] += 14; break;
-                case Blessing.Plate: f.Stats[2] += 7; break;
-                case Blessing.Remedy: f.Stats[4] += 1.5f; break;
-                case Blessing.Edge: f.Stats[0] += 4; break;
-                case Blessing.Heart:
-                    f.HpMax += .5f; f.Stats[3] = f.HpMax;
-                    if (f.Hp > 0) f.Hp += .5f;
-                    break;
-                case Blessing.Precision: f.Stats[7] = Blades.Value(7, level); break;
-                case Blessing.Eclipse: f.Stats[8] = Blades.Value(8, level); break;
-            }
+            CombatAttributes.ApplyBlessing(f, b, level);
             return true;
         }
     }

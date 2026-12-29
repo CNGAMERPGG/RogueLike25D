@@ -19,6 +19,14 @@ namespace RogueLike25D.Moonwell
         void Freeze(int target, float seconds);
     }
 
+    // Separate capability so spells and test doubles that don't use elements stay unchanged.
+    public interface IElementActions
+    {
+        void ApplyBleed(int owner, int target, int rank);
+        void Strike(int owner, int target, float power);
+        void Shred(int target, float seconds, float amount);
+    }
+
     public interface ISpellActions : IControlEffects
     {
         void ClearProjectiles(V center, float radius);

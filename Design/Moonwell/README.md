@@ -30,6 +30,39 @@ var secondHit = SkillCatalog.Get(Skill.Spear).Strikes[1];
 4. 纯表现开发可直接调用 [FrostPresentation.DrawShell](../../Assets/Scripts/GAS/Unity/Moonwell/FrostPresentation.cs)，传入绘制画布、脚底屏幕位置、身高和剩余秒数，无需创建角色。音效与冰壳颜色也在该文件。新范围特效使用 Cue.Area 和 Source 路由，渲染与声音入口分别在 MoonwellWorld 和 MoonwellGame。旧的 `"frost"` 事件已迁移到 `cue.Kind == Cue.Area && cue.Source == Skill.Frost`，通过 `cue.AsArea()` 读取中心、来源玩家和半径。
 5. 运行 `dotnet run --project Design/Moonwell/Trial.csproj -- --frost` 检查示例。测试覆盖脱离战局的释放顺序、等级缩放、弹心与目标半径边界、遮挡、续冻、首领免控、冷却和碎冰。提交新增 Unity 文件时一并提交 .meta。
 
+## 协作开发 · 接入伤害和元素反应
+
+写瞬发技能时，只传施法者和目标编号。下面的示例对范围内的目标先破甲，再挂流血并打出雷击。感电、麻痹、跳电、抗性和击杀归属由现有规则处理。示例没有加入抽卡池。
+
+```csharp
+public static void Cast(SpellCast cast, ISpellActions actions)
+{
+    if (!(actions is IElementActions elements))
+        throw new System.NotSupportedException("此技能需要 IElementActions");
+    foreach (int target in actions.VisibleEnemies(cast.Origin, 135))
+    {
+        elements.Shred(target, 2f, .25f);
+        elements.ApplyBleed(cast.Owner, target, cast.Rank);
+        elements.Strike(cast.Owner, target, cast.MagicDamage * .4f);
+    }
+}
+```
+
+`Strike` 已包含一次雷伤。只有需要另加一段可暴击的法术伤害时才调用 `actions.SpellHit`。测试含元素的技能时让替身同时实现 `IElementActions`，原有凝霜环和替身可以照旧使用。
+
+维护底层规则时，每场战斗共用一个 [CombatRules](../../Assets/Scripts/GAS/Core/Moonwell/CombatRules.cs)。参与者列表、随机数、视线判断和事件输出均由调用方提供。不要在表现层再结算命中。
+
+| 要做的事情 | 入口 | 说明 |
+| --- | --- | --- |
+| 查询攻击或法伤 | `f.StatValue(Stat.Attack)`、`f.MagicDamage()` | 初始加点和祝福属性在 CombatAttributes |
+| 预估伤害 | `DamageResolver.Calculate(f, e, amount)` | 只算增伤和易伤，不改血量，不掷暴击 |
+| 结算主动命中 | `rules.Hits.Resolve(f, e, amount, HitKind.Blade)` | Blade 普攻、Backstab 强制背击、Wave 剑气、Spell 法术 |
+| 结算流血、溅射等追加伤害 | `rules.Damage.Apply(f, e, amount)` | 不重复触发暴击、附魔和吸血，返回实际扣血量 |
+| 更新状态 | `FighterBuffs`、`rules.Effects` | 玩家增益与敌人状态各自管理，战局已经每帧推进计时 |
+| 玩家受击 | `rules.Vitals.Hurt(f, amount, direction)` | 统一处理格挡、护盾、延迟扣血和受击反馈 |
+
+单独验证用 `dotnet run --project Design/Moonwell/Trial.csproj -- --combat`。参考 [CombatChecks.cs](CombatChecks.cs) 在不启动 Unity 的情况下检查随机数消耗、事件顺序和多人击杀归属。
+
 ## 本地游戏
 
 - 在前七项属性中自由分配 30 点，暴击几率与暴击伤害只能靠稀有祝福提高，单项 0～10，必须用完。左侧可清空或选预设。武器、主动、被动各带一件进入。悬浮看具体效果。

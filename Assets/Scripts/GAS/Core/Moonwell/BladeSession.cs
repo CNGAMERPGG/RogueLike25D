@@ -1,15 +1,14 @@
 using System;
 using System.Collections.Generic;
-using RogueLike25D.GAS.Core;
 using static RogueLike25D.Moonwell.Skill;
 
 namespace RogueLike25D.Moonwell
 {
     public sealed partial class BladeSession : IBladeSession
     {
-        public const int Hz = 60, LastRoom = 20;
+        public const int Hz = CombatClock.Hz, LastRoom = 20;
         public static bool SkillRoom(int number) => number > 0 && number < LastRoom && (number % 5 == 0 || number == LastRoom - 1);
-        const float Dt = 1f / Hz;
+        const float Dt = CombatClock.Step;
         internal readonly List<Fighter> players = new List<Fighter>();
         internal readonly List<Enemy> enemies = new List<Enemy>();
         readonly List<Shot> shots = new List<Shot>();
@@ -23,9 +22,11 @@ namespace RogueLike25D.Moonwell
         V[] arrivals = Array.Empty<V>();
         Phase phase;
 
+        readonly CombatRules combat;
         public BladeSession(int seed)
         {
             this.seed = seed; random = unchecked((uint)seed);
+            combat = new CombatRules(players, enemies, Roll, (a, b) => Court.Clear(a, b), Emit);
             spellActions = new SessionSpellActions(this);
         }
         int Roll(int n) { random = unchecked(random * 1664525u + 1013904223u); return (int)((random >> 8) % (uint)n); }
@@ -66,13 +67,7 @@ namespace RogueLike25D.Moonwell
             if (sum != Blades.Budget) return false;
             var f = new Fighter { Points = (int[])allocation.Clone(), Id = owner, Slots = new[] { weapon, active, None, passive, None } };
             f.Levels[(int)active] = f.Levels[(int)passive] = 1;
-            var attributes = new GameplayAttributeSet();
-            for (int i = 0; i < 9; i++)
-            {
-                attributes.Define(Blades.Keys[i], Blades.Value(i, allocation[i]));
-                f.Stats[i] = attributes.Get(Blades.Keys[i]);
-            }
-            f.Hp = f.HpMax = f.Stats[3];
+            CombatAttributes.Initialize(f);
             players.Add(f); previous.Add(owner, 0);
             return true;
         }
@@ -212,7 +207,7 @@ namespace RogueLike25D.Moonwell
                     {
                         var move = cmd.Move.Unit;
                         var old = f.Pos;
-                        f.Pos = Court.Move(f.Pos, move * (Math.Max(255, f.Stats[6]) * Dt));
+                        f.Pos = Court.Move(f.Pos, move * (Math.Max(255, f.StatValue(Stat.Speed)) * Dt));
                         f.Stride += (f.Pos - old).Length;
                         f.Moving = move.Length > 0;
                         if (f.Moving) f.Facing = move;
@@ -304,6 +299,6 @@ namespace RogueLike25D.Moonwell
             if (players.TrueForAll(x => x.Chosen)) NextRoom();
             return true;
         }
-        static float Down(float value) => Math.Max(0, value - Dt);
+        static float Down(float value) => CombatClock.Down(value);
     }
 }
