@@ -62,6 +62,8 @@ namespace RogueLike25D.GAS
             view.setupBuild.Weave = new WeaveState { Cards = bars[0] };
             view.setupBuild.WeaveArt = new WeaveState { Cards = WeavePlan.ForArt(bars[1], view.setupBuild.Art) };
             view.setupBuild.WeaveStep = new WeaveState { Cards = bars[2] };
+            // Saved bindings are a convenience, never carry run-only unlocks into a fresh run.
+            WeaveLoom.Begin(view.setupBuild);
             var host = new MatchHost(ManualClock ? 213 : Guid.NewGuid().GetHashCode());
             if (!host.Join(1, view.points, view.weapon, view.active, view.passive) ||
                 (view.forgeMode && !host.EquipForge(1, view.setupBuild)) || !host.Begin()) return;
@@ -205,6 +207,13 @@ namespace RogueLike25D.GAS
             {
                 var build = Self.Forge;
                 if (index >= build.Deals.Length) return;
+                if (build.Loom != null)
+                {
+                    var offer = new LoomDeal(build.Deals[index]);
+                    if (offer.NeedsChoice && dest < 0) { view.replacing = index; audioBus.Play("pick"); return; }
+                    Reward(RewardAction.Forge, index, dest);
+                    return;
+                }
                 if (dest < 0) dest = build.Slot(build.Deals[index] / 100, State.Room);
                 if (dest < 0) { view.replacing = index; audioBus.Play("pick"); return; }
                 Reward(RewardAction.Forge, index, dest); return;
@@ -276,7 +285,7 @@ namespace RogueLike25D.GAS
                 else if (key?.bKey.wasPressedThisFrame == true || key?.enterKey.wasPressedThisFrame == true) ToggleRules(false);
                 else if (key?.escapeKey.wasPressedThisFrame == true)
                 {
-                    if (view.draft.PickingTraits) view.draft.CloseTraits();
+                    if (view.draft.PickingTraits || view.draft.ViewingPerks) view.draft.CloseTraits();
                     else { view.BeginRules(Self.Forge); ToggleRules(false); }
                 }
                 else if (view.waitingForFirstMove && key?.pKey.wasPressedThisFrame == true) { ToggleRules(false); ResetBuild(); }
@@ -303,6 +312,8 @@ namespace RogueLike25D.GAS
                 if (index >= 0)
                 {
                     if (view.replacing < 0) Pick(index);
+                    else if (Self.Forge?.Loom != null && !new LoomDeal(Self.Forge.Deals[view.replacing]).IsWeapon)
+                        view.loomTargetBar = index;
                     else if (Self.Forge != null) Pick(view.replacing, index);
                     else if (index < 2) Pick(view.replacing, (Blades.Active(Self.Offers[view.replacing].Id) ? 1 : 3) + index);
                 }

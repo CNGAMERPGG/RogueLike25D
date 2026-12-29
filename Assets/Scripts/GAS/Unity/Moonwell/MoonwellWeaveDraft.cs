@@ -9,6 +9,14 @@ namespace RogueLike25D.GAS
     internal sealed class WeaveDraft
     {
         internal WeaveCard[][] Bars;
+        internal WeaveLoom Loom;
+        internal bool SecondMod;
+        internal int PerkPage = -1;
+        internal bool ViewingPerks => PerkPage >= 0;
+        internal int Size(int bar) => Loom?.Size(bar) ?? WeavePlan.Capacity;
+        internal bool Reverse(int bar) => bar == 0 && Loom?.Reverse == true;
+        internal bool DoubleMod => Loom?.Has(LoomPerk.DoubleMod) == true;
+        internal int Depth => Loom?.Depth ?? 3;
         internal int[] Order = { 0, 1, 2 };
         internal int Bar, Slot, Art = -1;
         internal bool ParryAt(int slot) => slot >= 0 && slot < Cards.Length && WeavePlan.CanParry(Cards[slot].Move, Bar, Art);
@@ -34,7 +42,7 @@ namespace RogueLike25D.GAS
         }
         internal WeaveDraft FromLive(ForgeBuild build)
         {
-            var next = new WeaveDraft { Order = (int[])Order.Clone(), Bar = Bar, Art = build.Art };
+            var next = new WeaveDraft { Order = (int[])Order.Clone(), Bar = Bar, Art = build.Art, Loom = build.Loom };
             for (int b = 0; b < 3; b++)
                 next.Bars[b] = (WeaveCard[])(build.Bar(b)?.Cards ?? Bars[b]).Clone();
             next.Traits = (int[])build.Traits.Clone();
@@ -43,7 +51,7 @@ namespace RogueLike25D.GAS
         }
         internal void Select(int bar, int slot)
         {
-            Bar = bar; Slot = slot; CloseTraits();
+            Bar = bar; Slot = slot; SecondMod = false; CloseTraits();
         }
         internal void Undo()
         {
@@ -62,10 +70,11 @@ namespace RogueLike25D.GAS
                 Traits = Traits, TraitBar = TraitBar, TraitSlot = TraitSlot });
         }
 
-        internal void CloseTraits() { TraitBar = -1; TraitSlot = 0; Warning = null; }
+        internal void CloseTraits() { TraitBar = -1; TraitSlot = 0; PerkPage = -1; Warning = null; }
         internal void FocusTrait(int bar, int slot)
         {
             if (bar != WeaveTraits.Weapon && bar != Bar) Select(bar, 0);
+            PerkPage = -1;
             TraitBar = bar; TraitSlot = slot; Warning = null;
         }
         internal int TraitAt(int bar, int slot) => Traits[WeaveTraits.Start(bar) + slot];
@@ -76,11 +85,14 @@ namespace RogueLike25D.GAS
             int dest = start + slot;
             if (Traits[dest] != id)
             {
+                var next = (int[])Traits.Clone();
+                int old = id < 0 ? -1 : Array.IndexOf(next, id, start, limit);
+                if (old >= 0) next[old] = next[dest];
+                next[dest] = id;
+                var error = Loom?.TraitError(next);
+                if (error != null) { Warning = error; return; }
                 Remember();
-                Traits = (int[])Traits.Clone();
-                int old = id < 0 ? -1 : Array.IndexOf(Traits, id, start, limit);
-                if (old >= 0) Traits[old] = Traits[dest];
-                Traits[dest] = id;
+                Traits = next;
             }
             int free = advance ? Array.IndexOf(Traits, -1, start, limit) : -1;
             FocusTrait(bar, free < 0 ? slot : free - start);
@@ -101,14 +113,21 @@ namespace RogueLike25D.GAS
             for (int bar = 0; bar < suggestions.Length; bar++)
             {
                 int start = WeaveTraits.Start(bar), limit = WeaveTraits.Limit(bar);
-                foreach (int id in suggestions[bar])
+                for (int slot = start; slot < start + limit; slot++)
                 {
-                    int free = Array.IndexOf(Traits, -1, start, limit);
-                    if (free < 0) break;
-                    if (Array.IndexOf(Traits, id, start, limit) < 0) Traits[free] = id;
+                    if (Traits[slot] >= 0) continue;
+                    var preferred = suggestions[bar];
+                    for (int i = 0; i < preferred.Length + WeaveTraits.Count(bar); i++)
+                    {
+                        int id = i < preferred.Length ? preferred[i] : i - preferred.Length;
+                        if (Array.IndexOf(Traits, id, start, limit) >= 0) continue;
+                        Traits[slot] = id;
+                        if (Loom?.TraitError(Traits) == null) break;
+                        Traits[slot] = -1;
+                    }
                 }
             }
-            Warning = null;
+            Warning = HasEmpty ? "剩余格品质不足，已优先装入适配词条。" : null;
         }
 
         internal void ClearTraits()
@@ -120,15 +139,20 @@ namespace RogueLike25D.GAS
             FocusTrait(TraitBar, 0);
         }
 
+        internal string Check(int bar, WeaveCard[] cards)
+        {
+            if (Loom != null) return Loom.Error(cards, bar, Art);
+            if (!WeavePlan.Valid(cards, bar, Art, Depth))
+                return "请检查起手、衔接和修饰。每次按键最多 " + Depth + " 招，原技与弹反不能修饰。";
+            return null;
+        }
+
         // Validate both ends before committing a cross-bar drag. Only changed
         // arrays are replaced, so undo never observes a partial swap.
         bool Apply(int bar, int slot, WeaveCard[] cards, int other = -1, WeaveCard[] source = null, int[] order = null)
         {
-            if (!WeavePlan.Valid(cards, bar, Art) || (other >= 0 && !WeavePlan.Valid(source, other, Art)))
-            {
-                Warning = "弹反限左右键起手，原技限右键或空格。两者不能修饰。完美衔接须紧跟对应防御动作。";
-                return false;
-            }
+            var error = Check(bar, cards) ?? (other >= 0 ? Check(other, source) : null);
+            if (error != null) { Warning = error; return false; }
             Remember();
             Bars = (WeaveCard[][])Bars.Clone();
             Bars[bar] = cards;
@@ -148,15 +172,38 @@ namespace RogueLike25D.GAS
             Apply(bar, bar == Bar ? Slot : 0, Bars[bar], order: result);
         }
         internal void Set(WeaveCard[] plan) => Apply(Bar, 0, (WeaveCard[])plan.Clone());
-        internal bool Link(WeaveLink link, bool preview)
+        internal void ResetBar()
+        {
+            var plan = WeavePlan.Default(Bar);
+            if (Bar == 0 && Check(Bar, plan) != null)
+                plan = new[] { new WeaveCard(WeaveMove.Weapon) };
+            Set(plan);
+        }
+        internal string LinkError(WeaveLink link)
+        {
+            if (Slot == 0 && link != WeaveLink.Input) return "第一格必须是起手动作。";
+            var cards = (WeaveCard[])Cards.Clone();
+            cards[Slot].Link = link;
+            return Check(Bar, cards);
+        }
+        internal bool Link(WeaveLink link)
         {
             var cards = (WeaveCard[])Cards.Clone();
             cards[Slot].Link = link;
-            return preview ? WeavePlan.Valid(cards, Bar, Art) : Apply(Bar, Slot, cards);
+            return Apply(Bar, Slot, cards);
         }
         internal void Remove()
         {
             if (Cards.Length == 1) return;
+            if (Bar == 0 && Slot < Cards.Length - 1 && Loom != null)
+            {
+                // Preserve deliberate gaps and the grade of every later action.
+                var sameSlots = (WeaveCard[])Cards.Clone();
+                sameSlots[Slot] = new WeaveCard(WeaveMove.Weapon);
+                if (sameSlots[Slot + 1].Link == WeaveLink.PerfectParry) sameSlots[Slot + 1].Link = WeaveLink.Input;
+                Apply(Bar, Slot, sameSlots);
+                return;
+            }
             var result = new WeaveCard[Cards.Length - 1];
             Array.Copy(Cards, result, Slot);
             Array.Copy(Cards, Slot + 1, result, Slot, result.Length - Slot);
@@ -172,17 +219,30 @@ namespace RogueLike25D.GAS
         {
             if (slot >= Bars[bar].Length) { Warning = "先放入动作，再添加修饰。"; return; }
             var cards = (WeaveCard[])Bars[bar].Clone();
-            cards[slot].Mod = mod;
-            Apply(bar, slot, cards);
+            bool extra = SecondMod && DoubleMod;
+            if (extra && cards[slot].Mod == WeaveMod.None && mod != WeaveMod.None)
+            { Warning = "请先放入第一项修饰，再点击「二」。"; return; }
+            if (mod != WeaveMod.None && mod == (extra ? cards[slot].Mod : cards[slot].Extra))
+            { Warning = "同一个动作不能重复使用同一项修饰。"; return; }
+            if (extra) cards[slot].Extra = mod;
+            else if (mod == WeaveMod.None && cards[slot].Extra != WeaveMod.None)
+            {
+                cards[slot].Mod = cards[slot].Extra;
+                cards[slot].Extra = WeaveMod.None;
+            }
+            else cards[slot].Mod = mod;
+            if (Apply(bar, slot, cards)) SecondMod = extra;
         }
         internal void Place(int bar, int slot, WeaveMove move)
         {
             var cards = (WeaveCard[])Bars[bar].Clone();
-            if (slot == cards.Length)
+            if (slot >= cards.Length)
             {
-                if (slot >= WeavePlan.Capacity) return;
+                if (slot >= Size(bar) || (bar != 0 && slot > cards.Length)) return;
+                bool adjacent = slot == cards.Length;
+                // Unfilled left slots are ordinary attacks, never skipped combo steps.
                 Array.Resize(ref cards, slot + 1);
-                cards[slot].Link = AppendLink(cards, bar, slot, move);
+                if (adjacent) cards[slot].Link = AppendLink(cards, bar, slot, move);
             }
             cards[slot].Move = move;
             if (move == WeaveMove.Parry || move == WeaveMove.Native)
@@ -203,7 +263,7 @@ namespace RogueLike25D.GAS
         }
 
         internal bool CanAddCounter => ParryAt(Slot) && (Slot + 1 == Cards.Length
-            ? Cards.Length < WeavePlan.Capacity
+            ? Cards.Length < Size(Bar)
             : Cards[Slot + 1].Move != WeaveMove.Native && Cards[Slot + 1].Move != WeaveMove.Parry);
         internal void AddCounter()
         {
@@ -214,7 +274,11 @@ namespace RogueLike25D.GAS
             Apply(Bar, Slot + 1, cards);
         }
 
-        static WeaveCard InSlot(WeaveCard card, WeaveLink link) => new WeaveCard(card.Move, link, card.Mod);
+        static WeaveCard InSlot(WeaveCard card, WeaveLink link)
+        {
+            card.Link = link;
+            return card;
+        }
 
         internal void Move(int from, int index, int bar, int dest)
         {
@@ -223,6 +287,8 @@ namespace RogueLike25D.GAS
             if (from == bar)
             {
                 // Move the action and its modifier. The trigger belongs to the socket.
+                if (dest >= Size(bar)) return;
+                if (bar == 0 && dest >= cards.Length) Array.Resize(ref cards, dest + 1);
                 dest = Math.Min(dest, cards.Length - 1);
                 int step = dest > index ? 1 : -1;
                 for (int i = index; i != dest; i += step)
@@ -230,11 +296,12 @@ namespace RogueLike25D.GAS
                 cards[dest] = InSlot(item, cards[dest].Link);
                 Apply(bar, dest, cards);
             }
-            else if (dest == cards.Length)
+            else if (dest >= cards.Length)
             {
-                if (dest >= WeavePlan.Capacity) return;
+                if (dest >= Size(bar) || (bar != 0 && dest > cards.Length)) return;
+                bool adjacent = dest == cards.Length;
                 Array.Resize(ref cards, dest + 1);
-                cards[dest] = InSlot(item, AppendLink(cards, bar, dest, item.Move));
+                cards[dest] = InSlot(item, adjacent ? AppendLink(cards, bar, dest, item.Move) : WeaveLink.Input);
                 Apply(bar, dest, cards);
             }
             else

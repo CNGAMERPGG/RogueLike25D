@@ -39,6 +39,7 @@ namespace RogueLike25D.Moonwell
         public const int RefreshCost = 10, Stipend = 10;
         int BoonCap(Blessing b) => Math.Min(Blessings.Limit(b), room < 6 ? 1 : room < 11 ? 2 : room < 15 ? 3 : 5);
         bool Available(Fighter f, Blessing b) => f.Stack(b) < BoonCap(b) && (b != Blessing.Heart || f.HpMax < 10)
+            && (f.Forge?.Loom == null || b != Blessing.Tide)
             && (!Blessings.Rare(b) || room >= 8) && (b < Blessing.Haste || room >= 6);
         List<Blessing> Pool(Fighter f, bool rare)
         {
@@ -60,6 +61,12 @@ namespace RogueLike25D.Moonwell
         {
             if (f.Forge == null && rooms.Plan.SkillReward) { OpenSkills(f); return; }
             f.Page = RewardPage.Fork;
+            if (f.Forge?.Loom != null)
+            {
+                f.Prize = Loot.Coins;
+                f.BonusGold = 18 + Roll(10) + room / 5;
+                return;
+            }
             int die = Roll(100);
             f.Prize = die < 40 ? Loot.Coins : die < (room < 6 ? 55 : 78) ? Loot.SkillDraft : Loot.Boon;
             if (room >= 6 && f.DraftWait >= 2) f.Prize = Loot.SkillDraft;
@@ -144,6 +151,7 @@ namespace RogueLike25D.Moonwell
         {
             var f = Customer(owner, revision, RewardPage.Shop);
             if (f == null || f.Trained || slot < 1 || slot > 4) return false;
+            if (f.Forge?.Loom != null) return Smith(f, slot);
             if (f.Forge != null)
             {
                 if (slot > 2) return false;

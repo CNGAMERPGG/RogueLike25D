@@ -136,7 +136,7 @@ namespace RogueLike25D.GAS
             if (Mode == Phase.Cleared)
             {
                 bool near = (f.Pos - Court.Shrine).Length <= Court.Reach;
-                string reward = f.Forge != null ? "战士强化三选一" : BladeSession.SkillRoom(State.Room) ? "技能或武器" : "疗伤或随机奖励";
+                string reward = f.Forge?.Loom != null ? "编织强化三选一" : f.Forge != null ? "战士强化三选一" : BladeSession.SkillRoom(State.Room) ? "技能或武器" : "疗伤或随机奖励";
                 Panel(w / 2 - 267, h - 100, 534, 72, gold);
                 Text((near ? "[ F ]  激活祭坛" : "前往中央祭坛") + "     ·     " + reward, w / 2 - 265, h - 99, 530, 69, 23, near ? mint : ivory);
                 return;
@@ -215,7 +215,7 @@ namespace RogueLike25D.GAS
             bool skill = Self.Prize == Loot.SkillDraft;
             Color tint = coins ? gold : skill ? new Color(.79f, .72f, 1) : mint;
             string title = coins ? Self.BonusGold + " 枚金币" : skill ? "额外技能选择" : Blessings.Names[(int)Self.Choices[0]];
-            string desc = coins ? "存入钱袋，留到集市购买祝福或修炼已有技能。" : skill ? "从技能和武器中三选一，可强化已装备技能。" : Blessings.Effects[(int)Self.Choices[0]];
+            string desc = coins ? "存入钱袋，带到集市购买祝福或强化配装。" : skill ? "从技能和武器中三选一，可强化已装备技能。" : Blessings.Effects[(int)Self.Choices[0]];
             Text("月 泉 祭 坛", cx - 420, cy - 286, 840, 63, 36, ivory);
             Text("第 " + State.Room + " 关清理完毕    ·    已收入 10 金    ·    持有 " + Self.Gold + " 金", cx - 450, cy - 226, 900, 40, 19, gold);
             for (int i = 0; i < 2; i++)
@@ -239,7 +239,7 @@ namespace RogueLike25D.GAS
                 Box(x + 31, cy + 107, 354, 51, hot ? tone : ink);
                 Text(i == 0 ? (full ? "[ 1 ]  获得护盾" : "[ 1 ]  恢复生命") : "[ 2 ]  领取奖励", x, cy + 107, 416, 51, 20, hot ? ink : tone);
             }
-            Text(State.Room % 3 == 0 ? "选择后进入月泉集市" : "下一次集市在第 " + (State.Room / 3 * 3 + 3) + " 关结束后", cx - 375, cy + 202, 750, 38, 19, muted);
+            Text(State.Room >= 19 ? "选择后进入最终战" : State.Room % 3 == 0 ? "选择后进入月泉集市" : "下一次集市在第 " + (State.Room / 3 * 3 + 3) + " 关结束后", cx - 375, cy + 202, 750, 38, 19, muted);
             Button("跳过   X", cx - 103, cy + 259, 206, 46, menu.Skip);
         }
         void Shop(float cx, float cy)
@@ -262,17 +262,21 @@ namespace RogueLike25D.GAS
                 Button(sold ? "已售出" : "[ " + (i + 1) + " ]    " + price + " 金" + (Self.Gold < price ? "   ·   不足" : ""), x + 27, cy - 36, 270, 46, sold || Self.Gold < price ? null : (Action)(() => menu.Pick(index)), false, 18);
             }
             if (Self.Choices.Length == 0) Text("本阶段祝福已收集完毕", cx - 300, cy - 140, 600, 42, 25, mint);
-            int cap = Self.Forge != null ? Math.Min(3, BladeSession.RankCap(State.Room)) : BladeSession.RankCap(State.Room);
-            Text("指定修炼     /     每次集市限 1 次    ·    当前技能上限 " + cap + " 级", cx - 450, cy + 55, 900, 45, 21, ivory);
-            for (int i = 1; i <= (Self.Forge == null ? 4 : 2); i++)
+            if (Self.Forge?.Loom != null) ForgeSmith(cx, cy);
+            else
             {
-                int slot = i; var id = Self.Slots[i]; int rank = Self.Forge == null ? Self.Rank(id) : i == 1 ? Self.Forge.Level : Self.Forge.StepLevel;
-                float x = cx - (Self.Forge == null ? 502 : 249) + (i - 1) * 254;
-                int cost = BladeSession.Tuition(rank);
-                bool allowed = rank > 0 && rank < cap && !Self.Trained && Self.Gold >= cost;
-                Text((Self.Forge == null ? Blades.Name(id) : Self.Forge.Card(i).Name) + (rank > 0 ? "   Lv." + rank : ""), x, cy + 107, 244, 41, 19, muted);
-                string title = rank == 0 ? "未装备" : Self.Trained ? "已修炼" : rank >= cap ? "已达阶段上限" : "升一级   " + cost + " 金";
-                Button(title, x, cy + 155, 242, 48, allowed ? (Action)(() => menu.Pick(slot + 2)) : null, false, 18);
+                int cap = Self.Forge != null ? Math.Min(3, BladeSession.RankCap(State.Room)) : BladeSession.RankCap(State.Room);
+                Text("指定修炼     /     每次集市限 1 次    ·    当前技能上限 " + cap + " 级", cx - 450, cy + 55, 900, 45, 21, ivory);
+                for (int i = 1; i <= (Self.Forge == null ? 4 : 2); i++)
+                {
+                    int slot = i; var id = Self.Slots[i]; int rank = Self.Forge == null ? Self.Rank(id) : i == 1 ? Self.Forge.Level : Self.Forge.StepLevel;
+                    float x = cx - (Self.Forge == null ? 502 : 249) + (i - 1) * 254;
+                    int cost = BladeSession.Tuition(rank);
+                    bool allowed = rank > 0 && rank < cap && !Self.Trained && Self.Gold >= cost;
+                    Text((Self.Forge == null ? Blades.Name(id) : Self.Forge.Card(i).Name) + (rank > 0 ? "   Lv." + rank : ""), x, cy + 107, 244, 41, 19, muted);
+                    string title = rank == 0 ? "未装备" : Self.Trained ? "已修炼" : rank >= cap ? "已达阶段上限" : "升一级   " + cost + " 金";
+                    Button(title, x, cy + 155, 242, 48, allowed ? (Action)(() => menu.Pick(slot + 2)) : null, false, 18);
+                }
             }
             Button(Self.Refreshed ? "已刷新" : "[ R ]  刷新   10 金", cx - 314, cy + 257, 287, 57, Self.Refreshed || Self.Gold < BladeSession.RefreshCost ? null : (Action)(() => menu.Pick(7)));
             Button("[ X ]  进入下一关", cx + 27, cy + 257, 287, 57, menu.Skip, true);

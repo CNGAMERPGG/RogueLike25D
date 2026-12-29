@@ -1,0 +1,212 @@
+using System;
+using RogueLike25D.Moonwell;
+using UnityEngine;
+
+namespace RogueLike25D.GAS
+{
+    internal sealed partial class MoonwellView
+    {
+        static readonly string[] smithLabels = { "武器升品", "右键精工", "空格精工" };
+        static readonly string[] rewardBars = { "左键", "右键", "空格", "武器词条" };
+        internal int loomTargetBar;
+        ForgeBuild previewSource;
+        ForgeBuild[] gearPreview;
+        ForgeBuild[][] slotPreview;
+        int previewIndex;
+
+        Color RankInk(int grade) => grade == 4 ? gold : grade == 3 ? new Color(.79f, .69f, 1) :
+            grade == 2 ? new Color(.43f, .76f, 1) : grade == 1 ? new Color(.49f, .93f, .55f) : ivory;
+
+        // All variants are carried by the server offer. Preview only copies of
+        // the current frame, once per hand, never by advancing the combat RNG.
+        void PrepareRewards(ForgeBuild b)
+        {
+            if (previewSource != b)
+            {
+                previewSource = b;
+                gearPreview = new ForgeBuild[b.Deals.Length];
+                for (int i = 0; i < b.Deals.Length; i++)
+                {
+                    var deal = new LoomDeal(b.Deals[i]);
+                    if (!deal.IsWeapon) continue;
+                    var gear = b.Copy();
+                    gear.Loom.Equip(gear, deal.Weapon, deal.Grade, deal.Variant);
+                    gearPreview[i] = gear;
+                }
+                previewIndex = -1;
+            }
+            if (replacing == previewIndex) return;
+            previewIndex = replacing;
+            if (replacing < 0 || gearPreview[replacing] != null) return;
+            var perk = new LoomDeal(b.Deals[replacing]).Perk;
+            slotPreview = new ForgeBuild[4][];
+            loomTargetBar = -1;
+            for (int bar = 0; bar < 4; ++bar)
+            {
+                slotPreview[bar] = new ForgeBuild[b.Loom.Size(bar)];
+                for (int i = 0; i < slotPreview[bar].Length; ++i)
+                {
+                    var clone = b.Copy();
+                    if (!clone.Loom.Take(clone, perk, bar * 100 + i)) continue;
+                    slotPreview[bar][i] = clone;
+                    if (loomTargetBar < 0) loomTargetBar = bar;
+                }
+            }
+            loomTargetBar = Math.Max(0, loomTargetBar);
+        }
+
+        void RankLine(WeaveLoom loom, int bar, float center, float y, float width)
+        {
+            int count = loom.Size(bar);
+            if (count == 0) return;
+            float stride = Mathf.Min(33, width / count);
+            float first = center - stride * count * .5f;
+            for (int i = 0; i < count; i++)
+            {
+                int grade = loom.Grade(bar, i);
+                float x = first + i * stride;
+                Box(x + 2, y, stride - 4, 21, RankInk(grade));
+                Text((grade + 1).ToString(), x, y, stride, 21, 14, ink);
+            }
+        }
+        void LoomChoice(float x, float y, ForgeBuild b)
+        {
+            PrepareRewards(b);
+            Text("月 泉 祭 坛    /    第 " + State.Room + " 关", x - 506, y - 344, 1012, 55, 29, ivory);
+            Text(WeaveLoom.GradeName(b.Loom.WeaponGrade) + "  " + b.Card(0).Name +
+                (b.Loom.Reverse ? "     逆序  ←" : "     正序  →"), x - 472, y - 288, 944, 36, 19, mint);
+            RankLine(b.Loom, 0, x, y - 241, 415);
+            for (int j = 0; j < b.Deals.Length; j++)
+            {
+                int index = j;
+                var deal = new LoomDeal(b.Deals[j]);
+                var gear = gearPreview[j];
+                var tone = RankInk(deal.Grade);
+                var caption = deal.IsWeapon ? gear.Card(0).Tag : deal.NeedsChoice ? "编织格强化" :
+                    deal.Perk == LoomPerk.Reverse ? "规则改变" : "本局强化";
+                float left = x - 576 + j * 392;
+                Panel(left, y - 195, 368, 292, replacing == j ? ivory : tone);
+                Box(left + 3, y - 192, 362, 40, Fade(tone, .1f));
+                Text(WeaveLoom.GradeName(deal.Grade) + "   /   " + caption, left, y - 192, 368, 40, 17, tone);
+                Text(deal.IsWeapon ? gear.Card(0).Name : LoomCards.Title(deal.Perk),
+                    left + 14, y - 146, 340, 44, 26, ivory);
+                if (deal.IsWeapon)
+                {
+                    RankLine(gear.Loom, 0, left + 184, y - 94, 320);
+                    Text(gear.Card(0).Text, left + 22, y - 70, 324, 97, 17, ivory);
+                }
+                else Text(LoomCards.Description(deal.Perk), left + 24, y - 100, 320, 118, 19, ivory);
+                string choose = deal.IsWeapon ? "查看装备与拆解" : deal.NeedsChoice ? "选择编织格" : "获得";
+                Button("[ " + (j + 1) + " ]    " + choose, left + 23, y + 28, 322, 49,
+                    () => menu.Pick(index), replacing == index, 18);
+            }
+            if (replacing >= 0)
+            {
+                var chosen = new LoomDeal(b.Deals[replacing]);
+                if (chosen.IsWeapon) GearOptions(b, chosen, x, y);
+                else TargetOptions(x, y);
+                Button("返回    Esc", x - 114, y + 282, 228, 50, () => replacing = -1, false, 18);
+            }
+            else
+            {
+                string hint = "编织组件可在下一关按 B 装配    /    规则卡立即生效";
+                foreach (int id in b.Deals)
+                    if (id == (int)LoomPerk.Reverse) hint = "逆序会先打末段。战意不够时，昂贵的起手会退回普攻。";
+                Text(hint, x - 575, y + 133, 1150, 50, 19, gold);
+                Text(BladeSession.SkillRoom(State.Room) ? (State.Room % 3 == 0 ? "选择后前往集市" : "选择后进入下一关") :
+                    "选择后还可疗伤或领取金币", x - 458, y + 187, 916, 37, 17, muted);
+                Button("跳过    X", x - 128, y + 247, 256, 51, menu.Skip, false, 18);
+            }
+        }
+        void GearOptions(ForgeBuild b, LoomDeal deal, float x, float y)
+        {
+            var gear = gearPreview[replacing];
+            bool canSmelt = LoomDeal.CanSmelt(b, State.Room);
+            var salvage = deal.Salvage(b);
+            bool learned = !LoomCards.CanTake(b, salvage);
+            string reward = learned ? LoomDeal.ScrapGold + " 金" : LoomCards.Title(salvage);
+            string hint = "换装后会适配新格位，请按 B 检查连击。    " + Info(gear.Card(0), 0);
+            Button("[ 1 ]  换上 " + gear.Card(0).Name, x - 543, y + 132, 348, 59, () => menu.Pick(replacing, 0), false, 19);
+            if (Button("[ 2 ]  拆出 " + reward, x - 174, y + 132, 348, 59, () => menu.Pick(replacing, 1), false, 19))
+                hint = learned ? "可拆解的组件都已满级，折成金币。" : LoomCards.Description(salvage);
+            if (Button(canSmelt ? "[ 3 ]  熔炼 · 升级当前武器" : "当前武器已达阶段上限",
+                x + 195, y + 132, 348, 59, canSmelt ? (Action)(() => menu.Pick(replacing, 2)) : null, false, 19))
+                hint = "保留 " + b.Card(0).Name + "，将武器提升至" + WeaveLoom.GradeName(b.Loom.WeaponGrade + 1) + "品质。";
+            Text(hint, x - 551, y + 200, 1102, 61, 18, mint);
+        }
+        void TargetOptions(float x, float y)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                int row = i;
+                bool enabled = Array.Exists(slotPreview[i], item => item != null);
+                Button(rewardBars[i], x - 328 + 166 * i, y + 111, 158, 38,
+                    enabled ? (Action)(() => loomTargetBar = row) : null, loomTargetBar == i, 17);
+            }
+            var options = slotPreview[loomTargetBar];
+            ForgeBuild preview = null;
+            for (int i = 0; i < options.Length; ++i)
+            {
+                int dest = loomTargetBar * 100 + i;
+                float left = x - 43 * options.Length + 86 * i;
+                int grade = Self.Forge.Loom.Grade(loomTargetBar, i);
+                if (Button((i + 1) + " · " + (grade + 1), left, y + 165, 80, 47,
+                    options[i] == null ? null : (Action)(() => menu.Pick(replacing, dest)), false, 17))
+                    preview = options[i];
+                Box(left + 4, y + 165, 72, 4, RankInk(grade));
+            }
+            if (preview == null) Text("格号 · 品质    /    悬停预览，点击确认", x - 417, y + 220, 834, 45, 17, muted);
+            else RankLine(preview.Loom, loomTargetBar, x, y + 234, 420);
+        }
+
+        int perkPage;
+        void AcquiredPerks(ForgeBuild build, float x, float y)
+        {
+            var loom = build.Loom;
+            const int perPage = 12;
+            var list = Array.FindAll((LoomPerk[])Enum.GetValues(typeof(LoomPerk)), loom.Has);
+            int pages = Math.Max(1, (list.Length + perPage - 1) / perPage);
+            perkPage = Math.Min(perkPage, pages - 1);
+            Text("本局强化   " + list.Length + "   /   " + WeaveLoom.GradeName(loom.WeaponGrade)
+                + " " + build.Card(0).Name + (loom.Reverse ? "  ·  逆序" : "  ·  正序"), x + 38, y + 326, 638, 40, 19, gold, true);
+            if (pages > 1)
+            {
+                Button("‹", x + 807, y + 325, 53, 38, () => perkPage = (perkPage + pages - 1) % pages);
+                Text((perkPage + 1) + " / " + pages, x + 865, y + 325, 105, 38, 18, ivory);
+                Button("›", x + 976, y + 325, 53, 38, () => perkPage = (perkPage + 1) % pages);
+            }
+            string detail = list.Length == 0 ? "每关在祭坛选择新组件、提升品质或获得武器。" : "悬停查看效果。已获得的动作、修饰或衔接按 B 装配。";
+            for (int i = 0; i < perPage && perkPage * perPage + i < list.Length; ++i)
+            {
+                var perk = list[perkPage * perPage + i];
+                float left = x + 38 + (i % 4) * 251, top = y + 377 + (i / 4) * 47;
+                var label = LoomCards.Title(perk);
+                if (loom.Rank(perk) > 1) label += " × " + loom.Rank(perk);
+                bool hot = new Rect(left, top, 243, 40).Contains(pointer);
+                if (hot) detail = LoomCards.Description(perk);
+                Box(left, top, 243, 40, hot ? teal : ink);
+                Text(label, left, top, 243, 40, 17, RankInk(LoomCards.Grade(perk)));
+            }
+            Text(detail, x + 38, y + 519, 1000, 75, 18, ivory, true);
+        }
+
+        void ForgeSmith(float x, float y)
+        {
+            var b = Self.Forge;
+            Text("锻造    /    每次集市限一次", x - 499, y + 54, 998, 44, 20, ivory);
+            for (int i = 1; i <= 3; i++)
+            {
+                int slot = i;
+                int price = LoomDeal.SmithCost(b, slot);
+                int target = slot == 1 ? -1 : LoomDeal.PolishSlot(b, slot - 1);
+                bool available = slot == 1 ? LoomDeal.CanSmelt(b, State.Room) : target >= 0;
+                string text = slot == 1 ? b.Card(0).Name : "第 " + (target + 1) + " 格";
+                float left = x - 484 + (i - 1) * 325;
+                Text(smithLabels[i - 1] + "    " + (available ? text : ""), left, y + 101, 315, 38, 18, mint);
+                string action = Self.Trained ? "已锻造" : available ? "提升一级    " + price + " 金" : "已达阶段上限";
+                Button(action, left, y + 151, 315, 48, !Self.Trained && available && Self.Gold >= price
+                    ? (Action)(() => menu.Pick(slot + 2)) : null, false, 18);
+            }
+        }
+    }
+}

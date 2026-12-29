@@ -419,8 +419,188 @@ internal static class ForgeChecks
         Console.WriteLine("PASS 64 exclusive traits, snapshots, isolation, piercing, third strike, refund and decoy");
     }
 
+    static void LoomChecks()
+    {
+        var b = new ForgeBuild { Art = 3 };
+        var loom = WeaveLoom.Begin(b);
+        Check(b.Valid() && loom.Size(0) == 5 && loom.Grade(0, 0) == 0, "starter");
+        Check(loom.Take(b, LoomPerk.Reverse) && b.Weave.Cursor == 1 &&
+              WeavePlan.Next(b.Weave.Cards, 1, true) == 0, "reverse the groups, not their payloads");
+        var copy = b.Copy();
+        Check(copy.Loom.Take(copy, LoomPerk.Polish, 0) && loom.Grade(0, 0) == 0, "grade snapshot detached");
+        var nova = new WeaveCard(WeaveMove.Nova);
+        Check(!loom.Allows(nova.Move) && loom.Take(b, LoomPerk.Nova) && loom.Allows(nova.Move), "new unlock");
+        Check(loom.Error(new[] { nova }, 0, b.Art) != null && !loom.Take(b, LoomPerk.Polish, 12), "reject early gold and stale slot");
+        var counter = new[] { new WeaveCard(WeaveMove.Parry), new WeaveCard(WeaveMove.Nova, WeaveLink.PerfectParry) };
+        Check(loom.Error(counter, 1, b.Art) == null && loom.CanFire(counter, 1, 1, 2)
+            && !loom.CanFire(counter, 1, 1, 0), "conditional +2");
+        var weapon = new WeaveCard(WeaveMove.Weapon);
+        var triple = new WeaveCard(WeaveMove.Wave, WeaveLink.Input, WeaveMod.Triple, WeaveMod.Split);
+        Check(triple.Cost == 20 && !loom.Allows(triple.Extra), "modifier multiplier");
+        Check(loom.Take(b, LoomPerk.DoubleMod) && loom.Take(b, LoomPerk.Split) && loom.Allows(triple.Extra), "dual modifiers");
+        var price = b.Copy();
+        price.WeaveArt = new WeaveState { Cards = new[] { new WeaveCard(WeaveMove.Wave), new WeaveCard(WeaveMove.Spin, WeaveLink.Hit) } };
+        Check(price.ArtOpeningCost(false) == 5 && price.GetArtCost(price.WeaveArt.Cards, 0) == 13 &&
+              price.HalfHeartsDue(5, 5, 1, false, false, true) == 0, "an unpaid follow-up must not block the opener in the HUD");
+        Check(price.Loom.Take(price, LoomPerk.Sacrifice) &&
+              price.HalfHeartsDue(5, 0, 1, false, true, true) < 0 &&
+              price.HalfHeartsDue(5, 0, 1.5f, false, true, true) == 2 &&
+              price.HalfHeartsDue(5, 0, 1.5f, true, false, true) < 0, "manual sacrifice always leaves at least half a heart");
+        Check(price.Loom.Take(price, LoomPerk.Debt) && price.HalfHeartsDue(5, -25, .5f, false, false, true) == 0 &&
+              price.HalfHeartsDue(5, -26, .5f, false, false, true) < 0, "fury debt limit");
+        var signal = b.Copy();
+        Check(signal.Loom.Take(signal, LoomPerk.Signal) && !signal.DodgeAuto && signal.Loom.Take(signal, LoomPerk.Call)
+              && !signal.DodgeAuto && signal.Loom.Take(signal, LoomPerk.Auto) && signal.DodgeAuto && signal.Parallel, "automation requires all three");
+        for (int id = 0; id < 48; ++id)
+            for (int g = 0; g <= 4; ++g)
+                for (int variant = 0; variant < 3; variant++)
+                {
+                    var test = b.Copy();
+                    test.Loom.Equip(test, id, g, variant);
+                    Check(test.Valid() && test.Loom.Size(0) <= 12 && test.Loom.Size(0) >= 2, "weapon socket map");
+                }
+        foreach (LoomPerk perk in Enum.GetValues(typeof(LoomPerk)))
+        {
+            var test = b.Copy();
+            if (LoomCards.CanTake(test, perk))
+                Check(test.Loom.Take(test, perk) && test.Valid(), "legal upgrade " + perk);
+        }
+        var t = Create(3, 4, 0);
+        var hero = t.players[0];
+        var live = hero.Forge;
+        var map = WeaveLoom.Begin(live);
+        map.Equip(live, 3, 4, 2);
+        Check(map.Take(live, LoomPerk.Nova) && map.Take(live, LoomPerk.Reverse), "gold run");
+        var plan = Enumerable.Repeat(weapon, map.Size(0)).ToArray();
+        for (int i = plan.Length - 3; i < plan.Length; i++) plan[i] = nova;
+        Check(t.EditWeave(1, plan), "equip triple gold");
+        var illegal = (WeaveCard[])plan.Clone();
+        illegal[0] = nova;
+        Check(!t.EditWeave(1, illegal), "host rejects illegal first slot");
+        var bridge = new[] { weapon, new WeaveCard(WeaveMove.Nova, WeaveLink.Hit) };
+        Check(!t.EditWeave(1, bridge), "no early gold via hit");
+        hero.Fury = 100;
+        int count = 0;
+        for (int tick = 1; tick < 200 && count < 4; tick++)
+        {
+            Tick(t, tick, Press.Attack);
+            foreach (var cue in t.CopyEvents().Where(c => c.Kind == "weave"))
+            {
+                Check((int)cue.Value == (int)(count < 3 ? WeaveMove.Nova : WeaveMove.Weapon), "reverse burst " + count);
+                count++;
+            }
+        }
+        Check(count == 4 && hero.Fury < 75, "gold burst must pay and rotate");
+        WeaveLoom.Begin(live);
+        Check(live.Valid() && !live.Loom.Reverse && !live.Loom.Allows(WeaveMove.Nova), "clean restart");
+        Console.WriteLine("PASS loom grade checks, 720 weapon rolls, reverse three-gold burst, costs, restart");
+    }
+
+    static void LoomRoomChecks()
+    {
+        var s = new BladeSession(97);
+        var setup = new ForgeBuild { Art = 3 };
+        WeaveLoom.Begin(setup);
+        Check(s.Join(1, Blades.Balanced, Skill.Greatsword, Skill.Waves, Skill.Bleed) &&
+              s.EquipForge(1, setup) && s.Begin(), "graded run");
+        int tick = 0, drafts = 0;
+        while (s.CurrentPhase != Phase.Won && tick < 9000)
+        {
+            var hero = s.players[0];
+            if (s.CurrentPhase != Phase.Reward)
+            {
+                foreach (var e in s.enemies) e.Hp = 0;
+                hero.Pos = Court.Shrine;
+                Tick(s, ++tick, s.CurrentPhase == Phase.Cleared ? Press.Interact : 0);
+                continue;
+            }
+            if (hero.Page != RewardPage.Skills) { Check(s.Skip(1, s.CurrentRoom), "shop skip"); continue; }
+            int floor = s.CurrentRoom;
+            Check(++drafts <= 19 && hero.Forge.Deals.Length == 3 && hero.Forge.Valid(), "room draft " + floor);
+            var choices = hero.Forge.Deals.Select(code => new LoomDeal(code)).ToArray();
+            int index = 0;
+            if (floor == 2) index = Array.FindIndex(choices, d => !d.IsWeapon && d.Perk == LoomPerk.Reverse);
+            if (floor == 15) index = Array.FindIndex(choices, d => d.IsWeapon && d.Weapon / 3 == 1 && d.Grade == 4 && d.Variant == 2);
+            if (floor == 13 || floor == 14) index = Array.FindIndex(choices, d => !d.IsWeapon && (d.Perk == LoomPerk.Blades || d.Perk == LoomPerk.Nova));
+            Check(index >= 0 && !s.ForgePick(1, floor, index, 999), "guaranteed choice " + floor);
+            Check(s.ForgePick(1, floor, index, choices[index].IsWeapon ? 0 : -1), "valid choice " + floor);
+        }
+        Check(drafts == 19 && s.CurrentPhase == Phase.Won, "graded 20 rooms");
+        Console.WriteLine("PASS loom 19 drafts, reverse, gold skills, legendary twins, shop, victory");
+    }
+
+    static void LoomCombatChecks()
+    {
+        // Two gold slots give deterministic headroom for the test. No attack
+        // should gain quality from the amount of fury in this fixture.
+        BladeSession Run(WeaveCard tail, float fury, bool mirror)
+        {
+            var trial = Create(6, 4, 0);
+            var fighter = trial.players[0];
+            var b = fighter.Forge;
+            var body = new WeaveCard(WeaveMove.Sweep);
+            Check(trial.EditWeave(1, new[] { body }), "prepare loom inputs");
+            WeaveLoom.Begin(b);
+            b.Loom.Equip(b, 6, 4, 2);
+            b.Loom.Take(b, LoomPerk.Loop, -1);
+            b.Loom.Take(b, LoomPerk.Nova, -1);
+            if (mirror) b.Loom.Take(b, LoomPerk.EchoWorld, -1);
+            Check(trial.EditWeave(1, new[] { body, tail }), "equip gold chain");
+            fighter.Fury = fury;
+            return trial;
+        }
+
+        var early = Create(1, 3);
+        var hero = early.players[0];
+        var loom = WeaveLoom.Begin(hero.Forge);
+        Check(loom.Take(hero.Forge, LoomPerk.Reverse) && hero.Forge.Weave.Cursor == 1, "early reverse");
+        hero.Fury = 0;
+        // The first input starts wind-up. Wait for the actual contact frame.
+        for (int i = 1; i <= 45 && hero.Forge.Weave.Serial == 0; ++i)
+            Tick(early, i, i == 1 ? Press.Attack : 0);
+        Check(hero.Forge.Weave.Fallback && hero.Forge.Weave.Cursor == 0 && hero.Fury >= 0 && early.CopyEvents().Any(cue => cue.Kind == "slash"),
+            "failed reverse opener should still attack and advance without creating debt");
+        Console.WriteLine("PASS loom early reverse fallback, opening costs, life and debt limits");
+
+        var loop = Run(new WeaveCard(WeaveMove.Wave, WeaveLink.Loop), 65, true);
+        int groups = 0, waves = 0, shots = 0;
+        for (int i = 1; i <= 240; ++i)
+        {
+            Tick(loop, i, i == 1 ? Press.Attack : 0);
+            foreach (var cue in loop.CopyEvents())
+            {
+                if (cue.Kind == "weave" && cue.Value == (int)WeaveMove.Sweep) groups++;
+                if (cue.Kind == "weave" && cue.Value == (int)WeaveMove.Wave) waves++;
+                if (cue.Kind == "wave") shots++;
+            }
+        }
+        Check(groups == 3 && waves == 3 && shots == 6 && loop.players[0].Forge.Weave.Serial == 1,
+            "mirror is visual/damage only and loops are finite without consuming extra inputs");
+        Check(Math.Abs(loop.players[0].Fury - (65 + 5 + 20 - 3 * 5 - 2)) < .1f,
+            "only the first attack gains fury and all loop replicas pay");
+
+        var dry = Run(new WeaveCard(WeaveMove.Nova, WeaveLink.Hit), 0, false);
+        int heads = 0, novas = 0;
+        for (int i = 1; i <= 85; ++i)
+        {
+            Tick(dry, i, i == 1 ? Press.Attack : 0);
+            foreach (var cue in dry.CopyEvents())
+            {
+                if (cue.Kind == "weave" && cue.Value == (int)WeaveMove.Sweep) heads++;
+                if (cue.Kind == "weave" && cue.Value == (int)WeaveMove.Nova) novas++;
+            }
+        }
+        Check(heads == 1 && novas == 0 && dry.players[0].Forge.Weave.Fallback && dry.players[0].Fury > 10,
+            "a paid follow-up cannot cancel a free opener or spend missing fury");
+        Console.WriteLine("PASS loom mirror, bounded replay, pay-as-triggered and dry follow-up");
+    }
+
+
     internal static void Run()
     {
+        LoomChecks();
+        LoomCombatChecks();
+        LoomRoomChecks();
         WeaveChecks();
         WeaveBarChecks();
         ParryChecks();

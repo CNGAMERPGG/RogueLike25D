@@ -2,33 +2,55 @@ using System;
 
 namespace RogueLike25D.Moonwell
 {
-    public enum WeaveMove { Weapon, Sweep, Thrust, Spin, Wave, Frost, Quake, Hook, Native, Parry }
-    public enum WeaveLink { Input, Hit, End, Perfect, PerfectParry }
-    public enum WeaveMod { None, Blood, Thunder, Chill, Triple, Echo }
+    public enum WeaveMove { Weapon, Sweep, Thrust, Spin, Wave, Frost, Quake, Hook, Native, Parry, Blades, BloodMoon, Storm, Nova }
+    public enum WeaveLink { Input, Hit, End, Perfect, PerfectParry, Crit, Kill, Third, Delay, Return, Loop }
+    public enum WeaveMod { None, Blood, Thunder, Chill, Triple, Echo, Split, Seek, Bounce, Pierce }
 
     [Serializable]
     public struct WeaveCard
     {
         public WeaveMove Move;
         public WeaveLink Link;
-        public WeaveMod Mod;
-        public WeaveCard(WeaveMove move, WeaveLink link = WeaveLink.Input, WeaveMod mod = WeaveMod.None)
-        { Move = move; Link = link; Mod = mod; }
+        public WeaveMod Mod, Extra;
+        public WeaveCard(WeaveMove move, WeaveLink link = WeaveLink.Input, WeaveMod mod = WeaveMod.None, WeaveMod extra = WeaveMod.None)
+        { Move = move; Link = link; Mod = mod; Extra = extra; }
         public string Name => WeavePlan.Moves[(int)Move];
-        public int Cost => WeavePlan.Prices[(int)Move] + (Mod == WeaveMod.None ? 0 : Mod == WeaveMod.Triple ? 9 : Mod == WeaveMod.Echo ? 6 : 2);
+        public int Cost
+        {
+            get
+            {
+                int price = WeavePlan.Prices[(int)Move];
+                if (Mod == WeaveMod.None && Extra == WeaveMod.None) return price;
+                // Integer rounding keeps the UI, host simulation and replay in agreement.
+                return (Math.Max(4, price) * WeavePlan.Factor(Mod) * WeavePlan.Factor(Extra) + 99) / 100;
+            }
+        }
     }
 
     // Each input group starts with a manual action. Its following cards are
     // continuations, never additional inputs. Source arrays are copied at the host boundary.
     public static class WeavePlan
     {
-        public const int Capacity = 6;
+        public const int Capacity = 12;
         public const float LeftParryCooldown = .85f;
         public const int PerfectTicks = 9; // 150 ms, including the guard's first tick at 60 Hz.
-        public static readonly string[] Moves = { "武器攻击", "横斩", "突刺", "旋风斩", "剑气", "冰环", "震地", "钩刃", "原生技", "弹反" };
-        public static readonly string[] Mods = { "无修饰", "流血", "附雷", "寒霜", "三重", "回响" };
-        public static readonly string[] Links = { "下次按键", "命中时", "结束时", "完美闪避", "完美弹反" };
-        public static readonly int[] Prices = { 0, 0, 3, 8, 5, 6, 7, 4, 0, 0 };
+        public static readonly string[] Moves = { "武器攻击", "横斩", "突刺", "旋风斩", "剑气", "冰环", "震地", "钩刃", "原生技", "弹反", "万剑归宗", "血月斩", "雷暴", "核爆" };
+        public static readonly string[] Mods = { "无修饰", "流血", "附雷", "寒霜", "三重", "回响", "分裂", "追踪", "折射", "穿透" };
+        public static readonly string[] Links = { "下次按键", "命中时", "结束时", "完美闪避", "完美弹反", "暴击时", "击杀时", "每第三次", "延迟", "返回", "循环" };
+        public static readonly int[] Prices = { 0, 0, 3, 8, 5, 6, 7, 4, 0, 0, 20, 12, 16, 30 };
+        static readonly int[] factors = { 10, 12, 12, 12, 22, 16, 18, 13, 15, 14 };
+        internal static int Factor(WeaveMod mod) => factors[(int)mod];
+        public static readonly string[] ModDetails = {
+            "保留动作本身的效果。", "命中附加流血。", "命中附加雷击。", "命中叠加寒冷。",
+            "向两侧各复制一份半伤动作。", "稍后在原地重放一次。", "命中后分裂出两道追击。",
+            "自动瞄准附近敌人。", "命中后弹向附近目标。", "穿透判定范围扩大 25%。"
+        };
+        public static readonly string[] LinkDetails = {
+            "下一次按键发动。", "首次命中后接招。", "前招结束时接招。", "完美闪避后接招，临时升两阶。",
+            "完美弹反后接招，临时升两阶。", "暴击后接招，临时升一阶。", "击杀后接招，临时升一阶。",
+            "每第三次发动时接招。", "前招结束后延迟半秒接招。", "接招并复读前一招一次，额外付费。",
+            "再执行本组两次，每次重新支付战意。"
+        };
         public static readonly string[] Details ={
             "起手使用当前武器的原生攻击。作为后招时，在触发点补一记武器斩。",
             "朝前方挥出宽刃，覆盖近距离扇形区域。",
@@ -39,7 +61,8 @@ namespace RogueLike25D.Moonwell
             "短暂延迟后落锤震地，击碎范围内敌人的护甲。",
             "拉近直线上的敌人，让接下来的近战招式更容易命中。",
             "保留当前装备的主动技或闪避，可在施放后继续接招。",
-            "朝起手方向格挡 0.5 秒。前 0.15 秒为完美弹反。成功反击并刷新本键冷却。"
+            "朝起手方向格挡 0.5 秒。前 0.15 秒为完美弹反。成功反击并刷新本键冷却。",
+            "在瞄准区域连续落下剑雨。", "消耗半颗心发动大范围血色斩击。", "向目标区域降下雷暴。", "触发大范围核爆。"
         };
         public static WeaveCard[] Default(int bar) =>
             bar == 0 ? Example(1) : new[] { new WeaveCard(WeaveMove.Native) };
@@ -62,33 +85,44 @@ namespace RogueLike25D.Moonwell
             return result;
         }
 
-        public static bool Valid(WeaveCard[] cards, int bar = 0, int art = -1)
+        public static bool Valid(WeaveCard[] cards, int bar = 0, int art = -1, int maxDepth = 3)
         {
             if ((uint)bar > 2 || cards == null || cards.Length < 1 || cards.Length > Capacity || cards[0].Link != WeaveLink.Input) return false;
             int depth = 0;
             bool afterNative = false, afterParry = false;
             foreach (var c in cards)
             {
-                if ((uint)c.Move >= Moves.Length || (uint)c.Link >= Links.Length || (uint)c.Mod >= Mods.Length) return false;
+                if ((uint)c.Move >= Moves.Length || (uint)c.Link >= Links.Length || (uint)c.Mod >= Mods.Length || (uint)c.Extra >= Mods.Length) return false;
+                if (c.Extra != WeaveMod.None && (c.Mod == WeaveMod.None || c.Mod == c.Extra)) return false;
                 // Native actions consume their own cooldown or dodge charge. They
                 // cannot be cloned as payloads or generated by secondary hits.
                 if (c.Move == WeaveMove.Native && (bar == 0 || c.Link != WeaveLink.Input || c.Mod != WeaveMod.None)) return false;
                 if (c.Move == WeaveMove.Parry && (bar == 2 || c.Link != WeaveLink.Input || c.Mod != WeaveMod.None)) return false;
                 if (c.Link == WeaveLink.PerfectParry && !afterParry) return false;
                 if (c.Link == WeaveLink.Perfect && (bar != 2 || !afterNative)) return false;
-                if (c.Link == WeaveLink.Hit && (afterNative || afterParry)) return false;
+                if ((c.Link == WeaveLink.Hit || c.Link == WeaveLink.Crit || c.Link == WeaveLink.Kill) && (afterNative || afterParry)) return false;
                 afterParry = CanParry(c.Move, bar, art);
                 afterNative = c.Move == WeaveMove.Native;
                 depth = c.Link == WeaveLink.Input ? 1 : depth + 1;
-                if (depth > 3) return false;
+                if (depth > maxDepth) return false;
             }
             return true;
         }
         public static bool OnCounter(WeaveCard[] cards, int index) =>
             cards != null && index + 1 < cards.Length && cards[index + 1].Link == WeaveLink.PerfectParry;
 
-        public static int Next(WeaveCard[] cards, int index)
+        public static int First(WeaveCard[] cards, bool reverse = false) =>
+            reverse ? Next(cards, 0, true) : 0;
+
+        public static int Next(WeaveCard[] cards, int index, bool reverse = false)
         {
+            // Reverse the sequence of input groups, keeping their conditional tails intact.
+            if (reverse)
+            {
+                for (int i = index - 1; i >= 0; --i) if (cards[i].Link == WeaveLink.Input) return i;
+                for (int i = cards.Length - 1; i >= 0; --i) if (cards[i].Link == WeaveLink.Input) return i;
+                return 0;
+            }
             for (int i = index + 1; i < cards.Length; i++) if (cards[i].Link == WeaveLink.Input) return i;
             return 0;
         }

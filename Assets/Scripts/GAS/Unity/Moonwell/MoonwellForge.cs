@@ -66,7 +66,7 @@ namespace RogueLike25D.GAS
                 Text("更换武器、主动或闪避只需点击它的名称。", col + 26, top + 537, 720, 31, 16, muted, true);
             }
             Text("WASD 移动    /    左键连击    /    右键主动    /    空格闪避    /    F 祭坛", x, y + 672, 975, 44, 20, ivory, true);
-            Text(b.Lab ? "试配示例    五拍 ＋ 量锋 ＋ 折返乘算 ＋ 蓄存。或用危险感知 ＋ 改写入口 ＋ 事件调用。" : "每关可抽词条。第 5、10、15 关扩充槽位。开放全部槽位可直接试配完整组合。", x, y + 717, 985, 40, 17, muted, true);
+            Text(b.Lab ? "试配示例    五拍 ＋ 量锋 ＋ 折返乘算 ＋ 蓄存。或用危险感知 ＋ 改写入口 ＋ 事件调用。" : "每关在祭坛三选一。第 5、10、15 和 19 关必有新武器，集市可锻造升品。", x, y + 717, 985, 40, 17, muted, true);
             Button(free == 0 ? "进入月泉神殿  →" : "还需分配 " + free + " 点", x + 1000, y + 680, 310, 66, free == 0 ? menu.StartTrial : (Action)null, free == 0, 24);
         }
         void BrowseForge(float x, float y, ForgeBuild b)
@@ -107,8 +107,9 @@ namespace RogueLike25D.GAS
         void ForgeHud(Fighter f, float row)
         {
             var b = f.Forge;
-            var art = b.Bar(1);
-            int cost = art == null ? b.ArtCost : WeavePlan.OnCounter(art.Cards, art.Cursor) ? 0 : b.GetArtCost(art.Cards, art.Cursor, b.ArtAuto && !b.Parallel);
+            bool automatic = b.ArtAuto && !b.Parallel;
+            int cost = b.ArtOpeningCost(automatic);
+            int life = b.HalfHeartsDue(cost, f.Fury, f.Hp, automatic, b.BloodArt, true);
             for (int column = 0; column < 3; column++)
             {
                 int i = saved.Order[column];
@@ -121,8 +122,11 @@ namespace RogueLike25D.GAS
                 else if (i == 0) status = b.Weave != null ? "下一招" : "第 " + b.Count + " 刀";
                 else if (i == 2) status = f.Dodges + " / 2";
                 else if (cd > 0) status = cd.ToString("0.0") + " 秒";
-                else if (f.Fury >= cost) status = "就绪";
-                else status = b.Has(4, 17) && f.Hp > .5f ? "消耗半心" : "战意不足";
+                else if (b.BloodArt && automatic) status = "仅限手动";
+                else if (b.BloodArt && f.Hp <= .5f) status = "生命不足";
+                else if (life < 0) status = "战意不足";
+                else if (life > 0) status = life == 1 ? "消耗半心" : "消耗一心";
+                else status = cost > 0 && f.Fury < cost ? "透支战意" : "就绪";
                 Panel(x, row - 94, 208, 78, auto ? gold : teal);
                 Text((auto ? b.Parallel ? "手动+自动" : "自动" : bindings[i]) + "    " + status, x, row - 91, 208, 27, 16, auto ? gold : mint);
                 Text(NextName(b, i), x, row - 66, 208, 38, 21, ivory);
@@ -143,22 +147,26 @@ namespace RogueLike25D.GAS
                 Text(bindings[g] + "    " + c.Name, x + 38, yy, 236, 72, 21, mint, true);
                 Text((g == 1 ? c.Tag + "   冷却 " + b.ArtPeriod.ToString("0.##") + " 秒    战意 " + b.ArtCost : Info(c, g)) + "\n" + c.Text, x + 272, yy, 770, 73, 17, ivory, true);
             }
-            for (int g = 3; g <= 6; g++)
+            if (b.Loom != null) AcquiredPerks(b, x, y);
+            else
             {
-                float yy = y + 326 + (g - 3) * 50;
-                Text(ForgeCatalog.Names[g], x + 38, yy, 135, 43, 19, gold, true);
-                for (int j = 0; j < ForgeBuild.Limit(g, State.Room, b.Lab); j++)
+                for (int g = 3; g <= 6; g++)
                 {
-                    int id = b.Mods[ForgeBuild.Start(g) + j];
-                    var area = new Rect(x + 188 + j * 209, yy, 202, 42);
-                    Box(area.x, yy, 202, 42, ink);
-                    var c = id < 0 ? null : ForgeCatalog.Get(g, id);
-                    Text(c?.Name ?? "空槽", area.x, yy, 202, 42, 17, id < 0 ? muted : mint);
-                    if (c != null && area.Contains(pointer)) hint = c.Text;
+                    float yy = y + 326 + (g - 3) * 50;
+                    Text(ForgeCatalog.Names[g], x + 38, yy, 135, 43, 19, gold, true);
+                    for (int j = 0; j < ForgeBuild.Limit(g, State.Room, b.Lab); j++)
+                    {
+                        int id = b.Mods[ForgeBuild.Start(g) + j];
+                        var area = new Rect(x + 188 + j * 209, yy, 202, 42);
+                        Box(area.x, yy, 202, 42, ink);
+                        var c = id < 0 ? null : ForgeCatalog.Get(g, id);
+                        Text(c?.Name ?? "空槽", area.x, yy, 202, 42, 17, id < 0 ? muted : mint);
+                        if (c != null && area.Contains(pointer)) hint = c.Text;
+                    }
                 }
+                Text(hint, x + 38, y + 526, 1004, 45, 17, ivory, true);
+                Text($"调用基础概率 {b.CallChance}%    /    唤醒 {b.AutoChance}%    /    每 5 深度 +1%    /    闪避最多 2 格", x + 38, y + 570, 1004, 31, 16, muted, true);
             }
-            Text(hint, x + 38, y + 526, 1004, 45, 17, ivory, true);
-            Text($"调用基础概率 {b.CallChance}%    /    唤醒 {b.AutoChance}%    /    每 5 深度 +1%    /    闪避最多 2 格", x + 38, y + 570, 1004, 31, 16, muted, true);
             if (!remote) Button("武技编织    B", x + 42, y + 619, 274, 56, () => toggleRules(true));
             if (!remote) Button("重新配装并重开", x + 399, y + 619, 282, 56, menu.ResetBuild);
             Button("继续战斗", x + 761, y + 619, 274, 56, () => paused = false, true);
@@ -166,6 +174,7 @@ namespace RogueLike25D.GAS
         void ForgeChoice(float x, float y)
         {
             var b = Self.Forge;
+            if (b.Loom != null) { LoomChoice(x, y, b); return; }
             Text("月泉祭坛    /    选择一项强化", x - 600, y - 336, 1200, 68, 32, gold);
             Text(b.Card(0).Name + "    ·    " + b.Card(1).Name + "    ·    " + b.Card(2).Name, x - 595, y - 272, 1190, 38, 19, mint);
             for (int j = 0; j < b.Deals.Length; j++)

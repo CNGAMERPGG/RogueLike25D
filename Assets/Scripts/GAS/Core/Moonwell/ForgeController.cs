@@ -84,7 +84,7 @@ namespace RogueLike25D.Moonwell
                 if (cmd.Aim.Length > .001f) f.Aim = cmd.Aim.Unit;
                 Timers();
                 if (b.Weave != null) SkillTraitTick(cmd);
-                if (b.Weave != null) Gain(3 * Dt);
+                if (b.Weave != null) Gain((b.Loom == null ? 3 : 5 + 2 * b.Loom.Rank(LoomPerk.Recharge)) * Dt);
                 if (spinLeft > 0 && T >= spinTick) Spin();
                 bool slain = killEvent; killEvent = false;
                 if (f.Stagger > 0 && !f.InBasic)
@@ -131,7 +131,9 @@ namespace RogueLike25D.Moonwell
                 if (f.Winding && f.ElapsedTicks >= WeaponProfile.Of(f.Slots[0], f.ChainStep).Timing.Impact(f.AttackTicks))
                     Strike();
                 if (f.Cd[3] > .00001f || f.AttackTime > 0 || (cmd.Buttons & Press.Attack) == 0) return;
-                if (b.Weave != null && b.Weave.Cards[b.Weave.Cursor].Move == WeaveMove.Parry)
+                var nextLeft = b.Weave == null ? default : b.Weave.Cards[b.Weave.Serial == 0 ?
+                    WeavePlan.First(b.Weave.Cards, b.Loom?.Reverse == true) : b.Weave.Cursor];
+                if (nextLeft.Move == WeaveMove.Parry)
                 {
                     // A guard starts on the press, not on the weapon's impact frame.
                     if ((edge & Press.Attack) == 0) return;
@@ -140,11 +142,13 @@ namespace RogueLike25D.Moonwell
                     WeaveStrike();
                     return;
                 }
+                if (T < recoveryUntil) return;
                 var id = f.Slots[0];
                 f.ChainStep = f.ChainWindow > 0 ? (f.ChainStep + 1) % WeaponProfile.Count(id) : 0;
                 var timing = WeaponProfile.Of(id, f.ChainStep).Timing;
                 float rate = b.Card(0).Rate * f.StatValue(Stat.Haste) * .01f * (bloodRush > T ? 1.35f : 1) * (M(9) ? .87f : 1);
                 if (b.Weave != null) rate *= BladeRate();
+                if (Gift(LoomPerk.Plain) && nextLeft.Mod == WeaveMod.None && nextLeft.Extra == WeaveMod.None) rate *= 1.25f;
                 int ticks = Math.Max(timing.Drive + timing.Hold + 3, (int)Math.Round(60 / rate));
                 b.Count++; b.Depth = Depth(true); f.Winding = true;
                 f.Cd[3] = f.BasicLength = f.AttackTime = ticks * Dt; f.ChainWindow = f.Cd[3] + .52f; f.SwingAim = Aim;
@@ -175,7 +179,16 @@ namespace RogueLike25D.Moonwell
                     if (cue.Kind == "parry")
                     {
                         bool perfectBlock = cue.Value > 0;
-                        if (perfectBlock) perfect = T;
+                        if (perfectBlock)
+                        {
+                            perfect = T;
+                            if (Gift(LoomPerk.Rewind) && lastWovenArt != null)
+                            {
+                                var art = lastWovenArt;
+                                var facing = f.GuardFacing;
+                                Later(1, () => RepeatGroup(art, art.Root, 0, P, facing));
+                            }
+                        }
                         manualParry = T + 180;
                         if (guardKind == GuardSource.NativeArt || guardKind == GuardSource.Left || guardKind == GuardSource.Right)
                         {
@@ -186,7 +199,7 @@ namespace RogueLike25D.Moonwell
                         }
                         if (guardKind == GuardSource.Shoulder)
                         {
-                            Refund();
+                            if (b.Loom == null || f.ManualDodge) Refund();
                             if (perfectBlock) ConfirmDodge(true);
                             if (S(12)) Ray(P, P + f.GuardFacing * 110, 26, Atk * 1.05f);
                         }

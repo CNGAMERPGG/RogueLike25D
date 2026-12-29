@@ -24,6 +24,22 @@ namespace RogueLike25D.GAS
             }
             var d = view.draft;
             void Click(Rect r) => Drag(r, r);
+            if (d.Loom == null || d.Size(0) < 5 || d.Size(0) > 12 ||
+                view.WeaveCell(0, d.Size(0) - 1).xMax >= view.TraitCell(0, 0).x)
+                throw new InvalidOperationException("Invalid graded weapon layout");
+            var initial = d.Cards;
+            Drag(view.PaletteCell(false, (int)WeaveMove.Wave), view.WeaveCell(0, 0));
+            if (d.Warning == null || d.Cards != initial) throw new InvalidOperationException("Low grade accepted a wave");
+            Drag(view.PaletteCell(false, (int)WeaveMove.Nova), view.WeaveCell(0, 4));
+            if (d.Warning == null || d.Cards != initial) throw new InvalidOperationException("Locked move accepted");
+            Drag(view.PaletteCell(false, (int)WeaveMove.Wave), view.WeaveCell(0, 4));
+            if (d.Slot != 4 || d.Cards.Length != 5 || d.Cards[3].Move != WeaveMove.Weapon ||
+                d.Cards[3].Link != WeaveLink.Input || d.Cards[4].Move != WeaveMove.Wave)
+                throw new InvalidOperationException("Weapon gap not filled");
+            yield return null;
+            d.Undo();
+            if (d.Cards != initial) throw new InvalidOperationException("Gap edit undo");
+            Debug.Log("[LOOM] PASS variable slots, quality rejection, locked drop, gap fill and undo");
             d.EquipTrait(0, 1, 0);
             d.FillEmpty();
             if (d.HasEmpty || !WeaveTraits.Valid(d.Traits) || d.TraitAt(0, 1) != 0)
@@ -40,20 +56,31 @@ namespace RogueLike25D.GAS
                 if (d.TraitBar != bar) throw new InvalidOperationException("Trait socket hitbox");
                 Click(view.TraitOption(0));
                 if (d.TraitAt(bar, 0) != 0 || d.TraitSlot != 1) throw new InvalidOperationException("Auto advance trait");
-                Drag(view.TraitOption(15), second);
-                Drag(second, first);
-                if (d.TraitAt(bar, 0) != 15 || d.TraitAt(bar, 1) != 0) throw new InvalidOperationException("Swap traits");
-                d.Undo();
+                if (bar == WeaveTraits.Weapon)
+                {
+                    Drag(view.TraitOption(4), second);
+                    var third = view.TraitCell(bar, 2);
+                    Drag(view.TraitOption(15), third);
+                    Drag(third, first);
+                    if (d.Warning == null || d.TraitAt(bar, 0) != 0 || d.TraitAt(bar, 2) != 15)
+                        throw new InvalidOperationException("Grade rejection changed weapon slots");
+                }
+                else
+                {
+                    Drag(view.TraitOption(15), second);
+                    Drag(second, first);
+                    if (d.TraitAt(bar, 0) != 15 || d.TraitAt(bar, 1) != 0) throw new InvalidOperationException("Swap traits");
+                    d.Undo();
+                }
                 Drag(view.TraitOption(6), view.TraitCell((bar + 1) % 4, 0));
                 if (d.Warning == null || d.TraitAt(bar, 0) != 0 || d.TraitAt((bar + 1) % 4, 0) == 6)
                     throw new InvalidOperationException("Cross-bar exclusive accepted");
                 d.ClearTraits();
                 if (d.TraitAt(bar, 0) >= 0 || d.TraitAt(bar, 1) >= 0) throw new InvalidOperationException("Clear sockets");
                 d.Undo();
-                if (bar == WeaveTraits.Weapon) Drag(view.TraitOption(1), view.TraitCell(bar, 2));
                 yield return null;
             }
-            if (d.TraitAt(3, 2) != 1 || d.TraitAt(3, 1) != 15) throw new InvalidOperationException("Weapon socket #3");
+            if (d.TraitAt(3, 2) != 15 || d.TraitAt(3, 1) != 4) throw new InvalidOperationException("Weapon socket #3");
             d.CloseTraits();
             var parryCell = view.PaletteCell(false, (int)WeaveMove.Parry);
             for (int bar = 0; bar < 2; bar++)
@@ -72,8 +99,8 @@ namespace RogueLike25D.GAS
             if (view.TakeWeave(parryCell.center)) throw new InvalidOperationException("Guard in dodge palette");
             Debug.Log("[WEAVE] Guard palette and conditional counter PASS");
             d.Select(0, 0);
-            Drag(view.WeaveCell(0, 2), view.WeaveCell(0, 0));
-            if (d.Cards[0].Move != WeaveMove.Wave || d.Cards[1].Move != WeaveMove.Weapon ||
+            Drag(view.WeaveCell(0, 2), view.WeaveCell(0, 1));
+            if (d.Cards[0].Move != WeaveMove.Weapon || d.Cards[1].Move != WeaveMove.Wave ||
                 d.Cards[2].Move != WeaveMove.Spin || d.Cards[2].Link != WeaveLink.Hit)
                 throw new InvalidOperationException("Move and preserve triggers");
             d.Undo();
@@ -97,7 +124,7 @@ namespace RogueLike25D.GAS
                 throw new InvalidOperationException("Bar reorder or drag cancel");
             yield return null;
             ToggleRules(false);
-            if (!Self.Forge.Trait(3, 1) || !Self.Forge.Trait(2, 0) || !Self.Forge.Trait(1, 15) || !Self.Forge.Trait(0, 0))
+            if (!Self.Forge.Trait(3, 15) || !Self.Forge.Trait(2, 0) || !Self.Forge.Trait(1, 15) || !Self.Forge.Trait(0, 0))
                 throw new InvalidOperationException("Equipped traits lost after HUD reorder");
             Debug.Log("[TRAITS] PASS all four pickers, 9 sockets, fill empty, auto-advance, swap, undo, clear, cross-bar rejection and apply");
             Advance(new Command { Player = 1, Tick = 1, Aim = new V(1, 0), Buttons = Press.Weapon });
@@ -113,6 +140,22 @@ namespace RogueLike25D.GAS
             if (State.Tick != 2 || Self.Cd[1] <= 0 || Self.Forge.WeaveStep.Serial != 1)
                 throw new InvalidOperationException("Live edit reset combat");
             Debug.Log("[WEAVE] PASS three bars, drag, modifiers, cross-bar swap/copy, cancel, undo, hot edit, separate inputs");
+
+            // The client snapshot is detached from the host. Exercise both reward submenus
+            // on the same paused frame, then restart without affecting the next run.
+            State.Phase = Phase.Reward;
+            Self.Page = RewardPage.Skills;
+            Self.Forge.Deals = new[] { (int)LoomPerk.Reverse, (int)LoomPerk.Polish, LoomDeal.RollWeapon(3, 4, 2) };
+            yield return null;
+            Pick(1);
+            if (view.replacing != 1) throw new InvalidOperationException("Missing slot picker");
+            yield return null;
+            view.replacing = -1;
+            Pick(2);
+            if (view.replacing != 2) throw new InvalidOperationException("Missing legendary weapon preview");
+            yield return null;
+            view.replacing = -1;
+            Debug.Log("[LOOM] PASS reward choices, slot picker and weapon preview");
 
             view.saved = new WeaveDraft();
             view.saved.Set(WeavePlan.Example(0));

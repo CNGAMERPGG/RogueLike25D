@@ -77,7 +77,7 @@ namespace RogueLike25D.Moonwell
                 if (S(26)) { Delay(p, 25, 52, Atk * .6f); Delay(z, 47, 52, Atk * .6f); }
                 if (S(27)) restoreHit = true;
                 StepTraits(p, z);
-                if (b.WeaveStep != null) WeaveDodge();
+                if (b.WeaveStep != null) WeaveDodge(automatic);
                 else if (!automatic) Rule(2, P, null, beforeStep);
                 lastStep = T; landing = p; previousStep = dir;
             }

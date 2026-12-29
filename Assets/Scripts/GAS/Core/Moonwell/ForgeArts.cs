@@ -11,9 +11,15 @@ namespace RogueLike25D.Moonwell
             float walk;
             V spot, wall, lure;
             bool CounterChain => WeavePlan.OnCounter(b.WeaveArt?.Cards, b.WeaveArt?.Cursor ?? 0);
-            int ArtPrice(bool automatic) => CounterChain ? 0 : b.GetArtCost(b.WeaveArt?.Cards, b.WeaveArt?.Cursor ?? 0, automatic);
-            bool Ready(bool automatic) => f.Cd[1] <= 0 && recast == 0 &&
-                (f.Fury >= ArtPrice(automatic) || R(17) && f.Hp > .5f);
+            int ArtPrice(bool automatic) => b.ArtOpeningCost(automatic);
+            bool Ready(bool automatic)
+            {
+                if (f.Cd[1] > 0 || recast != 0) return false;
+                if (b.Loom == null) return f.Fury >= ArtPrice(automatic) || R(17) && f.Hp > .5f;
+                var state = b.WeaveArt;
+                return (state == null || b.Loom.CanFire(state.Cards, 1, state.Cursor, 0)) &&
+                    CanPay(ArtPrice(automatic), automatic, b.BloodArt, true);
+            }
             void CastArt(bool automatic)
             {
                 float beforeCost = f.Fury;
@@ -21,14 +27,15 @@ namespace RogueLike25D.Moonwell
                 V p = P, dir = Aim, z = Court.Move(p, dir * 165, 5, false);
                 if (R(13) && f.Fury >= 100) nextDepth += 16;
                 int cost = ArtPrice(automatic);
-                if (f.Fury >= cost) f.Fury -= cost;
+                if (b.Loom != null) cost = Pay(cost, b.BloodArt);
+                else if (f.Fury >= cost) f.Fury -= cost;
                 else if (R(17) && f.Hp > .5f) f.Hp -= .5f;
                 else return;
                 // Reserve no fury for a conditional counter until the guard actually succeeds.
-                int counterCost = CounterChain ? b.GetArtCost(b.WeaveArt.Cards, b.WeaveArt.Cursor, automatic) : 0;
+                int counterCost = b.Loom == null && CounterChain ? b.GetArtCost(b.WeaveArt.Cards, b.WeaveArt.Cursor, automatic) : 0;
                 if (!automatic) b.UsedManualArt = true;
-                var cast = b.WeaveArt == null ? null : Advance(b.WeaveArt);
-                if (cast != null) cast.CounterCost = counterCost;
+                var cast = b.WeaveArt == null ? null : Advance(b.WeaveArt, automatic);
+                if (cast != null) { cast.CounterCost = counterCost; cast.Paid = cost; }
                 bool native = cast == null || cast.Plan[cast.Root].Move == WeaveMove.Native;
                 f.Cd[1] = b.ArtPeriod;
                 f.ArtTime = .18f; f.SwingAim = dir; f.FocusTime = 3;

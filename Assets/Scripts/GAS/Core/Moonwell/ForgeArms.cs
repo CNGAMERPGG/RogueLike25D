@@ -30,17 +30,18 @@ namespace RogueLike25D.Moonwell
                 }
                 else NativeStrike(null);
             }
-            void NativeStrike(Segment source)
+            void NativeStrike(Segment source, V aimed = default)
             {
                 int idle = T - lastAttack; lastAttack = T;
                 // A conditional left action replaces this strike, never the independently equipped right art.
                 if (Rule(0, P)) return;
                 int count = ++b.Flow.BasicCount;
                 bool end = count % 3 == 0;
-                V p = P, dir = Aim;
+                V p = P, dir = aimed.Length > .001f ? aimed : Aim;
                 if (turn) { dir = (Closest(P, 140)?.Pos - P)?.Unit ?? dir; turn = false; }
                 f.SwingAim = dir;
                 float reach = ranges[K] * (M(15) ? 1.22f : 1) + (W == 12 ? heat * 33 : 0);
+                if (source != null && source.Has(WeaveMod.Pierce)) reach *= 1.25f;
                 if (K == 10 && end) { Move(dir * 14); p = P; }
                 bool line = K == 4 && !end || K == 9 || K == 10 || K == 12 || K == 13 && !end || K == 15;
                 bool sweep = K == 11 || K == 2 && count % 2 == 0 || K == 13 && end || K == 4 && end;
@@ -108,7 +109,7 @@ namespace RogueLike25D.Moonwell
                     if (line ? !On(e, p, z, 12) : (e.Pos - p).Unit.Dot(dir) < dot && (e.Pos - p).Length > 24) continue;
                     bool tip = (e.Pos - p).Length >= reach * .72f;
                     hit++;
-                    float mult = scale;
+                    float mult = scale * AttackBoost(source);
                     if (W == 13) mult *= 1 + .25f * Math.Min(4, hit - 1);
                     if (W == 12) heat = tip ? Math.Min(3, heat + 1) : 0;
                     if (W == 14 && tip) Pin(e.Pos);
@@ -127,8 +128,8 @@ namespace RogueLike25D.Moonwell
                     if (K == 7 && (upper > 0 || count % 5 == 0)) { Fx.Interrupt(e, .36f, true); if (upper > 0) upper--; }
                     bool detonate = W == 8 && b.Depth >= 100 && T >= nuke;
                     if (K == 9 || K == 12) mult *= .5f;
-                    WeaponHit(e, mult, true);
-                    if (source != null) Contact(source, e, dir);
+                    bool critical = WeaponHit(e, mult, true);
+                    if (source != null) Contact(source, e, dir, critical);
                     if (hit == 1) Rule(3, e.Pos, e);
                     if (detonate) { nuke = T + 480; SpellBlast(e.Pos, 178, 3 * Atk + 5 * Power); Show("nova", e.Pos, default, 178); }
                 }
@@ -157,9 +158,15 @@ namespace RogueLike25D.Moonwell
                 missed = hit == 0; killEvent = f.Kills > kills; lastOrigin = p;
                 if (source != null) Finish(source, z, dir);
             }
-            void WeaponHit(Enemy e, float scale, bool basic)
+            bool WeaponHit(Enemy e, float scale, bool basic)
             {
-                if (e.Hp <= 0) return;
+                if (e.Hp <= 0) return false;
+                if (Gift(LoomPerk.Concentrate))
+                {
+                    concentration = focusEnemy == e.Id ? Math.Min(5, concentration + 1) : 0;
+                    focusEnemy = e.Id;
+                    scale *= 1 + .08f * concentration;
+                }
                 if (e.Block > 0 && (P - e.Pos).Unit.Dot(e.Dir) > .2f)
                 {
                     if (EdgeTrait(8)) { e.Block = 0; Show("breakGuard", e.Pos); }
@@ -242,6 +249,7 @@ namespace RogueLike25D.Moonwell
                     if (M(22) && e.Stacks > 0) { var adj = Closest(e.Pos, 150, e); if (adj != null) Bleed(adj, e.Stacks); }
                     if (M(39) && ++shotsHit % 4 == 0) Heal();
                 }
+                return critical;
             }
             bool lastBack, turn, restoreHit;
             int mark, shadowReady, fireReady;

@@ -245,8 +245,9 @@ namespace RogueLike25D.Moonwell
         };
     }
     [Serializable]
-    public sealed class ForgeBuild
+    public sealed partial class ForgeBuild
     {
+        public WeaveLoom Loom;
         public float MoonCharge;
         public int[] Traits = WeaveTraits.Empty();
         public bool Trait(int bar, int id)
@@ -264,12 +265,36 @@ namespace RogueLike25D.Moonwell
         int Discount(int cost) => Has(4, 2) ? Math.Max(0, cost - 6) : cost;
         public int ArtCost => Discount(BaseArtCost);
         internal bool UsedManualArt;
+        // Only the opener is charged up front. A guard bills its follow-up on success.
+        public int ArtOpeningCost(bool automatic)
+        {
+            var cards = WeaveArt?.Cards;
+            int index = WeaveArt?.Cursor ?? 0;
+            if (WeavePlan.OnCounter(cards, index)) return 0;
+            if (Loom == null || cards == null) return GetArtCost(cards, index, automatic);
+            if (!automatic && !UsedManualArt && Has(4, 0)) return 0;
+            return cards[index].Move == WeaveMove.Native ? ArtCost : Discount(Loom.Price(cards, 1, index));
+        }
+        public bool BloodArt => Loom != null && WeaveArt != null &&
+            WeaveArt.Cards[WeaveArt.Cursor].Move == WeaveMove.BloodMoon;
+
+        // Number of half-hearts owed, or -1 if the move is unavailable. Keep HUD and simulation in sync.
+        public int HalfHeartsDue(int price, float fury, float hp, bool automatic, bool blood, bool art)
+        {
+            if (blood && (automatic || hp <= .5f)) return -1;
+            int hearts = blood ? 1 : 0;
+            if (price == 0 || fury >= price || Loom?.Has(LoomPerk.Debt) == true && fury + 30 >= price) return hearts;
+            if (automatic || !(Loom?.Has(LoomPerk.Sacrifice) == true || art && Has(4, 17))) return -1;
+            return hp > (hearts + 1) * .5f ? hearts + 1 : -1;
+        }
         public int GetArtCost(WeaveCard[] cards, int index, bool automatic = false)
         {
-            // Bill the complete cast once, even if it includes a native action.
-            // The first manual discount belongs to the room, not the edited bar.
-            if (!automatic && !UsedManualArt && Has(4, 0)) return 0;
-            return cards == null ? ArtCost : Discount(WeavePlan.Cost(cards, index, BaseArtCost));
+            // Total for the editor, including conditional follow-ups.
+            bool free = !automatic && !UsedManualArt && Has(4, 0);
+            if (cards == null || Loom == null)
+                return free ? 0 : cards == null ? ArtCost : Discount(WeavePlan.Cost(cards, index, BaseArtCost));
+            int opener = cards[index].Move == WeaveMove.Native ? BaseArtCost : Loom.Price(cards, 1, index);
+            return Loom.Total(cards, 1, index, BaseArtCost) - opener + (free ? 0 : Discount(opener));
         }
         public int Weapon = 1, Art, Step = 5, Level = 1, StepLevel = 1, CallChance = 60, AutoChance = 70;
         public int[] Mods = { 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
@@ -289,16 +314,18 @@ namespace RogueLike25D.Moonwell
         public ForgeCard Card(int g) => ForgeCatalog.Get(g, Index(g));
         public int Family => Weapon / 3;
         public bool Has(int g, int i) => Array.IndexOf(Mods, i, Start(g), Limit(g, 20, true)) >= 0;
-        public bool DodgeAuto => Has(6, 16) && Has(6, 17) && Has(6, 9);
+        bool AutoKit => Loom != null && Loom.Has(LoomPerk.Signal) && Loom.Has(LoomPerk.Call) && Loom.Has(LoomPerk.Auto);
+        public bool DodgeAuto => AutoKit || Has(6, 16) && Has(6, 17) && Has(6, 9);
         public bool ArtAuto => Has(6, 16) && (Has(6, 21) || Has(6, 17) && Has(6, 10));
-        public bool Parallel => Has(6, 18);
-        public float Interval => Card(2).Rate * (Has(5, 18) ? .75f : 1) * (1 - .1f * (StepLevel - 1));
+        public bool Parallel => AutoKit || Has(6, 18);
+        public float Interval => Card(2).Rate * (1 - .08f * (Loom?.Rank(LoomPerk.Recovery) ?? 0)) * (Has(5, 18) ? .75f : 1) * (1 - .1f * (StepLevel - 1));
         public Skill Pose => poses[Family];
         static readonly Skill[] poses ={Skill.Magic,Skill.Twins,Skill.Greatsword,Skill.Hammer,Skill.Spear,
             Skill.Magic,Skill.Magic,Skill.Twins,Skill.Hammer,Skill.Spear,Skill.Spear,Skill.Greatsword,Skill.Twins,Skill.Spear,Skill.Spear,Skill.Magic};
         public ForgeBuild Copy()
         {
             var b = (ForgeBuild)MemberwiseClone();
+            b.Loom = Loom?.Copy();
             b.Traits = (int[])Traits.Clone();
             b.Flow = Flow.Copy();
             b.Weave = Weave?.Copy();
@@ -309,9 +336,10 @@ namespace RogueLike25D.Moonwell
         public bool Valid()
         {
             if (!WeaveTraits.Valid(Traits)) return false;
+            if (Loom != null && (Weave == null || WeaveArt == null || WeaveStep == null || Loom.TraitError(Traits) != null)) return false;
             if (Weave == null && (WeaveArt != null || WeaveStep != null)) return false;
             for (int bar = 0; bar < 3; bar++)
-                if (Bar(bar) != null && !WeavePlan.Valid(Bar(bar).Cards, bar, Art)) return false;
+                if (Bar(bar) != null && (Loom == null ? !WeavePlan.Valid(Bar(bar).Cards, bar, Art) : Loom.Error(Bar(bar).Cards, bar, Art) != null)) return false;
             if (Flow == null || !ForgeRule.ValidSet(Flow.Rules)) return false;
             if (Mods == null || Mods.Length != 11) return false;
             for (int g = 0; g < 3; g++) if (Index(g) < 0 || Index(g) >= ForgeCatalog.Count(g)) return false;

@@ -16,6 +16,7 @@ namespace RogueLike25D.Moonwell
             };
             f.Forge = new ForgeBuild
             {
+                Loom = setup.Loom?.Copy(),
                 Flow = new RuleState { Rules = (ForgeRule[])setup.Flow.Rules.Clone() },
                 Traits = (int[])setup.Traits.Clone(),
                 Weave = InitialBar(0), WeaveArt = InitialBar(1), WeaveStep = InitialBar(2),
@@ -28,6 +29,7 @@ namespace RogueLike25D.Moonwell
                 CallChance = 50 + Roll(21),
                 AutoChance = 65 + Roll(16)
             };
+            if (f.Forge.Loom != null) f.Forge.Loom.Seed(Roll(1000000));
             f.Fury = 40;
             Array.Clear(f.Levels, 0, f.Levels.Length);
             f.Slots = new[] { f.Forge.Pose, Skill.None, Skill.None, Skill.None, Skill.None };
@@ -45,6 +47,7 @@ namespace RogueLike25D.Moonwell
                     f.Forge.MoonCharge = 0;
                     if (!f.Forge.Has(6, 14)) f.Forge.Storage = 0;
                     f.Forge.Deals = Array.Empty<int>();
+                    f.Forge.Loom?.EnterRoom(f.Forge);
                     f.Fury = Math.Max(f.Fury, 40);
                     forge.Add(f.Id, new ForgeFighter(this, f));
                 }
@@ -53,6 +56,7 @@ namespace RogueLike25D.Moonwell
         {
             var b = f.Forge;
             f.Page = RewardPage.Skills;
+            if (b.Loom != null) { b.Deals = DealLoom(b); return; }
             var offers = new List<int>();
             int Draw(int g)
             {
@@ -92,6 +96,7 @@ namespace RogueLike25D.Moonwell
             var f = Customer(owner, revision, RewardPage.Skills);
             if (f?.Forge == null || index < 0 || index >= f.Forge.Deals.Length) return false;
             var b = f.Forge;
+            if (b.Loom != null) return AcceptLoom(f, new LoomDeal(b.Deals[index]), slot);
             int code = b.Deals[index], g = code / 100, i = code % 100;
             if (g < 3)
             {
