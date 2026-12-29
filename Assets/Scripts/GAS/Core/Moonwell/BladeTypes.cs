@@ -239,11 +239,17 @@ namespace RogueLike25D.Moonwell
         public float DodgeInterval => Math.Max(.5f, (Forge?.Interval ?? 1.25f) - .1f * Stack(Blessing.Current));
         public bool CanDodge => Dodges > 0 && Dash <= 0 && (Stagger <= 0 || InBasic);
         internal int GuardSlot { get; private set; } = -1;
+        public V GuardFacing;
+        public int PerfectGuardTicks;
+        internal V DodgeOrigin;
+        internal bool WatchDodge, ManualDodge;
         public bool Winding;
         internal void BeginGuard(int slot, float duration)
         {
             GuardSlot = slot;
             Guard = duration;
+            GuardFacing = Aim;
+            PerfectGuardTicks = Forge == null ? 0 : WeavePlan.PerfectTicks;
         }
         public int AttackTicks => (int)Math.Round(BasicLength * CombatClock.Hz);
         public int ElapsedTicks => Math.Max(0, AttackTicks - (int)Math.Round(Cd[3] * CombatClock.Hz));

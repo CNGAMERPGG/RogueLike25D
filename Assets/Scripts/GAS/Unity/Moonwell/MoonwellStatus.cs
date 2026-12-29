@@ -210,6 +210,22 @@ namespace RogueLike25D.GAS
             ClassMarks(e, foot, size);
         }
 
+        void GuardArc(Fighter f, Vector2 center)
+        {
+            var facing = new Vector2(f.GuardFacing.X, f.GuardFacing.Y).normalized;
+            if (facing.sqrMagnitude < .1f) facing = new Vector2(f.Aim.X, f.Aim.Y).normalized;
+            const float half = Mathf.PI * .5f;
+            float r = 34 * zoom;
+            bool perfect = f.PerfectGuardTicks > 0;
+            Arc(center, facing, r, half, 9, Fade(ink, .75f));
+            Arc(center, facing, r, half, 5, perfect ? gold : mint);
+            Glyph(Sigil.Armor, center + facing * r, perfect ? ivory : mint, 17);
+            if (!perfect) return;
+            // Keep the block angle fixed while the outer rim counts down the perfect window.
+            float remaining = Mathf.Clamp01((float)f.PerfectGuardTicks / WeavePlan.PerfectTicks);
+            Arc(center, facing, r + 9, half * remaining, 4, ivory);
+        }
+
         void PlayerStatus(Fighter f, Vector2 p)
         {
             if (f.Hp <= 0) return;
@@ -223,7 +239,11 @@ namespace RogueLike25D.GAS
                 GUI.color = Color.white;
                 Arc(ghost, Up, 23, Mathf.PI * f.Return / 3, 3, Shock);
             }
-            if (f.Guard > 0) Ring(center, r, 4, gold);
+            if (f.Guard > 0)
+            {
+                if (f.Forge?.Weave != null) GuardArc(f, center);
+                else Ring(center, r, 4, gold);
+            }
             if (f.Shield > 0 || f.Scale > 0)
             {
                 bool store = f.Scale > 0;
@@ -388,7 +408,10 @@ namespace RogueLike25D.GAS
                     GUI.color = Fade(mint, fade * .57f);
                     SpriteAt(0, 2, Vector2.Lerp(p, b, t), 39 * zoom, dir.x < 0);
                     GUI.color = Color.white;
-                    Arc(center, dir, 25 + t * 39, 1.33f, 6, Fade(mint, fade), true); break;
+                    Arc(center, dir, 25 + t * 39, 1.33f, 6, Fade(mint, fade), true);
+                    if (e.Value == 1 && MatchFeed.Find(State, e.Owner)?.Forge?.Weave != null)
+                        FloatText("完美闪避 +1", p.x, p.y - 115 - t * 32, Fade(mint, 1 - t * t), 23);
+                    break;
                 case "store": case "cleanse":
                     Fragments(center, e.Kind == "store" ? gold : Blood, fade, 9, 54); break;
                 case "releaseScale":

@@ -11,7 +11,9 @@ namespace RogueLike25D.Moonwell
             void Evade(V move, bool automatic)
             {
                 float beforeStep = f.Fury;
-                bool perfectNow = Danger();
+                f.DodgeOrigin = P;
+                f.WatchDodge = D != 7;
+                f.ManualDodge = !automatic;
                 V p = P, dir = move.Length > .01f ? move : Aim;
                 if (D == 7) f.Guard = 0;
                 if (charged) pendingArt = null;
@@ -28,7 +30,7 @@ namespace RogueLike25D.Moonwell
                 }
                 if (D == 2) Decoy(p, 1.5f);
                 if (D == 3) b.Recall = 1.2f;
-                if (D == 7) Guard(2, .35f);
+                if (D == 7) Guard(GuardSource.Shoulder, .35f);
                 if (D == 8 || D == 9) delta = Aim * -len;
                 if (D == 10) { if (b.Echo > 0) delta = b.AfterImage - p; Decoy(p, 3); }
                 if (D == 11 && b.AnchorLife > 0) { delta = b.Anchor - p; if (!extended) { b.AnchorLife += 1; extended = true; } }
@@ -48,13 +50,6 @@ namespace RogueLike25D.Moonwell
                 {
                     int n = 0; foreach (var e in Foes) if (On(e, p, z, 21)) { Bleed(e); n++; }
                     if (n >= 2 && T >= healStep) { Heal(); healStep = T + 300; }
-                }
-                if (perfectNow && D != 7)
-                {
-                    perfect = T; Show("evade", z, p); Gain(10);
-                    if (W == 22) upper = 3;
-                    if (D == 8) instant = T + 120;
-                    if (S(21) && !automatic && T >= freeStep) { Refund(); freeStep = T + 420; }
                 }
                 if (S(1)) rapid = T + 42;
                 if (S(2)) Ray(p, z, 25, 0, e => e.Slow = 1.5f);
@@ -81,8 +76,8 @@ namespace RogueLike25D.Moonwell
                 if (S(25)) foreach (var e in Foes) if (On(e, p, z, 23) && e.Burn > 0) nextCrit = true;
                 if (S(26)) { Delay(p, 25, 52, Atk * .6f); Delay(z, 47, 52, Atk * .6f); }
                 if (S(27)) restoreHit = true;
-                StepTraits(p, z, perfectNow && D != 7);
-                if (b.WeaveStep != null) WeaveDodge(perfectNow && D != 7);
+                StepTraits(p, z);
+                if (b.WeaveStep != null) WeaveDodge();
                 else if (!automatic) Rule(2, P, null, beforeStep);
                 lastStep = T; landing = p; previousStep = dir;
             }

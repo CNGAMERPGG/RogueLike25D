@@ -86,7 +86,7 @@ namespace RogueLike25D.GAS
                 Line(a, b, thickness * (taper ? .12f + .88f * Mathf.Sin((i - .5f) * Mathf.PI / 24) : 1), color); a = b;
             }
         }
-        void ParryFlash(Vector2 feet, Vector2 dir, float t)
+        void ParryFlash(Vector2 feet, Vector2 dir, float t, bool? perfect)
         {
             if (dir.sqrMagnitude < .1f) dir = Vector2.right;
             var center = feet - Vector2.up * (18 * zoom);
@@ -124,7 +124,15 @@ namespace RogueLike25D.GAS
                     Box(contact.x - 7, contact.y - 7, 14, 14, Fade(Color.white, flash));
                 }
             }
-            FloatText("完美格挡", feet.x, feet.y - 139 - 32 * t, Fade(gold, 1 - t * t), 26);
+            if (perfect == true && life > 0)
+            {
+                float r = (72 - 27 * life) * zoom;
+                Arc(center, dir, r, 1.5f, 6 * life, Fade(ivory, life), true);
+                for (int i = -1; i <= 1; i++)
+                    Glint(center + Rotate(dir, i * .8f) * r, Fade(gold, life), i == 0 ? 30 : 19);
+            }
+            string label = perfect == null ? "完美格挡" : perfect.Value ? "完美弹反" : "格挡";
+            FloatText(label, feet.x, feet.y - 139 - 32 * t, Fade(perfect == false ? mint : gold, 1 - t * t), perfect == false ? 21 : 26);
         }
 
         void DrawWave(Crescent wave)

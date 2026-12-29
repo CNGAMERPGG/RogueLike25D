@@ -10,7 +10,8 @@ namespace RogueLike25D.Moonwell
             int recast, bloodRush, lamp, drum, recordStart, bounty, refresh, wallEnd, lureEnd, swapEnd;
             float walk;
             V spot, wall, lure;
-            int ArtPrice(bool automatic) => b.GetArtCost(b.WeaveArt?.Cards, b.WeaveArt?.Cursor ?? 0, automatic);
+            bool CounterChain => WeavePlan.OnCounter(b.WeaveArt?.Cards, b.WeaveArt?.Cursor ?? 0);
+            int ArtPrice(bool automatic) => CounterChain ? 0 : b.GetArtCost(b.WeaveArt?.Cards, b.WeaveArt?.Cursor ?? 0, automatic);
             bool Ready(bool automatic) => f.Cd[1] <= 0 && recast == 0 &&
                 (f.Fury >= ArtPrice(automatic) || R(17) && f.Hp > .5f);
             void CastArt(bool automatic)
@@ -23,8 +24,11 @@ namespace RogueLike25D.Moonwell
                 if (f.Fury >= cost) f.Fury -= cost;
                 else if (R(17) && f.Hp > .5f) f.Hp -= .5f;
                 else return;
+                // Reserve no fury for a conditional counter until the guard actually succeeds.
+                int counterCost = CounterChain ? b.GetArtCost(b.WeaveArt.Cards, b.WeaveArt.Cursor, automatic) : 0;
                 if (!automatic) b.UsedManualArt = true;
                 var cast = b.WeaveArt == null ? null : Advance(b.WeaveArt);
+                if (cast != null) cast.CounterCost = counterCost;
                 bool native = cast == null || cast.Plan[cast.Root].Move == WeaveMove.Native;
                 f.Cd[1] = b.ArtPeriod;
                 f.ArtTime = .18f; f.SwingAim = dir; f.FocusTime = 3;
@@ -68,7 +72,9 @@ namespace RogueLike25D.Moonwell
                 {
                     case 0: spinLeft = 4; f.SpinTime = 1; Spin(); break;
                     case 1: case 14: case 23: charged = true; chargeStart = T; f.ChargeSlot = 1; f.Charge = 0; break;
-                    case 2: case 7: Guard(1, A == 2 ? .6f : .5f); break;
+                    case 2: case 7:
+                        pendingGuard = cast; pendingArt = null;
+                        Guard(GuardSource.NativeArt, A == 2 ? .6f : .5f); break;
                     case 3: Move(z - p); Ray(p, P, 27, n * 1.3f); Blast(P, 42, n * .9f); break;
                     case 4: f.Waves = 5; break;
                     case 5: f.Hunt = 4; break;
@@ -115,7 +121,7 @@ namespace RogueLike25D.Moonwell
                         break;
                 }
                 if (!automatic) Rule(1, P, null, beforeCost);
-                if (!charged && recast == 0 && spinLeft == 0 && !(f.Guard > 0 && guardKind == 1)) EndArt();
+                if (!charged && recast == 0 && spinLeft == 0 && !(f.Guard > 0 && guardKind == GuardSource.NativeArt)) EndArt();
                 if (W == 23) punch = Math.Min(1.5f, (P - p).Length / 132);
             }
             void Release()

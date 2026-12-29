@@ -55,6 +55,22 @@ namespace RogueLike25D.GAS
             }
             if (d.TraitAt(3, 2) != 1 || d.TraitAt(3, 1) != 15) throw new InvalidOperationException("Weapon socket #3");
             d.CloseTraits();
+            var parryCell = view.PaletteCell(false, (int)WeaveMove.Parry);
+            for (int bar = 0; bar < 2; bar++)
+            {
+                d.Select(bar, 0);
+                Click(parryCell);
+                if (!d.CanAddCounter || d.Selected.Move != WeaveMove.Parry)
+                    throw new InvalidOperationException("Missing guard on attack or art");
+                d.AddCounter();
+                if (d.Slot != 1 || d.Selected.Link != WeaveLink.PerfectParry || !d.ParryAt(0))
+                    throw new InvalidOperationException("Missing perfect parry link");
+                yield return null;
+                d.Undo(); d.Undo();
+            }
+            d.Select(2, 0);
+            if (view.TakeWeave(parryCell.center)) throw new InvalidOperationException("Guard in dodge palette");
+            Debug.Log("[WEAVE] Guard palette and conditional counter PASS");
             d.Select(0, 0);
             Drag(view.WeaveCell(0, 2), view.WeaveCell(0, 0));
             if (d.Cards[0].Move != WeaveMove.Wave || d.Cards[1].Move != WeaveMove.Weapon ||

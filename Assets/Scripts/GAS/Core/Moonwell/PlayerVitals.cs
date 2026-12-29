@@ -48,27 +48,64 @@ namespace RogueLike25D.Moonwell
             }
             ChargeHeal(f, ref f.RegenCharge, f.StatValue(Stat.Regen) * Step);
         }
+        void Defended(Fighter f)
+        {
+            f.ReprisalReady = f.Stack(Blessing.Reprisal) > 0; f.ReadyStrike = f.Rank(Skill.Riposte) > 0;
+            if (f.Debt > 0 && f.Rank(Skill.Delay) > 0) emit("cleanse", f.Pos);
+            f.Debt = Math.Max(0, f.Debt - .5f * f.Rank(Skill.Delay));
+            f.ContactGrace = Math.Max(f.ContactGrace, .25f);
+            FighterBuffs.Gain(f, 20);
+        }
+
+        // A real attack can intersect the take-off point, the landing point or
+        // both. Consume one dodge ticket before emitting any follow-up effects.
+        internal void DodgeOriginHit(Fighter f)
+        {
+            if (!f.WatchDodge || f.Dash <= 0 || f.Hp <= 0) return;
+            f.WatchDodge = false;
+            f.Fast = 3;
+            emit("evade", f.Pos, f.DodgeOrigin, f.ManualDodge && f.Forge?.Weave != null ? 1 : 0, f.Id);
+            Defended(f);
+        }
+
         public void Hurt(Fighter f, float amount, V direction, bool contact = false)
         {
             if (f.Hp <= 0) return;
-            if ((f.Guard > 0 && (f.Forge == null || f.Aim.Dot(direction.Unit) <= .05f)) || f.Dash > 0)
+            if (f.Dash > 0)
             {
-                if (f.Guard > 0 && f.GuardSlot >= 0)
+                if (f.Forge != null)
                 {
-                    // Only refund the action that opened this guard, never a dodge or shield.
-                    f.Cd[f.GuardSlot] = 0;
-                    if (f.Slots[f.GuardSlot] == Skill.Parry) f.Counter = 1.45f;
+                    if (!contact) DodgeOriginHit(f);
+                }
+                else
+                {
+                    emit("guard", f.Pos, default, 0, f.Id);
+                    f.Fast = 3;
+                    emit("evade", f.Pos, f.Pos - direction.Unit * 38, 0, f.Id);
+                    Defended(f);
+                }
+                return;
+            }
+            if (f.Guard > 0 && (f.Forge == null || direction.Length < .001f || f.GuardFacing.Dot(direction.Unit) <= .0001f))
+            {
+                // Body overlap cannot spend an armed counter or earn a refund.
+                if (contact && f.Forge != null) return;
+                if (f.Forge != null || f.GuardSlot >= 0)
+                {
+                    if (f.Forge == null)
+                    {
+                        f.Cd[f.GuardSlot] = 0;
+                        if (f.Slots[f.GuardSlot] == Skill.Parry) f.Counter = 1.45f;
+                    }
+                    else f.Immunity = Math.Max(f.Immunity, .1f);
+                    var towardAttack = direction.Length > .001f ? direction.Unit * -1 : f.GuardFacing;
+                    emit("parry", f.Pos, f.Pos + towardAttack, f.PerfectGuardTicks > 0 ? 1 : 0, f.Id);
                     f.Guard = 0;
-                    var towardAttack = direction.Length > .001f ? direction.Unit * -1 : f.Aim;
-                    emit("parry", f.Pos, f.Pos + towardAttack, 0, f.Id);
+                    f.PerfectGuardTicks = 0;
                 }
                 else emit("guard", f.Pos, default, 0, f.Id);
-                if (f.Dash > 0) { f.Fast = 3; emit("evade", f.Pos, f.Pos - direction.Unit * 38, 0, f.Id); }
-                f.ReprisalReady = f.Stack(Blessing.Reprisal) > 0; f.ReadyStrike = f.Rank(Skill.Riposte) > 0;
-                if (f.Debt > 0 && f.Rank(Skill.Delay) > 0) emit("cleanse", f.Pos);
-                f.Debt = Math.Max(0, f.Debt - .5f * f.Rank(Skill.Delay));
-                f.ContactGrace = Math.Max(f.ContactGrace, .25f);
-                FighterBuffs.Gain(f, 20); return;
+                Defended(f);
+                return;
             }
             if (f.Immunity > 0) return;
             f.Immunity = .8f;

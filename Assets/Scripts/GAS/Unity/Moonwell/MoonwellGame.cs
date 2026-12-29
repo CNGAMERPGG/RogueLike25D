@@ -60,7 +60,7 @@ namespace RogueLike25D.GAS
             var bars = view.saved.Bars;
             view.setupBuild.Traits = (int[])view.saved.Traits.Clone();
             view.setupBuild.Weave = new WeaveState { Cards = bars[0] };
-            view.setupBuild.WeaveArt = new WeaveState { Cards = bars[1] };
+            view.setupBuild.WeaveArt = new WeaveState { Cards = WeavePlan.ForArt(bars[1], view.setupBuild.Art) };
             view.setupBuild.WeaveStep = new WeaveState { Cards = bars[2] };
             var host = new MatchHost(ManualClock ? 213 : Guid.NewGuid().GetHashCode());
             if (!host.Join(1, view.points, view.weapon, view.active, view.passive) ||

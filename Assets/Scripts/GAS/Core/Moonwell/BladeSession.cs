@@ -177,6 +177,8 @@ namespace RogueLike25D.Moonwell
             phase = Phase.Cleared;
             foreach (var f in players)
             {
+                f.WatchDodge = false;
+                f.PerfectGuardTicks = 0;
                 f.Stagger = f.Debt = f.SpinTime = f.AttackTime = f.Charge = f.HitFlash = f.Dash = f.Guard = f.Return = f.Scale = 0;
                 f.Winding = false; f.ArtTime = f.BasicLength = f.ChainWindow = 0; f.Buffered = 0;
                 f.Spin = 0; f.ChargeSlot = -1;

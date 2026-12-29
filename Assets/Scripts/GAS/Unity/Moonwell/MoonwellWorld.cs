@@ -204,7 +204,7 @@ namespace RogueLike25D.GAS
                 ArmedPose(f, p);
                 if (f.HitFlash > 0) Ring(p - Vector2.up * 18 * zoom, zoom * (35 - 50 * f.HitFlash), 6, Fade(red, f.HitFlash * 4)); GUI.color = Color.white;
                 PlayerStatus(f, p);
-                if (f.Id == Local)
+                if (f.Id == Local && !(f.Guard > 0 && f.Forge?.Weave != null))
                 {
                     var aim = new Vector2(f.Aim.X, f.Aim.Y);
                     var side = new Vector2(-aim.y, aim.x);
@@ -245,7 +245,9 @@ namespace RogueLike25D.GAS
                 case "weaveFrost":
                     WeaveImpact(e, p, t); break;
                 case "parry":
-                    ParryFlash(p, (b - p).normalized, t); break;
+                    bool woven = MatchFeed.Find(State, e.Owner)?.Forge?.Weave != null;
+                    ParryFlash(p, (b - p).normalized, t, woven ? e.Value == 1 : (bool?)null);
+                    break;
                 case "hit":
                 case "crit":
                 case "hurt":

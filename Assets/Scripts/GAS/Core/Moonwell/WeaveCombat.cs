@@ -22,7 +22,7 @@ namespace RogueLike25D.Moonwell
             if (phase != Phase.Battle && phase != Phase.Cleared) return false;
             if (!WeaveTraits.Valid(traits)) return false;
             var build = players.Find(x => x.Id == owner)?.Forge;
-            if (build == null || !WeavePlan.Valid(left) || !WeavePlan.Valid(right, 1) || !WeavePlan.Valid(dash, 2)) return false;
+            if (build == null || !WeavePlan.Valid(left) || !WeavePlan.Valid(right, 1, build.Art) || !WeavePlan.Valid(dash, 2)) return false;
 
             // Validate the complete edit before touching the host's plans. Keep
             // untouched bars live, including their cursors and in-flight cues.
@@ -55,7 +55,7 @@ namespace RogueLike25D.Moonwell
             {
                 public WeaveState State;
                 public WeaveCard[] Plan => State.Cards;
-                public int Root, Serial;
+                public int Root, Serial, CounterCost;
                 public bool Returned, Step;
                 public float Reach;
             }
@@ -86,6 +86,11 @@ namespace RogueLike25D.Moonwell
             {
                 var cast = Advance(b.Weave);
                 int cost = WeavePlan.Cost(cast.Plan, cast.Root);
+                if (WeavePlan.OnCounter(cast.Plan, cast.Root))
+                {
+                    cast.CounterCost = cost;
+                    cost = 0;
+                }
                 if (f.Fury < cost)
                 {
                     cast.State.Fallback = true;
@@ -98,7 +103,27 @@ namespace RogueLike25D.Moonwell
 
             // Native actions have their own timing. A charge releases on button
             // up, a recast resolves at its destination, and a spin must finish.
-            CastGroup pendingArt, pendingPerfect;
+            CastGroup pendingArt, pendingPerfect, pendingGuard;
+
+            void FinishGuard(bool perfectBlock)
+            {
+                var cast = pendingGuard;
+                pendingGuard = null;
+                if (cast == null) return;
+                bool conditional = WeavePlan.OnCounter(cast.Plan, cast.Root);
+                if (conditional)
+                {
+                    if (!perfectBlock) return;
+                    if (f.Fury < cast.CounterCost)
+                    {
+                        cast.State.Fallback = true;
+                        return;
+                    }
+                    f.Fury -= cast.CounterCost;
+                }
+                Link(new Segment { Cast = cast, Index = cast.Root },
+                    conditional ? WeaveLink.PerfectParry : WeaveLink.End, P, f.GuardFacing);
+            }
 
             void NativeCue(CastGroup cast)
             {
@@ -111,7 +136,7 @@ namespace RogueLike25D.Moonwell
                 if (cast != null) Link(new Segment { Cast = cast, Index = cast.Root }, WeaveLink.End, P, Aim);
             }
 
-            void WeaveDodge(bool perfectNow)
+            void WeaveDodge()
             {
                 var cast = Advance(b.WeaveStep);
                 pendingPerfect = null;
@@ -120,7 +145,7 @@ namespace RogueLike25D.Moonwell
                     NativeCue(cast);
                     int next = cast.Root + 1;
                     if (next >= cast.Plan.Length || cast.Plan[next].Link == WeaveLink.Input) return;
-                    if (cast.Plan[next].Link == WeaveLink.Perfect && !perfectNow)
+                    if (cast.Plan[next].Link == WeaveLink.Perfect)
                     {
                         // A projectile or guard can still confirm this dodge later.
                         pendingPerfect = cast;
@@ -129,8 +154,20 @@ namespace RogueLike25D.Moonwell
                 }
                 Land(cast);
             }
-            void ConfirmDodge()
+            void ConfirmDodge(bool shoulder = false)
             {
+                perfect = T;
+                if (!shoulder)
+                {
+                    if (W == 22) upper = 3;
+                    if (D == 8) instant = T + 120;
+                    if (f.ManualDodge && b.Weave != null) Refund();
+                    if (f.ManualDodge && S(21) && T >= freeStep)
+                    {
+                        if (b.Weave == null) Refund(); else Gain(10);
+                        freeStep = T + 420;
+                    }
+                }
                 ConfirmStepTraits();
                 var cast = pendingPerfect;
                 pendingPerfect = null;
@@ -158,6 +195,12 @@ namespace RogueLike25D.Moonwell
                 node.Pending = mod == WeaveMod.Triple ? 3 : mod == WeaveMod.Echo ? 2 : 1;
                 if (cast.State.Serial == cast.Serial) { cast.State.Last = index; cast.State.LastTick = T; }
                 s.Emit("weave", origin, origin + dir, (int)node.Card.Move, f.Id, index);
+                if (node.First && node.Card.Move == WeaveMove.Parry)
+                {
+                    pendingGuard = cast;
+                    Guard(cast.State == b.Weave ? GuardSource.Left : GuardSource.Right, .5f);
+                    return;
+                }
                 if (node.First && node.Card.Move == WeaveMove.Weapon)
                     NativeStrike(node);
                 else

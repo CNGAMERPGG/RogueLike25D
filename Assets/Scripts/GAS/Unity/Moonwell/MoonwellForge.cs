@@ -108,7 +108,7 @@ namespace RogueLike25D.GAS
         {
             var b = f.Forge;
             var art = b.Bar(1);
-            int cost = art == null ? b.ArtCost : b.GetArtCost(art.Cards, art.Cursor, b.ArtAuto && !b.Parallel);
+            int cost = art == null ? b.ArtCost : WeavePlan.OnCounter(art.Cards, art.Cursor) ? 0 : b.GetArtCost(art.Cards, art.Cursor, b.ArtAuto && !b.Parallel);
             for (int column = 0; column < 3; column++)
             {
                 int i = saved.Order[column];
@@ -116,7 +116,9 @@ namespace RogueLike25D.GAS
                 bool auto = i == 1 && b.ArtAuto || i == 2 && b.DodgeAuto;
                 var cd = i == 0 ? f.Cd[3] : i == 1 ? f.Cd[1] : f.Cd[4];
                 string status;
-                if (i == 0) status = b.Weave != null ? "下一招" : "第 " + b.Count + " 刀";
+                bool leftGuard = i == 0 && f.BasicLength <= 0 && cd > 0 && b.Weave != null;
+                if (leftGuard) status = cd.ToString("0.0") + " 秒";
+                else if (i == 0) status = b.Weave != null ? "下一招" : "第 " + b.Count + " 刀";
                 else if (i == 2) status = f.Dodges + " / 2";
                 else if (cd > 0) status = cd.ToString("0.0") + " 秒";
                 else if (f.Fury >= cost) status = "就绪";
@@ -124,7 +126,7 @@ namespace RogueLike25D.GAS
                 Panel(x, row - 94, 208, 78, auto ? gold : teal);
                 Text((auto ? b.Parallel ? "手动+自动" : "自动" : bindings[i]) + "    " + status, x, row - 91, 208, 27, 16, auto ? gold : mint);
                 Text(NextName(b, i), x, row - 66, 208, 38, 21, ivory);
-                Bar(x + 5, row - 23, 198, 6, 1 - cd / (i == 0 ? Mathf.Max(.01f, f.BasicLength) : i == 1 ? b.ArtPeriod : f.DodgeInterval), mint);
+                Bar(x + 5, row - 23, 198, 6, 1 - cd / (leftGuard ? WeavePlan.LeftParryCooldown : i == 0 ? Mathf.Max(.01f, f.BasicLength) : i == 1 ? b.ArtPeriod : f.DodgeInterval), mint);
             }
             Box(23, 141, 344, 31, panel);
             Text("战意 " + Mathf.FloorToInt(f.Fury) + "   ·   深度 " + b.Depth + (b.Weapon == 8 ? " / 100" : ""), 34, 141, 320, 31, 17, gold, true);

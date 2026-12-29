@@ -133,6 +133,20 @@ namespace RogueLike25D.Moonwell
         {
             e.Start = e.Pos; e.End = end; e.Travel = e.TravelMax = duration; e.Pushed = pushed; e.Contacts = 0;
         }
+        // Only a hit the player actually avoided counts. Use the same geometry
+        // and occlusion as damage, without spending an attack on the old position.
+        static bool Watching(Fighter f) => f.WatchDodge && f.Dash > 0 && f.Hp > 0;
+        static bool InThrust(Enemy e, V from, V tip, V point) =>
+            (Court.Nearest(point, from, tip) - point).Length <= e.Width && Court.Clear(e.Pos, point);
+        static bool InSweep(Enemy e, bool radial, V point)
+        {
+            V d = point - e.Pos;
+            return d.Length <= e.SweepRadius && (radial || d.Length < 1 || d.Unit.Dot(e.Dir) >= Math.Cos(e.HalfAngle))
+                && Court.Clear(e.Pos, point);
+        }
+        static bool InRain(Enemy e, V mark, V point) =>
+            (point - mark).Length <= e.ImpactRadius && Court.Clear(mark, point);
+
         internal void TickTravel(Enemy e)
         {
             var old = e.Pos;
@@ -149,11 +163,13 @@ namespace RogueLike25D.Moonwell
                 {
                     var f = players[i];
                     if ((e.Contacts & (1 << i)) != 0 || f.Hp <= 0) continue;
-                    if ((Court.Nearest(f.Pos, old, tip) - f.Pos).Length <= e.Width && Court.Clear(e.Pos, f.Pos))
+                    if (InThrust(e, old, tip, f.Pos))
                     {
                         e.Contacts |= 1 << i;
                         vitals.Hurt(f, e.Damage, e.Dir);
                     }
+                    else if (Watching(f) && InThrust(e, old, tip, f.DodgeOrigin))
+                        vitals.DodgeOriginHit(f);
                 }
             }
         }
@@ -190,9 +206,10 @@ namespace RogueLike25D.Moonwell
                     bool radial = e.Attack == Pattern.Nova;
                     foreach (var f in players)
                     {
-                        var d = f.Pos - e.Pos;
-                        if (d.Length <= e.SweepRadius && (radial || d.Length < 1 || d.Unit.Dot(e.Dir) >= Math.Cos(e.HalfAngle)) &&
-                            Court.Clear(e.Pos, f.Pos)) vitals.Hurt(f, e.Boss ? (radial ? 2 : 1) : e.Attack == Pattern.Heavy ? 1 : .5f, d);
+                        if (InSweep(e, radial, f.Pos))
+                            vitals.Hurt(f, e.Boss ? (radial ? 2 : 1) : e.Attack == Pattern.Heavy ? 1 : .5f, f.Pos - e.Pos);
+                        else if (Watching(f) && InSweep(e, radial, f.DodgeOrigin))
+                            vitals.DodgeOriginHit(f);
                     }
                     Emit(radial ? "nova" : "sweep", e.Pos, e.Pos + e.Dir, e.SweepRadius);
                     break;
@@ -201,7 +218,12 @@ namespace RogueLike25D.Moonwell
                     {
                         Emit("impact", mark, default, e.ImpactRadius);
                         foreach (var f in players)
-                            if ((f.Pos - mark).Length <= e.ImpactRadius && Court.Clear(mark, f.Pos)) vitals.Hurt(f, e.Boss ? 1.5f : 1, (f.Pos - mark).Length < 1 ? f.Pos - e.Pos : f.Pos - mark);
+                        {
+                            if (InRain(e, mark, f.Pos))
+                                vitals.Hurt(f, e.Boss ? 1.5f : 1, (f.Pos - mark).Length < 1 ? f.Pos - e.Pos : f.Pos - mark);
+                            else if (Watching(f) && InRain(e, mark, f.DodgeOrigin))
+                                vitals.DodgeOriginHit(f);
+                        }
                     }
                     e.Marks = Array.Empty<V>();
                     break;

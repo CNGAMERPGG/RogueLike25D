@@ -97,7 +97,11 @@ namespace RogueLike25D.Moonwell
             {
                 if (slot != 0) return false;
                 if (g == 0) { b.Weapon = i; b.Flow.BasicCount = 0; b.Storage = b.Count = b.Depth = 0; }
-                if (g == 1) { b.Art = i; b.Level = 1; }
+                if (g == 1)
+                {
+                    b.Art = i; b.Level = 1;
+                    if (b.WeaveArt != null) b.WeaveArt.Cards = WeavePlan.ForArt(b.WeaveArt.Cards, i);
+                }
                 if (g == 2) { b.Step = i; b.StepLevel = 1; }
             }
             else

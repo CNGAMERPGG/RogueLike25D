@@ -18,7 +18,8 @@ namespace RogueLike25D.GAS
             "....#..../.#..#..#./..#.#.#../...###.../#########/...###.../..#.#.#../.#..#..#./....#....",
             "...##..../..####.../.######../..####.../...##..../...#...../..#...#../##..##.##/..##.....",
             "......##./.....##../....##.../...##..../..##...#./.##....#./.##...##./..#####../...###...",
-            "....#..../...###.../..#.#.#../.#..#..#./#########/.#..#..#./..#.#.#../...###.../....#...."
+            "....#..../...###.../..#.#.#../.#..#..#./#########/.#..#..#./..#.#.#../...###.../....#....",
+            "....#..../..#####../#########/#...#...#/#..###..#/.#..#..#./.#.....#./..#...#../...###..."
         };
         void Emblem(WeaveMove move, float x, float y, float size, Color tint)
         {
@@ -172,7 +173,7 @@ namespace RogueLike25D.GAS
                 Text(cost + " 战意", x + 79, y + 2, 58, 25, 14, gold);
                 Emblem(card.Move, x + 7, y + 34, 2, color);
                 Text(CardName(Self.Forge, bar, card), x + 26, y + 25, 109, 36, 18, ivory);
-                string sub = card.Move == WeaveMove.Native ? "装备原技" : WeavePlan.Mods[(int)card.Mod];
+                string sub = card.Move == WeaveMove.Parry ? "完美 0.15 秒" : card.Move == WeaveMove.Native ? "装备原技" : WeavePlan.Mods[(int)card.Mod];
                 if (input && bar == 2 && card.Move != WeaveMove.Native) sub = "落地 · " + sub;
                 Text(sub, x + 2, y + 57, 134, 28, 14, card.Mod == WeaveMod.None ? muted : color);
             }
@@ -195,7 +196,7 @@ namespace RogueLike25D.GAS
         internal Rect WeaveCell(int row, int slot) => new Rect(
             BoardX + (slot < 0 ? 24 : 198 + 146 * slot), BoardY + 60 + 95 * row, slot < 0 ? 166 : 139, 88);
         internal Rect PaletteCell(bool mod, int i) => new Rect(
-            BoardX + 120 + i * (mod ? 202 : 134), BoardY + (mod ? 557 : 504), mod ? 194 : 126, 45);
+            BoardX + 120 + i * (mod ? 202 : 120), BoardY + (mod ? 557 : 504), mod ? 194 : 112, 45);
 
         Token TokenAt(Vector2 point)
         {
@@ -210,7 +211,7 @@ namespace RogueLike25D.GAS
             var trait = TraitAtPoint(point);
             if (draft.PickingTraits || trait.Kind != Part.Outside) return trait;
             for (int j = 0; j < WeavePlan.Moves.Length; j++)
-                if (PaletteCell(false, j).Contains(point)) return new Token(Part.Move, draft.Bar, j);
+                if ((draft.Bar != 2 || j != (int)WeaveMove.Parry) && PaletteCell(false, j).Contains(point)) return new Token(Part.Move, draft.Bar, j);
             for (int j = 0; j < WeavePlan.Mods.Length; j++)
                 if (PaletteCell(true, j).Contains(point)) return new Token(Part.Modifier, draft.Bar, j);
             return default;
@@ -335,17 +336,22 @@ namespace RogueLike25D.GAS
                 phrase += "   →   " + LinkLabel(cards, k, bar, cards[k].Link) + "接" + CardName(b, bar, cards[k]);
             Text(bindings[bar] + "    " + phrase, x + 29, y + 392, 964, 46, 20, ivory, true);
             string total = payHealth ? "战意不足 · 消耗半颗心" : "这一招 " + cost + " 战意    /    当前 " + Mathf.FloorToInt(Self.Fury);
+            if (WeavePlan.OnCounter(cards, start)) total = "完美时消耗 " + cost + " 战意  /  当前 " + Mathf.FloorToInt(Self.Fury);
             Text(total, x + 1010, y + 392, 318, 46, 18, Self.Fury < cost ? red : gold);
             Box(x + 24, y + 439, 1303, 2, teal);
 
             Text("衔接", x + 28, y + 451, 86, 44, 18, muted, true);
-            for (int j = 0; j < (bar == 2 ? 4 : 3); j++)
+            bool counter = draft.ParryAt(slot - 1);
+            for (int j = 0; j < (bar == 2 || counter ? 4 : 3); j++)
             {
-                var link = (WeaveLink)j;
+                var link = counter && j == 3 ? WeaveLink.PerfectParry : (WeaveLink)j;
                 Button(LinkLabel(cards, slot, bar, link), x + 120 + 157 * j, y + 451, 148, 44,
                     draft.Link(link, true) ? (Action)(() => draft.Link(link, false)) : null, card.Link == link, 17);
             }
-            Text("一次按键最多接两招", x + 763, y + 451, 296, 44, 17, muted);
+            if (draft.CanAddCounter)
+                Button(WeavePlan.OnCounter(cards, slot) ? "编辑完美弹反后招" : "＋ 完美弹反", x + 763, y + 451, 296, 44,
+                    () => { if (WeavePlan.OnCounter(cards, slot)) draft.Select(bar, slot + 1); else draft.AddCounter(); }, false, 17);
+            else Text("一次按键最多接两招", x + 763, y + 451, 296, 44, 17, muted);
             Button("拆下这张", x + 1100, y + 451, 224, 44, cards.Length > 1 ? (Action)draft.Remove : null, false, 17);
 
             string hint = WeavePlan.Details[(int)card.Move] + "   " + modInfo[(int)card.Mod];
@@ -356,6 +362,7 @@ namespace RogueLike25D.GAS
                 var labels = mod ? WeavePlan.Mods : WeavePlan.Moves;
                 for (int j = 0; j < labels.Length; j++)
                 {
+                    if (bar == 2 && !mod && j == (int)WeaveMove.Parry) continue;
                     var r = PaletteCell(mod, j);
                     bool hot = r.Contains(pointer);
                     bool on = j == (mod ? (int)card.Mod : (int)card.Move);
@@ -384,7 +391,8 @@ namespace RogueLike25D.GAS
                 Button(examples[bar, j], x + 120 + j * 196, y + 649, 186, 46, () => draft.Set(Preset(bar, preset)), false, 17);
             }
             string help = bar == 0 ? "可长按连击，战意不足改用武器攻击。" :
-                bar == 1 ? payHealth ? "空匣印生效，战意不足时消耗半颗心。" : "使用装备主动技的冷却，战意不足不出招。" : "始终闪避，战意不足跳过后招。完美闪避需先放装备原技。";
+                bar == 1 ? payHealth ? "空匣印生效，战意不足时消耗半颗心。" : "使用装备主动技的冷却，战意不足不出招。" : "手动完美闪避返还 1 格。接招需先放闪避原技。";
+            if (draft.ParryAt(start)) help = "正面前 0.15 秒完美，格挡成功刷新本键冷却。后招战意不足时跳过。";
             Text(help + "   /   B 应用   /   Esc 取消", x + 28, y + 705, 899, 52, 17, mint, true);
         }
     }

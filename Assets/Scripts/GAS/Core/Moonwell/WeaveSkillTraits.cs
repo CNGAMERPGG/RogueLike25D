@@ -179,7 +179,7 @@ namespace RogueLike25D.Moonwell
                 if (Has(15) && T - lastStep <= 60) Ray(landing, p, 26, Atk * 1.10f, Burn);
             }
 
-            void StepTraits(V p, V z, bool perfectNow)
+            void StepTraits(V p, V z)
             {
                 bool Has(int id) => b.Trait(2, id);
                 V path = z - p;
@@ -267,10 +267,8 @@ namespace RogueLike25D.Moonwell
                     }
                     Later(30, () => { Discharge(p); Discharge(z); });
                 }
-                // A single dodge can dodge multiple projectiles and also trigger
-                // an immediate danger cue. Snapshot traits once, then consume once.
+                // Snapshot the traits now, then consume them once on a confirmed dodge.
                 stepTriggers = (Has(3) ? 1 : 0) | (Has(7) ? 2 : 0) | (Has(12) ? 4 : 0);
-                if (perfectNow) ConfirmStepTraits();
             }
 
             void ConfirmStepTraits()

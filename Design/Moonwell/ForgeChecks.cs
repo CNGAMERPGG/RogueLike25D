@@ -189,16 +189,129 @@ internal static class ForgeChecks
                     Check((cue.From - start).Length > 50, "step follow-up emitted at landing");
                 }
             }
-            Check((hero.Pos - start).Length > 50 && hero.Dodges == 1 && hero.Cd[4] > 0, "step always moves and spends one charge");
+            Check((hero.Pos - start).Length > 50 && (threatened ? hero.Dodges == 2 && hero.Cd[4] == 0 : hero.Dodges == 1 && hero.Cd[4] > 0), "only actual dodge refunds a charge");
             Check(hits == (expectFrost ? 1 : 0) && (expectFrost || hero.Fury >= fury), "step trigger and cost");
         }
         var perfect = new[] { native, new WeaveCard(WeaveMove.Frost, WeaveLink.Perfect) };
         Dodge(perfect, false, 40, false);
         Dodge(perfect, true, 40, true);
+        Dodge(WeavePlan.Default(2), true, 40, false);
         Dodge(after, false, 40, true);
         Dodge(new[] { new WeaveCard(WeaveMove.Frost) }, false, 40, true);
         Dodge(new[] { new WeaveCard(WeaveMove.Frost) }, false, 0, false);
+        var landing = Create(1, 4, 0);
+        var dodger = landing.players[0];
+        Check(landing.EditWeave(1, left, WeavePlan.Default(1), perfect), "equip landing check");
+        dodger.Dodges = 1; dodger.Cd[4] = 1;
+        Tick(landing, 1, Press.Dodge);
+        landing.ForgeTestShot(); landing.ForgeTestShot();
+        int landingPulses = 0;
+        for (int t = 2; t <= 20; ++t)
+        {
+            Tick(landing, t, 0);
+            landingPulses += landing.CopyEvents().Count(c => c.Kind == "weaveFrost");
+        }
+        Check(dodger.Dodges == 1 && dodger.Cd[4] > 0 && landingPulses == 1, "two shots during a single dodge refund only one charge and one follow-up");
         Console.WriteLine("PASS three weave bars, atomic edits, art cooldown, landing, perfect dodge and safe fallback");
+    }
+
+    static void ParryChecks()
+    {
+        var native = new WeaveCard(WeaveMove.Native);
+        var parry = new WeaveCard(WeaveMove.Parry);
+        var follow = new WeaveCard(WeaveMove.Frost, WeaveLink.PerfectParry);
+        var left = WeavePlan.Default(0); var right = WeavePlan.Default(1); var step = WeavePlan.Default(2);
+        var invalid = Create(1, 4, 0);
+        Check(!invalid.EditWeave(1, new[] { parry }, new[] { native, follow }, step), "non-guard art cannot perfect parry");
+        Check(!invalid.EditWeave(1, new[] { new WeaveCard(WeaveMove.Sweep), follow }, right, step), "no orphan perfect parry link");
+        Check(!invalid.EditWeave(1, left, right, new[] { parry }), "no parry in dodge bar");
+        Check(!invalid.EditWeave(1, new[] { new WeaveCard(WeaveMove.Parry, WeaveLink.Input, WeaveMod.Triple) }, right, step), "no copied parry");
+
+        void Guard(bool primary, int impact, bool perfect, bool rear = false, int art = 4, bool twice = false)
+        {
+            var s = Create(1, art, 0); var f = s.players[0];
+            var cards = new[] { art == 4 ? parry : native, follow };
+            var key = primary ? 0 : 1;
+            Check(s.EditWeave(1, primary ? cards : left, primary ? right : cards, step), "equip guard " + art);
+            f.Immunity = 0; var hp = f.Hp;
+            int guards = 0, pulses = 0;
+            bool blocked = !rear && impact <= 30;
+            string label = $"parry key={key} art={art} impact={impact} rear={rear}";
+            for (int t = 1; t <= impact + 2; ++t)
+            {
+                if (t == impact) { s.ForgeTestShot(rear); if (twice) s.ForgeTestShot(); }
+                Tick(s, t, primary ? Press.Attack : Press.Weapon);
+                foreach (var cue in s.CopyEvents())
+                {
+                    if (cue.Kind == "parry") { ++guards; Check(cue.Value == (perfect ? 1 : 0), label + " grade"); }
+                    if (cue.Kind == "weaveFrost") ++pulses;
+                }
+                if (t == impact && blocked) Check(f.Cd[primary ? 3 : 1] == 0, label + " cooldown");
+            }
+            Check((blocked ? f.Hp == hp : f.Hp < hp) && guards == (blocked ? 1 : 0), label + " damage and feedback");
+            Check(pulses == (perfect ? 1 : 0) && f.Forge.Bar(key).Serial == 1, label + " followup and held input");
+        }
+        Guard(true, 1, true, twice: true);
+        Guard(false, 9, true);
+        Guard(false, 10, false);
+        Guard(true, 32, false);
+        Guard(false, 1, false, rear: true);
+        Guard(false, 1, true, art: 2);
+        Guard(false, 10, false, art: 7);
+        Guard(true, 30, false);
+        Guard(false, 31, false);
+
+        // Keep a native counter functional when the player swaps a guard out for a different art.
+        var original = new[] { native, follow };
+        var repaired = WeavePlan.ForArt(original, 4);
+        Check(repaired[0].Move == WeaveMove.Parry && original[0].Move == WeaveMove.Native &&
+            WeavePlan.Valid(repaired, 1, 4), "guard replacement is copy-on-write");
+
+        var empty = Create(1, 4, 0);
+        var fighter = empty.players[0];
+        fighter.Fury = 0;
+        Check(empty.EditWeave(1, left, repaired, step), "zero-fury guard");
+        Tick(empty, 1, Press.Weapon);
+        Check(fighter.Guard > 0 && fighter.Cd[1] > 0, "conditional cost must not prevent guard");
+        empty.ForgeTestShot();
+        Check(empty.Submit(1, new Command { Tick = 2, Player = 1, Aim = new V(-1, 0) }), "reverse aim");
+        empty.Step();
+        Check(empty.CopyEvents().Count(c => c.Kind == "parry" && c.Value == 1) == 1 &&
+            fighter.Cd[1] == 0, "defense uses the original aim, not the live cursor");
+        Tick(empty, 3, 0);
+        Check(empty.CopyEvents().Count(c => c.Kind == "weaveFrost") == 1, "counter pays from successful block");
+
+        var shoulder = Create(1, 4, 7);
+        Check(shoulder.EditWeave(1, left, right, new[] { native, new WeaveCard(WeaveMove.Frost, WeaveLink.Perfect) }), "shoulder link");
+        Tick(shoulder, 1, Press.Dodge);
+        shoulder.ForgeTestShot();
+        Tick(shoulder, 2, 0);
+        Tick(shoulder, 3, 0);
+        Check(shoulder.players[0].Dodges == 2 && shoulder.CopyEvents().Count(c => c.Kind == "weaveFrost") == 1, "delayed shoulder parry refunds and links once");
+
+        void Avoid(Pattern pattern, bool aimed)
+        {
+            var trial = Create(1, 4, 0);
+            var hero = trial.players[0];
+            Check(trial.EditWeave(1, left, right, step), "equip origin check");
+            var enemy = trial.enemies[0];
+            enemy.Pos = hero.Pos - new V(48, 0);
+            enemy.Stun = 0; enemy.Windup = .01f; enemy.Attack = pattern;
+            enemy.Dir = new V(aimed ? 1 : -1, 0);
+            if (pattern == Pattern.Rain) enemy.Marks = new[] { hero.Pos };
+            int confirmations = 0;
+            for (int i = 1; i <= 12; i++)
+            {
+                Tick(trial, i, i == 1 ? Press.Dodge : 0);
+                confirmations += trial.CopyEvents().Count(c => c.Kind == "evade");
+            }
+            Check(confirmations == (aimed ? 1 : 0) && hero.Dodges == (aimed ? 2 : 1), $"origin {pattern} aimed={aimed}");
+        }
+        Avoid(Pattern.Sweep, false);
+        Avoid(Pattern.Sweep, true);
+        Avoid(Pattern.Thrust, true);
+        Avoid(Pattern.Rain, true);
+        Console.WriteLine("PASS guard windows, held input, origin hit tests, counter cost, shoulder and replacement");
     }
 
     static void TraitChecks()
@@ -310,6 +423,7 @@ internal static class ForgeChecks
     {
         WeaveChecks();
         WeaveBarChecks();
+        ParryChecks();
         TraitChecks();
         ConditionChecks();
         var s = Create(1, 0, 5, 0, 2, 1, -1, -1, -1, -1, -1, -1, -1, -1);
@@ -394,9 +508,10 @@ namespace RogueLike25D.Moonwell
 {
     public sealed partial class BladeSession
     {
-        internal void ForgeTestShot()
+        internal void ForgeTestShot(bool rear = false)
         {
-            shots.Add(new Shot { Id = 600, Pos = players[0].Pos + new V(tick == 2 ? 48 : 15, 0), Dir = new V(-1, 0), Life = 3, Damage = 1 });
+            float side = rear ? -1 : 1;
+            shots.Add(new Shot { Id = 600 + shots.Count, Pos = players[0].Pos + new V((tick == 2 ? 48 : 15) * side, 0), Dir = new V(-side, 0), Life = 3, Damage = 1 });
         }
     }
 }

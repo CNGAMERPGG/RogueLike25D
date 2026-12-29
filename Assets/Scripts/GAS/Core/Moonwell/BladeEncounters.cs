@@ -96,10 +96,20 @@ namespace RogueLike25D.Moonwell
         {
             for (int i = shots.Count - 1; i >= 0; i--)
             {
-                var s = shots[i]; s.Life -= Dt; s.Pos += s.Dir * (Dt * EnemyProfile.ProjectileSpeed);
+                var s = shots[i];
+                var previous = s.Pos;
+                s.Life -= Dt; s.Pos += s.Dir * (Dt * EnemyProfile.ProjectileSpeed);
                 if (!Court.Open(s.Pos, 4)) s.Life = 0;
                 if (s.Life > 0) foreach (var f in players)
                         if (f.Hp > 0 && (f.Pos - s.Pos).Length < 20) { combat.Vitals.Hurt(f, s.Damage, s.Dir); s.Life = 0; break; }
+                // Physical targets take priority, even if a different player's
+                // dodge origin overlaps this tick. An origin never consumes a shot.
+                if (s.Life > 0)
+                    foreach (var f in players)
+                        if (f.WatchDodge && f.Dash > 0 && f.Hp > 0 &&
+                            (f.DodgeOrigin - s.Pos).Length < 20 && (f.DodgeOrigin - previous).Dot(s.Dir) >= 0 &&
+                            Court.Clear(s.Pos, f.DodgeOrigin))
+                            combat.Vitals.DodgeOriginHit(f);
                 if (s.Life <= 0) shots.RemoveAt(i); else shots[i] = s;
             }
         }

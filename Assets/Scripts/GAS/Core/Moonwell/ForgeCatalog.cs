@@ -69,12 +69,12 @@ namespace RogueLike25D.Moonwell
             new [] {
                 new ForgeCard("旋风斩", "旋转", "1 秒内发出四次 60% 武器命中，允许移动，出手计数只加一。", 4f, 0),
                 new ForgeCard("拔刀斩", "蓄力", "蓄力最多 1.2 秒，发射从窄到宽的斩波，伤害由 120% 提升至 320%。", 5f, 0),
-                new ForgeCard("回浪式", "格挡", "架势持续 0.6 秒，挡住首击后回斩 160%。成功立即恢复冷却。", 6f, 0),
+                new ForgeCard("回浪式", "格挡", "正面格挡 0.6 秒，前 0.15 秒完美弹反。成功回斩 160% 并恢复冷却。", 6f, 0),
                 new ForgeCard("破阵刺", "位移", "沿指向突进 5 米，路径造成 130% 伤害，命中末端再追加 90%。", 4f, 0),
                 new ForgeCard("剑气纵横", "架势", "持续 5 秒，每次普攻额外发射一道固定宽度的剑气，单道 65%。", 12f, 0),
                 new ForgeCard("血债", "架势", "持续 4 秒，对带三层流血的敌人，允许暴击的直接伤害必暴击。", 10f, 0),
                 new ForgeCard("落雷架", "阵地", "向前掷一枚引雷桩，持续 5 秒。击中范围内目标时落雷，每秒最多两次。", 7f, 0),
-                new ForgeCard("借刀", "格挡", "迎击 0.5 秒，格挡成功立即恢复冷却，朝瞄准方向并反打一次 200% 斩击。", 8f, 0),
+                new ForgeCard("借刀", "格挡", "正面格挡 0.5 秒，前 0.15 秒完美弹反。成功回斩 200% 并恢复冷却。", 8f, 0),
                 new ForgeCard("问路石", "投掷", "丢出一块石印，持续 3 秒。再按一次跃至石印，落地造成 180% 冲击。", 4f, 0),
                 new ForgeCard("背水诀", "献祭", "消耗当前生命的 25%，保留至少半颗心。5 秒内获得 35% 攻速和 命中吸血。", 12f, 0),
                 new ForgeCard("断潮", "剑气", "横切 5 米，清除普通弹幕。每清一枚弹丸，剑气增加 15%，最多翻倍。", 6f, 0),
@@ -208,7 +208,7 @@ namespace RogueLike25D.Moonwell
                 new ForgeCard("短靴", "闪避词条", "距离缩短 20%，充能时间减少 25%。", 0f, 0),
                 new ForgeCard("追风", "闪避词条", "从上一次闪避起点朝当前位置射出剑气。", 0f, 0),
                 new ForgeCard("留一手", "闪避词条", "自动闪避仅可用第一格，自动发动回 8 战意。", 0f, 0),
-                new ForgeCard("偷步", "闪避词条", "手动完美闪避返还一格充能，冷却 7 秒。", 0f, 0),
+                new ForgeCard("偷步", "闪避词条", "手动完美闪避额外获得 10 战意，冷却 7 秒。", 0f, 0),
                 new ForgeCard("蹬人", "闪避词条", "落点推开近敌，撞墙破甲。", 0f, 0),
                 new ForgeCard("踏浪印", "闪避词条", "每次闪避让下一击额外获得 8 深度。", 0f, 0),
                 new ForgeCard("纸符", "闪避词条", "第二次闪避消耗 15 战意，获得半颗心护盾。", 0f, 0),
@@ -311,7 +311,7 @@ namespace RogueLike25D.Moonwell
             if (!WeaveTraits.Valid(Traits)) return false;
             if (Weave == null && (WeaveArt != null || WeaveStep != null)) return false;
             for (int bar = 0; bar < 3; bar++)
-                if (Bar(bar) != null && !WeavePlan.Valid(Bar(bar).Cards, bar)) return false;
+                if (Bar(bar) != null && !WeavePlan.Valid(Bar(bar).Cards, bar, Art)) return false;
             if (Flow == null || !ForgeRule.ValidSet(Flow.Rules)) return false;
             if (Mods == null || Mods.Length != 11) return false;
             for (int g = 0; g < 3; g++) if (Index(g) < 0 || Index(g) >= ForgeCatalog.Count(g)) return false;

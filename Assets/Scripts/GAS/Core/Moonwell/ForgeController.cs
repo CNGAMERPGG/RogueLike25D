@@ -9,7 +9,9 @@ namespace RogueLike25D.Moonwell
         {
             int shieldEnd, queuedArt, queuedStep;
             int lastAttack = -180, lastThreat = -120, autoTick, attempts, perfect = -999, nextDepth, bonusHit;
-            int chargeStart, spinLeft, spinTick, instant, rapid, manualParry, guardKind, autoEnd;
+            enum GuardSource { None, NativeArt, Shoulder, Shield, Left, Right }
+            GuardSource guardKind;
+            int chargeStart, spinLeft, spinTick, instant, rapid, manualParry, autoEnd;
             bool killEvent, autoAction, charged;
             float distance;
             V landing, previousStep;
@@ -59,8 +61,21 @@ namespace RogueLike25D.Moonwell
                 for (int i = 0; i < 5; i++) f.Cd[i] = Down(f.Cd[i]);
                 if (f.Dodges < 2 && f.Cd[4] <= .00001f) f.Cd[4] = ++f.Dodges == 2 ? 0 : f.DodgeInterval;
                 f.Stagger = Down(f.Stagger); f.AttackTime = Down(f.AttackTime); f.Dash = Down(f.Dash);
-                if (f.Guard > 0 && f.Guard <= Dt && guardKind == 1) EndArt();
-                f.Guard = Down(f.Guard); f.HitFlash = Down(f.HitFlash); f.ArtTime = Down(f.ArtTime);
+                if (f.Dash <= .000001f)
+                {
+                    f.Dash = 0;
+                    f.WatchDodge = false;
+                    if (guardKind != GuardSource.Shoulder) pendingPerfect = null;
+                }
+                if (f.PerfectGuardTicks > 0) f.PerfectGuardTicks--;
+                if (f.Guard > 0 && f.Guard <= Dt + .000001f)
+                {
+                    f.Guard = 0;
+                    FinishGuard(false);
+                    guardKind = GuardSource.None;
+                }
+                else f.Guard = Down(f.Guard);
+                f.HitFlash = Down(f.HitFlash); f.ArtTime = Down(f.ArtTime);
                 f.ChainWindow = Down(f.ChainWindow); f.SpinTime = Down(f.SpinTime);
                 FighterBuffs.Tick(f); s.combat.Vitals.Tick(f);
                 if (f.Hp <= 0) return;
@@ -106,7 +121,7 @@ namespace RogueLike25D.Moonwell
                 }
 
                 if (recast > 0 && (art || T >= recast || autoAction && T >= autoEnd)) { queuedArt = 0; Recast(); return; }
-                if (f.SpinTime > 0 || f.ArtTime > 0 || f.Guard > 0 && guardKind != 3) return;
+                if (f.SpinTime > 0 || f.ArtTime > 0 || f.Guard > 0 && guardKind != GuardSource.Shield) return;
                 if (art && Ready(false)) { queuedArt = 0; CastArt(false); return; }
                 if (!art && b.ArtAuto && Ready(true) && T >= autoTick && ((L(10) && slain) || (L(21) && CountNear(165) > 0)))
                 {
@@ -116,6 +131,15 @@ namespace RogueLike25D.Moonwell
                 if (f.Winding && f.ElapsedTicks >= WeaponProfile.Of(f.Slots[0], f.ChainStep).Timing.Impact(f.AttackTicks))
                     Strike();
                 if (f.Cd[3] > .00001f || f.AttackTime > 0 || (cmd.Buttons & Press.Attack) == 0) return;
+                if (b.Weave != null && b.Weave.Cards[b.Weave.Cursor].Move == WeaveMove.Parry)
+                {
+                    // A guard starts on the press, not on the weapon's impact frame.
+                    if ((edge & Press.Attack) == 0) return;
+                    f.BasicLength = 0;
+                    f.Cd[3] = WeavePlan.LeftParryCooldown;
+                    WeaveStrike();
+                    return;
+                }
                 var id = f.Slots[0];
                 f.ChainStep = f.ChainWindow > 0 ? (f.ChainStep + 1) % WeaponProfile.Count(id) : 0;
                 var timing = WeaponProfile.Of(id, f.ChainStep).Timing;
@@ -124,7 +148,7 @@ namespace RogueLike25D.Moonwell
                 int ticks = Math.Max(timing.Drive + timing.Hold + 3, (int)Math.Round(60 / rate));
                 b.Count++; b.Depth = Depth(true); f.Winding = true;
                 f.Cd[3] = f.BasicLength = f.AttackTime = ticks * Dt; f.ChainWindow = f.Cd[3] + .52f; f.SwingAim = Aim;
-                if (K == 5 && b.Count % 2 == 1) Guard(3, .15f);
+                if (K == 5 && f.Dash <= 0 && b.Count % 2 == 1) Guard(GuardSource.Shield, .15f);
                 if (instant > T || W == 32 && T % 60 < 12) { instant = 0; Strike(); }
             }
             void Cancel()
@@ -132,9 +156,14 @@ namespace RogueLike25D.Moonwell
                 if (f.InBasic || f.Winding) f.Cd[3] = f.AttackTime = f.BasicLength = 0;
                 f.Winding = false; f.ChainWindow = 0;
             }
-            void Guard(int kind, float time)
+            void Guard(GuardSource kind, float time)
             {
-                guardKind = kind; f.BeginGuard(0, time);
+                // Taking a stance ends a dodge. Never credit both for one hit.
+                f.Dash = 0; f.WatchDodge = false; pendingPerfect = null;
+                guardKind = kind;
+                int slot = kind == GuardSource.Left ? 3 :
+                    kind == GuardSource.NativeArt || kind == GuardSource.Right ? 1 : -1;
+                f.BeginGuard(slot, time);
             }
             public void Feedback()
             {
@@ -145,13 +174,30 @@ namespace RogueLike25D.Moonwell
                     if (cue.Kind == "evade" && f.Dash > 0) ConfirmDodge();
                     if (cue.Kind == "parry")
                     {
-                        perfect = T; manualParry = T + 180;
-                        if (guardKind == 1) { f.Cd[1] = 0; f.ArtTime = 0; Blast(P, 96, ArtPower * (A == 7 ? 2 : 1.6f)); EndArt(); }
-                        if (guardKind == 2) { ConfirmDodge(); Refund(); if (S(12)) Ray(P, P + Aim * 110, 26, Atk * 1.05f); }
+                        bool perfectBlock = cue.Value > 0;
+                        if (perfectBlock) perfect = T;
+                        manualParry = T + 180;
+                        if (guardKind == GuardSource.NativeArt || guardKind == GuardSource.Left || guardKind == GuardSource.Right)
+                        {
+                            f.Cd[f.GuardSlot] = 0;
+                            if (guardKind != GuardSource.Left) f.ArtTime = 0;
+                            Blast(P, 96, guardKind == GuardSource.NativeArt ? ArtPower * (A == 7 ? 2 : 1.6f) : Atk * 1.25f);
+                            FinishGuard(perfectBlock);
+                        }
+                        if (guardKind == GuardSource.Shoulder)
+                        {
+                            Refund();
+                            if (perfectBlock) ConfirmDodge(true);
+                            if (S(12)) Ray(P, P + f.GuardFacing * 110, 26, Atk * 1.05f);
+                        }
                         if (R(21) && T >= parryHeal) { Heal(); parryHeal = T + 360; }
-                        if (W == 17) { if (shieldSpot.Length > 0 && T < shieldEnd) Ray(shieldSpot, P + Aim * 92, 25, Atk); shieldSpot = P; shieldEnd = T + 180; }
+                        if (W == 17)
+                        {
+                            if (shieldSpot.Length > 0 && T < shieldEnd) Ray(shieldSpot, P + f.GuardFacing * 92, 25, Atk);
+                            if (perfectBlock) { shieldSpot = P; shieldEnd = T + 180; }
+                        }
                         if (W == 16 || W == 41) stock = Math.Min(8, stock + 1);
-                        guardKind = 0;
+                        guardKind = GuardSource.None;
                     }
                 }
             }
