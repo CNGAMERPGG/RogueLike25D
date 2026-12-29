@@ -566,6 +566,8 @@ namespace RogueLike25D.Rooms
         {
             if (surroundMaterial) return surroundMaterial;
             surroundMaterial = CreateFlatMaterial("Forest Room Surround Material", new Color(0.11f, 0.16f, 0.10f));
+            var texture = Resources.Load<Texture2D>("Rooms/Forest/Art/ForestFloorBase_HD");
+            if (texture) surroundMaterial.mainTexture = texture;
             return surroundMaterial;
         }
 
@@ -573,6 +575,8 @@ namespace RogueLike25D.Rooms
         {
             if (innerShadowMaterial) return innerShadowMaterial;
             innerShadowMaterial = CreateFlatMaterial("Forest Room Inner Shadow Material", new Color(0.08f, 0.12f, 0.08f));
+            var texture = Resources.Load<Texture2D>("Rooms/Forest/Art/ForestFloorBase_HD");
+            if (texture) innerShadowMaterial.mainTexture = texture;
             return innerShadowMaterial;
         }
 
