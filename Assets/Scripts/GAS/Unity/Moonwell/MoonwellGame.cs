@@ -56,8 +56,9 @@ namespace RogueLike25D.GAS
             if (view.remote) return;
             var host = new MatchHost(ManualClock ? 213 : Guid.NewGuid().GetHashCode());
             if (!host.Join(1, view.points, view.weapon, view.active, view.passive) ||
-                (view.forgeMode && !host.EquipForge(1,view.setupBuild)) || !host.Begin()) return;
+                (view.forgeMode && !host.EquipForge(1, view.setupBuild)) || !host.Begin()) return;
             Attach(host.Connect(1), host);
+            if (Self.Forge != null && !ManualClock) ToggleRules(true);
         }
 
         // Call on the Unity thread once the first complete frame is available.
@@ -70,6 +71,8 @@ namespace RogueLike25D.GAS
             solo = localHost;
             feed = next;
             view.remote = solo == null;
+            view.rulesOpen = false;
+            view.toggleRules = ToggleRules;
             view.paused = view.wide = false;
             NewRoom();
             return true;
@@ -92,9 +95,31 @@ namespace RogueLike25D.GAS
             audioBus.Play("learn");
         }
 
+        void ToggleRules(bool open)
+        {
+            if (solo == null || !InRoom || Self.Forge == null) return;
+            if (open)
+            {
+                view.BeginRules(Self.Forge);
+                view.paused = true;
+            }
+            else
+            {
+                if (!solo.EditRules(Local, view.draftRules)) return;
+                view.setupBuild.Flow.Rules = (ForgeRule[])view.draftRules.Clone();
+                if (!feed.Poll()) return;
+                view.SetFrame(State, Self);
+                view.rulesOpen = view.paused = false;
+            }
+            view.buttons.Clear();
+            controls.Reset();
+            accumulated = 0;
+        }
+
         public void ResetBuild()
         {
             if (view.remote) return;
+            view.rulesOpen = false;
             solo = null;
             feed = null;
             view.SetFrame(null, null);
@@ -165,7 +190,7 @@ namespace RogueLike25D.GAS
                 if (index >= build.Deals.Length) return;
                 if (dest < 0) dest = build.Slot(build.Deals[index] / 100, State.Room);
                 if (dest < 0) { view.replacing = index; audioBus.Play("pick"); return; }
-                Reward(RewardAction.Forge,index,dest); return;
+                Reward(RewardAction.Forge, index, dest); return;
             }
             if (index >= Self.Offers.Length) return;
             if (dest < 0) dest = BladeSession.SlotFor(Self, Self.Offers[index].Id);
@@ -209,6 +234,15 @@ namespace RogueLike25D.GAS
                 view.pointer = new Vector2(pos.x, Screen.height - pos.y) / view.scale;
                 if (mouse.leftButton.wasPressedThisFrame && view.Click(view.pointer, PlayPick)) return;
             }
+            if (view.rulesOpen)
+            {
+                if (key?.bKey.wasPressedThisFrame == true || key?.enterKey.wasPressedThisFrame == true) ToggleRules(false);
+                else if (key?.escapeKey.wasPressedThisFrame == true) { view.draftRules = Self.Forge.Flow.Rules; ToggleRules(false); }
+                else if (view.waitingForFirstMove && key?.pKey.wasPressedThisFrame == true) { ToggleRules(false); ResetBuild(); }
+                return;
+            }
+            if (InRoom && !view.remote && Self.Forge != null && key?.bKey.wasPressedThisFrame == true)
+            { ToggleRules(true); return; }
             if (key?.escapeKey.wasPressedThisFrame == true)
             {
                 if (InRoom)
@@ -228,7 +262,7 @@ namespace RogueLike25D.GAS
                 if (index >= 0)
                 {
                     if (view.replacing < 0) Pick(index);
-                    else if (Self.Forge != null) Pick(view.replacing,index);
+                    else if (Self.Forge != null) Pick(view.replacing, index);
                     else if (index < 2) Pick(view.replacing, (Blades.Active(Self.Offers[view.replacing].Id) ? 1 : 3) + index);
                 }
                 return;

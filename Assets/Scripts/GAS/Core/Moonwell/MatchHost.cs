@@ -25,6 +25,14 @@ namespace RogueLike25D.Moonwell
 
         public bool EquipForge(int owner, ForgeBuild build) => session.EquipForge(owner, build);
 
+        // Local authority edit. No simulation step or reward is spent while the menu is open.
+        public bool EditRules(int owner, ForgeRule[] rules)
+        {
+            if (!session.EditRules(owner, rules)) return false;
+            revision++;
+            return true;
+        }
+
         public bool Begin()
         {
             if (!session.Begin()) return false;
@@ -88,8 +96,13 @@ namespace RogueLike25D.Moonwell
                     player.BonusGold = player.Sold = 0;
                     player.Prize = default;
                 }
-                frame = new MatchFrame { Revision = host.revision, RewardVersion = rewardVersion,
-                    State = snapshot, MissedEvents = host.Missed(afterRevision, snapshot) };
+                frame = new MatchFrame
+                {
+                    Revision = host.revision,
+                    RewardVersion = rewardVersion,
+                    State = snapshot,
+                    MissedEvents = host.Missed(afterRevision, snapshot)
+                };
                 return true;
             }
 
@@ -109,7 +122,7 @@ namespace RogueLike25D.Moonwell
                 var s = host.session;
                 switch (r.Action)
                 {
-                    case RewardAction.Forge: return s.ForgePick(Owner,r.Room,r.Index,r.Slot);
+                    case RewardAction.Forge: return s.ForgePick(Owner, r.Room, r.Index, r.Slot);
                     case RewardAction.Skip: return s.Skip(Owner, r.Room);
                     case RewardAction.Recover: return s.Claim(Owner, r.Room, true);
                     case RewardAction.Claim: return s.Claim(Owner, r.Room, false);

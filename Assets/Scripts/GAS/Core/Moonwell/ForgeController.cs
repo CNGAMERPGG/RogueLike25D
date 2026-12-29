@@ -7,7 +7,7 @@ namespace RogueLike25D.Moonwell
     {
         sealed partial class ForgeFighter
         {
-            int shieldEnd;
+            int shieldEnd, queuedArt, queuedStep;
             int lastAttack = -180, lastThreat = -120, autoTick, attempts, perfect = -999, nextDepth, bonusHit;
             int chargeStart, spinLeft, spinTick, instant, rapid, manualParry, guardKind, autoEnd;
             bool killEvent, autoAction, first = true, charged;
@@ -54,6 +54,8 @@ namespace RogueLike25D.Moonwell
             }
             public void Tick(Command cmd, Press edge)
             {
+                if ((edge & Press.Weapon) != 0) queuedArt = T + 9;
+                if ((edge & Press.Dodge) != 0) queuedStep = T + 7;
                 for (int i = 0; i < 5; i++) f.Cd[i] = Down(f.Cd[i]);
                 if (f.Dodges < 2 && f.Cd[4] <= .00001f) f.Cd[4] = ++f.Dodges == 2 ? 0 : f.DodgeInterval;
                 f.Stagger = Down(f.Stagger); f.AttackTime = Down(f.AttackTime); f.Dash = Down(f.Dash);
@@ -76,11 +78,11 @@ namespace RogueLike25D.Moonwell
                     f.Stride += (P - old).Length; distance += (P - old).Length;
                 }
                 f.Facing = f.Moving && !f.InBasic ? move : Aim;
-                bool dodge = (edge & Press.Dodge) != 0 && (!b.DodgeAuto || b.Parallel);
-                bool art = (edge & Press.Weapon) != 0 && (!b.ArtAuto || b.Parallel);
+                bool dodge = queuedStep >= T && (!b.DodgeAuto || b.Parallel);
+                bool art = queuedArt >= T && (!b.ArtAuto || b.Parallel);
                 if (b.Recall > 0) b.Recall = Down(b.Recall);
-                if (dodge && D == 3 && b.Recall > 0) { Move(landing - P); b.Recall = 0; f.Dash = 0; return; }
-                if (dodge && f.CanDodge && f.Guard <= 0) { Evade(move, false); return; }
+                if (dodge && D == 3 && b.Recall > 0) { queuedStep = 0; Move(landing - P); b.Recall = 0; f.Dash = 0; return; }
+                if (dodge && f.CanDodge && f.Guard <= 0) { queuedStep = 0; Evade(move, false); return; }
                 if (!art && b.DodgeAuto && f.Guard <= 0 && T >= lastThreat + 60 && f.CanDodge && (!S(20) || f.Dodges == 2) && Danger())
                 {
                     lastThreat = T;
@@ -96,9 +98,9 @@ namespace RogueLike25D.Moonwell
                     return;
                 }
 
-                if (recast > 0 && (art || T >= recast || autoAction && T >= autoEnd)) { Recast(); return; }
+                if (recast > 0 && (art || T >= recast || autoAction && T >= autoEnd)) { queuedArt = 0; Recast(); return; }
                 if (f.SpinTime > 0 || f.ArtTime > 0 || f.Guard > 0 && guardKind != 3) return;
-                if (art && Ready(false)) { CastArt(false); return; }
+                if (art && Ready(false)) { queuedArt = 0; CastArt(false); return; }
                 if (!art && b.ArtAuto && Ready(true) && T >= autoTick && ((L(10) && slain) || (L(21) && CountNear(165) > 0)))
                 {
                     autoTick = T + (L(21) ? (int)(b.Card(1).Rate * 60) : 60);

@@ -247,6 +247,9 @@ namespace RogueLike25D.Moonwell
     [Serializable]
     public sealed class ForgeBuild
     {
+        public RuleState Flow = new RuleState();
+        public float ArtPeriod => Card(1).Rate * .78f * (Has(4, 6) ? .82f : 1) * (1 - .08f * (Level - 1));
+        public int ArtCost => Art == 2 || Art == 7 ? 0 : Has(4, 2) ? 8 : 14;
         public int Weapon = 1, Art, Step = 5, Level = 1, StepLevel = 1, CallChance = 60, AutoChance = 70;
         public int[] Mods = { 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
         public int[] Deals = Array.Empty<int>();
@@ -275,10 +278,12 @@ namespace RogueLike25D.Moonwell
         public ForgeBuild Copy()
         {
             var b = (ForgeBuild)MemberwiseClone();
+            b.Flow = Flow.Copy();
             b.Mods = (int[])Mods.Clone(); b.Deals = (int[])Deals.Clone(); return b;
         }
         public bool Valid()
         {
+            if (Flow == null || !ForgeRule.ValidSet(Flow.Rules)) return false;
             if (Mods == null || Mods.Length != 11) return false;
             for (int g = 0; g < 3; g++) if (Index(g) < 0 || Index(g) >= ForgeCatalog.Count(g)) return false;
             for (int g = 3; g <= 6; g++) for (int j = 0; j < Limit(g, 20, true); j++)

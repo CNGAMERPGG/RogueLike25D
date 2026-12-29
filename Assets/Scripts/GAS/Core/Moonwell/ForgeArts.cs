@@ -10,10 +10,11 @@ namespace RogueLike25D.Moonwell
             int recast, bloodRush, lamp, drum, recordStart, bounty, refresh, wallEnd, lureEnd, swapEnd;
             float walk;
             V spot, wall, lure;
-            int Cost() => A == 2 || A == 7 ? 0 : Math.Max(0, 20 - (R(2) ? 6 : 0));
+            int Cost() => b.ArtCost;
             bool Ready(bool automatic) => f.Cd[1] <= 0 && recast == 0 && (f.Fury >= Cost() || R(0) && first && !automatic || R(17) && f.Hp > .5f);
             void CastArt(bool automatic)
             {
+                float beforeCost = f.Fury;
                 Cancel(); autoAction = automatic;
                 V p = P, dir = Aim, z = Court.Move(p, dir * 165, 5, false);
                 if (R(13) && f.Fury >= 100) nextDepth += 16;
@@ -24,7 +25,7 @@ namespace RogueLike25D.Moonwell
                     else return;
                 }
                 first = false;
-                f.Cd[1] = b.Card(1).Rate * (R(6) ? .82f : 1) * (1 - .08f * (b.Level - 1));
+                f.Cd[1] = b.ArtPeriod;
                 f.ArtTime = .18f; f.SwingAim = dir; f.FocusTime = 3;
                 Show("skill", p, z);
                 if (W == 41 && stock > 0) { Ray(p, z, 46, Atk * .55f * stock); stock = 0; }
@@ -104,6 +105,7 @@ namespace RogueLike25D.Moonwell
                         else { spot = z; Anchor(z, 3); recast = T + 180; autoEnd = T + 90; }
                         break;
                 }
+                if (!automatic) Rule(1, P, null, beforeCost);
                 if (W == 23) punch = Math.Min(1.5f, (P - p).Length / 132);
             }
             void Release()

@@ -7,13 +7,13 @@ namespace RogueLike25D.GAS
     internal sealed partial class MoonwellView
     {
         internal bool forgeMode = true;
-        internal ForgeBuild setupBuild = new ForgeBuild();
+        internal ForgeBuild setupBuild = new ForgeBuild { Art = 3 };
         int browse = -1, page, socket;
         readonly string[] bindings = { "左键", "右键", "空格" };
         static string Info(ForgeCard c, int group)
         {
             if (group == 0) return $"{c.Tag}    {c.Rate:0.##} 击 / 秒    {c.Power:0%} 攻击力";
-            if (group == 1) return c.Tag + "    冷却 " + c.Rate + " 秒";
+            if (group == 1) return c.Tag + "    基础冷却 " + (c.Rate * .78f).ToString("0.##") + " 秒";
             return group == 2 ? c.Tag + "    每格 " + c.Rate + " 秒" : c.Tag;
         }
         void ChangeSlot(int group, int index = 0) { browse = group; socket = index; page = 0; }
@@ -25,7 +25,7 @@ namespace RogueLike25D.GAS
             Text(b.Lab ? "自由试配    /    全部槽位开放" : "战士    /    本局起手", col + 25, top + 12, 510, 47, 25, gold, true);
             Button(b.Lab ? "返回正常闯关" : "自由试配", col + 602, top + 12, 178, 43, () =>
             {
-                setupBuild = new ForgeBuild { Weapon = b.Weapon, Art = b.Art, Step = b.Step, Lab = !b.Lab };
+                setupBuild = new ForgeBuild { Weapon = b.Weapon, Art = b.Art, Step = b.Step, Lab = !b.Lab, Flow = b.Flow };
             }, false, 18);
             for (int g = 0; g < 3; g++)
             {
@@ -54,7 +54,7 @@ namespace RogueLike25D.GAS
                 Button("起手附魔   /   " + ForgeCatalog.Get(3, b.Mods[0]).Name, col + 20, top + 412, 286, 49, () => ChangeSlot(3), false, 18);
                 Text(ForgeCatalog.Get(3, b.Mods[0]).Text, col + 328, top + 411, 450, 51, 17, ivory, true);
                 Text("快速搭配", col + 28, top + 479, 130, 36, 18, gold, true);
-                Button("三相风暴", col + 136, top + 478, 194, 57, () => setupBuild = new ForgeBuild(), false, 18);
+                Button("三相风暴", col + 136, top + 478, 194, 57, () => setupBuild = new ForgeBuild { Art = 3 }, false, 18);
                 Button("盾反流", col + 347, top + 478, 194, 57, () => setupBuild = new ForgeBuild { Weapon = 17, Art = 2, Step = 7 }, false, 18);
                 Button("重剑核爆", col + 558, top + 478, 215, 57, () => setupBuild = new ForgeBuild { Weapon = 8, Art = 13, Step = 8 }, false, 18);
                 Text("更换武器、主动或闪避只需点击它的名称。", col + 26, top + 537, 720, 31, 16, muted, true);
@@ -106,11 +106,11 @@ namespace RogueLike25D.GAS
                 float x = w / 2 - 322 + i * 216;
                 bool auto = i == 1 && b.ArtAuto || i == 2 && b.DodgeAuto;
                 var cd = i == 0 ? f.Cd[3] : i == 1 ? f.Cd[1] : f.Cd[4];
-                string status = i == 0 ? "第 " + b.Count + " 刀" : i == 2 ? f.Dodges + " / 2" : cd > 0 ? cd.ToString("0.0") + " 秒" : f.Fury < 20 && b.Art != 2 && b.Art != 7 ? "战意不足" : "就绪";
+                string status = i == 0 ? "第 " + b.Count + " 刀" : i == 2 ? f.Dodges + " / 2" : cd > 0 ? cd.ToString("0.0") + " 秒" : f.Fury < b.ArtCost && b.Art != 2 && b.Art != 7 ? "战意不足" : "就绪";
                 Panel(x, row - 94, 208, 78, auto ? gold : teal);
                 Text((auto ? b.Parallel ? "手动+自动" : "自动" : bindings[i]) + "    " + status, x, row - 91, 208, 27, 16, auto ? gold : mint);
                 Text(b.Card(i).Name, x, row - 66, 208, 38, 21, ivory);
-                Bar(x + 5, row - 23, 198, 6, 1 - cd / (i == 0 ? Mathf.Max(.01f, f.BasicLength) : i == 1 ? b.Card(1).Rate : f.DodgeInterval), mint);
+                Bar(x + 5, row - 23, 198, 6, 1 - cd / (i == 0 ? Mathf.Max(.01f, f.BasicLength) : i == 1 ? b.ArtPeriod : f.DodgeInterval), mint);
             }
             Box(23, 141, 344, 31, panel);
             Text("战意 " + Mathf.FloorToInt(f.Fury) + "   ·   深度 " + b.Depth + (b.Weapon == 8 ? " / 100" : ""), 34, 141, 320, 31, 17, gold, true);
@@ -125,7 +125,7 @@ namespace RogueLike25D.GAS
             {
                 var c = b.Card(g); float yy = y + 77 + g * 79;
                 Text(bindings[g] + "    " + c.Name, x + 38, yy, 236, 72, 21, mint, true);
-                Text(Info(c, g) + "\n" + c.Text, x + 272, yy, 770, 73, 17, ivory, true);
+                Text((g == 1 ? c.Tag + "   冷却 " + b.ArtPeriod.ToString("0.##") + " 秒    战意 " + b.ArtCost : Info(c, g)) + "\n" + c.Text, x + 272, yy, 770, 73, 17, ivory, true);
             }
             for (int g = 3; g <= 6; g++)
             {

@@ -23,7 +23,9 @@ namespace RogueLike25D.Moonwell
             {
                 f.Winding = false;
                 int idle = T - lastAttack; lastAttack = T;
-                int count = b.Count;
+                // A conditional left action replaces this strike, never the independently equipped right art.
+                if (Rule(0, P)) return;
+                int count = ++b.Flow.BasicCount;
                 bool end = count % 3 == 0;
                 V p = P, dir = Aim;
                 if (turn) { dir = (Closest(P, 140)?.Pos - P)?.Unit ?? dir; turn = false; }
@@ -116,6 +118,7 @@ namespace RogueLike25D.Moonwell
                     bool detonate = W == 8 && b.Depth >= 100 && T >= nuke;
                     if (K == 9 || K == 12) mult *= .5f;
                     WeaponHit(e, mult, true);
+                    if (hit == 1) Rule(3, e.Pos, e);
                     if (detonate) { nuke = T + 480; SpellBlast(e.Pos, 178, 3 * Atk + 5 * Power); Show("nova", e.Pos, default, 178); }
                 }
                 if (K == 9 || K == 12)
@@ -147,7 +150,7 @@ namespace RogueLike25D.Moonwell
                 if (e.Hp <= 0) return;
                 if (e.Block > 0 && (P - e.Pos).Unit.Dot(e.Dir) > .2f) { scale *= .3f; Show("block", e.Pos); }
                 bool back = (P - e.Pos).Unit.Dot(e.Dir) < 0;
-                int count = b.Count;
+                int count = b.Flow.BasicCount;
                 if (basic)
                 {
                     if (chainId != e.Id) { chainId = e.Id; chain = 0; repeat = T; }

@@ -12,6 +12,24 @@ namespace RogueLike25D.GAS
             ManualClock = true;
             yield return null;
             if (!Ready || Self?.Forge?.Weapon != 1) throw new InvalidOperationException("Missing Moonwell build");
+            if (!view.rulesOpen || view.draftRules[0].First.Value != 3) throw new InvalidOperationException("Missing condition editor");
+            view.draftRules[0].First.Value = 2;
+            ToggleRules(false);
+            if (view.rulesOpen || Self.Forge.Flow.Rules[0].First.Value != 2) throw new InvalidOperationException("Cannot apply rules");
+            for (int t = 1; t <= 43; t++) Advance(new Command { Player = 1, Tick = t, Aim = new V(1, 0), Buttons = Press.Attack });
+            if (Self.Forge.Flow.Ready[0] <= 43 || Self.Cd[1] > 0) throw new InvalidOperationException("No independent conditional spin");
+            ToggleRules(true);
+            int oldTick = State.Tick;
+            yield return null;
+            ToggleRules(false);
+            if (State.Tick != oldTick || Self.Forge.Flow.Ready[0] <= 43) throw new InvalidOperationException("Edit reset fight");
+            Debug.Log("[FORGE] PASS default condition window, live edit, second attack, independent cooldown, resume");
+            view.setupBuild = new ForgeBuild { Weapon = 42, Art = 3 };
+            StartTrial();
+            for (int t = 1; t <= 150; t++)
+                Advance(new Command { Player = 1, Tick = t, Aim = new V(1, 0), Buttons = Press.Attack });
+            if (Self.Forge.AnchorLife <= 0) throw new InvalidOperationException("Conditional action starved third-hit weapon");
+            Debug.Log("[FORGE] PASS third-hit weapon independent of third-input skill");
             for (int i = 0; i < 48; i++)
             {
                 view.setupBuild = new ForgeBuild { Weapon = i, Art = i % 24, Step = i % 16 };

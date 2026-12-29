@@ -12,6 +12,7 @@ namespace RogueLike25D.Moonwell
             if (phase != Phase.Setup || f == null || setup == null || !setup.Valid()) return false;
             f.Forge = new ForgeBuild
             {
+                Flow = new RuleState { Rules = (ForgeRule[])setup.Flow.Rules.Clone() },
                 Weapon = setup.Weapon,
                 Art = setup.Art,
                 Step = setup.Step,
@@ -87,7 +88,7 @@ namespace RogueLike25D.Moonwell
             if (g < 3)
             {
                 if (slot != 0) return false;
-                if (g == 0) { b.Weapon = i; b.Storage = b.Count = b.Depth = 0; }
+                if (g == 0) { b.Weapon = i; b.Flow.BasicCount = 0; b.Storage = b.Count = b.Depth = 0; }
                 if (g == 1) { b.Art = i; b.Level = 1; }
                 if (g == 2) { b.Step = i; b.StepLevel = 1; }
             }

@@ -76,7 +76,7 @@ namespace RogueLike25D.GAS
             Button("均衡", x + 161, y + 598, 130, 41, () => points = (int[])Blades.Balanced.Clone());
             Button("强攻", x + 307, y + 598, 144, 41, () => points = new[] { 10, 10, 4, 0, 0, 2, 4, 0, 0 });
             Button(forgeMode ? "切换经典版" : "切换新版", x + 925, y + 6, 175, 41, () => forgeMode = !forgeMode, false, 18);
-            if (forgeMode) { ForgeSetup(x,y,free); return; }
+            if (forgeMode) { ForgeSetup(x, y, free); return; }
             float col = x + 505;
             Panel(col, y + 78, 805, 580, teal);
             Skill inspect = Skill.None;
@@ -133,6 +133,7 @@ namespace RogueLike25D.GAS
             Text("第 " + State.Room + " / " + BladeSession.LastRoom + " 关    ·    " + wave, w / 2 - 181, 20, 362, 50, 20, State.WaveDelay > 0 ? gold : ivory);
             Box(w - 271, 23, 248, 42, panel);
             Text("M  全图    /    Esc  暂停配装", w - 271, 23, 248, 42, 17, muted);
+            if (f.Forge != null && !remote && !paused) RuleHud(f.Forge);
             if (Mode == Phase.Cleared)
             {
                 bool near = (f.Pos - Court.Shrine).Length <= Court.Reach;
@@ -150,7 +151,7 @@ namespace RogueLike25D.GAS
             // Leave room for the local charge meter at the southern edge of the court.
             bool raise = Mathf.Abs(localFoot.x - w / 2) < 336 && localFoot.y + 52 > h - 94;
             float row = raise ? 170 : h;
-            if (f.Forge != null) { ForgeHud(f,row); return; }
+            if (f.Forge != null) { ForgeHud(f, row); return; }
             for (int i = 0; i < 3; i++)
             {
                 float x = w / 2 - 278 + i * 188; var id = f.Slots[i];
@@ -263,15 +264,15 @@ namespace RogueLike25D.GAS
                 Button(sold ? "已售出" : "[ " + (i + 1) + " ]    " + price + " 金" + (Self.Gold < price ? "   ·   不足" : ""), x + 27, cy - 36, 270, 46, sold || Self.Gold < price ? null : (Action)(() => menu.Pick(index)), false, 18);
             }
             if (Self.Choices.Length == 0) Text("本阶段祝福已收集完毕", cx - 300, cy - 140, 600, 42, 25, mint);
-            int cap = Self.Forge != null ? Math.Min(3,BladeSession.RankCap(State.Room)) : BladeSession.RankCap(State.Room);
+            int cap = Self.Forge != null ? Math.Min(3, BladeSession.RankCap(State.Room)) : BladeSession.RankCap(State.Room);
             Text("指定修炼     /     每次集市限 1 次    ·    当前技能上限 " + cap + " 级", cx - 450, cy + 55, 900, 45, 21, ivory);
             for (int i = 1; i <= (Self.Forge == null ? 4 : 2); i++)
             {
-                int slot = i; var id = Self.Slots[i]; int rank = Self.Forge == null ? Self.Rank(id) : i==1 ? Self.Forge.Level : Self.Forge.StepLevel;
-                float x = cx - (Self.Forge==null ? 502 : 249) + (i - 1) * 254;
+                int slot = i; var id = Self.Slots[i]; int rank = Self.Forge == null ? Self.Rank(id) : i == 1 ? Self.Forge.Level : Self.Forge.StepLevel;
+                float x = cx - (Self.Forge == null ? 502 : 249) + (i - 1) * 254;
                 int cost = BladeSession.Tuition(rank);
                 bool allowed = rank > 0 && rank < cap && !Self.Trained && Self.Gold >= cost;
-                Text((Self.Forge==null ? Blades.Name(id) : Self.Forge.Card(i).Name) + (rank > 0 ? "   Lv." + rank : ""), x, cy + 107, 244, 41, 19, muted);
+                Text((Self.Forge == null ? Blades.Name(id) : Self.Forge.Card(i).Name) + (rank > 0 ? "   Lv." + rank : ""), x, cy + 107, 244, 41, 19, muted);
                 string title = rank == 0 ? "未装备" : Self.Trained ? "已修炼" : rank >= cap ? "已达阶段上限" : "升一级   " + cost + " 金";
                 Button(title, x, cy + 155, 242, 48, allowed ? (Action)(() => menu.Pick(slot + 2)) : null, false, 18);
             }
@@ -289,7 +290,7 @@ namespace RogueLike25D.GAS
             Box(0, 0, w, h, Fade(ink, .76f)); float cx = w / 2, cy = h / 2;
             if (Self.Page == RewardPage.Fork) { Fork(cx, cy); return; }
             if (Self.Page == RewardPage.Shop) { Shop(cx, cy); return; }
-            if (Self.Forge != null) { ForgeChoice(cx,cy); return; }
+            if (Self.Forge != null) { ForgeChoice(cx, cy); return; }
             Text("第 " + State.Room + " 关    /    技能与武器    ·    上限 " + BladeSession.RankCap(State.Room) + " 级", cx - 475, cy - 294, 950, 65, 34, ivory);
             for (int i = 0; i < 3; i++)
             {

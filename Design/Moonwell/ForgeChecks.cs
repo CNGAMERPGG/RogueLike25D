@@ -20,8 +20,44 @@ internal static class ForgeChecks
         Check(s.Submit(1, new Command { Tick = j, Player = 1, Aim = new V(1, 0), Buttons = keys }), "tick " + j);
         s.Step();
     }
+    static void ConditionChecks()
+    {
+        var session = Create(1, 3);
+        var f = session.players[0];
+        var plan = ForgeRule.Default();
+        plan[3].Enabled = false;
+        plan[0].Gate = 4;
+        Check(session.EditRules(1, plan), "valid setup");
+        plan[0].Gate = 0;
+        Check(f.Forge.Flow.Rules[0].Gate == 4, "authority isolation");
+        int tick = 0;
+        void Until(int count)
+        {
+            while (f.Forge.Flow.Counts[0] < count && tick < 900) Tick(session, ++tick, Press.Attack);
+            Check(f.Forge.Flow.Counts[0] == count, "advance a single action");
+        }
+        Until(3);
+        Check(f.Forge.Flow.Depth == 3 && f.Forge.Flow.Ready[0] == 0 &&
+            session.CopyEvents().Any(c => c.Kind == "slash"), "depth fallback");
+        plan[0].Join = 1;
+        plan[0].Second = new RuleTest(TestKind.Wounded, 1);
+        Check(session.EditRules(1, plan), "and");
+        Until(6);
+        Check(f.Forge.Flow.Ready[0] == 0, "unmet second condition");
+        plan[0].Join = 2;
+        Check(session.EditRules(1, plan), "or");
+        Until(9);
+        Check(f.SpinTime > 0 && f.Cd[1] == 0 && !session.CopyEvents().Any(c => c.Kind == "slash"), "third replaces basic");
+        int ready = f.Forge.Flow.Ready[0];
+        plan[0].First.Value = 0;
+        Check(!session.EditRules(1, plan), "invalid frequency");
+        Check(session.EditRules(1, ForgeRule.Default()) && f.Forge.Flow.Ready[0] == ready, "edits retain cooldown");
+        Check(f.Forge.Flow.Counts[3] == 8, "one weapon test per connected attack, never per damage segment");
+        Console.WriteLine("PASS conditions, depth, AND/OR, return fallback, cooldown and counters");
+    }
     internal static void Run()
     {
+        ConditionChecks();
         var s = Create(1, 0, 5, 0, 2, 1, -1, -1, -1, -1, -1, -1, -1, -1);
         Tick(s, 1, Press.Weapon);
         Check(s.enemies[0].Stacks > 0 && s.enemies[0].Frozen > 0 && s.enemies[0].Shock > 0, "three elements");

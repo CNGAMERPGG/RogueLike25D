@@ -10,6 +10,7 @@ namespace RogueLike25D.Moonwell
             int lastStep = -500, healStep, freeStep;
             void Evade(V move, bool automatic)
             {
+                float beforeStep = f.Fury;
                 bool perfectNow = Danger();
                 V p = P, dir = move.Length > .01f ? move : Aim;
                 if (D == 7) f.Guard = 0;
@@ -79,6 +80,7 @@ namespace RogueLike25D.Moonwell
                 if (S(25)) foreach (var e in Foes) if (On(e, p, z, 23) && e.Burn > 0) nextCrit = true;
                 if (S(26)) { Delay(p, 25, 52, Atk * .6f); Delay(z, 47, 52, Atk * .6f); }
                 if (S(27)) restoreHit = true;
+                if (!automatic) Rule(2, P, null, beforeStep);
                 lastStep = T; landing = p; previousStep = dir;
             }
             bool extended;

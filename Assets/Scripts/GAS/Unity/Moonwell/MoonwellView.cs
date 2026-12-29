@@ -90,8 +90,8 @@ namespace RogueLike25D.GAS
                 GUI.matrix = stable;
                 if (InRoom)
                 {
-                    Hud();
-                    if (paused) PauseScreen();
+                    if (rulesOpen) RulesBoard();
+                    else { Hud(); if (paused) PauseScreen(); }
                 }
                 else if (Mode == Phase.Reward) Rewards();
                 else End();
