@@ -278,7 +278,7 @@ namespace RogueLike25D.Rooms
         private static Texture2D floorTexture;
         private static Texture2D wallTexture;
         private static Texture2D decorAtlasTexture;
-        public const int DecorCount = 10;
+        public const int DecorCount = 12;
 
         public static Tile[] GetFloorTiles(int seed)
         {

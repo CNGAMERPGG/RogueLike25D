@@ -283,6 +283,11 @@ namespace RogueLike25D.Rooms
                     message = $"room {i + 1} visual floor layers are missing";
                     return false;
                 }
+                if (room.PropsRoot == null || room.PropsRoot.childCount < 10)
+                {
+                    message = $"room {i + 1} has fewer than 10 visual decorations";
+                    return false;
+                }
             }
             foreach (var room in rooms)
             {
