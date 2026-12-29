@@ -32,6 +32,8 @@ namespace RogueLike25D.GAS
             if (name == "cut" || name == "riposte") name = "slash";
             if (name == "pierce" || (name == "slash" && cue.Value == (int)Skill.Spear)) name = "stab";
             if (name == "slash" && cue.Value == (int)Skill.Hammer) name = "spin";
+            if (name == "weaveSpin") name = "spin";
+            if (name == "weaveFrost") name = "ice";
             if (name == "star") name = "ice";
             if (name == Cue.Area && cue.Source == Skill.Frost) name = FrostPresentation.Sound;
             if (name == "skill") name = "mark";

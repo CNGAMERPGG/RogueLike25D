@@ -54,6 +54,7 @@ namespace RogueLike25D.GAS
         public void StartTrial()
         {
             if (view.remote) return;
+            view.setupBuild.Weave = view.useWeave ? new WeaveState { Cards = view.savedChain } : null;
             var host = new MatchHost(ManualClock ? 213 : Guid.NewGuid().GetHashCode());
             if (!host.Join(1, view.points, view.weapon, view.active, view.passive) ||
                 (view.forgeMode && !host.EquipForge(1, view.setupBuild)) || !host.Begin()) return;
@@ -105,7 +106,13 @@ namespace RogueLike25D.GAS
             }
             else
             {
-                if (!solo.EditRules(Local, view.draftRules)) return;
+                if (view.weaveTab)
+                {
+                    if (!solo.EditWeave(Local, view.draftChain)) return;
+                    view.savedChain = (WeaveCard[])view.draftChain.Clone();
+                }
+                else if (!solo.EditRules(Local, view.draftRules)) return;
+                view.useWeave = view.weaveTab;
                 view.setupBuild.Flow.Rules = (ForgeRule[])view.draftRules.Clone();
                 if (!feed.Poll()) return;
                 view.SetFrame(State, Self);
@@ -237,7 +244,7 @@ namespace RogueLike25D.GAS
             if (view.rulesOpen)
             {
                 if (key?.bKey.wasPressedThisFrame == true || key?.enterKey.wasPressedThisFrame == true) ToggleRules(false);
-                else if (key?.escapeKey.wasPressedThisFrame == true) { view.draftRules = Self.Forge.Flow.Rules; ToggleRules(false); }
+                else if (key?.escapeKey.wasPressedThisFrame == true) { view.BeginRules(Self.Forge); ToggleRules(false); }
                 else if (view.waitingForFirstMove && key?.pKey.wasPressedThisFrame == true) { ToggleRules(false); ResetBuild(); }
                 return;
             }

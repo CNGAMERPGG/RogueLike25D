@@ -22,6 +22,11 @@ namespace RogueLike25D.Moonwell
             void Strike()
             {
                 f.Winding = false;
+                if (b.Weave != null) WeaveStrike();
+                else NativeStrike(null);
+            }
+            void NativeStrike(Segment source)
+            {
                 int idle = T - lastAttack; lastAttack = T;
                 // A conditional left action replaces this strike, never the independently equipped right art.
                 if (Rule(0, P)) return;
@@ -118,6 +123,7 @@ namespace RogueLike25D.Moonwell
                     bool detonate = W == 8 && b.Depth >= 100 && T >= nuke;
                     if (K == 9 || K == 12) mult *= .5f;
                     WeaponHit(e, mult, true);
+                    if (source != null) Contact(source, e, dir);
                     if (hit == 1) Rule(3, e.Pos, e);
                     if (detonate) { nuke = T + 480; SpellBlast(e.Pos, 178, 3 * Atk + 5 * Power); Show("nova", e.Pos, default, 178); }
                 }
@@ -144,6 +150,7 @@ namespace RogueLike25D.Moonwell
                 }
                 if (W == 2) { if (hit == 0) { stored = Math.Min(2, (T < stashEnd ? stored : 0) + 1); stashEnd = T + 240; } else stored = 0; }
                 missed = hit == 0; killEvent = f.Kills > kills; lastOrigin = p;
+                if (source != null) Finish(source, z, dir);
             }
             void WeaponHit(Enemy e, float scale, bool basic)
             {

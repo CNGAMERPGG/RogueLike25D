@@ -247,6 +247,7 @@ namespace RogueLike25D.Moonwell
     [Serializable]
     public sealed class ForgeBuild
     {
+        public WeaveState Weave;
         public RuleState Flow = new RuleState();
         public float ArtPeriod => Card(1).Rate * .78f * (Has(4, 6) ? .82f : 1) * (1 - .08f * (Level - 1));
         public int ArtCost => Art == 2 || Art == 7 ? 0 : Has(4, 2) ? 8 : 14;
@@ -279,10 +280,12 @@ namespace RogueLike25D.Moonwell
         {
             var b = (ForgeBuild)MemberwiseClone();
             b.Flow = Flow.Copy();
+            b.Weave = Weave?.Copy();
             b.Mods = (int[])Mods.Clone(); b.Deals = (int[])Deals.Clone(); return b;
         }
         public bool Valid()
         {
+            if (Weave != null && !WeavePlan.Valid(Weave.Cards)) return false;
             if (Flow == null || !ForgeRule.ValidSet(Flow.Rules)) return false;
             if (Mods == null || Mods.Length != 11) return false;
             for (int g = 0; g < 3; g++) if (Index(g) < 0 || Index(g) >= ForgeCatalog.Count(g)) return false;

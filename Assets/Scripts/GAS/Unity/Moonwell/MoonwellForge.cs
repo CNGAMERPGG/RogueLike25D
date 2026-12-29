@@ -106,10 +106,10 @@ namespace RogueLike25D.GAS
                 float x = w / 2 - 322 + i * 216;
                 bool auto = i == 1 && b.ArtAuto || i == 2 && b.DodgeAuto;
                 var cd = i == 0 ? f.Cd[3] : i == 1 ? f.Cd[1] : f.Cd[4];
-                string status = i == 0 ? "第 " + b.Count + " 刀" : i == 2 ? f.Dodges + " / 2" : cd > 0 ? cd.ToString("0.0") + " 秒" : f.Fury < b.ArtCost && b.Art != 2 && b.Art != 7 ? "战意不足" : "就绪";
+                string status = i == 0 && b.Weave != null ? "下一招" : i == 0 ? "第 " + b.Count + " 刀" : i == 2 ? f.Dodges + " / 2" : cd > 0 ? cd.ToString("0.0") + " 秒" : f.Fury < b.ArtCost && b.Art != 2 && b.Art != 7 ? "战意不足" : "就绪";
                 Panel(x, row - 94, 208, 78, auto ? gold : teal);
                 Text((auto ? b.Parallel ? "手动+自动" : "自动" : bindings[i]) + "    " + status, x, row - 91, 208, 27, 16, auto ? gold : mint);
-                Text(b.Card(i).Name, x, row - 66, 208, 38, 21, ivory);
+                Text(i == 0 && b.Weave != null ? b.Weave.Cards[b.Weave.Cursor].Name : b.Card(i).Name, x, row - 66, 208, 38, 21, ivory);
                 Bar(x + 5, row - 23, 198, 6, 1 - cd / (i == 0 ? Mathf.Max(.01f, f.BasicLength) : i == 1 ? b.ArtPeriod : f.DodgeInterval), mint);
             }
             Box(23, 141, 344, 31, panel);

@@ -33,6 +33,13 @@ namespace RogueLike25D.Moonwell
             return true;
         }
 
+        public bool EditWeave(int owner, WeaveCard[] cards)
+        {
+            if (!session.EditWeave(owner, cards)) return false;
+            revision++;
+            return true;
+        }
+
         public bool Begin()
         {
             if (!session.Begin()) return false;

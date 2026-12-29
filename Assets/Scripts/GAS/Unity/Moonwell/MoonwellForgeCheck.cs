@@ -12,6 +12,23 @@ namespace RogueLike25D.GAS
             ManualClock = true;
             yield return null;
             if (!Ready || Self?.Forge?.Weapon != 1) throw new InvalidOperationException("Missing Moonwell build");
+            if (!view.rulesOpen || !view.weaveTab || Self.Forge.Weave == null) throw new InvalidOperationException("Missing weave window");
+            view.draftChain = WeavePlan.Example(0);
+            ToggleRules(false);
+            for (int j = 1; j <= 72; j++)
+                Advance(new Command { Player = 1, Tick = j, Aim = new V(1, 0), Buttons = Press.Attack });
+            if (Self.Forge.Weave.Serial < 3) throw new InvalidOperationException("Broken weave sequence");
+            ToggleRules(true);
+            view.draftChain = WeavePlan.Example(2);
+            yield return null;
+            ToggleRules(false);
+            if (Self.Forge.Weave.Cards[1].Move != WeaveMove.Wave || State.Tick != 72) throw new InvalidOperationException("Change weave");
+            ToggleRules(true);
+            view.weaveTab = false;
+            ToggleRules(false);
+            if (Self.Forge.Weave != null) throw new InvalidOperationException("Restore rule mode");
+            Debug.Log("[WEAVE] PASS opening board, chained actions, edit during battle, switch to legacy");
+            StartTrial(); ToggleRules(true);
             if (!view.rulesOpen || view.draftRules[0].First.Value != 3) throw new InvalidOperationException("Missing condition editor");
             view.draftRules[0].First.Value = 2;
             ToggleRules(false);

@@ -109,6 +109,7 @@ namespace RogueLike25D.Moonwell
             if ((phase != Phase.Battle && phase != Phase.Cleared) || !ForgeRule.ValidSet(rules)) return false;
             var f = players.Find(x => x.Id == owner);
             if (f?.Forge == null) return false;
+            f.Forge.Weave = null;
             f.Forge.Flow.Rules = (ForgeRule[])rules.Clone();
             return true;
         }
@@ -118,6 +119,7 @@ namespace RogueLike25D.Moonwell
             // A secondary effect is terminal. Even a four-hit weapon cannot enter a second rule recursively.
             bool Rule(int lane, V point, Enemy target = null, float? priorFury = null)
             {
+                if (b.Weave != null) return false;
                 var log = b.Flow;
                 var r = log.Rules[lane];
                 int count = ++log.Counts[lane];

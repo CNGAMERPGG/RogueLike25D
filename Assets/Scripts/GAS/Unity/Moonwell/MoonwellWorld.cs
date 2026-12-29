@@ -164,8 +164,8 @@ namespace RogueLike25D.GAS
                 }
                 float size = HeightAt(e.Pos, e.Boss ? 112 : e.Ranged ? 40 : 34);
                 Ring(p, e.Radius * zoom, 8, Fade(ink, .62f), .37f);
-                if(e.Burn>0) Ring(p, e.Radius*zoom, 3, gold, .46f);
-                if(e.Wet>0||e.Frost>0) Ring(p,(e.Radius+4)*zoom, 2, mint,.46f);
+                if (e.Burn > 0) Ring(p, e.Radius * zoom, 3, gold, .46f);
+                if (e.Wet > 0 || e.Frost > 0) Ring(p, (e.Radius + 4) * zoom, 2, mint, .46f);
                 int frame = MoonwellPoses.EnemyFrame(e, State.Tick);
                 if (e.Block > 0) Arc(p, new Vector2(e.Dir.X, e.Dir.Y), zoom * 32, 1.29f, 6, mint);
                 if (e.Sidestep > 0) p.y -= Mathf.Sin(e.Sidestep / .19f * Mathf.PI) * 16 * zoom;
@@ -181,7 +181,7 @@ namespace RogueLike25D.GAS
                 Ring(p, 12 * zoom, 7, Fade(ink, .74f), .4f);
                 Ring(p, 13 * zoom, 2, mint, .45f);
                 bool chargingDraw = f.ChargeSlot > 0 && (f.Forge != null || f.Slots[f.ChargeSlot] == Skill.MoonDraw);
-                if (f.Forge != null) ForgeWorld(f,p);
+                if (f.Forge != null) ForgeWorld(f, p);
                 GUI.color = f.Dash > 0 ? Fade(mint, .64f) : f.Immunity > 0 && State.Tick % 8 < 4 ? Fade(Color.white, .56f) : Color.white;
                 if (chargingDraw)
                 {
@@ -241,6 +241,9 @@ namespace RogueLike25D.GAS
             StatusImpact(e, p, b, t);
             switch (e.Kind)
             {
+                case "weaveSpin":
+                case "weaveFrost":
+                    WeaveImpact(e, p, t); break;
                 case "parry":
                     ParryFlash(p, (b - p).normalized, t); break;
                 case "hit":

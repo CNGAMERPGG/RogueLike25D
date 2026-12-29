@@ -21,12 +21,16 @@ namespace RogueLike25D.GAS
         internal void BeginRules(ForgeBuild build)
         {
             draftRules = (ForgeRule[])build.Flow.Rules.Clone();
+            weaveTab = build.Weave != null;
+            draftChain = (WeaveCard[])(build.Weave?.Cards ?? savedChain).Clone();
+            chosen = 0;
             rulesOpen = true; lane = 0; picker = 0;
         }
         string Fallback(int i) => i == 0 ? "普通攻击" : i == 3 ? "武器伤害" : Self.Forge.Card(i).Name;
         string Outcome(int i, ForgeRule r) => i == 0 && r.Result != Bonus.Recovery ? r.Action : Fallback(i) + " + " + r.Action;
         void RuleHud(ForgeBuild b)
         {
+            if (b.Weave != null) { WeaveHud(b.Weave); return; }
             Button("[ B ]   条件 Build", w - 271, 74, 248, 43, () => toggleRules(true), false, 18);
             var log = b.Flow; var left = log.Rules[0];
             if (left.Enabled)
@@ -88,12 +92,14 @@ namespace RogueLike25D.GAS
         }
         void RulesBoard()
         {
+            if (weaveTab) { WeaveBoard(); return; }
             float x = (w - 1296) / 2, y = (h - 748) / 2;
             var b = Self.Forge; var log = b.Flow;
             Box(0, 0, w, h, Fade(ink, .81f));
             Panel(x, y, 1296, 748, teal);
             Text("条件 Build", x + 32, y + 15, 342, 62, 34, ivory, true);
             Text("月泉神殿    /    战士    ·    " + b.Card(0).Name + "    /    战斗已暂停", x + 344, y + 22, 660, 47, 19, muted, true);
+            Button("武技编织", x + 890, y + 24, 173, 44, () => weaveTab = true, false, 18);
             Button("恢复默认", x + 1083, y + 24, 177, 44, () => { draftRules = ForgeRule.Default(); picker = 0; }, false, 17);
             Box(x + 27, y + 88, 1242, 2, teal);
             for (int j = 0; j < 4; j++)

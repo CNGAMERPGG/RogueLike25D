@@ -67,6 +67,7 @@ namespace RogueLike25D.Moonwell
                     { var job = jobs[j]; jobs.RemoveAt(j); job.fire(); }
                 if (cmd.Aim.Length > .001f) f.Aim = cmd.Aim.Unit;
                 Timers();
+                if (b.Weave != null) Gain(3 * Dt);
                 if (spinLeft > 0 && T >= spinTick) Spin();
                 bool slain = killEvent; killEvent = false;
                 if (f.Stagger > 0 && !f.InBasic) { f.Winding = false; f.BasicLength = 0; spinLeft = 0; charged = false; f.ChargeSlot = -1; return; }

@@ -55,8 +55,74 @@ internal static class ForgeChecks
         Check(f.Forge.Flow.Counts[3] == 8, "one weapon test per connected attack, never per damage segment");
         Console.WriteLine("PASS conditions, depth, AND/OR, return fallback, cooldown and counters");
     }
+    static void WeaveChecks()
+    {
+        var input = WeaveLink.Input;
+        var hit = WeaveLink.Hit;
+        var end = WeaveLink.End;
+        WeaveCard C(WeaveMove move, WeaveLink link = WeaveLink.Input, WeaveMod mod = WeaveMod.None) => new WeaveCard(move, link, mod);
+        var wave = WeaveMove.Wave;
+        var spin = WeaveMove.Spin;
+        var blade = WeaveMove.Weapon;
+        Check(!WeavePlan.Valid(new[] { C(wave,hit) }), "orphan");
+        Check(!WeavePlan.Valid(new[] { C(wave), C(wave,hit), C(wave,hit), C(wave,end) }), "chain bound");
+        Check(!WeavePlan.Valid(new[] { C((WeaveMove)99) }), "invalid card");
+        var session=Create();
+        var f=session.players[0];
+        var cards=WeavePlan.Example(0);
+        Check(session.EditWeave(1,cards),"set weave");
+        cards[0]=C(blade);
+        session.Read().Players[0].Forge.Weave.Cards[0]=C(blade);
+        var order=new System.Collections.Generic.List<WeaveMove>();
+        for(int t=1;t<=100;t++)
+        {
+            Tick(session,t,Press.Attack);
+            foreach(var cue in session.CopyEvents())if(cue.Kind=="weave")order.Add((WeaveMove)cue.Value);
+        }
+        Check(order.Take(4).SequenceEqual(new[]{WeaveMove.Sweep,WeaveMove.Thrust,spin,WeaveMove.Sweep}),"left rotation and isolation");
+
+        (int links,float x,float loss) RunChain(WeaveCard[] chain, float distance,bool edit=false)
+        {
+            var test=Create();
+            var hero=test.players[0];
+            foreach(var mob in test.enemies)mob.Pos=hero.Pos+new V(distance,0);
+            Check(test.EditWeave(1,chain),"set chain");
+            int links=0;
+            float x=0;
+            bool changed=false;
+            for(int t=1;t<=75;t++)
+            {
+                Tick(test,t,t==1?Press.Attack:0);
+                if(edit&&!changed&&test.Read().Waves.Length>0)
+                {
+                    changed=true;test.EditWeave(1,new[]{C(blade)});
+                }
+                foreach(var cue in test.CopyEvents())if(cue.Kind=="weave"&&cue.ChainStep>0)
+                {
+                    links++;x=cue.From.X-Court.Shrine.X;
+                    if(edit)Check((WeaveMove)cue.Value==spin,"old projectile keeps payload");
+                }
+            }
+            return (links,x,100000-test.enemies[0].Hp);
+        }
+        var ranged=RunChain(new[]{C(wave),C(spin,hit)},118,true);
+        var close=RunChain(new[]{C(spin),C(wave,hit)},118);
+        Check(ranged.links==1&&ranged.x>100&&ranged.loss>0&&close.links==0&&close.loss==0,"swap carrier changes damage");
+        var miss=RunChain(new[]{C(wave),C(spin,hit)},-80);
+        var expired=RunChain(new[]{C(wave),C(spin,end)},-80);
+        Check(miss.links==0&&expired.links==1&&expired.x>120,"end vs miss");
+        var many=RunChain(new[]{C(spin,input,WeaveMod.Triple),C(wave,hit),C(WeaveMove.Quake,end)},45);
+        Check(many.links==2,"multiple targets and triple do not duplicate child");
+        var empty=Create();
+        empty.EditWeave(1,new[]{C(spin),C(wave,hit)});
+        empty.players[0].Fury=0;
+        for(int t=1;t<25;t++)Tick(empty,t,t==1?Press.Attack:0);
+        Check(empty.players[0].Forge.Weave.Fallback&&empty.players[0].Fury>=8&&empty.enemies[0].Hp<100000,"fallback hit and energy");
+        Console.WriteLine("PASS weave order, carry origin, impact/expiration, triple, independent flight, energy fallback");
+    }
     internal static void Run()
     {
+        WeaveChecks();
         ConditionChecks();
         var s = Create(1, 0, 5, 0, 2, 1, -1, -1, -1, -1, -1, -1, -1, -1);
         Tick(s, 1, Press.Weapon);

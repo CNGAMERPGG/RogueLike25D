@@ -12,6 +12,8 @@ namespace RogueLike25D.Moonwell
             public Fighter Source;
             public HashSet<int> Victims;
             public float Damage;
+            public Action<Enemy> Contact;
+            public Action<V> End;
         }
         readonly List<WaveCast> crescents = new List<WaveCast>();
         void LaunchWave(Fighter f, bool circle)
@@ -28,7 +30,11 @@ namespace RogueLike25D.Moonwell
                     Damage = f.StatValue(Stat.Attack) * (.42f + .135f * f.Rank(Waves)) + f.StatValue(Stat.Power) * .38f,
                     Shape = new Crescent
                     {
-                        Owner = f.Id, Origin = f.Pos, Dir = dir, Distance = 23, Reach = 256,
+                        Owner = f.Id,
+                        Origin = f.Pos,
+                        Dir = dir,
+                        Distance = 23,
+                        Reach = 256,
                         FixedRadius = 43 + 4 * (f.Rank(Waves) - 1)
                     }
                 });
@@ -45,7 +51,11 @@ namespace RogueLike25D.Moonwell
                 Damage = (f.StatValue(Stat.Attack) * (1.05f + .25f * f.Rank(MoonDraw)) + f.StatValue(Stat.Power) * .4f) * (1 + 1.45f * power),
                 Shape = new Crescent
                 {
-                    Owner = f.Id, Origin = f.Pos, Dir = f.Aim, Distance = 12, Reach = 110 + 158 * power
+                    Owner = f.Id,
+                    Origin = f.Pos,
+                    Dir = f.Aim,
+                    Distance = 12,
+                    Reach = 110 + 158 * power
                 }
             });
             f.AttackTime = .32f;
@@ -67,9 +77,14 @@ namespace RogueLike25D.Moonwell
                     if (e.Hp <= 0 || wave.Victims.Contains(e.Id) || !shape.Touches(e.Pos, e.Radius, last) ||
                         !Court.Clear(shape.Origin, e.Pos)) continue;
                     wave.Victims.Add(e.Id);
-                    combat.Hits.Resolve(wave.Source, e, wave.Damage, HitKind.Wave);
+                    if (wave.Contact != null) wave.Contact(e);
+                    else combat.Hits.Resolve(wave.Source, e, wave.Damage, HitKind.Wave);
                 }
-                if (shape.Distance >= shape.Reach) crescents.RemoveAt(i);
+                if (shape.Distance >= shape.Reach)
+                {
+                    crescents.RemoveAt(i);
+                    wave.End?.Invoke(Court.Move(shape.Origin, shape.Dir * shape.Distance, 3, false));
+                }
             }
         }
 
@@ -84,7 +99,7 @@ namespace RogueLike25D.Moonwell
                 var s = shots[i]; s.Life -= Dt; s.Pos += s.Dir * (Dt * EnemyProfile.ProjectileSpeed);
                 if (!Court.Open(s.Pos, 4)) s.Life = 0;
                 if (s.Life > 0) foreach (var f in players)
-                    if (f.Hp > 0 && (f.Pos - s.Pos).Length < 20) { combat.Vitals.Hurt(f, s.Damage, s.Dir); s.Life = 0; break; }
+                        if (f.Hp > 0 && (f.Pos - s.Pos).Length < 20) { combat.Vitals.Hurt(f, s.Damage, s.Dir); s.Life = 0; break; }
                 if (s.Life <= 0) shots.RemoveAt(i); else shots[i] = s;
             }
         }

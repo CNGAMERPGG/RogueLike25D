@@ -114,7 +114,7 @@ namespace RogueLike25D.GAS
             bool twin = id == Skill.Twins, spear = id == Skill.Spear, hammer = id == Skill.Hammer;
             bool spin = f.Spin > 0 || f.SpinTime > 0;
             bool art = f.ArtTime > 0;
-            if (f.InBasic || (!spin && !art && !f.Moving && f.ChargeSlot < 0 && f.Dash <= 0 && f.AttackTime <= 0))
+            if ((f.InBasic && !spin) || (!spin && !art && !f.Moving && f.ChargeSlot < 0 && f.Dash <= 0 && f.AttackTime <= 0))
             {
                 DrawCombo(f, feet);
                 return;

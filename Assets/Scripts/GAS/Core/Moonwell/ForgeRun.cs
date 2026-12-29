@@ -13,6 +13,7 @@ namespace RogueLike25D.Moonwell
             f.Forge = new ForgeBuild
             {
                 Flow = new RuleState { Rules = (ForgeRule[])setup.Flow.Rules.Clone() },
+                Weave = setup.Weave == null ? null : new WeaveState { Cards = (WeaveCard[])setup.Weave.Cards.Clone() },
                 Weapon = setup.Weapon,
                 Art = setup.Art,
                 Step = setup.Step,
