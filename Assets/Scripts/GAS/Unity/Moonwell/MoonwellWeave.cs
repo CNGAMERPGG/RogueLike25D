@@ -27,7 +27,9 @@ namespace RogueLike25D.GAS
             "....#..../.#..#..#./.#..#..#./###.#.###/.#.###.#./.#..#..#./....#..../....#..../.........",
             "....####./..###..../.##....../.#......./##....#../.#...###./.##...#../..###..../....####.",
             ".....##../....##.../...##..../..#####../....##.../...##..../..##...../.##....../.#.......",
-            ".#..#..#./..#.#.#../...###.../..#####../#########/..#####../...###.../..#.#.#../.#..#..#."
+            ".#..#..#./..#.#.#../...###.../..#####../#########/..#####../...###.../..#.#.#../.#..#..#.",
+            "....#..##/#...#.###/.#.#####./....###../##.###.##/..###..../.###.#.#./.##...#../#.....##.",
+            "...###.../.##...##./.#....###/#....####/#......../####....#/###....#./.##...##./...###..."
         };
         void Emblem(WeaveMove move, float x, float y, float size, Color tint)
         {
@@ -64,6 +66,8 @@ namespace RogueLike25D.GAS
         static string MoveName(ForgeBuild b, int bar, WeaveMove move)
         {
             if (move == WeaveMove.Native) return b.Card(bar).Name;
+            if (move == WeaveMove.Refresh) return bar == 2 ? "刷新闪避" : "刷新格挡";
+            if (move == WeaveMove.Charge) return "蓄力斩";
             if (move == WeaveMove.Parry && bar == 1 && b.Loom?.IsJourney == true) return "格挡";
             return WeavePlan.Moves[(int)move];
         }
@@ -81,7 +85,7 @@ namespace RogueLike25D.GAS
                 if (next < live.Cards.Length && live.Cards[next].Link != WeaveLink.Input)
                 {
                     var action = live.Cards[next];
-                    return (action.Link == WeaveLink.Perfect ? "完闪 · " : "落地 · ") + action.Name;
+                    return (action.Link == WeaveLink.Perfect ? "完闪 · " : "落地 · ") + CardName(b, bar, action);
                 }
             }
             return CardName(b, bar, c);
@@ -150,6 +154,8 @@ namespace RogueLike25D.GAS
         static string LinkLabel(WeaveCard[] cards, int index, int bar, WeaveLink link)
         {
             if (link == WeaveLink.Input) return "独立起手";
+            if (link == WeaveLink.Charged) return "蓄满后";
+            if (link == WeaveLink.PerfectParry && bar == 1) return "完美格挡";
             if (link == WeaveLink.End && index > 0 && cards[index - 1].Move == WeaveMove.Native)
                 return bar == 2 ? "落地时" : "施放后";
             return WeavePlan.Links[(int)link];
@@ -177,7 +183,7 @@ namespace RogueLike25D.GAS
                 if (bar < 3)
                     for (int k = 0; k < 3; k++) Box(r.x + 14, r.y + 19 + k * 6, 12, 3, active ? mint : teal);
                 Emblem(tabIcons[bar], r.x + 59, r.y + 14, 3, accent);
-                string title = FirstLesson && bar == 1 ? "右键  ·  格挡" : weaveTabs[bar];
+                string title = weaveTabs[bar];
                 Text(title, r.x + 99, r.y, 180, r.height - 4, 22, active || hot ? accent : ivory, true);
             }
         }
@@ -190,7 +196,7 @@ namespace RogueLike25D.GAS
             float x = BoardX, y = BoardY;
             string title = bar == 1 ? CardName(Self.Forge, bar, cards[0]) : Self.Forge.Card(bar).Name;
             Text(title, x + 25, y + 139, 192, 56, 24, ivory, true);
-            string order = reverse ? "逆序   ←   从最后一组起手" : cards.Length + "  /  " + VisibleSlots(bar) + " 格";
+            string order = reverse ? "逆序   ←   从最后一组起手" : cards.Length + "  /  " + draft.Size(bar) + " 格";
             Text(order, x + 223, y + 139, 388, 56, 17, reverse ? gold : muted, true);
             TraitRow(bar);
             int beat = 0;
@@ -199,7 +205,7 @@ namespace RogueLike25D.GAS
                 beat = 1;
                 foreach (var item in cards) if (item.Link == WeaveLink.Input) beat++;
             }
-            for (int j = 0; j < VisibleSlots(bar); j++)
+            for (int j = 0; j < draft.Size(bar); j++)
             {
                 var cell = WeaveCell(row, j);
                 float cx = cell.x, cy = cell.y, width = cell.width;
@@ -235,7 +241,10 @@ namespace RogueLike25D.GAS
                 Text(CardName(Self.Forge, bar, card), cx + (compact ? 0 : 36), cy + 34,
                     width - (compact ? 0 : 42), 37, compact ? 17 : 21, ivory);
                 string sub = card.Move == WeaveMove.Parry ? compact ? "0.15 秒" : "完美格挡 0.15 秒" :
-                    card.Move == WeaveMove.Native ? "装备原技" : card.Mod == WeaveMod.None ? "" : ModsLabel(card, compact);
+                    card.Move == WeaveMove.Refresh ? (bar == 2 ? "返还一次" : "重置冷却") :
+                    card.Move == WeaveMove.Native ? "装备原技" :
+                    card.Mod != WeaveMod.None ? ModsLabel(card, compact) :
+                    card.Move == WeaveMove.Charge ? "按住 1 秒" : "";
                 Text(sub, cx + 1, cy + 72, width - 2, 24, compact ? 13 : 15, card.Mod == WeaveMod.None ? muted : tint);
             }
         }
@@ -265,11 +274,9 @@ namespace RogueLike25D.GAS
         }
 
         float BoardX => (w - 1220) / 2;
-        float BoardHeight => FirstLesson ? 576 : 746;
+        const int BoardHeight = 746;
         float BoardY => (h - BoardHeight) / 2;
         static Rect HiddenCell => new Rect(-200, -200, 0, 0);
-        bool FirstLesson => draft.Loom?.IsJourney == true && draft.Loom.Stage == 1;
-        int VisibleSlots(int bar) => FirstLesson ? draft.Bars[bar].Length : draft.Size(bar);
 
         internal Rect WeaveTab(int bar)
         {
@@ -280,15 +287,19 @@ namespace RogueLike25D.GAS
         {
             int bar = draft.Order[row];
             if (slot < 0) return WeaveTab(bar);
-            if (slot >= VisibleSlots(bar)) return HiddenCell;
-            if (FirstLesson) return new Rect(BoardX + 24, BoardY + 154, 1172, 310);
-            float stride = 1180f / Mathf.Max(4, VisibleSlots(bar));
+            if (slot >= draft.Size(bar)) return HiddenCell;
+            float stride = 1180f / Mathf.Max(4, draft.Size(bar));
             return new Rect(BoardX + 24 + stride * slot, BoardY + 202, stride - 8, 104);
         }
-        bool InPalette(bool mod, int i) => mod ? draft.Loom?.Allows((WeaveMod)i) != false : draft.Offers((WeaveMove)i);
+        bool InPalette(bool mod, int i)
+        {
+            if (mod) return draft.Loom?.Allows((WeaveMod)i) != false;
+            if (i == (int)WeaveMove.Refresh) return draft.RefreshSlot >= 0;
+            return draft.Offers((WeaveMove)i);
+        }
         internal Rect PaletteCell(bool mod, int id)
         {
-            if (FirstLesson || draft.PickingTraits || draft.ViewingPerks || !InPalette(mod, id)) return HiddenCell;
+            if (draft.PickingTraits || draft.ViewingPerks || !InPalette(mod, id)) return HiddenCell;
             if (mod && !draft.HasModTarget) return HiddenCell;
             int shown = 0, at = 0;
             for (int i = 0; i < (mod ? WeavePlan.Mods : WeavePlan.Moves).Length; i++)
@@ -309,11 +320,10 @@ namespace RogueLike25D.GAS
             if (draft.Page != WeaveTraits.Weapon)
             {
                 int row = Array.IndexOf(draft.Order, draft.Bar);
-                for (int slot = 0; slot < VisibleSlots(draft.Bar); slot++)
+                for (int slot = 0; slot < draft.Size(draft.Bar); slot++)
                     if (WeaveCell(row, slot).Contains(point) && (draft.Bar == 0 || slot <= draft.Cards.Length))
                         return new Token(Part.Slot, draft.Bar, slot);
             }
-            if (FirstLesson) return default;
             var trait = TraitAtPoint(point);
             if (draft.PickingTraits || trait.Kind != Part.Outside) return trait;
             if (point.y < BoardY + 424 || point.y > BoardY + 531) return default;
@@ -339,7 +349,7 @@ namespace RogueLike25D.GAS
         internal void TrackWeave(Vector2 point)
         {
             if (HoldingCard && (point - grab).sqrMagnitude >= 36) dragging = true;
-            if (FirstLesson || !dragging || (heldItem.Kind != Part.Move && heldItem.Kind != Part.Modifier && heldItem.Kind != Part.Slot)) return;
+            if (!dragging || (heldItem.Kind != Part.Move && heldItem.Kind != Part.Modifier && heldItem.Kind != Part.Slot)) return;
             // Open the destination while the player is carrying an action. Commit
             // only after drop, so Esc, a lost focus or an invalid target is safe.
             for (int bar = 0; bar < 3; bar++)
@@ -389,7 +399,7 @@ namespace RogueLike25D.GAS
                 if (dest.Kind == Part.Handle || dest.Kind == Part.Slot) draft.Reorder(src.Bar, dest.Bar);
                 return;
             }
-            if (FirstLesson || dest.Kind != Part.Slot) return;
+            if (dest.Kind != Part.Slot) return;
             if (src.Kind == Part.Slot && src.Id < draft.Bars[src.Bar].Length)
                 draft.Move(src.Bar, src.Id, dest.Bar, dest.Id);
             if (src.Kind == Part.Move) draft.Place(dest.Bar, dest.Id, (WeaveMove)src.Id);
@@ -418,79 +428,32 @@ namespace RogueLike25D.GAS
             Panel(x, y, 166, 48, gold);
             Text(title, x, y, 166, 48, 18, gold);
         }
-        // The first room has one action per binding. Keep the same tabs, but
-        // teach the controls in the space used by the editable cards later on.
-        void OpeningPage(int page)
-        {
-            float x = BoardX + 24, y = BoardY + 154;
-            var blade = Self.Forge.Card(0);
-            Color accent = PoolTint(page);
-            string title = page == 0 ? "普通攻击" : page == 1 ? "格挡" : page == 2 ? "闪避" : blade.Name;
-            string prompt = page == 0 ? "按住左键  ·  连续攻击" : page == 1 ? "按下右键  ·  迎击" :
-                page == 2 ? "WASD  +  空格" : "当前武器";
-            string details = page == 0 ? "朝鼠标方向挥动" + blade.Name + "。移动时也能连续出招。" :
-                page == 3 ? blade.Text : Self.Forge.Card(page).Text;
-            Box(x, y, 1172, 310, ink);
-            Box(x + 372, y + 40, 3, 230, teal);
-            Ring(new Vector2(x + 185, y + 244), 129, 3, teal, .21f);
-            Ring(new Vector2(x + 185, y + 244), 109, 2, Fade(accent, .65f), .2f);
-            var id = Self.Forge.Pose;
-            if (page == WeaveTraits.Weapon)
-            {
-                var grip = new Vector2(x + 123, y + 193);
-                var aim = new Vector2(1, -.78f);
-                if (id == Skill.Twins) Hold(id, grip + new Vector2(25, 28), aim, 155, true);
-                Hold(id, grip, aim, id == Skill.Twins ? 155 : 195);
-            }
-            else
-            {
-                var feet = new Vector2(x + (page == 2 ? 198 : 154), y + 242);
-                bool twin = id == Skill.Twins, dash = page == 2;
-                float length = id == Skill.Spear ? 153 : twin ? 91 : id == Skill.Magic ? 116 : 140;
-                if (twin) Hold(id, feet + new Vector2(-20, -56), new Vector2(-1, .62f), length, true);
-                SpriteAt(dash ? 0 : 1, page == 0 ? 6 : dash ? 1 : 0, feet, 156);
-                Vector2 hand = page == 0 ? new Vector2(48, -40) : dash ? new Vector2(-40, -60) : new Vector2(32, -48);
-                Vector2 direction = page == 0 ? new Vector2(1, -.14f) : dash ? new Vector2(-1, .24f) : new Vector2(.45f, -1);
-                Hold(id, feet + hand, direction, dash ? Mathf.Min(length, 98) : length);
-            }
-            Emblem(tabIcons[page], x + 424, y + 50, 4, accent);
-            Text(title, x + 485, y + 39, 640, 60, 33, ivory, true);
-            Text(prompt, x + 425, y + 111, 700, 53, 22, accent, true);
-            Text(details, x + 425, y + 175, 700, 89, 21, ivory, true);
-        }
-
         void WeaveBoard()
         {
             float x = BoardX, y = BoardY;
             int page = draft.Page;
+            bool journey = draft.Loom?.IsJourney == true;
             var target = TokenAt(pointer);
             Box(0, 0, w, h, Fade(ink, .82f)); Panel(x, y, 1220, BoardHeight, teal);
             Text(preBattle ? "03   武技编织" : "武 技 编 织", x + 24, y + 3, 205, 60, 30, ivory, true);
-            if (preBattle && FirstLesson) DisplayButton(x + 999, y + 11);
             string heading = preBattle ? "出战准备   /   " + Self.Forge.Card(0).Name :
-                draft.Loom?.IsJourney == true ? "第 " + draft.Loom.Stage + " 关" : "兵刃大师";
-            Text(heading, x + 230, y + 5, 408, 58, 19, muted, true);
+                journey ? "第 " + draft.Loom.Stage + " 关" : "兵刃大师";
+            Text(heading, x + 230, y + 5, 245, 58, 19, muted, true);
+            if (journey) ShopButton(x + 490, y + 12);
+            if (preBattle) DisplayButton(x + 703, y + 11);
+            else PerkButton();
+            if (draft.CanUndo) Button("撤销", x + 910, y + 12, 111, 43, draft.Undo, false, 17);
             DrawTabs();
-            if (FirstLesson)
-            {
-                if (draft.CanUndo) Button("撤销", x + 869, y + 11, 114, 44, draft.Undo, false, 17);
-                OpeningPage(page);
-            }
+            if (draft.ViewingPerks) PerkPanel();
             else
             {
-                if (draft.CanUndo) Button("撤销", x + 910, y + 12, 111, 43, draft.Undo, false, 17);
-                PerkButton();
-                if (draft.ViewingPerks) PerkPanel();
+                if (page < 3) DrawLane(Array.IndexOf(draft.Order, page));
+                else TraitRow(page);
+                if (draft.PickingTraits) TraitPicker(target);
                 else
                 {
-                    if (page < 3) DrawLane(Array.IndexOf(draft.Order, page));
-                    else TraitRow(page);
-                    if (draft.PickingTraits) TraitPicker(target);
-                    else
-                    {
-                        Button("重置本栏", x + 1032, y + 12, 163, 43, draft.ResetBar, false, 17);
-                        ActionPicker(x, y, page, draft.Slot, draft.Cards, draft.Selected, Self.Forge, target);
-                    }
+                    Button("重置本栏", x + 1032, y + 12, 163, 43, draft.ResetBar, false, 17);
+                    ActionPicker(x, y, page, draft.Slot, draft.Cards, draft.Selected, Self.Forge, target);
                 }
             }
             float foot = y + BoardHeight - 87;
@@ -500,10 +463,9 @@ namespace RogueLike25D.GAS
             else
                 Button("取消修改", x + 24, foot + 15, 174, 55,
                     () => { BeginRules(Self.Forge); toggleRules(false); }, false, 19);
-            string help = FirstLesson || preBattle ? "WASD 移动     左键攻击     右键格挡     空格闪避" :
+            string help = preBattle ? "WASD 移动     左键攻击     右键" + CardName(Self.Forge, 1, draft.Bars[1][0]) + "     空格闪避" :
                 "拖动卡片换位    /    拖至页签跨栏    /    Ctrl + Z 撤销";
-            if (FirstLesson && draft.Warning != null) help = draft.Warning;
-            Text(help, x + 206, foot + 12, 706, 62, 18, draft.Warning != null && FirstLesson ? gold : muted);
+            Text(help, x + 206, foot + 12, 706, 62, 18, muted);
             Button(preBattle ? "保存并开战    Enter" : "应用并继续    Enter", x + 922, foot + 13, 274, 59,
                 () => toggleRules(false), true, 21);
             DragLabel();
@@ -513,6 +475,16 @@ namespace RogueLike25D.GAS
         {
             Box(r.x + 2, r.y + 2, r.width - 4, 4, SlotColor(grade));
             if (fresh) Box(r.xMax - 10, r.y + 9, 6, 6, gold);
+        }
+
+        static string MoveHelp(int bar, WeaveMove move)
+        {
+            if (move == WeaveMove.Charge) return "按住 1 秒蓄满，松开斩击。满蓄力后招可高一阶。";
+            if (move == WeaveMove.Refresh) return bar == 2
+                ? "手动完美闪避时返还一次闪避。替换这一格后，将改为触发新动作。"
+                : "手动完美格挡时刷新冷却。替换这一格后，将改为触发新动作。";
+            if (move == WeaveMove.Parry) return "向正面格挡 0.5 秒。前 0.15 秒内成功格挡，触发完美格挡衔接。";
+            return WeavePlan.Details[(int)move];
         }
 
         void ActionPicker(float x, float y, int bar, int slot, WeaveCard[] cards, WeaveCard card, ForgeBuild b, Token target)
@@ -527,28 +499,39 @@ namespace RogueLike25D.GAS
             string phrase = bar == 2 && cards[start].Move != WeaveMove.Native ? "闪避落地 → " : "";
             phrase += CardName(b, bar, cards[start]);
             for (int k = start + 1; k < cards.Length && cards[k].Link != WeaveLink.Input; k++)
-                phrase += "   →   " + LinkLabel(cards, k, bar, cards[k].Link) + "接" + CardName(b, bar, cards[k]);
+                phrase += "   →   " + LinkLabel(cards, k, bar, cards[k].Link) + " · " + CardName(b, bar, cards[k]);
             bool excess = draft.Loom?.Overflow(cards, bar, slot) == true;
             Text(phrase, x + 27, y + 309, 695, 46, phrase.Length > 40 ? 15 : 18, ivory, true);
             string budget = debt ? "可透支" : payHealth ? "可耗血" : "当前 " + Mathf.FloorToInt(Self.Fury);
             string total = (excess ? "双倍  ·  " : "") + "整组 " + cost + " 战意  /  " + budget;
             Text(total, x + 725, y + 309, 296, 46, 17, Self.Fury < cost || excess ? red : gold);
-            if (cards.Length > 1)
+            bool paired = slot + 1 < cards.Length && cards[slot + 1].Move == WeaveMove.Refresh;
+            if (paired)
+                Button("拆下刷新", x + 1032, y + 312, 164, 39,
+                    () => { draft.Select(bar, slot + 1); draft.Remove(); }, false, 17);
+            else if (cards.Length > 1)
                 Button(bar == 0 && slot + 1 < cards.Length ? "换回普攻" : "拆下此招", x + 1032, y + 312, 164, 39, draft.Remove, false, 17);
             Box(x + 24, y + 356, 1172, 2, teal);
 
-            string hint = WeavePlan.Details[(int)card.Move];
+            string hint = MoveHelp(bar, card.Move);
             if (card.Mod != WeaveMod.None) hint += "   " + WeavePlan.ModDetails[(int)card.Mod];
             if (card.Extra != WeaveMod.None) hint += "   " + WeavePlan.ModDetails[(int)card.Extra];
             if (excess) hint = "本格战意消耗翻倍。 " + hint;
+            int refund = draft.RefreshSlot;
+            bool addCharged = card.Move == WeaveMove.Charge && slot + 1 == cards.Length && cards.Length < draft.Size(bar);
             bool counter = draft.ParryAt(slot - 1);
             bool CanShow(WeaveLink link)
             {
-                if (slot == 0 || b.Loom?.Allows(link) == false) return false;
-                if (link == WeaveLink.Perfect) return bar == 2 && cards[slot - 1].Move == WeaveMove.Native;
+                if (slot == 0 || b.Loom?.Allows(link) == false || card.Move == WeaveMove.Refresh ||
+                    WeaveDraft.StartsGroup(card.Move)) return false;
+                WeaveMove previous = cards[slot - 1].Move;
+                if (link == WeaveLink.Charged) return previous == WeaveMove.Charge;
+                if (link == WeaveLink.Perfect) return bar == 2 && previous == WeaveMove.Native;
                 if (link == WeaveLink.PerfectParry) return counter;
                 if (link == WeaveLink.Hit || link == WeaveLink.Crit || link == WeaveLink.Kill)
-                    return !counter && cards[slot - 1].Move != WeaveMove.Native;
+                    return WeaveDraft.CanModify(previous);
+                if (link == WeaveLink.Return || link == WeaveLink.Loop)
+                    return previous != WeaveMove.Refresh && previous != WeaveMove.Charge;
                 return true;
             }
             int visible = 0;
@@ -556,7 +539,7 @@ namespace RogueLike25D.GAS
             if (visible > 1)
             {
                 Text("衔接", x + 28, y + 367, 89, 48, 18, muted, true);
-                float pitch = Mathf.Min(158, (draft.CanAddCounter ? 891f : 1078f) / visible);
+                float pitch = Mathf.Min(158, (refund >= 0 || draft.CanAddCounter ? 891f : 1078f) / visible);
                 int at = 0;
                 for (int j = 0; j < WeavePlan.Links.Length; j++)
                 {
@@ -574,12 +557,31 @@ namespace RogueLike25D.GAS
             {
                 string how = draft.Reverse(bar) ? "最后一组先出招，每组内仍按原顺序衔接。" :
                     bar == 0 ? "按住左键连续出招。战意不足时，改用武器攻击。" :
-                    bar == 1 ? "每组使用右键的冷却。战意不足时，后招会中止。" : "闪避后出招。完美闪避返还一次闪避。";
-                if (draft.ParryAt(start)) how = "正面格挡成功刷新冷却，起手 0.15 秒内可完美弹反。";
-                if (b.Loom?.Stage == 2) how = "点击 ＋ 追加一招，点下方动作替换选中格。每次按键出一招。";
+                    bar == 1 ? "每组使用右键的冷却。战意不足时，后招会中止。" : "保留闪避，选择后面的动作可编排落地反击。";
+                if (b.Loom?.IsJourney == true && b.Loom.Stage <= 2)
+                {
+                    how = "点击上方一格，再点下方动作替换。点击 ＋ 追加一招。";
+                    if (bar == 0 && cards.Length == 3 && cards[2].Move == WeaveMove.Sweep && cards[2].Mod == WeaveMod.None)
+                        how = "试试选中第三格的横斩，再点下方「流血」。也可以把动作直接拖进格子。";
+                }
+                if (draft.ParryAt(start)) how = "选中格挡后可换成其他动作，后招按新的起手衔接。";
+                if (paired || card.Move == WeaveMove.Refresh)
+                    how = bar == 1 && paired ? "点「蓄力斩」替换格挡，或只替换刷新，让完美格挡触发反击。" :
+                        "把刷新换成攻击，" + (bar == 2 ? "完美闪避" : "完美格挡") + "时就会自动反击。";
+                if (card.Move == WeaveMove.Charge) how = "选中下一格替换后招。蓄力未满时不会触发「蓄满后」。";
                 Text(how, x + 28, y + 367, 954, 48, 18, muted, true);
             }
-            if (draft.CanAddCounter)
+            if (refund >= 0)
+            {
+                bool restore = refund >= cards.Length || cards[refund].Move != WeaveMove.Refresh;
+                string title = restore ? (bar == 2 ? "＋ 刷新闪避" : "＋ 刷新格挡") : "换成横斩";
+                Button(title, x + 1018, y + 367, 178, 48,
+                    () => draft.Place(bar, restore ? refund - 1 : refund, restore ? WeaveMove.Refresh : WeaveMove.Sweep), false, 17);
+            }
+            else if (addCharged)
+                Button("＋ 蓄满接横斩", x + 1018, y + 367, 178, 48,
+                    () => draft.Place(bar, slot + 1, WeaveMove.Sweep), false, 17);
+            else if (draft.CanAddCounter)
                 Button(WeavePlan.OnCounter(cards, slot) ? "编辑完美弹反" : "＋ 完美弹反", x + 1018, y + 367, 178, 48,
                     () => { if (WeavePlan.OnCounter(cards, slot)) draft.Select(bar, slot + 1); else draft.AddCounter(); }, false, 17);
 
@@ -611,7 +613,7 @@ namespace RogueLike25D.GAS
                     Text(title, r.x, r.y + 4, r.width, r.height - 5, r.width < 85 ? 15 : 17, on ? mint : ivory);
                     bool fresh = mod ? saved.Loom?.Allows((WeaveMod)j) == false : saved.Loom?.AllowsMove(bar, (WeaveMove)j) == false;
                     PaletteMark(r, tier, fresh);
-                    if (hot) hint = mod ? WeavePlan.ModDetails[j] : WeavePlan.Details[j];
+                    if (hot) hint = mod ? WeavePlan.ModDetails[j] : MoveHelp(bar, (WeaveMove)j);
                     if (hot && mod && !WeaveDraft.CanModify(card.Move)) hint += "   请拖到攻击动作上。";
                 }
             }
@@ -621,7 +623,7 @@ namespace RogueLike25D.GAS
                 else
                 {
                     var move = cards[target.Id];
-                    hint = CardName(b, bar, move) + "  ·  " + ModsLabel(move, false) + "    /    " + WeavePlan.Details[(int)move.Move];
+                    hint = CardName(b, bar, move) + "    /    " + MoveHelp(bar, move.Move);
                 }
             }
             if (target.Kind == Part.Socket)
@@ -636,14 +638,33 @@ namespace RogueLike25D.GAS
             Box(x + 24, y + 542, 1172, 54, ink);
             Text(draft.Warning ?? hint, x + 37, y + 542, 1146, 54, 17, draft.Warning != null ? gold : ivory, true);
             int shown = 0;
+            void Suggest(string title, WeaveCard[] plan)
+            {
+                if (draft.Check(bar, plan) != null) return;
+                if (shown == 0) Text("试配", x + 28, y + 605, 89, 43, 18, gold, true);
+                Button(title, x + 124 + shown++ * 179, y + 605, 171, 43, () => draft.Set(plan), false, 17);
+            }
+            if (b.Loom?.IsJourney == true)
+            {
+                if (bar == 0)
+                {
+                    Suggest("横斩与突刺", new[] { new WeaveCard(WeaveMove.Sweep), new WeaveCard(WeaveMove.Thrust) });
+                    Suggest("第三击流血", new[] { new WeaveCard(WeaveMove.Weapon), new WeaveCard(WeaveMove.Weapon),
+                        new WeaveCard(WeaveMove.Sweep, WeaveLink.Input, WeaveMod.Blood) });
+                }
+                if (bar == 1)
+                {
+                    Suggest("蓄满接横斩", new[] { new WeaveCard(WeaveMove.Charge), new WeaveCard(WeaveMove.Sweep, WeaveLink.Charged) });
+                    Suggest("格挡接突刺", new[] { new WeaveCard(WeaveMove.Parry), new WeaveCard(WeaveMove.Thrust, WeaveLink.PerfectParry) });
+                }
+                if (bar == 2) Suggest("完闪接横斩", new[] { new WeaveCard(WeaveMove.Native), new WeaveCard(WeaveMove.Sweep, WeaveLink.Perfect) });
+            }
             for (int j = 0; j < 4; j++)
             {
                 var plan = Preset(bar, j);
                 bool guard = bar == 1 && j == 0 && b.Loom?.IsJourney == true;
                 if (guard) plan[0] = new WeaveCard(WeaveMove.Parry);
-                if (draft.Check(bar, plan) != null) continue;
-                if (shown == 0) Text("试配", x + 28, y + 605, 89, 43, 18, gold, true);
-                Button(guard ? "格挡接冰环" : examples[bar, j], x + 124 + shown++ * 194, y + 605, 186, 43, () => draft.Set(plan), false, 17);
+                Suggest(guard ? "格挡接冰环" : examples[bar, j], plan);
             }
         }
     }

@@ -28,7 +28,7 @@ namespace RogueLike25D.Moonwell
         };
         public static ForgeCard Starter(int style) => starters[style];
         internal static readonly ForgeCard BasicGuard = new ForgeCard("格挡", "弹反",
-            "正面格挡 0.5 秒，前 0.15 秒为完美弹反。成功时反击并刷新冷却。", 8f, 0);
+            "正面格挡 0.5 秒，前 0.15 秒为完美弹反。成功时反击。接「完美弹反 → 刷新」可返还冷却。", 8f, 0);
         internal static readonly ForgeCard BasicDodge = new ForgeCard("闪避", "位移",
             "沿移动方向闪避 3 米，静止时朝鼠标方向闪避。可储存两次。", 3f, 0);
         static readonly ForgeCard[][] Rows ={

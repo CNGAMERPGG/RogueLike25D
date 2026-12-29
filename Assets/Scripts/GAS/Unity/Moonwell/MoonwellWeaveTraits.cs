@@ -17,7 +17,7 @@ namespace RogueLike25D.GAS
             bar == 2 ? new Color(.49f, .82f, 1) : gold;
         internal Rect TraitCell(int bar, int slot)
         {
-            if (FirstLesson || draft.ViewingPerks || draft.Page != bar || !draft.HasTraits(bar)) return HiddenCell;
+            if (draft.ViewingPerks || draft.Page != bar || !draft.HasTraits(bar)) return HiddenCell;
             return bar == WeaveTraits.Weapon
                 ? new Rect(BoardX + 24 + slot * 394, BoardY + 202, 384, 104)
                 : new Rect(BoardX + 806 + 199 * slot, BoardY + 144, 191, 47);
@@ -25,10 +25,13 @@ namespace RogueLike25D.GAS
         internal Rect TraitOption(int id)
         {
             int bar = draft.TraitBar;
-            if (FirstLesson || bar < 0 || draft.ViewingPerks || !draft.OffersTrait(bar, id)) return HiddenCell;
+            if (bar < 0 || draft.ViewingPerks || !draft.OffersTrait(bar, id)) return HiddenCell;
             int at = 0;
             for (int i = 0; i < id; i++) if (draft.OffersTrait(bar, i)) at++;
-            return new Rect(BoardX + 24 + (at % 6) * 197, BoardY + 380 + (at / 6) * 59, 187, 51);
+            // Three rows accommodate all 21 weapon traits, including starter gifts.
+            int columns = bar == WeaveTraits.Weapon ? 7 : 6;
+            float step = 1182f / columns;
+            return new Rect(BoardX + 24 + (at % columns) * step, BoardY + 380 + (at / columns) * 59, step - 10, 51);
         }
 
         Token TraitAtPoint(Vector2 point)
@@ -58,25 +61,26 @@ namespace RogueLike25D.GAS
         {
             bool weapon = bar == WeaveTraits.Weapon;
             Color color = PoolTint(bar);
-            if (!draft.HasTraits(bar))
-            {
-                if (weapon) OpeningPage(bar);
-                return;
-            }
             if (weapon)
             {
                 var blade = Self.Forge.Card(0);
                 Text(blade.Name, BoardX + 25, BoardY + 139, 215, 56, 24, ivory, true);
                 Text(blade.Text, BoardX + 248, BoardY + 139, 938, 56, 17, muted, true);
             }
-            else Text("专属词条", BoardX + 692, BoardY + 144, 106, 47, 18, color);
+            if (!draft.HasTraits(bar)) return;
+            if (!weapon)
+            {
+                bool extra = draft.Loom?.IsJourney == true && draft.Loom.OwnedCount(bar) > WeaveTraits.Limit(bar);
+                Text(extra ? "替换词条" : "专属词条", BoardX + 692, BoardY + 144, 106, 47, 18, extra ? gold : color);
+            }
             for (int j = 0; j < WeaveTraits.Limit(bar); j++)
             {
                 Rect cell = TraitCell(bar, j);
                 int equipped = draft.TraitAt(bar, j);
                 bool active = draft.TraitBar == bar && j == draft.TraitSlot;
                 bool hot = cell.Contains(pointer);
-                string name = equipped < 0 ? "＋ 装配" : WeaveTraits.Get(bar, equipped).Name;
+                string name = equipped >= 0 ? WeaveTraits.Get(bar, equipped).Name :
+                    draft.FreeTraitSlot(bar) >= 0 ? "＋ 装配" : "空槽";
                 Box(cell.x, cell.y, cell.width, cell.height, hot || active ? color : equipped >= 0 ? Fade(color, .6f) : teal);
                 Box(cell.x + 2, cell.y + 2, cell.width - 4, cell.height - 4, hot || active ? teal : ink);
                 if (weapon)
@@ -177,8 +181,10 @@ namespace RogueLike25D.GAS
             int selected = draft.TraitAt(pool, slot);
             float x = BoardX, y = BoardY;
             Text(traitTitles[pool] + "   /   槽 " + (slot + 1), x + 28, y + 315, 229, 53, 22, color, true);
-            Text(traitHelp[pool], x + 262, y + 315, 495, 53, 17, muted, true);
             int at = WeaveTraits.Start(pool), size = WeaveTraits.Limit(pool);
+            bool extra = draft.Loom?.IsJourney == true && draft.Loom.OwnedCount(pool) > size;
+            string guide = extra ? "先选上方槽位，再点备用词条替换。卸下的词条会保留。" : traitHelp[pool];
+            Text(guide, x + 262, y + 315, 488, 53, 17, extra ? gold : muted, true);
             if (draft.FreeTraitSlot(pool) >= 0)
                 Button("补齐本栏", x + 761, y + 319, 137, 44, () => draft.FillEmpty(pool), false, 17);
             if (selected >= 0)
@@ -200,9 +206,11 @@ namespace RogueLike25D.GAS
                 Box(r.x + 2, r.y + 2, r.width - 4, r.height - 4, current || hot || used >= 0 ? teal : ink);
                 if (used >= 0)
                     Text((used - at + 1).ToString(), r.x + 4, r.y, 32, r.height, 16, color);
+                else if (extra)
+                    Text("备", r.x + 4, r.y, 32, r.height, 16, gold);
                 if (pool == WeaveTraits.Weapon)
                     PaletteMark(r, WeaveLoom.TraitGrade(pool, i), saved.Loom?.AllowsTrait(pool, i) == false);
-                Text(option.Name, r.x + 33, r.y + 4, r.width - 55, r.height - 6, 18, current ? color : ivory);
+                Text(option.Name, r.x + 30, r.y + 4, r.width - 43, r.height - 6, option.Name.Length > 5 ? 16 : 18, current ? color : ivory);
             }
             int inspect = hover.Kind == Part.Trait ? hover.Id : selected;
             if (hover.Kind == Part.Socket) inspect = draft.TraitAt(hover.Bar, hover.Id);

@@ -325,7 +325,7 @@ internal static class ForgeChecks
         for (int bar = 0; bar < 4; ++bar)
         {
             Check(WeaveTraits.Start(bar) == offset && WeaveTraits.Limit(bar) == (bar == 3 ? 3 : 2), "trait slot layout");
-            Check(WeaveTraits.Count(bar) == 16, "exclusive trait count");
+            Check(WeaveTraits.Count(bar) == (bar == 3 ? 21 : 16), "exclusive trait count");
             for (int id = 0; id < WeaveTraits.Count(bar); ++id)
             {
                 var card = WeaveTraits.Get(bar, id);
@@ -342,7 +342,7 @@ internal static class ForgeChecks
         s.Read().Players[0].Forge.Traits[0] = 2;
         Check(s.EditWeave(1, left, right, step) && b.Trait(0, 0) && !b.Trait(0, 1) && b.Trait(3, 0),
             "old overload preserves isolated trait data");
-        foreach (int invalid in new[] { 0, -2, 16 })
+        foreach (int invalid in new[] { 0, -2, WeaveTraits.Count(3) })
         {
             var bad = (int[])b.Traits.Clone();
             bad[WeaveTraits.Start(3) + 2] = invalid;
@@ -416,7 +416,7 @@ internal static class ForgeChecks
             Check(f.Pos.Valid && f.Fury >= 0 && f.Fury <= 100 && f.Dodges >= 0 && f.Dodges <= 2 &&
                 f.Forge.Weave.Serial > 0 && f.Forge.WeaveArt.Serial > 0 && f.Forge.WeaveStep.Serial > 0, "trait combat " + id);
         }
-        Console.WriteLine("PASS 64 exclusive traits, snapshots, isolation, piercing, third strike, refund and decoy");
+        Console.WriteLine("PASS 69 exclusive traits, snapshots, isolation, piercing, third strike, refund and decoy");
     }
 
     static void LoomChecks()
@@ -496,6 +496,63 @@ internal static class ForgeChecks
         Console.WriteLine("PASS loom grade checks, 720 weapon rolls, reverse three-gold burst, costs, restart");
     }
 
+    static void JourneyCombatChecks()
+    {
+        BladeSession Start()
+        {
+            var s = Create(0, 7, 0);
+            WeaveLoom.BeginJourney(s.players[0].Forge, 0);
+            return s;
+        }
+        int Casts(BladeSession s, WeaveMove move) =>
+            s.CopyEvents().Count(c => c.Kind == "weave" && (WeaveMove)c.Value == move);
+
+        // The green payload fits the white bar only after a fully charged release.
+        foreach (int held in new[] { WeavePlan.ChargeTicks - 1, WeavePlan.ChargeTicks, WeavePlan.ChargeTicks + 12 })
+        {
+            var s = Start(); var f = s.players[0]; var b = f.Forge;
+            var right = new[] { new WeaveCard(WeaveMove.Charge),
+                new WeaveCard(WeaveMove.Sweep, WeaveLink.Charged, WeaveMod.Blood) };
+            Check(s.EditWeave(1, b.Weave.Cards, right, b.WeaveStep.Cards), "journey charge plan");
+            for (int t = 1; t <= held; t++) Tick(s, t, Press.Weapon);
+            bool full = held >= WeavePlan.ChargeTicks;
+            Check(f.ChargeSlot == 1 && (f.Charge == 1) == full, "charge held " + held);
+            Tick(s, held + 1, 0);
+            Check(f.ChargeSlot < 0 && Casts(s, WeaveMove.Charge) == 1, "release once");
+            Tick(s, held + 2, 0);
+            Check(Casts(s, WeaveMove.Sweep) == (full ? 1 : 0), "charged grade bonus " + held);
+        }
+
+        void Defend(bool dodge, int impact, bool replace)
+        {
+            var s = Start(); var f = s.players[0]; var b = f.Forge;
+            var follow = (WeaveCard[])b.Bar(dodge ? 2 : 1).Cards.Clone();
+            if (replace) follow[1].Move = WeaveMove.Sweep;
+            Check(s.EditWeave(1, b.Weave.Cards, dodge ? b.WeaveArt.Cards : follow,
+                dodge ? follow : b.WeaveStep.Cards), "journey defence plan");
+            for (int t = 1; t <= impact; t++)
+            {
+                if (t == impact) s.ForgeTestShot();
+                Tick(s, t, t == 1 ? (dodge ? Press.Dodge : Press.Weapon) : 0);
+            }
+            bool perfect = dodge || impact <= WeavePlan.PerfectTicks;
+            bool refund = perfect && !replace;
+            string label = $"journey dodge={dodge} impact={impact} replace={replace}";
+            Check(s.CopyEvents().Any(c => c.Kind == (dodge ? "evade" : "parry")), label + " defended");
+            Check(Casts(s, WeaveMove.Refresh) == (refund ? 1 : 0) &&
+                (dodge ? f.Dodges == 2 : f.Cd[1] == 0) == refund, label + " refund");
+            Tick(s, impact + 1, 0);
+            Check(Casts(s, WeaveMove.Sweep) == (perfect && replace ? 1 : 0), label + " alternative");
+        }
+        foreach (bool replace in new[] { false, true })
+        {
+            Defend(true, 1, replace);
+            Defend(false, WeavePlan.PerfectTicks, replace);
+            Defend(false, WeavePlan.PerfectTicks + 1, replace);
+        }
+        Console.WriteLine("PASS journey charged release, parry and dodge refresh replacement");
+    }
+
     static void LoomRoomChecks()
     {
         for (int style = 0; style < 5; ++style)
@@ -505,18 +562,32 @@ internal static class ForgeChecks
             Check(plain.Valid() && plain.Weapon == 3 * style && map.IsStarter &&
                   plain.Card(0).Name == ForgeCatalog.Starter(style).Name &&
                   plain.Card(1).Name == "格挡" && plain.Card(2).Name == "闪避", "plain equipment " + style);
-            Check(plain.Weave.Cards.Single().Move == WeaveMove.Weapon &&
-                  plain.WeaveArt.Cards.Single().Move == WeaveMove.Parry && plain.WeaveStep.Cards.Single().Move == WeaveMove.Native &&
-                  plain.Traits.All(i => i == -1) && plain.Mods.All(i => i == -1), "basic bars and no traits");
+            Check(plain.Weave.Cards.Select(c => c.Move).SequenceEqual(new[] { WeaveMove.Weapon, WeaveMove.Weapon, WeaveMove.Sweep }) &&
+                  plain.Weave.Cards.All(c => c.Link == WeaveLink.Input) &&
+                  plain.WeaveArt.Cards.Length == 2 && plain.WeaveArt.Cards[0].Move == WeaveMove.Parry &&
+                  plain.WeaveArt.Cards[1].Move == WeaveMove.Refresh && plain.WeaveArt.Cards[1].Link == WeaveLink.PerfectParry &&
+                  plain.WeaveStep.Cards.Length == 2 && plain.WeaveStep.Cards[0].Move == WeaveMove.Native &&
+                  plain.WeaveStep.Cards[1].Move == WeaveMove.Refresh && plain.WeaveStep.Cards[1].Link == WeaveLink.Perfect &&
+                  plain.Traits.Count(i => i >= 0) == 1 && plain.Trait(3, 16 + style) && plain.Mods.All(i => i == -1), "starter kit");
             for (int bar = 0; bar < 4; ++bar)
+            {
+                Check(map.Size(bar) == 3 && map.OwnedCount(bar) == (bar == 3 ? 1 : 0), "starter size and inventory");
                 for (int cell = 0; cell < map.Size(bar); cell++)
-                    Check(map.Grade(bar, cell) == 0, "starter socket grade");
+                    Check(map.Grade(bar, cell) == ((bar == 0 || bar == 3) && cell == 2 ? 1 : 0), "starter socket grade");
+            }
             var run = new BladeSession(201 + style);
             Check(run.Join(1, Blades.Balanced, Skill.Greatsword, Skill.Waves, Skill.Bleed) &&
                   run.EquipForge(1, plain) && run.Begin(), "starter join");
             Check(!run.EditWeave(1, new[] { new WeaveCard(WeaveMove.Spin) }) &&
-                  !run.EditWeave(1, new[] { new WeaveCard(WeaveMove.Weapon), new WeaveCard(WeaveMove.Weapon) }),
+                  !run.EditWeave(1, new[] { new WeaveCard(WeaveMove.Charge) }),
                   "host rejects unreached abilities");
+            var buyer = run.players[0];
+            var inventory = buyer.Forge.Loom;
+            Check(buyer.Gold == 100 && !run.PurchaseTrait(1, 0, 0) && run.PurchaseTrait(1, 0, 4) &&
+                  !run.PurchaseTrait(1, 0, 4) && buyer.Gold == 75 && buyer.Forge.Trait(0, 4), "first purchase, no duplicates");
+            Check(run.PurchaseTrait(1, 0, 5) && run.PurchaseTrait(1, 0, 6) && buyer.Gold == 10 &&
+                  inventory.Stored(buyer.Forge, 0, 6) && !run.PurchaseTrait(1, 0, 8) && !inventory.AllowsTrait(0, 8) &&
+                  !plain.Loom.AllowsTrait(0, 4), "full rack keeps purchase, low funds and snapshot isolation");
             Tick(run, 1, Press.Weapon);
             Check(run.players[0].Guard > 0 && run.players[0].PerfectGuardTicks > 0, "ordinary guard starts");
             var attack = new BladeSession(801 + style);
@@ -535,9 +606,10 @@ internal static class ForgeChecks
         }
         var guard = Create(0, 7, 0);
         var loadout = guard.players[0].Forge;
-        WeaveLoom.BeginJourney(loadout, 0).Reach(loadout, 3);
-        var traits = WeaveTraits.Empty();
-        traits[WeaveTraits.Start(1)] = 3;
+        WeaveLoom.BeginJourney(loadout, 0).Reach(loadout, 6);
+        guard.players[0].Gold = 100;
+        Check(guard.PurchaseTrait(1, 1, 3), "moon ring purchased");
+        var traits = (int[])loadout.Traits.Clone();
         Check(!loadout.Loom.AllowsMove(1, WeaveMove.Native) &&
             guard.EditWeave(1, loadout.Weave.Cards, loadout.WeaveArt.Cards, loadout.WeaveStep.Cards, traits),
             "only one guard entry and a legal guard modifier");
@@ -563,8 +635,8 @@ internal static class ForgeChecks
             int floor = s.CurrentRoom;
             var loom = hero.Forge.Loom;
             Check(++drafts < RoomPlan.LastRoom && hero.Forge.Deals.Length == 3 && hero.Forge.Valid() && loom.Stage == floor, "room draft " + floor);
-            Check(loom.Allows(WeaveMove.Sweep) == (floor >= 2) && loom.Allows(WeaveLink.Hit) == (floor >= 3) &&
-                  loom.Allows(WeaveMod.Thunder) == (floor >= 4) && loom.Allows(WeaveLink.PerfectParry) == (floor >= 5) &&
+            Check(loom.Allows(WeaveMove.Sweep) && loom.Allows(WeaveLink.Hit) && loom.Allows(WeaveMod.Blood) &&
+                  loom.Allows(WeaveMod.Thunder) == (floor >= 4) && loom.Allows(WeaveLink.PerfectParry) && loom.Allows(WeaveLink.Perfect) &&
                   loom.Allows(WeaveMove.Spin) == (floor >= 6) && loom.Allows(WeaveMod.Triple) == (floor >= 8),
                   "progressive palettes " + floor);
             var choices = hero.Forge.Deals.Select(code => new LoomDeal(code)).ToArray();
@@ -652,6 +724,7 @@ internal static class ForgeChecks
     {
         LoomChecks();
         LoomCombatChecks();
+        JourneyCombatChecks();
         LoomRoomChecks();
         WeaveChecks();
         WeaveBarChecks();

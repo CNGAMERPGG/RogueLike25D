@@ -116,6 +116,7 @@ namespace RogueLike25D.GAS
 
         void NewRoom()
         {
+            view.CloseTraitShop();
             view.SetFrame(State, Self);
             view.replacing = -1;
             view.waitingForFirstMove = !view.remote && State.Room == 1;
@@ -129,6 +130,15 @@ namespace RogueLike25D.GAS
             view.buttons.Clear();
             view.Follow(1);
             audioBus.Play("learn");
+        }
+
+        public bool PurchaseTrait(int bar, int id)
+        {
+            if (solo == null || !view.shopOpen || !solo.PurchaseTrait(Local, bar, id) || !feed.Poll()) return false;
+            view.SetFrame(State, Self);
+            if (view.rulesOpen) view.draft.UpdateInventory(Self.Forge);
+            audioBus.Play("learn");
+            return true;
         }
 
         void ToggleRules(bool open)
@@ -162,6 +172,7 @@ namespace RogueLike25D.GAS
         {
             if (view.remote) return;
             view.CancelWeaveDrag();
+            view.CloseTraitShop();
             view.rulesOpen = view.preBattle = view.choosingWeapon = false;
             controls.Reset();
             impact.Reset();
@@ -294,7 +305,7 @@ namespace RogueLike25D.GAS
                 var pos = mouse.position.ReadValue();
                 view.pointer = new Vector2(pos.x, Screen.height - pos.y) / view.scale;
                 var left = mouse.leftButton;
-                if (view.rulesOpen && (view.HoldingCard || (left.wasPressedThisFrame && view.TakeWeave(view.pointer))))
+                if (!view.shopOpen && view.rulesOpen && (view.HoldingCard || (left.wasPressedThisFrame && view.TakeWeave(view.pointer))))
                 {
                     view.TrackWeave(view.pointer);
                     if (key?.escapeKey.wasPressedThisFrame == true) view.CancelWeaveDrag();
@@ -307,6 +318,12 @@ namespace RogueLike25D.GAS
                     return;
                 }
                 if (left.wasPressedThisFrame && view.Click(view.pointer, PlayPick)) return;
+            }
+            if (view.shopOpen)
+            {
+                if (key?.escapeKey.wasPressedThisFrame == true || key?.bKey.wasPressedThisFrame == true)
+                    view.CloseTraitShop();
+                return;
             }
             if (Mode == Phase.Setup && view.journey)
             {

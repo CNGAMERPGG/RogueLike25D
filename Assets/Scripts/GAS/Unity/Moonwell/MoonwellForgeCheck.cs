@@ -55,24 +55,67 @@ namespace RogueLike25D.GAS
                 yield return null;
                 if (!view.preBattle || !view.rulesOpen || State?.Tick != 0 || Self.Forge.Family != style ||
                     !Self.Forge.Loom.IsStarter || Self.Forge.WeaveArt.Cards[0].Move != WeaveMove.Parry ||
-                    Self.Forge.Weave.Cards.Length != 1 || Self.Forge.WeaveStep.Cards[0].Move != WeaveMove.Native)
+                    Self.Gold != 100 || Self.Forge.Weave.Cards.Length != 3 || Self.Forge.Weave.Cards[2].Move != WeaveMove.Sweep ||
+                    Self.Forge.WeaveStep.Cards[0].Move != WeaveMove.Native || !Self.Forge.Trait(3, WeaveLoom.WeaponTrait(style)))
                     throw new InvalidOperationException("Starter bar mismatch " + style);
-                if (view.PaletteCell(false, (int)WeaveMove.Nova).width > 0 ||
-                    view.TraitCell(0, 0).width > 0 || view.PaletteCell(true, (int)WeaveMod.Blood).width > 0)
-                    throw new InvalidOperationException("Locked starter controls visible");
+                for (int i = 0; i < WeavePlan.Moves.Length; i++)
+                    if ((view.PaletteCell(false, i).width > 0) != (i <= (int)WeaveMove.Thrust))
+                        throw new InvalidOperationException("Starter attack palette " + i);
+                if (view.TraitCell(0, 0).width > 0 || view.PaletteCell(true, (int)WeaveMod.Blood).width <= 0 ||
+                    view.PaletteCell(true, (int)WeaveMod.Thunder).width > 0)
+                    throw new InvalidOperationException("Incorrect initial modifiers");
                 if (style == 0)
                 {
-                    for (int page = 1; page <= 3; page++)
+                    var opening = view.draft;
+                    Click(view.WeaveCell(0, 2));
+                    Click(view.PaletteCell(true, (int)WeaveMod.Blood));
+                    if (opening.Selected.Mod != WeaveMod.Blood) throw new InvalidOperationException("Opening finisher");
+                    view.OpenTraitShop(0);
+                    for (int product = 0; product < 3; product++)
                     {
-                        Click(view.WeaveTab(page));
-                        if (view.draft.Page != page) throw new InvalidOperationException("Opening page " + page);
                         yield return null;
+                        // A batch Editor without a Game view does not send IMGUI Repaint.
+                        // Exercise the same purchase handler directly only when no controls were painted.
+                        bool bought = Application.isBatchMode && view.buttons.Count == 0
+                            ? view.BuyOffer(4 + product)
+                            : view.Click(view.BuyArea(product).center, PlayPick);
+                        if (!bought) throw new InvalidOperationException("Shop offer " + product);
                     }
+                    view.CloseTraitShop();
+                    if (Self.Gold != 10 || State.Tick != 0 || opening.Selected.Mod != WeaveMod.Blood ||
+                        opening.TraitAt(0, 0) != 4 || opening.TraitAt(0, 1) != 5 || !opening.OffersTrait(0, 6))
+                        throw new InvalidOperationException("Purchase, auto-equip or draft retention");
+                    Click(view.TraitCell(0, 0));
+                    Click(view.TraitOption(6));
+                    if (opening.TraitAt(0, 0) != 6) throw new InvalidOperationException("Replace stocked trait");
+                    Tab(1);
+                    Click(view.PaletteCell(false, (int)WeaveMove.Charge));
+                    if (opening.Cards[0].Move != WeaveMove.Charge || opening.Cards[1].Link != WeaveLink.Charged)
+                        throw new InvalidOperationException("Charged follow-up");
+                    Click(view.PaletteCell(false, (int)WeaveMove.Parry));
+                    Click(view.PaletteCell(false, (int)WeaveMove.Refresh));
+                    if (opening.Cards[1].Move != WeaveMove.Refresh || opening.Cards[1].Link != WeaveLink.PerfectParry)
+                        throw new InvalidOperationException("Restore parry refresh");
+                    Tab(2);
+                    Click(view.WeaveCell(2, 1));
+                    Click(view.PaletteCell(false, (int)WeaveMove.Thrust));
+                    if (opening.Cards[1].Move != WeaveMove.Thrust || opening.Cards[1].Link != WeaveLink.Perfect)
+                        throw new InvalidOperationException("Perfect dodge substitution");
+                    Tab(3);
+                    if (view.TraitCell(3, 0).width <= 0) throw new InvalidOperationException("Hidden weapon gift");
+                    yield return null;
                 }
                 if (style != 4) CancelSetup();
             }
+            Click(view.WeaveCell(0, 2));
+            Click(view.PaletteCell(false, (int)WeaveMove.Thrust));
+            view.OpenTraitShop(2);
+            if (!view.BuyOffer(0) || view.BuyOffer(0)) throw new InvalidOperationException("Dodge shop transaction");
+            view.CloseTraitShop();
             ToggleRules(false);
-            if (view.rulesOpen || view.preBattle) throw new InvalidOperationException("Starter apply");
+            if (view.rulesOpen || view.preBattle || Self.Gold != 75 || !Self.Forge.Trait(2, 0) ||
+                Self.Forge.Weave.Cards[2].Move != WeaveMove.Thrust)
+                throw new InvalidOperationException("Starter apply");
             Advance(new Command { Player = 1, Tick = 1, Aim = new V(1, 0), Buttons = Press.Weapon });
             if (Self.Guard <= 0) throw new InvalidOperationException("Basic right guard");
             yield return null;
@@ -84,19 +127,19 @@ namespace RogueLike25D.GAS
                 view.BeginRules(build);
                 var draft = view.draft;
                 if ((view.PaletteCell(false, (int)WeaveMove.Spin).width > 0) != (floor >= 6) ||
-                    (view.PaletteCell(true, (int)WeaveMod.Blood).width > 0) != (floor >= 3) ||
+                    view.PaletteCell(true, (int)WeaveMod.Blood).width <= 0 ||
                     view.PaletteCell(false, (int)WeaveMove.Nova).width > 0)
                     throw new InvalidOperationException("Incorrect palette at room " + floor);
                 Tab(1);
                 if (view.PaletteCell(false, (int)WeaveMove.Native).width > 0 ||
-                    (view.TraitCell(1, 0).width > 0) != (floor >= 3) ||
-                    draft.CanAddCounter != (floor >= 5))
+                    view.TraitCell(1, 0).width > 0 || !draft.CanAddCounter)
                     throw new InvalidOperationException("Incorrect guard unlock at room " + floor);
                 yield return null;
                 Tab(3);
                 yield return null;
             }
             ResetBuild();
+            Debug.Log("[JOURNEY] PASS editable opening, shop, auto-equip, overflow, charge and conditional refresh");
             Debug.Log("[JOURNEY] PASS progressive tabs at 2, 3, 5, 8 and 18");
             Debug.Log("[JOURNEY] PASS points, return, 5 starting weapons, hidden controls, pre-battle and basic guard");
 

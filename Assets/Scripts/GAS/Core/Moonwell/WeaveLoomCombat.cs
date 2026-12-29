@@ -57,7 +57,7 @@ namespace RogueLike25D.Moonwell
                 if (cast.Replica || cast.Step) return;
                 int ticks = card.Move == WeaveMove.Wave ? 3 : card.Move == WeaveMove.Thrust ? 6 :
                     card.Move == WeaveMove.Spin ? 12 : card.Move == WeaveMove.Quake ? 15 :
-                    (int)card.Move >= (int)WeaveMove.Blades ? 18 : 0;
+                    (int)card.Move >= (int)WeaveMove.Blades && (int)card.Move <= (int)WeaveMove.Nova ? 18 : 0;
                 if (card.Mod == WeaveMod.Triple || card.Extra == WeaveMod.Triple) ticks += 5;
                 if (card.Mod == WeaveMod.Echo || card.Extra == WeaveMod.Echo) ticks += 6;
                 if (ticks == 0) return;
@@ -128,13 +128,23 @@ namespace RogueLike25D.Moonwell
                 if (expected != fired && !(atEnd && fired == WeaveLink.End)) return;
                 node.Fired = true;
                 int bonus = WeaveLoom.Bonus(fired);
+                // Resolve a defensive refund on the same tick as the incoming hit.
+                // A queued dodge or a new guard must never receive the previous ticket.
+                if (cast.Plan[next].Move == WeaveMove.Refresh)
+                {
+                    if (!cast.Automatic && !cast.Replica &&
+                        (fired == WeaveLink.PerfectParry || fired == WeaveLink.Perfect))
+                        TryCast(cast, next, bonus, point, dir);
+                    return;
+                }
                 Later(expected == WeaveLink.Delay ? 30 : 1, () => TryCast(cast, next, bonus, point, dir));
             }
 
             void RepeatGroup(CastGroup source, int root, int loops, V p, V dir)
             {
                 var card = source.Plan[root];
-                if (card.Move == WeaveMove.Native || card.Move == WeaveMove.Parry) return;
+                if (card.Move == WeaveMove.Native || card.Move == WeaveMove.Parry ||
+                    card.Move == WeaveMove.Charge || card.Move == WeaveMove.Refresh) return;
                 var copy = new CastGroup
                 {
                     State = source.State, Plan = source.Plan, Bar = source.Bar, Serial = source.Serial, Root = root,
@@ -146,7 +156,8 @@ namespace RogueLike25D.Moonwell
             void RepeatOne(CastGroup source, int index, V p, V dir)
             {
                 var card = source.Plan[index];
-                if (card.Move == WeaveMove.Native || card.Move == WeaveMove.Parry) return;
+                if (card.Move == WeaveMove.Native || card.Move == WeaveMove.Parry ||
+                    card.Move == WeaveMove.Charge || card.Move == WeaveMove.Refresh) return;
                 // Keep the original trigger's grade. Copy the attack body only, no recursion.
                 int bonus = source.Earned;
                 var copy = new CastGroup

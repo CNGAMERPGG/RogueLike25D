@@ -38,9 +38,26 @@ namespace RogueLike25D.Moonwell
             else if (variant == 2 && grade < 4) pattern = "0" + pattern;
             return Array.ConvertAll(pattern.ToCharArray(), c => IsJourney ? Math.Min(grade, c - '0') : c - '0');
         }
-        int[] Sockets(int grade) => IsJourney ? new[] { Math.Max(0, grade - 1), grade, grade } :
+        int[] Sockets(int grade) => IsJourney && grade == 0 ? new[] { 0, 0, 1 } : IsJourney ? new[] { Math.Max(0, grade - 1), grade, grade } :
             new[] { grade <= 2 ? grade : grade - 1,
             Math.Min(4, grade + 1), Math.Min(4, grade + 2) };
+
+        public static WeaveCard[] JourneyDefault(int bar)
+        {
+            switch (bar)
+            {
+                case 0:
+                    return new[] { new WeaveCard(WeaveMove.Weapon), new WeaveCard(WeaveMove.Weapon),
+                        new WeaveCard(WeaveMove.Sweep) };
+                case 1:
+                    return new[] { new WeaveCard(WeaveMove.Parry),
+                        new WeaveCard(WeaveMove.Refresh, WeaveLink.PerfectParry) };
+                case 2:
+                    return new[] { new WeaveCard(WeaveMove.Native),
+                        new WeaveCard(WeaveMove.Refresh, WeaveLink.Perfect) };
+                default: throw new ArgumentOutOfRangeException(nameof(bar));
+            }
+        }
 
         public static WeaveLoom BeginJourney(ForgeBuild b, int style)
         {
@@ -62,14 +79,15 @@ namespace RogueLike25D.Moonwell
             b.Mods = new int[11];
             for (int i = 0; i < b.Mods.Length; i++) b.Mods[i] = -1;
             b.Deals = Array.Empty<int>();
-            loom.rows[0] = loom.PatternFor(b.Family, 0, 0);
+            loom.rows[0] = new[] { 0, 0, 1 };
             loom.rows[1] = new int[3];
             loom.rows[2] = new int[3];
             loom.rows[3] = loom.Sockets(0);
-            WeaveState Initial(int bar) => new WeaveState { Cards = new[] { new WeaveCard(loom.BasicMove(bar)) } };
+            WeaveState Initial(int bar) => new WeaveState { Cards = JourneyDefault(bar) };
             b.Weave = Initial(0);
             b.WeaveArt = Initial(1);
             b.WeaveStep = Initial(2);
+            loom.GrantWeaponTrait(b);
             return loom;
         }
 
@@ -185,6 +203,7 @@ namespace RogueLike25D.Moonwell
             }
             if (gildBar == 0 || gildBar == 3) gildBar = -1;
             Adapt(b);
+            if (IsJourney) GrantWeaponTrait(b);
         }
 
         public bool Smelt(ForgeBuild b)

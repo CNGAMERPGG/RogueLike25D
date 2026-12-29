@@ -7,9 +7,9 @@ namespace RogueLike25D.Moonwell
     public sealed partial class WeaveLoom
     {
         static readonly string[] names = { "普通", "优秀", "稀有", "史诗", "传说" };
-        static readonly byte[] moves = { 0, 0, 0, 2, 1, 2, 2, 1, 0, 0, 4, 3, 3, 4 };
+        static readonly byte[] moves = { 0, 0, 0, 2, 1, 2, 2, 1, 0, 0, 4, 3, 3, 4, 0, 0 };
         static readonly byte[] mods = { 0, 1, 1, 1, 2, 2, 3, 3, 2, 2 };
-        static readonly byte[] links = { 0, 0, 0, 0, 0, 2, 2, 1, 1, 3, 4 };
+        static readonly byte[] links = { 0, 0, 0, 0, 0, 2, 2, 1, 1, 3, 4, 0 };
         static readonly byte[] traits = { 2, 2, 3, 2, 2, 1, 3, 3, 1, 1, 3, 2, 4, 2, 3, 4 };
 
         public int Stage { get; private set; }
@@ -36,6 +36,7 @@ namespace RogueLike25D.Moonwell
         public WeaveLoom Copy()
         {
             var copy = (WeaveLoom)MemberwiseClone();
+            copy.ownedTraits = Array.ConvertAll(ownedTraits, list => (int[])list.Clone());
             copy.retained = (byte[])retained.Clone();
             copy.ranks = (byte[])ranks.Clone();
             copy.rows = Array.ConvertAll(rows, row => (int[])row.Clone());
@@ -50,15 +51,17 @@ namespace RogueLike25D.Moonwell
             Math.Max(ModGrade(c.Mod), ModGrade(c.Extra)));
 
         // Stage zero is the unrestricted sandbox. Acquired components still need their own card.
-        static readonly byte[] moveStage = { 1, 2, 2, 6, 4, 6, 6, 4, 1, 1 };
-        static readonly byte[] modStage = { 1, 3, 4, 4, 8, 8 };
-        static readonly byte[] linkStage = { 1, 3, 3, 5, 5 };
+        static readonly byte[] moveStage = { 1, 1, 1, 6, 4, 6, 6, 4, 1, 1 };
+        static readonly byte[] modStage = { 1, 1, 4, 4, 8, 8 };
+        static readonly byte[] linkStage = { 1, 1, 1, 1, 1 };
         bool Open(int id, byte[] schedule) => !IsJourney || id >= schedule.Length || Stage >= schedule[id];
 
         public bool AllowsMove(int bar, WeaveMove m)
         {
             if ((uint)bar > 2 || !Allows(m)) return false;
-            if (Stage == 1) return m == BasicMove(bar);
+            if (m == WeaveMove.Charge) return bar == 1;
+            if (m == WeaveMove.Parry && bar == 0 && IsJourney && Stage < 3) return false;
+            if (m == WeaveMove.Refresh) return bar != 0 || Stage >= 3;
             // The journey's innate right action is already represented by the guard tile.
             if (IsJourney && bar == 1 && m == WeaveMove.Native) return false;
             return !(m == WeaveMove.Native && bar == 0 || m == WeaveMove.Parry && bar == 2);
@@ -70,21 +73,19 @@ namespace RogueLike25D.Moonwell
         public bool AllowsTrait(int bar, int id)
         {
             if ((uint)bar > 3 || (uint)id >= WeaveTraits.Count(bar)) return false;
-            if (!IsJourney) return true;
-            int tier = bar == WeaveTraits.Weapon ? TraitGrade(bar, id) - 1 : id / 4;
-            return Stage >= 3 + tier * 4;
+            return !IsJourney || Array.IndexOf(ownedTraits[bar], id) >= 0;
         }
 
         public bool Allows(WeaveMove m) => (uint)m < moves.Length && Open((int)m, moveStage) &&
-            ((int)m < (int)WeaveMove.Blades || Has(LoomPerk.Blades + ((int)m - (int)WeaveMove.Blades)));
+            ((int)m < (int)WeaveMove.Blades || m == WeaveMove.Charge || m == WeaveMove.Refresh || Has(LoomPerk.Blades + ((int)m - (int)WeaveMove.Blades)));
         public bool Allows(WeaveMod m) => (uint)m < mods.Length && Open((int)m, modStage) &&
             ((int)m < (int)WeaveMod.Split || Has(LoomPerk.Split + ((int)m - (int)WeaveMod.Split)));
         public bool Allows(WeaveLink link) => (uint)link < links.Length && Open((int)link, linkStage) &&
-            ((int)link < (int)WeaveLink.Crit || Has(LoomPerk.Crit + ((int)link - (int)WeaveLink.Crit)));
+            ((int)link < (int)WeaveLink.Crit || link == WeaveLink.Charged || Has(LoomPerk.Crit + ((int)link - (int)WeaveLink.Crit)));
 
         public static int Bonus(WeaveLink link) =>
             link == WeaveLink.PerfectParry || link == WeaveLink.Perfect ? 2 :
-            link == WeaveLink.Kill || link == WeaveLink.Crit ? 1 : 0;
+            link == WeaveLink.Kill || link == WeaveLink.Crit || link == WeaveLink.Charged ? 1 : 0;
 
         // Every payload needs its own socket AND the casting group's entry quality.
         // A conditional bonus lives only on the branch that actually triggered it.
@@ -107,7 +108,6 @@ namespace RogueLike25D.Moonwell
         public string Error(WeaveCard[] cards, int bar, int art)
         {
             if (!WeavePlan.Valid(cards, bar, art, Depth)) return "检查起手、原技与衔接条件，每组最多 " + Depth + " 招。";
-            if (Stage == 1 && cards.Length != 1) return "第二关起可以编排连击。";
             if (cards.Length > Size(bar)) return "本栏只有 " + Size(bar) + " 格，可在结算时选择扩容。";
             for (int i = 0; i < cards.Length; i++)
             {

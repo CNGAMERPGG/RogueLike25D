@@ -76,7 +76,7 @@ namespace RogueLike25D.Moonwell
                 public int Bar, Paid, LoopLeft, Earned;
                 public bool Returned, Replica, Automatic, Completed, LoopRequested;
                 public bool Step => Bar == 2;
-                public float Reach;
+                public float Reach, Charge;
             }
 
             sealed class Segment
@@ -191,7 +191,7 @@ namespace RogueLike25D.Moonwell
                 {
                     if (W == 22) upper = 3;
                     if (D == 8) instant = T + 120;
-                    if (f.ManualDodge && b.Weave != null) Refund();
+                    if (f.ManualDodge && b.Weave != null && b.Loom?.IsJourney != true) Refund();
                     if (f.ManualDodge && S(21) && T >= freeStep)
                     {
                         if (b.Weave == null) Refund(); else Gain(10);
@@ -225,6 +225,22 @@ namespace RogueLike25D.Moonwell
 
             void EmitSegment(CastGroup cast, int index, V origin, V dir)
             {
+                if (cast.Plan[index].Move == WeaveMove.Refresh)
+                {
+                    // Only a confirmed, manually controlled defence owns this ticket.
+                    // Legacy modes already give the refund in their defence handler.
+                    if (cast.Automatic || cast.Replica || index != cast.Root + 1) return;
+                    if (b.Loom?.IsJourney == true)
+                    {
+                        if (cast.Step) Refund();
+                        else f.Cd[cast.Bar == 0 ? 3 : 1] = 0;
+                    }
+                    cast.State.Last = index;
+                    cast.State.LastTick = T;
+                    s.Emit("weave", origin, origin + dir, (int)WeaveMove.Refresh, f.Id, index);
+                    Link(new Segment { Cast = cast, Index = index }, WeaveLink.End, origin, dir);
+                    return;
+                }
                 var node = new Segment { Cast = cast, Index = index };
                 bool triple = node.Has(WeaveMod.Triple);
                 bool echo = node.Has(WeaveMod.Echo);
@@ -339,6 +355,21 @@ namespace RogueLike25D.Moonwell
                 V z = Court.Move(p, dir * reach, 4, false);
                 switch (move)
                 {
+                    case WeaveMove.Charge:
+                    {
+                        float q = node.Cast.Charge;
+                        int step = q < .5f ? 0 : 1;
+                        float radius = (78 + 42 * q) * area;
+                        float arc = (float)Math.Cos(WeaponProfile.Of(Skill.Greatsword, step).HalfAngle);
+                        s.Emit("slash", p, p + dir * radius, (int)Skill.Greatsword, f.Id, step);
+                        foreach (var e in Foes)
+                            if (Near(e, p, radius) && ((e.Pos - p).Unit.Dot(dir) >= arc || (e.Pos - p).Length < 23))
+                                Touch(e, 1 + 1.4f * q);
+                        if (primary && q >= 1 && !node.Cast.Automatic && !node.Cast.Replica)
+                            Link(node, WeaveLink.Charged, p, dir);
+                        Finish(node, p, dir);
+                        break;
+                    }
                     case WeaveMove.Blades:
                     case WeaveMove.Storm:
                     case WeaveMove.Nova:

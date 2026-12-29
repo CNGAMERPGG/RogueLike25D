@@ -26,6 +26,13 @@ namespace RogueLike25D.Moonwell
         public bool EquipForge(int owner, ForgeBuild build) => session.EquipForge(owner, build);
 
         // Local authority edit. No simulation step or reward is spent while the menu is open.
+        public bool PurchaseTrait(int owner, int bar, int id)
+        {
+            if (!session.PurchaseTrait(owner, bar, id)) return false;
+            revision++;
+            return true;
+        }
+
         public bool EditRules(int owner, ForgeRule[] rules)
         {
             if (!session.EditRules(owner, rules)) return false;

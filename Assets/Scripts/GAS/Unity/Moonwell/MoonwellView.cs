@@ -12,6 +12,7 @@ namespace RogueLike25D.GAS
         void ResetBuild();
         void Pick(int index, int slot = -1);
         void Skip();
+        bool PurchaseTrait(int bar, int id);
     }
 
     // Render a detached frame. Buttons dispatch intentions through the menu, never to the authority.
@@ -81,7 +82,8 @@ namespace RogueLike25D.GAS
             var matrix = GUI.matrix; var color = GUI.color;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1)); GUI.color = Color.white;
             buttons.Clear();
-            if (Mode == Phase.Setup)
+            if (shopOpen) DrawTraitShop();
+            else if (Mode == Phase.Setup)
             {
                 if (journey && forgeMode) JourneySetup();
                 else Setup();

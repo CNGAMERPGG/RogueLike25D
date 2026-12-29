@@ -30,11 +30,21 @@ namespace RogueLike25D.Moonwell
                 AutoChance = 65 + Roll(16)
             };
             if (f.Forge.Loom != null) f.Forge.Loom.Seed(Roll(1000000));
+            if (f.Forge.Loom?.IsJourney == true) f.Gold = 100;
             f.Fury = 40;
             Array.Clear(f.Levels, 0, f.Levels.Length);
             f.Slots = new[] { f.Forge.Pose, Skill.None, Skill.None, Skill.None, Skill.None };
             return true;
         }
+        internal bool PurchaseTrait(int owner, int bar, int id)
+        {
+            var f = players.Find(p => p.Id == owner);
+            if (f?.Forge?.Loom?.IsJourney != true || f.Hp <= 0) return false;
+            if (phase != Phase.Battle && phase != Phase.Cleared &&
+                !(phase == Phase.Reward && f.Page == RewardPage.Shop && !f.Chosen)) return false;
+            return f.Forge.Loom.BuyTrait(f.Forge, bar, id, ref f.Gold);
+        }
+
         void BeginForgeRoom()
         {
             forge.Clear();

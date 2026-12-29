@@ -17,7 +17,7 @@ namespace RogueLike25D.GAS
         internal bool Reverse(int bar) => bar == 0 && Loom?.Reverse == true;
         internal bool DoubleMod => Loom?.Has(LoomPerk.DoubleMod) == true;
         internal int Depth => Loom?.Depth ?? 3;
-        internal static bool CanModify(WeaveMove move) => move != WeaveMove.Native && move != WeaveMove.Parry;
+        internal static bool CanModify(WeaveMove move) => move != WeaveMove.Native && move != WeaveMove.Parry && move != WeaveMove.Refresh;
         internal bool HasModTarget
         {
             get
@@ -33,6 +33,7 @@ namespace RogueLike25D.GAS
         internal WeaveCard Selected => Cards[Slot];
         internal string Warning;
         internal int[] Traits = WeaveTraits.Empty();
+        int[] liveTraits;
         internal int TraitBar = -1, TraitSlot;
         internal bool PickingTraits => TraitBar >= 0;
         internal int Page => TraitBar == WeaveTraits.Weapon ? TraitBar : Bar;
@@ -67,13 +68,52 @@ namespace RogueLike25D.GAS
         }
         internal WeaveDraft FromLive(ForgeBuild build)
         {
-            var next = new WeaveDraft { Order = (int[])Order.Clone(), Bar = Bar, Art = build.Art, Loom = build.Loom };
+            var next = new WeaveDraft { Order = (int[])Order.Clone(), Bar = Bar, Art = build.Art, Loom = build.Loom?.Copy() };
             for (int b = 0; b < 3; b++)
                 next.Bars[b] = (WeaveCard[])(build.Bar(b)?.Cards ?? Bars[b]).Clone();
             next.Traits = (int[])build.Traits.Clone();
+            next.liveTraits = (int[])next.Traits.Clone();
             next.Slot = Math.Min(Slot, next.Cards.Length - 1);
             return next;
         }
+        // Shop purchases change ownership immediately. Bring across only the new
+        // auto-equipped items. Keep the draft's manual swaps, removals and bars.
+        internal void UpdateInventory(ForgeBuild build)
+        {
+            var previous = Loom;
+            Loom = build.Loom?.Copy();
+            history.Clear();
+            Warning = null;
+            if (Loom == null) return;
+            for (int bar = 0; bar <= WeaveTraits.Weapon; bar++)
+            {
+                int start = WeaveTraits.Start(bar), count = WeaveTraits.Limit(bar);
+                bool untouched = liveTraits != null;
+                for (int i = 0; untouched && i < count; i++) untouched = Traits[start + i] == liveTraits[start + i];
+                if (untouched)
+                {
+                    // Core can move an existing low-cost trait to make room.
+                    Array.Copy(build.Traits, start, Traits, start, count);
+                    continue;
+                }
+                for (int i = 0; i < count; i++)
+                {
+                    int id = build.Traits[start + i];
+                    if (id < 0 || previous?.AllowsTrait(bar, id) == true ||
+                        Array.IndexOf(Traits, id, start, count) >= 0) continue;
+                    for (int n = 0; n < count; n++)
+                    {
+                        int dest = start + (i + n) % count;
+                        if (Traits[dest] >= 0) continue;
+                        Traits[dest] = id;
+                        if (Loom.TraitError(Traits) == null) break;
+                        Traits[dest] = -1;
+                    }
+                }
+            }
+            liveTraits = (int[])build.Traits.Clone();
+        }
+
         internal void Select(int bar, int slot)
         {
             Bar = bar; Slot = slot; SecondMod = false; CloseTraits();
@@ -228,10 +268,9 @@ namespace RogueLike25D.GAS
         internal void Set(WeaveCard[] plan) => Apply(Bar, 0, (WeaveCard[])plan.Clone());
         internal void ResetBar()
         {
-            var plan = WeavePlan.Default(Bar);
-            if (Bar == 0 && (Loom?.IsJourney == true || Check(Bar, plan) != null))
-                plan = new[] { new WeaveCard(WeaveMove.Weapon) };
-            if (Bar == 1 && (Loom?.IsJourney == true || !Offers(WeaveMove.Native))) plan = new[] { new WeaveCard(WeaveMove.Parry) };
+            var plan = Loom?.IsJourney == true ? WeaveLoom.JourneyDefault(Bar) : WeavePlan.Default(Bar);
+            if (plan.Length > Size(Bar)) Array.Resize(ref plan, Size(Bar));
+            if (Bar == 0 && Check(Bar, plan) != null) plan = new[] { new WeaveCard(WeaveMove.Weapon) };
             Set(plan);
         }
         internal string LinkError(WeaveLink link)
@@ -250,6 +289,11 @@ namespace RogueLike25D.GAS
         internal void Remove()
         {
             if (Cards.Length == 1) return;
+            if (Slot + 1 < Cards.Length && Cards[Slot + 1].Move == WeaveMove.Refresh)
+            {
+                Warning = "先替换或拆下后面的刷新，再移除前一招。";
+                return;
+            }
             if (Bar == 0 && Slot < Cards.Length - 1 && Loom != null)
             {
                 // Preserve deliberate gaps and the grade of every later action.
@@ -289,33 +333,91 @@ namespace RogueLike25D.GAS
             else cards[slot].Mod = mod;
             if (Apply(bar, slot, cards)) SecondMod = extra;
         }
+        internal static bool StartsGroup(WeaveMove move) =>
+            move == WeaveMove.Parry || move == WeaveMove.Native || move == WeaveMove.Charge;
+
+        static WeaveLink DefenseLink(WeaveMove move, int bar, int art)
+        {
+            if (bar == 2 && move == WeaveMove.Native) return WeaveLink.Perfect;
+            return WeavePlan.CanParry(move, bar, art) ? WeaveLink.PerfectParry : WeaveLink.Input;
+        }
+
+        internal int RefreshSlot
+        {
+            get
+            {
+                if (!Offers(WeaveMove.Refresh)) return -1;
+                int next = DefenseLink(Selected.Move, Bar, Art) != WeaveLink.Input ? Slot + 1 : Slot;
+                if (next == 0 || next >= Size(Bar)) return -1;
+                var link = DefenseLink(Cards[next - 1].Move, Bar, Art);
+                return link != WeaveLink.Input && Loom?.Allows(link) != false ? next : -1;
+            }
+        }
+
         internal void Place(int bar, int slot, WeaveMove move)
         {
             var cards = (WeaveCard[])Bars[bar].Clone();
+            if (move == WeaveMove.Refresh && slot < cards.Length &&
+                DefenseLink(cards[slot].Move, bar, Art) != WeaveLink.Input) slot++;
+            if (slot >= Size(bar) || (bar != 0 && slot > cards.Length))
+            {
+                Warning = "没有空位，选中已有动作即可替换。";
+                return;
+            }
             if (slot >= cards.Length)
             {
-                if (slot >= Size(bar) || (bar != 0 && slot > cards.Length)) return;
                 bool adjacent = slot == cards.Length;
                 // Unfilled left slots are ordinary attacks, never skipped combo steps.
                 Array.Resize(ref cards, slot + 1);
                 if (adjacent) cards[slot].Link = AppendLink(cards, bar, slot, move);
             }
             cards[slot].Move = move;
-            if (move == WeaveMove.Parry || move == WeaveMove.Native)
-                cards[slot] = new WeaveCard(move);
+            if (!CanModify(move)) cards[slot] = new WeaveCard(move);
+            if (StartsGroup(move)) cards[slot].Link = WeaveLink.Input;
+            if (move == WeaveMove.Refresh)
+            {
+                var link = slot == 0 ? WeaveLink.Input : DefenseLink(cards[slot - 1].Move, bar, Art);
+                if (link == WeaveLink.Input) { Warning = "刷新要接在格挡或闪避后。"; return; }
+                cards[slot].Link = link;
+            }
             if (slot + 1 < cards.Length)
             {
-                bool guard = WeavePlan.CanParry(move, bar, Art);
-                if (guard && cards[slot + 1].Link == WeaveLink.Hit) cards[slot + 1].Link = CounterLink();
-                if (!guard && cards[slot + 1].Link == WeaveLink.PerfectParry) cards[slot + 1].Link = WeaveLink.End;
+                // Switching the opener keeps the payload unless its only role was
+                // a refund. Provide a playable strike in place of an orphaned refund.
+                ref var next = ref cards[slot + 1];
+                if (next.Move == WeaveMove.Refresh && DefenseLink(move, bar, Art) == WeaveLink.Input)
+                    next = new WeaveCard(WeaveMove.Sweep, AppendLink(cards, bar, slot + 1, WeaveMove.Sweep));
+                if (move == WeaveMove.Charge && !StartsGroup(next.Move)) next.Link = WeaveLink.Charged;
+                RepairLink(cards, bar, slot + 1);
             }
             Apply(bar, slot, cards);
         }
+
+        void RepairLink(WeaveCard[] cards, int bar, int slot)
+        {
+            var before = cards[slot - 1].Move;
+            ref var card = ref cards[slot];
+            if (StartsGroup(card.Move)) { card.Link = WeaveLink.Input; return; }
+            var link = card.Link;
+            bool onHit = link == WeaveLink.Hit || link == WeaveLink.Crit || link == WeaveLink.Kill;
+            if (link == WeaveLink.Charged && before != WeaveMove.Charge ||
+                (link == WeaveLink.Perfect || link == WeaveLink.PerfectParry) && link != DefenseLink(before, bar, Art) ||
+                onHit && !CanModify(before) ||
+                (before == WeaveMove.Refresh || before == WeaveMove.Charge) && (link == WeaveLink.Return || link == WeaveLink.Loop))
+                card.Link = AppendLink(cards, bar, slot, card.Move);
+        }
+
         WeaveLink AppendLink(WeaveCard[] cards, int bar, int slot, WeaveMove move)
         {
-            if (slot == 0 || move == WeaveMove.Parry || move == WeaveMove.Native) return WeaveLink.Input;
-            if (WeavePlan.CanParry(cards[slot - 1].Move, bar, Art)) return CounterLink();
-            return cards[slot - 1].Move == WeaveMove.Native && Loom?.Allows(WeaveLink.End) != false ? WeaveLink.End : WeaveLink.Input;
+            if (slot == 0 || StartsGroup(move)) return WeaveLink.Input;
+            var before = cards[slot - 1].Move;
+            if (before == WeaveMove.Charge) return WeaveLink.Charged;
+            if (move == WeaveMove.Refresh) return DefenseLink(before, bar, Art);
+            if (WeavePlan.CanParry(before, bar, Art)) return CounterLink();
+            if (before == WeaveMove.Native && bar == 2 && Loom?.IsJourney == true && Loom.Allows(WeaveLink.Perfect))
+                return WeaveLink.Perfect;
+            return (before == WeaveMove.Native || before == WeaveMove.Refresh) && Loom?.Allows(WeaveLink.End) != false
+                ? WeaveLink.End : WeaveLink.Input;
         }
 
         WeaveLink CounterLink() => Loom?.Allows(WeaveLink.PerfectParry) != false ? WeaveLink.PerfectParry :
@@ -324,7 +426,7 @@ namespace RogueLike25D.GAS
         internal bool CanAddCounter => ParryAt(Slot) && Loom?.Allows(WeaveLink.PerfectParry) != false &&
             (Slot + 1 < Cards.Length || Offers(WeaveMove.Wave)) && (Slot + 1 == Cards.Length
             ? Cards.Length < Size(Bar)
-            : Cards[Slot + 1].Move != WeaveMove.Native && Cards[Slot + 1].Move != WeaveMove.Parry);
+            : !StartsGroup(Cards[Slot + 1].Move));
         internal void AddCounter()
         {
             if (!CanAddCounter) return;

@@ -132,13 +132,14 @@ namespace RogueLike25D.GAS
                 if (i == 1) Hold(StarterPoses[i], origin + new Vector2(14, 18), direction, 109, true);
                 Hold(StarterPoses[i], origin, direction, i == 1 ? 109 : 124);
                 Text(item.Name, area.x, area.y + 177, area.width, 50, 26, ivory);
-                Text(Handling[i], area.x, area.y + 229, area.width, 35, 19, picked ? mint : muted);
+                Text(Handling[i] + "  ·  " + WeaveTraits.Get(3, WeaveLoom.WeaponTrait(i)).Name, area.x, area.y + 229, area.width, 35, 19, picked ? mint : muted);
                 buttons.Add((area, () => starterStyle = style));
             }
             var current = ForgeCatalog.Starter(starterStyle);
             Panel(x, y + 464, 1110, 118, teal);
             Text(current.Text, x + 26, y + 476, 664, 47, 21, ivory, true);
-            Text("左键   攻击          右键   格挡          空格   闪避", x + 26, y + 527, 650, 40, 19, muted, true);
+            var gift = WeaveTraits.Get(3, WeaveLoom.WeaponTrait(starterStyle));
+            Text(gift.Name + "   " + gift.Text, x + 26, y + 518, 654, 56, 18, muted, true);
             Text("单击威力   " + current.Power.ToString("0%") + " 攻击力", x + 700, y + 479, 380, 41, 21, mint);
             Text("基础攻速   " + current.Rate.ToString("0.##") + " 击 / 秒", x + 700, y + 526, 380, 41, 20, ivory);
             Button("返回加点    Esc", x, y + 607, 211, 64, menu.CancelSetup);

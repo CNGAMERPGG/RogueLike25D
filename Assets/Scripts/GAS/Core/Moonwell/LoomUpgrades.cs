@@ -36,6 +36,7 @@ namespace RogueLike25D.Moonwell
                     var cards = b.Bar(bar).Cards;
                     if (slot >= cards.Length || cards.Length == row.Length) return false;
                     var card = cards[slot];
+                    if (card.Move == WeaveMove.Refresh) return false;
                     card.Link = WeaveLink.Input;
                     return Grade(bar, cards.Length) >= Need(card);
                 default: return false;

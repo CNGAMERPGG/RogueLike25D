@@ -40,6 +40,11 @@ namespace RogueLike25D.Moonwell
             new ForgeCard("短烛", "武器专属", "直击受到眩晕的敌人会将其点燃 4 秒，并破甲 18%，持续 2 秒。", 0f, 0),
             new ForgeCard("换弦", "武器专属", "直击切换目标时在两者间拉出一道伤害为 35% 攻击力的弦，最长 180。", 0f, 0),
             new ForgeCard("雪崩", "武器专属", "直击冻结的敌人，向周围敌人扩散寒冷。每 0.8 秒一次。", 0f, 0),
+            new ForgeCard("回锋", "武器专属", "每第 3 次直击追加本击 18% 的伤害。", 0f, 0),
+            new ForgeCard("交刃", "武器专属", "0.65 秒内连续直击同一个目标，后续直击追加本击 8% 的伤害。", 0f, 0),
+            new ForgeCard("余刃", "武器专属", "直击时，向目标附近 70 范围内的另一名敌人溅射本击 12% 的伤害。", 0f, 0),
+            new ForgeCard("凿痕", "武器专属", "直击使目标破甲 8%，持续 1.5 秒。", 0f, 0),
+            new ForgeCard("寸芒", "武器专属", "与目标距离至少 68 时，直击追加本击 10% 的伤害。", 0f, 0),
         };
     }
 
@@ -132,8 +137,12 @@ namespace RogueLike25D.Moonwell
                 bladeLast = T; bladeFrom = origin;
             }
 
+            int returnHits, twinTick;
+            Enemy twinTarget;
+
             void InfuseBlade(Enemy e, bool back)
             {
+                if (EdgeTrait(19)) Fx.Shred(e, 1.5f, .08f);
                 if (EdgeTrait(9) && back)
                 {
                     e.Slow = Math.Max(1.5f, e.Slow);
@@ -165,6 +174,19 @@ namespace RogueLike25D.Moonwell
             void BladeAfterHit(Enemy target, float amount, bool critical)
             {
                 V point = target.Pos;
+                // Aggregate starter procs once, even on a split hit or a mixed loadout.
+                float extra = 0;
+                returnHits = EdgeTrait(16) ? returnHits + 1 : 0;
+                if (returnHits == 3) { extra += .18f; returnHits = 0; }
+                if (EdgeTrait(17))
+                {
+                    if (twinTarget == target && T - twinTick <= 39) extra += .08f;
+                    twinTarget = target;
+                    twinTick = T;
+                }
+                else twinTarget = null;
+                if (EdgeTrait(20) && (point - P).Length >= 68) extra += .10f;
+                if (extra > 0 && target.Hp > 0) Hit(target, amount * extra);
                 if (EdgeTrait(0))
                 {
                     V forward = (point - P).Unit;
@@ -187,6 +209,11 @@ namespace RogueLike25D.Moonwell
                         Show("cut", target.Pos - new V(14, 16), target.Pos + new V(14, 16));
                         Hit(target, amount * .28f);
                     });
+                if (EdgeTrait(18))
+                {
+                    var next = Closest(point, 70, target);
+                    if (next != null) { Show("cut", point, next.Pos); Hit(next, amount * .12f); }
+                }
                 if (EdgeTrait(7) && critical)
                 {
                     Show("quake", point, default, 65);

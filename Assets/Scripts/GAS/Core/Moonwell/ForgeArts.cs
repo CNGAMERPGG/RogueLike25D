@@ -10,6 +10,7 @@ namespace RogueLike25D.Moonwell
             int recast, bloodRush, lamp, drum, recordStart, bounty, refresh, wallEnd, lureEnd, swapEnd;
             float walk;
             V spot, wall, lure;
+            bool WovenCharge => charged && pendingArt != null && pendingArt.Plan[pendingArt.Root].Move == WeaveMove.Charge;
             bool CounterChain => WeavePlan.OnCounter(b.WeaveArt?.Cards, b.WeaveArt?.Cursor ?? 0);
             int ArtPrice(bool automatic) => b.ArtOpeningCost(automatic);
             bool Ready(bool automatic)
@@ -68,6 +69,17 @@ namespace RogueLike25D.Moonwell
                 if (R(29)) { bounty = T + 180; recordStart = f.Kills; }
                 if (R(30)) { var target = Closest(p); if (target != null) Bolt(target); }
                 if (R(31)) { Delay(p - dir * 36, 15, 52, Atk * .65f); Delay(p - dir * 78, 32, 52, Atk * .65f); }
+                if (!native && cast.Plan[cast.Root].Move == WeaveMove.Charge)
+                {
+                    // The press commits the cost, cursor and recovery. Only the release
+                    // can hit, and only the original held input can earn the charged link.
+                    pendingArt = cast;
+                    charged = true;
+                    chargeStart = T;
+                    f.ChargeSlot = 1;
+                    f.Charge = 1f / WeavePlan.ChargeTicks;
+                    return;
+                }
                 if (!native)
                 {
                     EmitSegment(cast, cast.Root, P, dir);
@@ -131,6 +143,21 @@ namespace RogueLike25D.Moonwell
                 if (!automatic) Rule(1, P, null, beforeCost);
                 if (!charged && recast == 0 && spinLeft == 0 && !(f.Guard > 0 && guardKind == GuardSource.NativeArt)) EndArt();
                 if (W == 23) punch = Math.Min(1.5f, (P - p).Length / 132);
+            }
+            void TickWovenCharge(bool held)
+            {
+                int elapsed = T - chargeStart + (held ? 1 : 0);
+                f.Charge = Math.Min(1f, elapsed * (R(23) ? 1.67f : 1f) / WeavePlan.ChargeTicks);
+                f.SwingAim = Aim;
+                if (autoAction ? f.Charge < .5f : held) return;
+                var cast = pendingArt;
+                cast.Charge = autoAction ? .5f : f.Charge;
+                pendingArt = null;
+                charged = false;
+                f.Charge = 0;
+                f.ChargeSlot = -1;
+                f.ArtTime = .24f;
+                EmitSegment(cast, cast.Root, P, Aim);
             }
             void Release()
             {

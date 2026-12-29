@@ -58,7 +58,8 @@ namespace RogueLike25D.Moonwell
             {
                 if ((edge & Press.Weapon) != 0) queuedArt = T + 9;
                 if ((edge & Press.Dodge) != 0) queuedStep = T + 7;
-                for (int i = 0; i < 5; i++) f.Cd[i] = Down(f.Cd[i]);
+                for (int i = 0; i < 5; i++)
+                    if (i != 1 || !WovenCharge) f.Cd[i] = Down(f.Cd[i]);
                 if (f.Dodges < 2 && f.Cd[4] <= .00001f) f.Cd[4] = ++f.Dodges == 2 ? 0 : f.DodgeInterval;
                 f.Stagger = Down(f.Stagger); f.AttackTime = Down(f.AttackTime); f.Dash = Down(f.Dash);
                 if (f.Dash <= .000001f)
@@ -90,7 +91,7 @@ namespace RogueLike25D.Moonwell
                 if (f.Stagger > 0 && !f.InBasic)
                 {
                     if (charged || spinLeft > 0) pendingArt = null;
-                    f.Winding = false; f.BasicLength = 0; spinLeft = 0; charged = false; f.ChargeSlot = -1; return;
+                    f.Winding = false; f.BasicLength = 0; spinLeft = 0; charged = false; f.ChargeSlot = -1; f.Charge = 0; return;
                 }
                 var move = cmd.Move.Unit; f.Moving = move.Length > .01f;
                 if (f.Moving && f.Stagger <= 0)
@@ -114,6 +115,7 @@ namespace RogueLike25D.Moonwell
                 }
                 if (charged)
                 {
+                    if (WovenCharge) { TickWovenCharge((cmd.Buttons & Press.Weapon) != 0); return; }
                     f.Charge = (T - chargeStart) * Dt * (R(23) ? 1.67f : 1);
                     float limit = A == 1 ? 1.2f : A == 14 ? 2 : 1;
                     if (f.Charge >= limit || (autoAction ? f.Charge >= limit * .5f : (cmd.Buttons & Press.Weapon) == 0)) Release();
@@ -200,14 +202,14 @@ namespace RogueLike25D.Moonwell
                         manualParry = T + 180;
                         if (guardKind == GuardSource.NativeArt || guardKind == GuardSource.Left || guardKind == GuardSource.Right)
                         {
-                            f.Cd[f.GuardSlot] = 0;
+                            if (b.Loom?.IsJourney != true) f.Cd[f.GuardSlot] = 0;
                             if (guardKind != GuardSource.Left) f.ArtTime = 0;
                             Blast(P, 96, guardKind == GuardSource.NativeArt && !b.BasicGuard ? ArtPower * (A == 7 ? 2 : 1.6f) : Atk * 1.25f);
                             FinishGuard(perfectBlock);
                         }
                         if (guardKind == GuardSource.Shoulder)
                         {
-                            if (b.Loom == null || f.ManualDodge) Refund();
+                            if (b.Loom == null || !b.Loom.IsJourney && f.ManualDodge) Refund();
                             if (perfectBlock) ConfirmDodge(true);
                             if (S(12)) Ray(P, P + f.GuardFacing * 110, 26, Atk * 1.05f);
                         }

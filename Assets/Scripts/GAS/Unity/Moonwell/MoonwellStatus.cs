@@ -49,7 +49,9 @@ namespace RogueLike25D.GAS
                 Bar(x - 52, y, 104, 8, f.Forge.MoonCharge, violet);
                 y += 10;
             }
-            if (f.ChargeSlot > 0) Bar(x - 52, y, 104, 9, f.Charge / (f.Forge == null ? .84f : f.Forge.Art == 1 ? 1.2f : f.Forge.Art == 14 ? 2 : 1), gold);
+            if (f.ChargeSlot == 1 && f.Forge?.Loom?.IsJourney == true)
+                Bar(x - 52, y, 104, 9, f.Charge, f.Charge >= 1 ? mint : gold);
+            else if (f.ChargeSlot > 0) Bar(x - 52, y, 104, 9, f.Charge / (f.Forge == null ? .84f : f.Forge.Art == 1 ? 1.2f : f.Forge.Art == 14 ? 2 : 1), gold);
             else if (f.ChainWindow > 0)
             {
                 int total = WeaponProfile.Count(f.Slots[0]);
@@ -404,13 +406,18 @@ namespace RogueLike25D.GAS
                     Line(center, target + dir * 26, 8, Fade(mint, fade));
                     Line(center, target + dir * 26, 3, Fade(ivory, fade));
                     Glint(target, Fade(ivory, fade), 17); break;
+                case "weave":
+                    if ((WeaveMove)e.Value == WeaveMove.Refresh && MatchFeed.Find(State, e.Owner)?.Forge?.Loom?.IsJourney == true)
+                        FloatText("已刷新", p.x, p.y - 80 - t * 19, Fade(mint, 1 - t * t), 19);
+                    break;
                 case "evade":
                     GUI.color = Fade(mint, fade * .57f);
                     SpriteAt(0, 2, Vector2.Lerp(p, b, t), 39 * zoom, dir.x < 0);
                     GUI.color = Color.white;
                     Arc(center, dir, 25 + t * 39, 1.33f, 6, Fade(mint, fade), true);
-                    if (e.Value == 1 && MatchFeed.Find(State, e.Owner)?.Forge?.Weave != null)
-                        FloatText("完美闪避 +1", p.x, p.y - 115 - t * 32, Fade(mint, 1 - t * t), 23);
+                    var evader = MatchFeed.Find(State, e.Owner)?.Forge;
+                    if (e.Value == 1 && evader?.Weave != null)
+                        FloatText(evader.Loom?.IsJourney == true ? "完美闪避" : "完美闪避 +1", p.x, p.y - 115 - t * 32, Fade(mint, 1 - t * t), 23);
                     break;
                 case "store": case "cleanse":
                     Fragments(center, e.Kind == "store" ? gold : Blood, fade, 9, 54); break;

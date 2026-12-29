@@ -113,10 +113,10 @@ namespace RogueLike25D.GAS
                 {
                     switch (State.Room)
                     {
-                        case 1: hint = "下一关按 B 可将横斩、突刺编入连击。精工可提前强化一格。"; break;
-                        case 2: hint = "下一关开放流血、命中与结束衔接、第一批词条，左键末格自动提升。"; break;
+                        case 1: hint = "按 B 可更换三段连击或打开词条商店。精工能提高一格的品质。"; break;
+                        case 2: hint = "下一关词条商店上新，右键和闪避的首格、末格可装入更高品质的招式。"; break;
                         case 3: hint = "下一关开放剑气、钩刃、附雷和寒霜。换装或熔炼可激活武器特性。"; break;
-                        case 4: hint = "下一关开放完美闪避与完美弹反衔接，成功时后续动作临时升两阶。"; break;
+                        case 4: hint = "右键可改为蓄力攻击，按满 1 秒再松开，后招可高一阶。"; break;
                         case 5: hint = "下一关开放旋风斩、冰环与震地，按 B 编入连击。"; break;
                         case 7: hint = "下一关开放三重与回响，右键和空格的末格自动提升。"; break;
                         case 20: if (b.Loom.Reverse) hint = "双刀末尾三格连续起手，按 B 放入高阶动作，留意每招的战意消耗。"; break;

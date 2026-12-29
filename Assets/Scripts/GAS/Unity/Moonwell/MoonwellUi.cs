@@ -243,6 +243,7 @@ namespace RogueLike25D.GAS
         }
         void Shop(float cx, float cy)
         {
+            ShopButton(cx + 302, cy - 359);
             Text("月 泉 集 市", cx - 400, cy - 366, 800, 60, 34, ivory);
             Text("钱袋   " + Self.Gold + " 金     ·     暴击率 " + Self.StatValue(Stat.Crit) + "%     ·     暴击伤害 " + Self.StatValue(Stat.Multiplier) + "%", cx - 470, cy - 307, 940, 37, 20, gold);
             for (int i = 0; i < Self.Choices.Length; i++)
