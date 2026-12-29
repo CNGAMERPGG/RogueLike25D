@@ -720,12 +720,14 @@ class Program
     }
     static void Main(string[] args)
     {
+        if (args.Contains("--client")) { ClientChecks.Run(); return; }
         if (args.Contains("--modules")) { ModuleChecks.Run(); return; }
         if (args.Contains("--combat")) { CombatChecks.Run(); return; }
         if (args.Contains("--frost")) { SpellChecks(); StatusWindows(); return; }
         CatalogChecks();
         if (args.Contains("--catalog")) { Arsenal(); return; }
         ModuleChecks.Run();
+        ClientChecks.Run();
         CombatChecks.Run();
         SpellChecks(); StatusWindows();
         DodgeReserve();

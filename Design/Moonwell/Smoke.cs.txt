@@ -300,6 +300,8 @@ public sealed class MoonwellSmoke : MonoBehaviour
             game.Advance(new Command { Player = 1, Tick = game.State.Tick + 1 });
         if (game.State.Phase != Phase.Lost) { Finish(9); yield break; }
         yield return Snap("09-failure");
+        if (!game.TestSecondSeat()) { Debug.LogError("MOON seat failed"); Finish(17); yield break; }
+        yield return Snap("09b-second-seat");
         game.Exit();
         for (int i = 0; i < 120 && !CharacterSelection.IsOpen; i++) yield return null;
         if (!CharacterSelection.IsOpen) { Finish(7); yield break; }
@@ -312,6 +314,24 @@ namespace RogueLike25D.GAS
 {
     public sealed partial class MoonwellGame
     {
+        internal Skill active { set => view.active = value; }
+        internal bool TestSecondSeat()
+        {
+            var host = new MatchHost(17);
+            if (!host.Join(9, Blades.Balanced, Skill.Hammer, Skill.Parry, Skill.Bleed) ||
+                !host.Join(2, Blades.Balanced, Skill.Twins, Skill.Waves, Skill.Lightning) ||
+                !host.Begin() || !BindClient(host.Connect(9))) return false;
+            if (State.Players[0].Id != 2 || Self.Id != 9 || !view.TestOwner(9)) return false;
+            if (!host.Connect(2).Send(new Command { Tick=1, Player=2, Buttons=Press.Weapon }) ||
+                !Send(new Command { Tick=1, Player=9, Move=new V(1,0) }) || State.Tick != 0 || !host.Step()) return false;
+            Receive();
+            Receive();
+            int spins = 0;
+            foreach (var cue in timeline.Active) if (cue.Kind == "spin" && cue.Owner == 2) spins++;
+            Debug.Log("MOON second seat owner " + Self.Id + " remote spins " + spins);
+            return State.Tick == 1 && Self.Id == 9 && Self.Spin == 0 && spins == 1 && view.TestOwner(9);
+        }
+
         internal bool TestParry()
         {
             // Exercise the same command path as play, without mutating the authority.
@@ -322,15 +342,33 @@ namespace RogueLike25D.GAS
                 Advance(new Command { Player = Local, Tick = State.Tick + 1, Aim = new V(0, -1),
                     Buttons = incoming && Self.Cd[1] <= 0 ? Press.E : 0 });
             }
-            Follow(1);
-            bool ok = Self.Counter > 0 && Self.Cd[1] == 0 && parryAt == Time.unscaledTime &&
-                parryAxis.sqrMagnitude > .99f && visuals.Exists(v => v.Kind == "parry") &&
-                !visuals.Exists(v => v.Kind == "guard") &&
-                sounds.TryGetValue("parry", out var clip) && clip.loadState == AudioDataLoadState.Loaded &&
-                Mathf.Abs(clip.length - .55f) < .002f && played.TryGetValue("parry", out var when) && when == parryAt;
+            view.Follow(1);
+            bool ok = Self.Counter > 0 && Self.Cd[1] == 0 && impact.parryAt == Time.unscaledTime &&
+                impact.parryAxis.sqrMagnitude > .99f && System.Linq.Enumerable.Any(timeline.Active, v => v.Kind == "parry") &&
+                !System.Linq.Enumerable.Any(timeline.Active, v => v.Kind == "guard") &&
+                audioBus.sounds.TryGetValue("parry", out var clip) && clip.loadState == AudioDataLoadState.Loaded &&
+                Mathf.Abs(clip.length - .55f) < .002f && audioBus.played.TryGetValue("parry", out var when) && when == impact.parryAt;
             Debug.Log("MOON parry presentation " + ok);
             return ok;
         }
+        internal void TestArsenal() => view.TestArsenal();
+        internal void TestDraw(int width, int height) => view.TestDraw(width, height);
+        internal void ShowSetupForTest() { ResetBuild(); }
+        internal void TestReaction(V a,V b)
+        {
+            timeline.Reset();
+            timeline.Advance(new Snapshot { Tick=State.Tick, Room=State.Room, Events=new[] {
+                new Cue { Kind="bolt", From=Self.Pos, To=a, Tick=State.Tick, Value=(int)BoltStyle.Strike },
+                new Cue { Kind="bolt", From=a, To=b, Tick=State.Tick, Value=(int)BoltStyle.Conduct },
+                new Cue { Kind="conduct", From=a, Tick=State.Tick }
+            } }, null);
+        }
+        internal void Track() { view.Follow(.18f); }
+    }
+
+    internal sealed partial class MoonwellView
+    {
+        internal bool TestOwner(int id) => Local == id && Self.Id == id;
         internal void TestArsenal()
         {
             var matrix = GUI.matrix;
@@ -396,13 +434,5 @@ namespace RogueLike25D.GAS
             Debug.Log("MOON button count "+buttons.Count+" size "+width+"x"+height);
 #endif
         }
-        internal void ShowSetupForTest() { ResetBuild(); }
-        internal void TestReaction(V a,V b)
-        {
-            Present(new Cue { Kind="bolt", From=Self.Pos, To=a, Tick=State.Tick, Value=(int)BoltStyle.Strike });
-            Present(new Cue { Kind="bolt", From=a, To=b, Tick=State.Tick, Value=(int)BoltStyle.Conduct });
-            Present(new Cue { Kind="conduct", From=a, Tick=State.Tick });
-        }
-        internal void Track() { Follow(.18f); }
     }
 }

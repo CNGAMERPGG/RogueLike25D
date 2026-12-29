@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace RogueLike25D.GAS
 {
-    public sealed partial class MoonwellGame
+    internal sealed class MoonwellPoses
     {
         [Serializable]
         sealed class PoseLibrary { public PoseSheet[] clips; }
@@ -42,7 +42,13 @@ namespace RogueLike25D.GAS
 
         readonly Dictionary<Skill, PoseSheet> comboSheets = new Dictionary<Skill, PoseSheet>();
 
-        void LoadPoses()
+        internal bool Ready => comboSheets.Count == SkillCatalog.WeaponCount;
+
+        internal static int EnemyFrame(Enemy e, int tick) =>
+            e.Windup > 0 ? (e.Windup < e.Tell * .5f ? 5 : 4) :
+            e.Strike > 0 ? (e.Strike > .18f ? 6 : 7) : e.Moving ? (tick / 9 + e.Id) % 4 : 0;
+
+        internal MoonwellPoses()
         {
             var json = Resources.Load<TextAsset>("Moonwell/ComboFrames");
             foreach (var sheet in JsonUtility.FromJson<PoseLibrary>(json.text).clips)
@@ -65,7 +71,7 @@ namespace RogueLike25D.GAS
             return sheet;
         }
 
-        Texture2D ComboFrame(Fighter f, Vector2 foot, out Rect rect, out Rect uv, out Vector2 grip, out Vector2 tip)
+        internal Texture2D ComboFrame(Fighter f, Vector2 foot, float heightAtFoot, out Rect rect, out Rect uv, out Vector2 grip, out Vector2 tip)
         {
             Skill id = f.Slots[0];
             PoseSheet sheet = Sheet(id);
@@ -89,7 +95,7 @@ namespace RogueLike25D.GAS
             int i = frame * 6;
             int[] b = sheet.boxes;
             int x = b[i], y = b[i + 1], width = b[i + 2], height = b[i + 3], dx = b[i + 4], dy = b[i + 5];
-            float s = HeightAt(f.Pos, 39) / 84;
+            float s = heightAtFoot / 84;
             int k = frame * 4;
             float sx = left ? -s : s;
             grip = foot + new Vector2(sheet.anchors[k] * sx, sheet.anchors[k + 1] * s);
@@ -99,6 +105,13 @@ namespace RogueLike25D.GAS
                 (left ? -width : width) / 2048f, height / (float)sheet.rows);
             return sheet.texture;
         }
+
+    }
+
+    internal sealed partial class MoonwellView
+    {
+        internal Texture2D ComboFrame(Fighter f, Vector2 foot, out Rect rect, out Rect uv, out Vector2 grip, out Vector2 tip) =>
+            animationLibrary.ComboFrame(f, foot, HeightAt(f.Pos, 39), out rect, out uv, out grip, out tip);
 
         void DrawCombo(Fighter f, Vector2 foot)
         {

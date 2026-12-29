@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace RogueLike25D.GAS
 {
-    public sealed partial class MoonwellGame
+    internal sealed partial class MoonwellView
     {
         // Source rectangles and foot pivots on the five approved Moonwell sheets.
         readonly int[,] frames ={
@@ -51,22 +51,22 @@ namespace RogueLike25D.GAS
         };
         readonly int[] heights = { 290, 267, 233, 210, 330 };
         readonly List<(Enemy enemy, Vector2 head)> enemyLabels = new List<(Enemy, Vector2)>();
-        readonly List<Cue> visuals = new List<Cue>();
-        float scale, w, h, zoom;
+        internal float scale;
+        float w, h, zoom;
         Vector2 focus;
-        void Resize()
+        internal void Resize()
         {
             scale = Mathf.Max(.01f, Mathf.Min(Screen.width / 1440f, Screen.height / 810f));
             w = Screen.width / scale; h = Screen.height / scale;
             zoom = wide ? Mathf.Min(w / Court.Width, h / Court.Height) : Mathf.Max(1440f / 760, w / Court.Width, h / Court.Height);
         }
-        void Follow(float blend)
+        internal void Follow(float blend)
         {
             var p = Self.Pos; float x = w / (2 * zoom), y = h / (2 * zoom);
             var next = new Vector2(Mathf.Clamp(p.X, x, Court.Width - x), Mathf.Clamp(p.Y - 19, y, Court.Height - y));
             focus = Vector2.Lerp(focus, next, blend);
         }
-        Vector2 ScreenPoint(V p)
+        internal Vector2 ScreenPoint(V p)
         {
             var center = wide ? new Vector2(Court.Width * .5f, Court.Height * .5f) : focus;
             return (new Vector2(p.X, p.Y) - center) * zoom + new Vector2(w / 2, h / 2);
@@ -115,7 +115,7 @@ namespace RogueLike25D.GAS
             var prior = RenderTexture.active;
             Graphics.Blit(room, courtLayer, layout);
             RenderTexture.active = prior;
-            Destroy(layout);
+            UnityEngine.Object.Destroy(layout);
             return courtLayer;
         }
         // Anchor upright sprites at the feet. The back of the court reads slightly farther away.
@@ -164,7 +164,7 @@ namespace RogueLike25D.GAS
                 }
                 float size = HeightAt(e.Pos, e.Boss ? 112 : e.Ranged ? 40 : 34);
                 Ring(p, e.Radius * zoom, 8, Fade(ink, .62f), .37f);
-                int frame = e.Windup > 0 ? (e.Windup < e.Tell * .5f ? 5 : 4) : e.Strike > 0 ? (e.Strike > .18f ? 6 : 7) : e.Moving ? (State.Tick / 9 + e.Id) % 4 : 0;
+                int frame = MoonwellPoses.EnemyFrame(e, State.Tick);
                 if (e.Block > 0) Arc(p, new Vector2(e.Dir.X, e.Dir.Y), zoom * 32, 1.29f, 6, mint);
                 if (e.Sidestep > 0) p.y -= Mathf.Sin(e.Sidestep / .19f * Mathf.PI) * 16 * zoom;
                 p.y -= Mathf.Sin(e.Air / .42f * Mathf.PI) * 27 * zoom;
@@ -230,26 +230,9 @@ namespace RogueLike25D.GAS
             }
             if (Mode == Phase.Battle) FootMeters(Self, localFoot);
         }
-        static int Duration(Cue e)
-        {
-            switch (e.Kind)
-            {
-                case "ripple": return 17;
-                case Cue.Thaw: case "drain": case "rupture": case "wall": case "evade": case "riposte": return 24;
-                case "recover": case "spring": return 39;
-                case "parry": return 32;
-                case "star": return 29;
-                case "slash": return e.Value == (int)Skill.Twins ? 7 : 13;
-                case "crack": return 240;
-                case "skill": case "miss": case "guard": return 43;
-                case "crit": case "hit": case "hurt": case "breakGuard": return 34;
-                case "spin": return 57;
-                default: return 14;
-            }
-        }
         void Effect(Cue e)
         {
-            float t = (float)(State.Tick - e.Tick) / Duration(e);
+            float t = (float)(State.Tick - e.Tick) / CueTimeline.Duration(e);
             var p = ScreenPoint(e.From); var b = ScreenPoint(e.To);
             var c = Fade(mint, 1 - t);
             StatusImpact(e, p, b, t);
@@ -277,7 +260,11 @@ namespace RogueLike25D.GAS
                     string title = e.Kind == "block" ? "格挡" : e.Kind == "defer" ? "迟伤" : e.Kind == "skill" ? Blades.Name((Skill)(int)e.Value) : e.Kind == "guard" ? "化解" : e.Kind == "miss" ? "没有目标" : "破势";
                     FloatText(title, p.x, p.y - 118 - t * 40, Fade(gold, 1 - t * t), 22); break;
                 case "quake": Ring(p, e.Value * zoom * (.42f + .58f * t), 4, Fade(gold, 1 - t)); break;
-                case "spin": Ring(ScreenPoint(Self.Pos), zoom * (Self.Slots[0] == Skill.Twins ? 114 : 129), 3, Fade(mint, .62f * (1 - t))); break;
+                case "spin":
+                    var owner = MatchFeed.Find(State, e.Owner);
+                    if (owner != null)
+                        Ring(ScreenPoint(owner.Pos), zoom * (owner.Slots[0] == Skill.Twins ? 114 : 129), 3, Fade(mint, .62f * (1 - t)));
+                    break;
                 case "break": Ring(p, zoom * (6 + 22 * t), 4, Fade(gold, 1 - t)); break;
                 case "star":
                     Ring(p, e.Value * zoom, 4, Fade(gold, .9f), 1);

@@ -5,7 +5,7 @@ using Motion = RogueLike25D.Moonwell.Motion;
 
 namespace RogueLike25D.GAS
 {
-    public sealed partial class MoonwellGame
+    internal sealed partial class MoonwellView
     {
         readonly Dictionary<Skill, Texture2D> arms = new Dictionary<Skill, Texture2D>();
         readonly RenderTexture[] poses = new RenderTexture[2];
@@ -22,7 +22,7 @@ namespace RogueLike25D.GAS
             mat.SetFloat("_Running", index == 0 ? 1 : 0);
             Graphics.Blit(source, rt, mat);
             RenderTexture.active = previous;
-            Destroy(mat);
+            UnityEngine.Object.Destroy(mat);
             return rt;
         }
         static Color WeaponColor(Skill id)

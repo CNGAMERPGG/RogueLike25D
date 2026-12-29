@@ -23,7 +23,7 @@ namespace RogueLike25D.GAS
         // frame and UV used by DrawCombo directly from the imported GPU texture.
         void CaptureCombo(string capturePath)
         {
-            var sheet = ComboFrame(Self, Vector2.zero, out _, out var uv, out _, out _);
+            var sheet = view.ComboFrame(Self, Vector2.zero, out _, out var uv, out _, out _);
             int width = Mathf.RoundToInt(Mathf.Abs(uv.width) * sheet.width);
             int height = Mathf.RoundToInt(uv.height * sheet.height);
             var old = RenderTexture.active;
@@ -63,7 +63,7 @@ namespace RogueLike25D.GAS
             int hits = 0;
             foreach (var id in new[] { Skill.Twins, Skill.Magic, Skill.Spear, Skill.Greatsword, Skill.Hammer })
             {
-                weapon = id;
+                view.weapon = id;
                 StartTrial();
                 int count = 0;
                 while (State.Tick < 150 && count < WeaponProfile.Count(id))

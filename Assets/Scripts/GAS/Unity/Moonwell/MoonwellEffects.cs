@@ -3,7 +3,7 @@ using RogueLike25D.Moonwell;
 
 namespace RogueLike25D.GAS
 {
-    public sealed partial class MoonwellGame
+    internal sealed partial class MoonwellView
     {
         Material maskMaterial;
         readonly RenderTexture[] masks = new RenderTexture[5];
@@ -18,14 +18,14 @@ namespace RogueLike25D.GAS
         };
         void DisposeEffects()
         {
-            foreach (var texture in arms.Values) if (texture) Destroy(texture);
-            foreach (var rt in poses) if (rt) { rt.Release(); Destroy(rt); }
-            foreach (var rt in masks) if (rt) { rt.Release(); Destroy(rt); }
-            if (courtLayer) { courtLayer.Release(); Destroy(courtLayer); }
-            if (lantern) Destroy(lantern);
-            foreach (var heart in hearts) if (heart) Destroy(heart);
-            foreach (var t in digits) if (t) Destroy(t);
-            if (maskMaterial) Destroy(maskMaterial);
+            foreach (var texture in arms.Values) if (texture) UnityEngine.Object.Destroy(texture);
+            foreach (var rt in poses) if (rt) { rt.Release(); UnityEngine.Object.Destroy(rt); }
+            foreach (var rt in masks) if (rt) { rt.Release(); UnityEngine.Object.Destroy(rt); }
+            if (courtLayer) { courtLayer.Release(); UnityEngine.Object.Destroy(courtLayer); }
+            if (lantern) UnityEngine.Object.Destroy(lantern);
+            foreach (var heart in hearts) if (heart) UnityEngine.Object.Destroy(heart);
+            foreach (var t in digits) if (t) UnityEngine.Object.Destroy(t);
+            if (maskMaterial) UnityEngine.Object.Destroy(maskMaterial);
         }
         Texture Mask(int index)
         {

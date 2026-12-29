@@ -24,6 +24,9 @@ namespace RogueLike25D.Moonwell
         readonly RoomDirector rooms;
         int room => rooms.Plan.Number;
         Phase phase;
+        internal Phase CurrentPhase => phase;
+        internal int CurrentRoom => room;
+        internal Cue[] CopyEvents() => cues.ToArray();
 
         public static V Waypoint(V pos, V goal, float radius) => CourtNavigation.Waypoint(pos, goal, radius);
         internal static int Budget(int stage, bool ranged) => EnemyTactics.Budget(stage, ranged);

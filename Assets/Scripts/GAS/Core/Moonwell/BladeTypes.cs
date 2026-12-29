@@ -368,18 +368,34 @@ namespace RogueLike25D.Moonwell
         public Cue[] Events;
     }
     // A transport supplies the authenticated owner separately. Only the authority rolls and resolves.
-    public interface IBladeSession
+    public interface IMatchSetup
     {
         bool Join(int owner, int[] allocation, Skill weapon, Skill active, Skill passive);
         bool Begin();
+    }
+
+    public interface IBattleAuthority
+    {
         bool Submit(int owner, Command input);
         void Step();
+    }
+
+    public interface IRewardAuthority
+    {
         bool Choose(int owner, int room, int offer, int slot);
         bool Claim(int owner, int revision, bool recover);
         bool Buy(int owner, int revision, int index);
         bool Train(int owner, int revision, int slot);
         bool Refresh(int owner, int revision);
         bool Skip(int owner, int revision);
+    }
+
+    public interface ISnapshotSource
+    {
         Snapshot Read();
+    }
+
+    public interface IBladeSession : IMatchSetup, IBattleAuthority, IRewardAuthority, ISnapshotSource
+    {
     }
 }

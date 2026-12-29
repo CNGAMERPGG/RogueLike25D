@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace RogueLike25D.GAS
 {
-    public sealed partial class MoonwellGame : IStatusCanvas
+    internal sealed partial class MoonwellView : IStatusCanvas
     {
         void IStatusCanvas.Crystal(Vector2 p, Color c, float width, float height) => Glyph(Sigil.Crystal, p, c, width, height);
         void IStatusCanvas.Stroke(Vector2 a, Vector2 b, float width, Color c) => Line(a, b, width, c);
@@ -72,7 +72,7 @@ namespace RogueLike25D.GAS
             "0001000"+"0011100"+"0111110"+"1111111"+"0111110"+"0011100"+"0001000"
         };
         readonly Texture2D[] sigils = new Texture2D[statusGlyphs.Length];
-        void DisposeStatus() { foreach (var tex in sigils) if (tex) Destroy(tex); }
+        void DisposeStatus() { foreach (var tex in sigils) if (tex) UnityEngine.Object.Destroy(tex); }
         void Glyph(Sigil icon, Vector2 p, Color tint, float width, float height = 0)
         {
             int i = (int)icon;

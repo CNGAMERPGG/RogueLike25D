@@ -3,7 +3,7 @@ using RogueLike25D.Moonwell;
 
 namespace RogueLike25D.GAS
 {
-    public sealed partial class MoonwellGame
+    internal sealed partial class MoonwellView
     {
         // Pixel masks share a silhouette. The third variant omits the unowned half of a slot.
         static readonly string[] HeartRows ={

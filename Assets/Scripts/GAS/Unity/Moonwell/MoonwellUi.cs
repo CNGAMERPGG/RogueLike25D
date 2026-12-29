@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace RogueLike25D.GAS
 {
-    public sealed partial class MoonwellGame
+    internal sealed partial class MoonwellView
     {
         readonly Color ink = new Color(.025f, .055f, .116f), panel = new Color(.044f, .104f, .163f, .97f),
             teal = new Color(.065f, .245f, .28f), mint = new Color(.39f, .97f, .86f), gold = new Color(1, .79f, .42f),
@@ -55,7 +55,7 @@ namespace RogueLike25D.GAS
             Box(0, 0, w, h, Fade(ink, .76f));
             float x = (w - 1310) / 2, y = (h - 752) / 2;
             Text("月 泉 神 殿    /    兵 刃 大 师", x, y, 810, 55, 34, ivory, true);
-            Button("返回模式选择", x + 1120, y + 6, 190, 41, Exit);
+            Button("返回模式选择", x + 1120, y + 6, 190, 41, menu.Exit);
             int free = Blades.Budget;
             foreach (var n in points) free -= n;
             Panel(x, y + 78, 480, 580, teal);
@@ -118,7 +118,7 @@ namespace RogueLike25D.GAS
             Text(desc, col + 25, y + 573, 750, 68, 18, ivory, true);
             Text("WASD 移动     鼠标瞄准     左键连斩     右键武器技     空格闪避     E / R 主动技", x, y + 684, 960, 36, 20, ivory, true);
             Text("清场后到中央祭坛按 F。普通关疗伤或领奖，每三关逛集市，第 5、10、15、19 关选技能或武器。", x, y + 718, 960, 34, 17, muted, true);
-            Button(free == 0 ? "进入神殿   →" : "还需分配 " + free + " 点", x + 1000, y + 680, 310, 66, free == 0 ? StartTrial : (Action)null, free == 0, 25);
+            Button(free == 0 ? "进入神殿   →" : "还需分配 " + free + " 点", x + 1000, y + 680, 310, 66, free == 0 ? menu.StartTrial : (Action)null, free == 0, 25);
         }
         void Hud()
         {
@@ -139,11 +139,11 @@ namespace RogueLike25D.GAS
                 Text((near ? "[ F ]  激活祭坛" : "前往中央祭坛") + "     ·     " + reward, w / 2 - 265, h - 99, 530, 69, 23, near ? mint : ivory);
                 return;
             }
-            if (waitingForFirstMove && !paused)
+            if (!remote && waitingForFirstMove && !paused)
             {
                 Panel(w / 2 - 316, h - 178, 632, 68, teal);
                 Text("WASD 移动即开战", w / 2 - 303, h - 173, 263, 56, 21, ivory);
-                Button("[ P ]  初始加点与配装  ·  30 点", w / 2 - 24, h - 168, 325, 47, ResetBuild, true, 19);
+                Button("[ P ]  初始加点与配装  ·  30 点", w / 2 - 24, h - 168, 325, 47, menu.ResetBuild, true, 19);
             }
             // Leave room for the local charge meter at the southern edge of the court.
             bool raise = Mathf.Abs(localFoot.x - w / 2) < 336 && localFoot.y + 52 > h - 94;
@@ -163,7 +163,7 @@ namespace RogueLike25D.GAS
         {
             float x = w / 2 - 532, y = h / 2 - 331;
             Box(0, 0, w, h, Fade(ink, .77f)); Panel(x, y, 1064, 662, teal);
-            Text("当前配装    ·    " + Self.Gold + " 金    ·    暴击 " + Self.Stats[7] + "%    /    暴伤 " + Self.Stats[8] + "%", x, y + 22, 1064, 50, 30, gold);
+            Text("当前配装    ·    " + Self.Gold + " 金    ·    暴击 " + Self.StatValue(Stat.Crit) + "%    /    暴伤 " + Self.StatValue(Stat.Multiplier) + "%", x, y + 22, 1064, 50, 30, gold);
             for (int i = 0; i < 5; i++)
             {
                 var id = Self.Slots[i]; float row = y + 85 + i * 82;
@@ -173,8 +173,8 @@ namespace RogueLike25D.GAS
             string list = "";
             for (int i = 0; i < Self.Boons.Length; i++) if (Self.Boons[i] > 0) list += Blessings.Names[i] + " " + Self.Boons[i] + "    ";
             Text(list == "" ? "防御蓄满抵挡半颗心，恢复蓄满回复半颗心。每三关逛集市，战意满值强化武器技。" : "赐福    " + list, x + 35, y + 493, 994, 61, 17, muted);
-            Button("返回模式选择", x + 88, y + 564, 242, 61, Exit);
-            Button("重新配装", x + 411, y + 564, 242, 61, ResetBuild);
+            Button("返回模式选择", x + 88, y + 564, 242, 61, menu.Exit);
+            if (!remote) Button("重新配装", x + 411, y + 564, 242, 61, menu.ResetBuild);
             Button("继续战斗", x + 734, y + 564, 242, 61, () => paused = false, true);
         }
         void LootIcon(Loot loot, float x, float y, Color tone)
@@ -222,7 +222,7 @@ namespace RogueLike25D.GAS
                 var area = new Rect(x, cy - 149, 416, 332);
                 bool hot = area.Contains(pointer);
                 Color tone = i == 0 ? mint : tint;
-                buttons.Add((area, () => Pick(index)));
+                buttons.Add((area, () => menu.Pick(index)));
                 Panel(x, cy - 149, 416, 332, hot ? ivory : tone);
                 Box(x + 150, cy - 149, 116, 5, tone);
                 if (i == 0)
@@ -237,12 +237,12 @@ namespace RogueLike25D.GAS
                 Text(i == 0 ? (full ? "[ 1 ]  获得护盾" : "[ 1 ]  恢复生命") : "[ 2 ]  领取奖励", x, cy + 107, 416, 51, 20, hot ? ink : tone);
             }
             Text(State.Room % 3 == 0 ? "选择后进入月泉集市" : "下一次集市在第 " + (State.Room / 3 * 3 + 3) + " 关结束后", cx - 375, cy + 202, 750, 38, 19, muted);
-            Button("跳过   X", cx - 103, cy + 259, 206, 46, Skip);
+            Button("跳过   X", cx - 103, cy + 259, 206, 46, menu.Skip);
         }
         void Shop(float cx, float cy)
         {
             Text("月 泉 集 市", cx - 400, cy - 366, 800, 60, 34, ivory);
-            Text("钱袋   " + Self.Gold + " 金     ·     暴击率 " + Self.Stats[7] + "%     ·     暴击伤害 " + Self.Stats[8] + "%", cx - 470, cy - 307, 940, 37, 20, gold);
+            Text("钱袋   " + Self.Gold + " 金     ·     暴击率 " + Self.StatValue(Stat.Crit) + "%     ·     暴击伤害 " + Self.StatValue(Stat.Multiplier) + "%", cx - 470, cy - 307, 940, 37, 20, gold);
             for (int i = 0; i < Self.Choices.Length; i++)
             {
                 int index = i;
@@ -256,7 +256,7 @@ namespace RogueLike25D.GAS
                 Text((rare ? "稀有" : "祝福") + "    ·    " + (Self.Stack(b) == 0 ? "新获得" : "已持有 " + Self.Stack(b) + " 级"), x, cy - 243, 324, 38, 17, tone);
                 Text(Blessings.Names[(int)b], x, cy - 195, 324, 45, 28, ivory);
                 Text(Blessings.Effects[(int)b], x + 26, cy - 150, 272, 102, 19, muted);
-                Button(sold ? "已售出" : "[ " + (i + 1) + " ]    " + price + " 金" + (Self.Gold < price ? "   ·   不足" : ""), x + 27, cy - 36, 270, 46, sold || Self.Gold < price ? null : (Action)(() => Pick(index)), false, 18);
+                Button(sold ? "已售出" : "[ " + (i + 1) + " ]    " + price + " 金" + (Self.Gold < price ? "   ·   不足" : ""), x + 27, cy - 36, 270, 46, sold || Self.Gold < price ? null : (Action)(() => menu.Pick(index)), false, 18);
             }
             if (Self.Choices.Length == 0) Text("本阶段祝福已收集完毕", cx - 300, cy - 140, 600, 42, 25, mint);
             int cap = BladeSession.RankCap(State.Room);
@@ -269,13 +269,19 @@ namespace RogueLike25D.GAS
                 bool allowed = rank > 0 && rank < cap && !Self.Trained && Self.Gold >= cost;
                 Text(Blades.Name(id) + (rank > 0 ? "   Lv." + rank : ""), x, cy + 107, 244, 41, 19, muted);
                 string title = rank == 0 ? "未装备" : Self.Trained ? "已修炼" : rank >= cap ? "已达阶段上限" : "升一级   " + cost + " 金";
-                Button(title, x, cy + 155, 242, 48, allowed ? (Action)(() => Pick(slot + 2)) : null, false, 18);
+                Button(title, x, cy + 155, 242, 48, allowed ? (Action)(() => menu.Pick(slot + 2)) : null, false, 18);
             }
-            Button(Self.Refreshed ? "已刷新" : "[ R ]  刷新   10 金", cx - 314, cy + 257, 287, 57, Self.Refreshed || Self.Gold < BladeSession.RefreshCost ? null : (Action)(() => Pick(7)));
-            Button("[ X ]  进入下一关", cx + 27, cy + 257, 287, 57, Skip, true);
+            Button(Self.Refreshed ? "已刷新" : "[ R ]  刷新   10 金", cx - 314, cy + 257, 287, 57, Self.Refreshed || Self.Gold < BladeSession.RefreshCost ? null : (Action)(() => menu.Pick(7)));
+            Button("[ X ]  进入下一关", cx + 27, cy + 257, 287, 57, menu.Skip, true);
         }
         void Rewards()
         {
+            if (Self.Chosen)
+            {
+                Box(0, 0, w, h, Fade(ink, .65f));
+                Text("已选择，等待队友完成", w / 2 - 320, h / 2 - 40, 640, 80, 32, gold);
+                return;
+            }
             Box(0, 0, w, h, Fade(ink, .76f)); float cx = w / 2, cy = h / 2;
             if (Self.Page == RewardPage.Fork) { Fork(cx, cy); return; }
             if (Self.Page == RewardPage.Shop) { Shop(cx, cy); return; }
@@ -286,7 +292,7 @@ namespace RogueLike25D.GAS
                 var card = Self.Offers[i]; var id = card.Id;
                 var rect = new Rect(x, cy - 191, 320, 363);
                 bool hot = replacing == i || replacing < 0 && rect.Contains(pointer);
-                if (replacing < 0) buttons.Add((rect, () => Pick(index)));
+                if (replacing < 0) buttons.Add((rect, () => menu.Pick(index)));
                 bool item = Blades.Weapon(id);
                 var tone = item ? gold : Blades.Active(id) ? mint : new Color(.8f, .71f, 1);
                 Panel(x, cy - 191, 320, 363, hot ? ivory : tone);
@@ -306,13 +312,13 @@ namespace RogueLike25D.GAS
                 for (int k = 0; k < 2; k++)
                 {
                     int slot = start + k;
-                    Button("[" + (k + 1) + "]  替换 " + labels[slot] + "  " + Blades.Name(Self.Slots[slot]) + " Lv." + Self.Rank(Self.Slots[slot]), cx - 445 + k * 350, cy + 209, 337, 57, () => Pick(replacing, slot));
+                    Button("[" + (k + 1) + "]  替换 " + labels[slot] + "  " + Blades.Name(Self.Slots[slot]) + " Lv." + Self.Rank(Self.Slots[slot]), cx - 445 + k * 350, cy + 209, 337, 57, () => menu.Pick(replacing, slot));
                 }
                 Button("取消  Esc", cx + 257, cy + 209, 187, 57, () => replacing = -1);
             }
             else
             {
-                Button("跳过本次选择   X", cx - 136, cy + 277, 272, 51, Skip);
+                Button("跳过本次选择   X", cx - 136, cy + 277, 272, 51, menu.Skip);
                 string slots = "";
                 for (int i = 1; i < 5; i++) slots += labels[i] + "  " + Blades.Name(Self.Slots[i]) + "     ";
                 Text(slots, cx - 615, cy + 203, 1230, 56, 19, ivory);
@@ -324,9 +330,9 @@ namespace RogueLike25D.GAS
             Panel(x - 416, y - 180, 832, 360, gold);
             Text(Mode == Phase.Won ? "月泉已澄    /    试炼完成" : "试炼未竟", x - 410, y - 146, 820, 72, 37, gold);
             Text("第 " + State.Room + " 关     ·     击败 " + Self.Kills + " 名守卫     ·     战斗 " + State.Tick / 60 + " 秒", x - 410, y - 53, 820, 58, 22, ivory);
-            Button("返回模式选择", x - 368, y + 63, 224, 65, Exit);
-            Button("重新配装", x - 112, y + 63, 224, 65, ResetBuild);
-            Button("再战一次", x + 144, y + 63, 224, 65, StartTrial, true);
+            Button("返回模式选择", x - 368, y + 63, 224, 65, menu.Exit);
+            if (!remote) Button("重新配装", x - 112, y + 63, 224, 65, menu.ResetBuild);
+            if (!remote) Button("再战一次", x + 144, y + 63, 224, 65, menu.StartTrial, true);
         }
     }
 }

@@ -27,7 +27,7 @@ var secondHit = SkillCatalog.Get(Skill.Spear).Strikes[1];
 1. 在 Skill 末尾保留一个新编号，检查同伴使用的编号。复制 FrostRing.cs 并重命名，替换 Definition 和 Cast，避免复用凝霜环的事件来源。新技能默认不进开局菜单，如需开局可选，显式传入 starter: true。
 2. 在 WarriorSkills.Register 添加一行 `entries.Add(新类名.Definition);`。基础战斗流程自动结算打断、冷却和战意。用 `cast.Rank` 读取等级，按目标顺序执行命中。控制只需 `actions.Freeze(target, seconds)`，命中、抗性、续期、死亡和破势由战斗适配层处理。
 3. 用 [SpellActions.cs](../../Assets/Scripts/GAS/Core/Moonwell/SpellActions.cs) 中的接口传入所需操作。单独验证时可实现 ISpellActions 并记录调用，参考 [Program.cs](Program.cs) 中的 SpellProbe。仅需要施加控制的辅助函数只接收 IControlEffects。正式运行由 SessionSpellActions 对接权威战局。
-4. 纯表现开发可直接调用 [FrostPresentation.DrawShell](../../Assets/Scripts/GAS/Unity/Moonwell/FrostPresentation.cs)，传入绘制画布、脚底屏幕位置、身高和剩余秒数，无需创建角色。音效与冰壳颜色也在该文件。新范围特效使用 Cue.Area 和 Source 路由，渲染与声音入口分别在 MoonwellWorld 和 MoonwellGame。旧的 `"frost"` 事件已迁移到 `cue.Kind == Cue.Area && cue.Source == Skill.Frost`，通过 `cue.AsArea()` 读取中心、来源玩家和半径。
+4. 纯表现开发可直接调用 [FrostPresentation.DrawShell](../../Assets/Scripts/GAS/Unity/Moonwell/FrostPresentation.cs)，传入绘制画布、脚底屏幕位置、身高和剩余秒数，无需创建角色。音效与冰壳颜色也在该文件。新范围特效使用 Cue.Area 和 Source 路由，渲染与声音入口分别在 MoonwellWorld 和 MoonwellAudio。旧的 `"frost"` 事件已迁移到 `cue.Kind == Cue.Area && cue.Source == Skill.Frost`，通过 `cue.AsArea()` 读取中心、来源玩家和半径。
 5. 运行 `dotnet run --project Design/Moonwell/Trial.csproj -- --frost` 检查示例。测试覆盖脱离战局的释放顺序、等级缩放、弹心与目标半径边界、遮挡、续冻、首领免控、冷却和碎冰。提交新增 Unity 文件时一并提交 .meta。
 
 ## 协作开发 · 接入伤害和元素反应
@@ -113,7 +113,7 @@ var artSeconds = weapon.Weapon.ArtDuration;
 
 - 角色脚下两格对应两次空格闪避。青色为已储存，金色为当前回充进度，右边是向上取整到 0.1 秒的剩余时间。两次顺序恢复，受回充祝福影响。蓄力、连段和受击条独立排在下方。
 - 敌人血条上方可并列显示血滴、雪花、金电、破盾、靶心与紫色裂纹。血滴底部短线表示流血层数。紫白落雷是电击，血色电弧是感电跳链，贴身短金弧只在麻痹期间出现。首领免疫控制，以抗性弧和破势刻度代替冰壳或麻痹。护盾、战意、逆鳞、锋回、迟伤等效果跟随持有者。
-- 新职业在独立的 MoonwellGame 分部类中实现 ClassMarks、ClassAura 和 ClassReaction。持续状态读取战斗快照，瞬发反应由战斗模拟发出 Cue，按 Tick 计时。当前不生成其余职业的反应，不改变伤害与控制判定。
+- 新职业在独立的 `internal sealed partial class MoonwellView` 分部类中实现 ClassMarks、ClassAura 和 ClassReaction。持续状态读取战斗快照，瞬发反应由战斗模拟发出 Cue，按 Tick 计时。当前不生成其余职业的反应，不改变伤害与控制判定。
 
 ## 五类武器与基础连招
 
@@ -168,15 +168,47 @@ v46 使用 5 套独立的角色连招，五个方向加水平镜像覆盖八向�
 
 首领生命高于 70% 时以突刺、横扫、震击为主。降至 70% 后依次双突刺、弹幕、落弹。降至 35% 后佯攻接突刺、转身横扫、震击和预判落弹，完成后有 1.65 秒虚弱，额外承受 35% 伤害。
 
-## 后续联机接口
+## 协作开发 · 表现层
 
-核心位于 Assets/Scripts/GAS/Core/Moonwell，无 Unity 引用，复用 GAS 的初始属性集。MoonwellGame 仅为本地玩家 1 创建 BladeSession，消费 IBladeSession 和分离的只读用途快照。联机时改为由主机持有 BladeSession，客户端通过网络适配层接收自己的快照并发送意图。单机的暂停、镜头和 UI 留在客户端。
+战斗规则在 Assets/Scripts/GAS/Core/Moonwell，Unity 代码在 Assets/Scripts/GAS/Unity/Moonwell。场景仍挂 MoonwellGame。它负责绑定玩家、收发指令和调用各表现模块。绘制时使用脱离战局的快照，按钮通过 IMoonwellMenu 提交意图。
 
-1. 服务端将已认证连接映射到稳定 owner（1～99），不要信任包内的 Player。Join 校验 30 点、技能种类、唯一身份，最多四人，Begin 后锁队。按 ID 排序处理，敌人择近目标，按队伍规模加血，存活成员清场后下关全员入场。
-2. 服务端每秒 Step 60 次。每个 owner 每 tick 只能提交一条下一帧 Command。没有指令视为中立。Move、Aim 为世界方向向量，Buttons 为按住的位掩码，边沿由主机计算。真实网络须在适配层加输入缓冲、超时和乱序处理。
-3. 每帧 Step 后 Read 取得脱离核心对象的状态副本及当帧 Cue。端上按 tick 与事件序号去重。服务端独占随机种子、伤害、掉落和胜负。快照用于显示，不能还原完整主机状态。外发前应裁去种子和其他人的候选卡。正式联网前改为按需发送差量与缓冲池。
-4. 普通清场进入 Cleared，任意存活玩家在祭坛附近按下 Press.Interact 后进入 Reward。按当前页面提交 Claim(owner, room, recover) 或 Choose(owner, room, offerIndex, slot)，商店支持 Buy、Refresh 和 Train。Skip(owner, room) 跳过本页。槽位 0 武器、1/2 主动、3/4 被动。按房间编号、玩家、点数、候选和槽位校验，拒绝过期或重复请求。全队提交后进入下一关。首领死亡直接结算。
-5. 本次不含房间服务、网络传输、匹配、掉线重连、延迟补偿、远端玩家画面、分屏或跨平台锁步。需在引入真实连接前补上下线、队友死亡观战及选卡超时策略。不要让客户端各自计算伤害。
+| 修改目标 | 从这里开始 |
+| --- | --- |
+| 键鼠映射、短按缓冲、格挡后再按 | [MoonwellInput.cs](../../Assets/Scripts/GAS/Unity/Moonwell/MoonwellInput.cs) |
+| 界面布局、选择菜单、等待队友 | [MoonwellUi.cs](../../Assets/Scripts/GAS/Unity/Moonwell/MoonwellUi.cs) 和 MoonwellView。HUD、镜头和脚下闪避条均跟随本机编号 |
+| 连招图集、动作帧和握点 | [MoonwellPoses.cs](../../Assets/Scripts/GAS/Unity/Moonwell/MoonwellPoses.cs)。MoonwellArsenal 负责武器绘制 |
+| 伤害数字合并、特效寿命及去重 | [CueTimeline.cs](../../Assets/Scripts/GAS/Core/Moonwell/CueTimeline.cs)。同一 tick 的多个命中按攻击者与落点合并，不修改原始事件 |
+| 场景、攻击和状态绘制 | MoonwellWorld、MoonwellEffects、MoonwellStatus。用 Cue.Owner 查施放者，不要假设画面中的动作属于本机 |
+| 音效映射与同类声音限频 | [MoonwellAudio.cs](../../Assets/Scripts/GAS/Unity/Moonwell/MoonwellAudio.cs) |
+| 镜头震动、格挡顿帧和暴击慢放 | [MoonwellImpact.cs](../../Assets/Scripts/GAS/Unity/Moonwell/MoonwellImpact.cs)。仅单机使用变速时钟 |
+
+## 协作开发 · 联机接口
+
+[MatchHost](../../Assets/Scripts/GAS/Core/Moonwell/MatchHost.cs) 提供进程内主机。[IMatchClient](../../Assets/Scripts/GAS/Core/Moonwell/MatchClient.cs) 是单个玩家的收发接口，只能提交输入、提交结算操作和取更新。示例可在 .NET 中直接运行。
+
+```csharp
+var host = new MatchHost(213);
+host.Join(9, Blades.Balanced, Skill.Twins, Skill.Waves, Skill.Bleed);
+host.Join(2, Blades.Balanced, Skill.Hammer, Skill.Parry, Skill.Bleed);
+host.Begin();
+var seat = host.Connect(9);
+var feed = new MatchFeed(seat);
+feed.Poll();
+feed.Send(new Command { Player = feed.Owner, Tick = feed.State.Tick + 1, Buttons = Press.Attack });
+host.Step();
+feed.Poll();
+var player = feed.Self;
+```
+
+1. 主机将已认证的连接映射到玩家编号 1～99，最多四人。由主机调用 Connect，绝不能用客户端包里的编号替换连接身份。Begin 后锁队。所有主机 API 在同一模拟线程调用，网络回调先入队。
+2. 单机由 MoonwellGame 自己创建并驱动主机。外部接入时，在 Awake 后、首个完整快照可用时调用 `game.BindClient(seat)`。如果返回 false，原战局保留。绑定成功后由外部主机按每秒 60 步推进，Unity 只收发数据，暂停菜单和镜头不暂停主机。每次新对局新建连接与 MatchFeed。
+3. 每位玩家每步可提交一条下一 tick 的 Command。缺失视为中立输入。Move 和 Aim 使用世界方向，Buttons 传按住的位掩码。只有主机计算按键边沿、伤害、随机掉落和胜负。
+4. MatchFrame.Revision 从 1 开始，战斗推进或任一玩家成功结算时增加。MatchFeed.Poll 拒绝旧版本和倒退的帧，按 Owner 查找 Self。快照隐藏主机种子和队友候选。外部适配器须提供独立完整的快照，不要反复覆盖已交给显示端的数组。
+5. 活跃玩家在祭坛交互后，全队进入 Reward。调用 `feed.Reward(RewardAction.Choose, index, slot)` 等提交操作。槽 0 是武器，1、2 是主动，3、4 是被动。每位玩家有独立的 RewardVersion，结算期间 Tick 保持不变。只有本人的操作成功后才更新其令牌。重发原请求应保留原房间和令牌，不能用新令牌重新提交旧选择。
+6. 当前步的事件在 State.Events。进程内主机另保留最近 60 步的事件，漏读时通过 MissedEvents 按顺序补回同一房间的事件。超过 5 步的旧事件只补仍有效的画面，避免补播一串音效和震动。客户端首次接入没有历史回放。
+7. 目前没有跨设备网络传输、账号认证、匹配、断线重连、延迟补偿和选卡超时。真正联网时需要实现 IMatchClient 的传输适配、服务端身份映射和输入缓冲。显示快照不能用于恢复主机内部状态。
+
+定向检查用 `dotnet run --project Design/Moonwell/Trial.csproj -- --client`。见 [ClientChecks.cs](ClientChecks.cs) 中的双人操作与事件回放示例。隔离工程中的 Smoke.cs.txt 还会绑定第二个席位核对 HUD 归属和队友旋转特效。
 
 ## 验证
 
