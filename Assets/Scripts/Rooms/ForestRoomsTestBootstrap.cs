@@ -278,6 +278,11 @@ namespace RogueLike25D.Rooms
                 var room = rooms[i];
                 if (room.Gate == null || room.Definition.WaveCount != 2) { message = $"room {i + 1} wave definition invalid"; return false; }
                 if (i > 0 && room.WorldBounds.min.x < rooms[i - 1].WorldBounds.max.x - 0.001f) { message = $"room {i + 1} overlaps previous room"; return false; }
+                if (!room.transform.Find("High Resolution Floor Surface") || !room.transform.Find("Forest Room Surround"))
+                {
+                    message = $"room {i + 1} visual floor layers are missing";
+                    return false;
+                }
             }
             foreach (var room in rooms)
             {
