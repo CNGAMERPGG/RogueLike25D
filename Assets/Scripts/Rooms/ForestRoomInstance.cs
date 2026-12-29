@@ -89,12 +89,15 @@ namespace RogueLike25D.Rooms
             for (int z = 0; z < Definition.height; z++)
             {
                 var cell = new Vector3Int(x, z, 0);
-                ground.SetTile(cell, floorTiles[(x + z + Index) % floorTiles.Length]);
+                int variation = Mathf.Abs(unchecked(x * 73856093 ^ z * 19349663 ^ seed * 83492791 ^ Index * 265443576));
+                int floorVariant = variation % 100 < 72 ? 0 : variation % 100 < 93 ? 1 : 2;
+                ground.SetTile(cell, floorTiles[floorVariant]);
                 bool edge = x == 0 || z == 0 || x == Definition.width - 1 || z == Definition.height - 1;
                 int doorCenter = Definition.height / 2;
                 bool doorway = (x == 0 || x == Definition.width - 1) && z >= doorCenter - 1 && z <= doorCenter;
                 if (edge && !doorway) boundary.SetTile(cell, wallTile);
-                else if (((x * 31 + z * 17 + seed + Index) % 19) == 0) overlay.SetTile(cell, overlayTile);
+                else if (((x * 31 + z * 17 + seed + Index) % 19) == 0 || x == 1 || z == 1 || x == Definition.width - 2 || z == Definition.height - 2)
+                    overlay.SetTile(cell, overlayTile);
             }
         }
 
@@ -169,7 +172,7 @@ namespace RogueLike25D.Rooms
                 int definitionIndex = i < blocking ? 3 + random.Next(0, 3) : 6 + random.Next(0, 3);
                 float x = Mathf.Lerp(-Definition.width * 0.5f + 1.5f, Definition.width * 0.5f - 1.5f, (float)random.NextDouble());
                 float z = Mathf.Lerp(-Definition.height * 0.5f + 1.5f, Definition.height * 0.5f - 1.5f, (float)random.NextDouble());
-                if (Mathf.Abs(z) < 1.25f && Mathf.Abs(x) > Definition.width * 0.5f - 3f) { i--; continue; }
+                if (new Vector2(x, z).sqrMagnitude < 5.0f || (Mathf.Abs(z) < 1.25f && Mathf.Abs(x) > Definition.width * 0.5f - 3f)) { i--; continue; }
                 var definition = library.props[definitionIndex];
                 if (!definition.prefab) continue;
                 var item = Instantiate(definition.prefab, transform.TransformPoint(new Vector3(x, 0f, z)), Quaternion.identity, PropsRoot);
@@ -222,7 +225,7 @@ namespace RogueLike25D.Rooms
             string key = name + ":" + seed;
             if (sprites.TryGetValue(key, out var cached)) return cached;
             const int size = 32;
-            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = name + " Texture", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = name + " Texture", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
             var pixels = new Color[size * size];
             for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)

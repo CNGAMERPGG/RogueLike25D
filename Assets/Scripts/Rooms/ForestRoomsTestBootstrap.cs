@@ -17,13 +17,13 @@ namespace RogueLike25D.Rooms
         private Transform generatedRoot;
         private Camera view;
         private int currentRoom = -1;
-        private float cameraSize = 7.2f;
-        private Vector3 cameraOffset = new Vector3(0f, 13f, -9f);
+        private float cameraSize = 5.0f;
+        private readonly Vector3 cameraOffset = new Vector3(0f, 15f, -7f);
         private string status = "准备进入森林";
 
         private void Start()
         {
-            BuildRun();
+            TryBuildRun();
         }
 
         private void Update()
@@ -33,19 +33,16 @@ namespace RogueLike25D.Rooms
             int roomIndex = FindRoom(player.transform.position);
             if (roomIndex >= 0)
             {
+                bool roomChanged = currentRoom != roomIndex;
                 currentRoom = roomIndex;
                 var room = rooms[roomIndex];
                 if (!room.Gate.IsActive) room.Gate.Activate();
-                float targetSize = room.Definition.size == ForestRoomSize.Large ? 8.0f : 6.6f;
-                cameraSize = Mathf.MoveTowards(cameraSize, targetSize, Time.deltaTime * 2.5f);
+                UpdateRoomCamera(room, roomChanged);
                 status = $"{room.Definition.displayName}  |  {RoomStateText(room.Gate.State)}";
             }
-            if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame) BuildRun();
-            if (view)
-            {
-                view.orthographicSize = cameraSize;
-                view.transform.position = Vector3.Lerp(view.transform.position, player.transform.position + cameraOffset, 1f - Mathf.Exp(-8f * Time.deltaTime));
-            }
+            if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame) TryBuildRun();
+            if (view && currentRoom >= 0 && currentRoom < rooms.Count)
+                UpdateRoomCamera(rooms[currentRoom], false);
         }
 
         private void BuildRun()
@@ -77,6 +74,21 @@ namespace RogueLike25D.Rooms
 
             player.transform.position = new Vector3(rooms[0].WorldBounds.center.x, 0.55f, rooms[0].WorldBounds.center.z);
             if (autoActivateFirstRoom) rooms[0].Gate.Activate();
+            SnapRoomCamera(rooms[0]);
+        }
+
+        private void TryBuildRun()
+        {
+            try
+            {
+                status = "正在生成森林";
+                BuildRun();
+            }
+            catch (Exception exception)
+            {
+                status = "生成失败：" + exception.GetType().Name;
+                Debug.LogException(exception, this);
+            }
         }
 
         private ForestRoomDefinition[] CreateDefaultDefinitions()
@@ -150,16 +162,25 @@ namespace RogueLike25D.Rooms
         {
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(0.60f, 0.66f, 0.58f);
-            var sun = GameObject.Find("Forest Test Sun") ?? new GameObject("Forest Test Sun");
-            var light = sun.GetComponent<Light>() ?? sun.AddComponent<Light>();
+            var sun = GameObject.Find("Forest Test Sun");
+            if (!sun) sun = new GameObject("Forest Test Sun");
+            var light = sun.GetComponent<Light>();
+            if (!light) light = sun.AddComponent<Light>();
             light.type = LightType.Directional;
             light.intensity = 1.4f;
             light.shadows = LightShadows.Soft;
             sun.transform.rotation = Quaternion.Euler(48f, -35f, 0f);
             view = Camera.main;
             if (!view) view = UnityEngine.Object.FindAnyObjectByType<Camera>(FindObjectsInactive.Include);
-            var cameraObject = view ? view.gameObject : GameObject.Find("Forest Test Camera") ?? new GameObject("Forest Test Camera");
-            view = cameraObject.GetComponent<Camera>() ?? cameraObject.AddComponent<Camera>();
+            GameObject cameraObject;
+            if (view) cameraObject = view.gameObject;
+            else
+            {
+                cameraObject = GameObject.Find("Forest Test Camera");
+                if (!cameraObject) cameraObject = new GameObject("Forest Test Camera");
+                view = cameraObject.GetComponent<Camera>();
+                if (!view) view = cameraObject.AddComponent<Camera>();
+            }
             cameraObject.SetActive(true);
             cameraObject.tag = "MainCamera";
             view.enabled = true;
@@ -171,6 +192,41 @@ namespace RogueLike25D.Rooms
             view.nearClipPlane = 0.1f;
             view.farClipPlane = 100f;
             view.transform.rotation = Quaternion.Euler(55f, 0f, 0f);
+        }
+
+        private void UpdateRoomCamera(ForestRoomInstance room, bool snap)
+        {
+            if (!view || !room) return;
+            float aspect = Mathf.Max(0.1f, view.aspect);
+            // The camera is locked to the active room, like a single-screen roguelike room.
+            // Use the larger fit so the whole room stays visible at a 16:9 aspect ratio.
+            float widthFit = room.Definition.width / (2f * aspect) * 1.04f;
+            float heightFit = room.Definition.height * 0.48f;
+            float targetSize = Mathf.Clamp(Mathf.Max(widthFit, heightFit), 3.6f, 8.0f);
+            Vector3 target = room.WorldBounds.center;
+            Vector3 desiredPosition = target + cameraOffset;
+            Quaternion desiredRotation = Quaternion.LookRotation(target - desiredPosition, Vector3.up);
+
+            if (snap)
+            {
+                view.transform.position = desiredPosition;
+                view.transform.rotation = desiredRotation;
+                cameraSize = targetSize;
+            }
+            else
+            {
+                float blend = 1f - Mathf.Exp(-8f * Time.deltaTime);
+                view.transform.position = Vector3.Lerp(view.transform.position, desiredPosition, blend);
+                view.transform.rotation = Quaternion.Slerp(view.transform.rotation, desiredRotation, blend);
+                cameraSize = Mathf.MoveTowards(cameraSize, targetSize, Time.deltaTime * 4f);
+            }
+            view.orthographicSize = cameraSize;
+        }
+
+        private void SnapRoomCamera(ForestRoomInstance room)
+        {
+            currentRoom = room ? room.Index : -1;
+            UpdateRoomCamera(room, true);
         }
 
         private void CreatePlayer()
