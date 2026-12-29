@@ -91,7 +91,7 @@ namespace RogueLike25D.Moonwell
         void Enchant(Fighter f, Enemy e, bool blade)
         {
             if (f.Rank(Bleed) > 0) EnemyEffects.ApplyBleed(f, e, f.Rank(Bleed));
-            bool electric = f.Rank(Lightning) > 0 || f.Slots[0] == Magic;
+            bool electric = f.Rank(Lightning) > 0 || SkillCatalog.Get(f.Slots[0]).Weapon?.Lightning == true;
             if (!electric && f.Thunder <= 0) return;
             float power = f.MagicDamage() * (.32f + .09f * f.Rank(Lightning)
                 + .075f * f.Rank(Thunder) * (f.Thunder > 0 ? 1 : 0));

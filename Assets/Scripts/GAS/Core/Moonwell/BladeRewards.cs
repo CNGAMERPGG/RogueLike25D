@@ -53,7 +53,7 @@ namespace RogueLike25D.Moonwell
         void OpenReward(Fighter f)
         {
             f.Gold += Stipend;
-            if (SkillRoom(room)) { OpenSkills(f); return; }
+            if (rooms.Plan.SkillReward) { OpenSkills(f); return; }
             f.Page = RewardPage.Fork;
             int die = Roll(100);
             f.Prize = die < 40 ? Loot.Coins : die < (room < 6 ? 55 : 78) ? Loot.SkillDraft : Loot.Boon;

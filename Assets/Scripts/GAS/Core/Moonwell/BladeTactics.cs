@@ -1,12 +1,59 @@
 using System;
 using System.Collections.Generic;
+using static RogueLike25D.Moonwell.CombatClock;
 
 namespace RogueLike25D.Moonwell
 {
-    public sealed partial class BladeSession
+    // One instance per match. No command buffer, room state or player skill dispatch.
+    public sealed class EnemyTactics
     {
+        const float Dt = Step;
+        readonly List<Fighter> players;
+        readonly List<Enemy> enemies;
+        readonly EnemyEffects effects;
+        readonly Func<int, int> Roll;
+        readonly EnemyAttacks attacks;
+
+        public EnemyTactics(List<Fighter> players, List<Enemy> enemies, CombatRules rules,
+            Func<int, int> roll, CombatCue emit, Action<Enemy, V, float> fire)
+        {
+            this.players = players ?? throw new ArgumentNullException(nameof(players));
+            this.enemies = enemies ?? throw new ArgumentNullException(nameof(enemies));
+            effects = rules?.Effects ?? throw new ArgumentNullException(nameof(rules));
+            Roll = roll ?? throw new ArgumentNullException(nameof(roll));
+            attacks = new EnemyAttacks(players, enemies, rules.Vitals, Roll,
+                emit ?? throw new ArgumentNullException(nameof(emit)), fire ?? throw new ArgumentNullException(nameof(fire)));
+        }
+
+        // Forget positions and attack reservations. Learned habits survive room transitions.
+        public void BeginRoom()
+        {
+            nextMelee = nextRanged = nextWindup = 0;
+            foreach (var f in players) RestartTracking(f);
+        }
+
+        public void Tick(int tick)
+        {
+            foreach (var e in enemies) if (e.Hp > 0) Think(e, tick);
+        }
+
+        public void Observe(IReadOnlyList<Cue> cues)
+        {
+            foreach (var f in players) Observe(f, cues);
+        }
+
+        void Think(Enemy e, int tick)
+        {
+            effects.Tick(e);
+            e.Moving = false;
+            if (e.Hp <= 0) return;
+            e.ContactLock = Down(e.ContactLock);
+            if (e.Travel > 0) { attacks.TickTravel(e); return; }
+            if (e.Stun > 0) return;
+            Act(e, tick);
+        }
         // Observations are recorded after the tick. No command buffer is exposed to AI.
-        sealed class Memory
+        internal sealed class Memory
         {
             public V Last, Motion, DodgeDir;
             public float Cuts, Waves, Spins, Hunt, Still, Flight, Reaction, Repeat;
@@ -18,7 +65,7 @@ namespace RogueLike25D.Moonwell
             if (!observed.TryGetValue(f.Id, out var m)) observed[f.Id] = m = new Memory();
             m.Last = f.Pos; m.Motion = default; m.Still = 0; m.Flight = 0;
         }
-        void Observe(Fighter f)
+        void Observe(Fighter f, IReadOnlyList<Cue> cues)
         {
             var m = observed[f.Id];
             var delta = f.Pos - m.Last;
@@ -28,8 +75,9 @@ namespace RogueLike25D.Moonwell
             const float decay = .998f;
             m.Cuts *= decay; m.Waves *= decay; m.Spins *= decay; m.Hunt *= decay;
             m.Flight *= decay; m.Reaction *= decay; m.Repeat *= decay;
-            foreach (var c in cues)
+            for (int i = 0; i < cues.Count; i++)
             {
+                var c = cues[i];
                 if (c.Owner != f.Id) continue;
                 if (c.Kind == "slash") m.Cuts = Math.Min(6, m.Cuts + 1);
                 if (c.Kind == "wave") m.Waves = Math.Min(5, m.Waves + 1);
@@ -50,9 +98,9 @@ namespace RogueLike25D.Moonwell
                 m.Flight = Math.Min(3, m.Flight + Dt);
         }
 
-        internal static int Budget(int stage, bool ranged) => ranged ? (stage >= 4 ? 2 : 1) : (stage >= 6 ? 3 : stage >= 2 ? 2 : 1);
-        static bool Committed(Enemy e) => e.Windup > 0 || e.Feint > 0 || e.Travel > 0 && !e.Pushed || e.Strike > 0;
-        bool CanAttack(Enemy e)
+        public static int Budget(int stage, bool ranged) => ranged ? (stage >= 4 ? 2 : 1) : (stage >= 6 ? 3 : stage >= 2 ? 2 : 1);
+        internal static bool Committed(Enemy e) => e.Windup > 0 || e.Feint > 0 || e.Travel > 0 && !e.Pushed || e.Strike > 0;
+        bool CanAttack(Enemy e, int tick)
         {
             if (e.Boss) return true;
             if (tick < nextWindup || tick < (e.Ranged ? nextRanged : nextMelee)) return false;
@@ -61,15 +109,15 @@ namespace RogueLike25D.Moonwell
                 if (ally != e && ally.Hp > 0 && ally.Ranged == e.Ranged && Committed(ally)) count++;
             return count < Budget(e.Stage, e.Ranged);
         }
-        void Reserve(Enemy e)
+        void Reserve(Enemy e, int tick)
         {
             nextWindup = tick + 9;
             if (e.Ranged) nextRanged = tick + 22;
             else nextMelee = tick + (e.Stage >= 4 ? 15 : 20);
         }
         static float ReactionTime(Enemy e) => e.Boss ? .18f : .5f - .064f * (e.Stage - 1);
-        static V Side(V n) => new V(-n.Y, n.X);
-        static V Predict(Enemy e, Fighter f, Memory m, float seconds)
+        internal static V Side(V n) => new V(-n.Y, n.X);
+        internal static V Predict(Enemy e, Fighter f, Memory m, float seconds)
         {
             if (e.Stage < 3) return f.Pos;
             float accuracy = e.Stage == 3 ? .38f : e.Stage == 4 ? .52f : e.Stage == 5 ? .65f : .75f;
@@ -80,7 +128,7 @@ namespace RogueLike25D.Moonwell
 
         static Fighter Closer(Fighter a, Fighter b, V origin) =>
             a == null || (b.Pos - origin).Length < (a.Pos - origin).Length ? b : a;
-        void Act(Enemy e)
+        void Act(Enemy e, int tick)
         {
             e.Cooldown = Down(e.Cooldown); e.Strike = Down(e.Strike); e.DefenseCd = Down(e.DefenseCd);
             e.Block = Down(e.Block); e.Sidestep = Down(e.Sidestep); e.Vulnerable = Down(e.Vulnerable);
@@ -90,13 +138,13 @@ namespace RogueLike25D.Moonwell
             {
                 if ((e.Feint = Down(e.Feint)) > 0) return;
                 var victim = players.Find(p => p.Id == e.Target && p.Hp > 0);
-                if (victim != null) AimAttack(e, victim, e.Attack);
+                if (victim != null) attacks.AimAttack(e, victim, e.Attack, observed[victim.Id]);
                 else e.Cooldown = .4f;
                 return;
             }
             if (e.Windup > 0)
             {
-                if ((e.Windup = Down(e.Windup)) <= 0) Release(e);
+                if ((e.Windup = Down(e.Windup)) <= 0) attacks.Release(e);
                 return;
             }
             Fighter focus = null;
@@ -110,13 +158,13 @@ namespace RogueLike25D.Moonwell
             {
                 e.Target = focus.Id;
                 e.Decide = ReactionTime(e);
-                ChooseAction(e, focus, offset.Length);
+                ChooseAction(e, focus, offset.Length, tick);
                 if (Committed(e) || e.Block > 0) return;
             }
             Walk(e);
         }
 
-        void ChooseAction(Enemy e, Fighter f, float dist)
+        void ChooseAction(Enemy e, Fighter f, float dist, int tick)
         {
             var m = observed[f.Id];
             var dir = (f.Pos - e.Pos).Unit;
@@ -146,7 +194,7 @@ namespace RogueLike25D.Moonwell
                 if (action != Intent.Attack && action != Intent.Block && !Court.Open(point, e.Radius)) return;
                 best = value; intent = action; goal = point;
             }
-            bool ready = e.Cooldown <= 0 && sight && CanAttack(e);
+            bool ready = e.Cooldown <= 0 && sight && CanAttack(e, tick);
             if (ready && dist <= (e.Boss ? (e.PhaseNumber == 1 ? e.Range : 435) : e.Range))
                 Score(Intent.Attack, e.Retaliate || e.FollowUp || e.Boss ? 150 : 78, e.Pos);
             if (e.FollowUp && dist > e.SweepRadius) e.FollowUp = false;
@@ -199,8 +247,8 @@ namespace RogueLike25D.Moonwell
             e.Intent = intent; e.Goal = goal; e.PathTime = 0;
             if (intent == Intent.Attack)
             {
-                Reserve(e);
-                Prepare(e, f, dist, meleeBusy);
+                Reserve(e, tick);
+                attacks.Prepare(e, f, dist, meleeBusy, m);
             }
             if (intent == Intent.Block) { e.Block = .58f; e.DefenseCd = 4; e.Decide = .58f; }
             if (intent == Intent.Hop) { e.Sidestep = .19f; e.DefenseCd = 4.5f; e.Decide = .2f; }
@@ -210,7 +258,7 @@ namespace RogueLike25D.Moonwell
         {
             var delta = e.Goal - e.Pos;
             if (delta.Length < 5) return;
-            if ((e.PathTime = Down(e.PathTime)) <= 0 || (e.Pos - e.Waypoint).Length < 4) { e.Waypoint = Waypoint(e.Pos, e.Goal, e.Radius); e.PathTime = .18f; }
+            if ((e.PathTime = Down(e.PathTime)) <= 0 || (e.Pos - e.Waypoint).Length < 4) { e.Waypoint = CourtNavigation.Waypoint(e.Pos, e.Goal, e.Radius); e.PathTime = .18f; }
             var dir = (e.Waypoint - e.Pos).Unit;
             if (e.Intent == Intent.Pursue && delta.Length < e.Radius + 22) dir = default;
             foreach (var other in enemies) if (other != e)

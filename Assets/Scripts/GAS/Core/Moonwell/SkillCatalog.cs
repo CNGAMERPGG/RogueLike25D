@@ -17,6 +17,14 @@ namespace RogueLike25D.Moonwell
         public DraftRule Draft { get; }
         public string Chain { get; }
         public SpellAction Execute { get; }
+        public WeaponBehavior Weapon { get; }
+
+        public SkillDefinition(Skill id, WeaponBehavior weapon, string name, string description, float cooldown,
+            DraftRule draft, bool starter, string chain, params WeaponProfile[] strikes)
+            : this(id, SkillKind.Weapon, name, description, cooldown, draft, starter, chain, strikes)
+        {
+            Weapon = weapon ?? throw new ArgumentNullException(nameof(weapon));
+        }
         public IReadOnlyList<WeaponProfile> Strikes { get; }
 
         public SkillDefinition(Skill id, string name, string description, float cooldown,
@@ -59,6 +67,7 @@ namespace RogueLike25D.Moonwell
             foreach (var entry in entries)
             {
                 if (!Enum.IsDefined(typeof(Skill), entry.Id) || (int)entry.Id <= 0 ||
+                    (entry.Kind == SkillKind.Weapon && entry.Weapon == null) ||
                     entry.Kind == SkillKind.Empty || entry.Draft.FirstRoom < 1 || byId.ContainsKey(entry.Id))
                     throw new InvalidOperationException("Invalid or duplicate skill: " + entry.Id);
                 byId.Add(entry.Id, entry);

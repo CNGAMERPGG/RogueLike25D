@@ -6,8 +6,10 @@ namespace RogueLike25D.Moonwell
 {
     public sealed partial class BladeSession : IBladeSession
     {
-        public const int Hz = CombatClock.Hz, LastRoom = 20;
-        public static bool SkillRoom(int number) => number > 0 && number < LastRoom && (number % 5 == 0 || number == LastRoom - 1);
+        public const int Hz = CombatClock.Hz, LastRoom = RoomPlan.LastRoom;
+        public const int ArrivalTicks = RoomPlan.ArrivalTicks;
+        public static bool SkillRoom(int number) => RoomPlan.IsSkillRoom(number);
+        public static int WaveCount(int floor) => RoomPlan.CountWaves(floor);
         const float Dt = CombatClock.Step;
         internal readonly List<Fighter> players = new List<Fighter>();
         internal readonly List<Enemy> enemies = new List<Enemy>();
@@ -17,16 +19,25 @@ namespace RogueLike25D.Moonwell
         readonly Dictionary<int, Press> previous = new Dictionary<int, Press>();
         readonly int seed;
         uint random;
-        int tick, room, nextId = 100, wave, waveDelay;
-        public const int ArrivalTicks = 78;
-        V[] arrivals = Array.Empty<V>();
+        int tick, nextId = 100;
+        int AllocateId() => nextId++;
+        readonly RoomDirector rooms;
+        int room => rooms.Plan.Number;
         Phase phase;
 
+        public static V Waypoint(V pos, V goal, float radius) => CourtNavigation.Waypoint(pos, goal, radius);
+        internal static int Budget(int stage, bool ranged) => EnemyTactics.Budget(stage, ranged);
+
+        readonly WeaponCombat weapons;
+        readonly EnemyTactics tactics;
         readonly CombatRules combat;
         public BladeSession(int seed)
         {
             this.seed = seed; random = unchecked((uint)seed);
+            rooms = new RoomDirector(seed, players, AllocateId, enemies.Add);
             combat = new CombatRules(players, enemies, Roll, (a, b) => Court.Clear(a, b), Emit);
+            weapons = new WeaponCombat(enemies, combat, Emit, DashTo, Push, LaunchWave);
+            tactics = new EnemyTactics(players, enemies, combat, Roll, Emit, Fire);
             spellActions = new SessionSpellActions(this);
         }
         int Roll(int n) { random = unchecked(random * 1664525u + 1013904223u); return (int)((random >> 8) % (uint)n); }
@@ -40,9 +51,9 @@ namespace RogueLike25D.Moonwell
             {
                 Tick = tick,
                 Room = room,
-                Wave = wave,
-                WaveDelay = waveDelay,
-                Arrivals = (V[])arrivals.Clone(),
+                Wave = rooms.Wave,
+                WaveDelay = rooms.Delay,
+                Arrivals = rooms.CopyArrivals(),
                 Seed = seed,
                 Phase = phase,
                 Players = new Fighter[players.Count],
@@ -78,112 +89,17 @@ namespace RogueLike25D.Moonwell
             NextRoom(); return true;
         }
 
-        // Six equally populated regions. Rotate through authored anchors within each region.
-        static readonly V[][] Regions = {
-            new[]{ Court.Map(202,351), Court.Map(293,414), Court.Map(305,343) },
-            new[]{ Court.Map(517,213), Court.Map(802,239), Court.Map(684,380) },
-            new[]{ Court.Map(1140,244), Court.Map(1430,340), Court.Map(1390,193) },
-            new[]{ Court.Map(260,585), Court.Map(478,727), Court.Map(160,735) },
-            new[]{ Court.Map(600,578), Court.Map(985,522), Court.Map(690,500) },
-            new[]{ Court.Map(1373,473), Court.Map(1440,577), Court.Map(1156,753) }
-        };
-        public static int WaveCount(int floor) => floor == LastRoom ? 1 : floor >= 13 ? 3 : 2;
-        static int WaveSize(int floor, int index)
-        {
-            if (floor >= 13) return floor >= 16 && index == 3 ? 4 : 3;
-            return floor >= 10 || (floor >= 7 && index == 2) ? 4 : 3;
-        }
-        int Sector(int slot) => (room + (slot == 3 ? 3 : 2 * slot) + wave - 2) % 6;
-        void PlanWave()
-        {
-            if (room == LastRoom) { arrivals = new[] { Court.Map(836, 302) }; return; }
-            arrivals = new V[WaveSize(room, wave)];
-            for (int i = 0; i < arrivals.Length; i++)
-            {
-                int region = Sector(i);
-                var anchors = Regions[region];
-                int first = (int)(((uint)seed + (uint)(room / 3 + 2 * region + room + (wave == 3 ? 1 : 0))) % 3);
-                float best = -1;
-                for (int j = 0; j < anchors.Length; j++)
-                {
-                    var p = anchors[(first + j) % anchors.Length];
-                    float safe = 185;
-                    foreach (var f in players) if (f.Hp > 0) safe = Math.Min(safe, (p - f.Pos).Length);
-                    if (safe > best) { best = safe; arrivals[i] = p; }
-                }
-            }
-        }
-        void Populate()
-        {
-            bool boss = room == LastRoom;
-            float progress = Math.Min(1, (room - 1) / (LastRoom - 2f));
-            int stage = Math.Min(6, 1 + (room - 1) / 3);
-            for (int i = 0; i < arrivals.Length; i++)
-            {
-                int region = boss ? 0 : Sector(i);
-                bool ranged = !boss && (i == (room + wave) % 3 || (i == 3 && room >= 10 && wave == WaveCount(room)));
-                var pos = arrivals[i];
-                float hp = (boss ? 7100 : (ranged ? 165 : 205) * (1 + .6f * progress)) * (1 + .65f * (players.Count - 1));
-                enemies.Add(new Enemy
-                {
-                    Id = nextId++,
-                    Pos = pos,
-                    Sector = region,
-                    Cycle = boss ? 0 : room + region,
-                    Alert = true,
-                    ContactLock = wave > 1 ? .55f : 0,
-                    Stage = stage,
-                    Ranged = ranged,
-                    Boss = boss,
-                    Hp = hp,
-                    HpMax = hp,
-                    Speed = boss ? 115 : (ranged ? 86 : 97) * (1 + .15f * progress),
-                    Damage = boss ? 1.5f : 1,
-                    Cooldown = boss ? .46f : (wave > 1 ? .42f : 0) + .5f - .064f * (stage - 1) + .05f * (region % 5)
-                });
-            }
-            arrivals = Array.Empty<V>();
-        }
         void NextRoom()
         {
-            room++; wave = 1; waveDelay = 0; phase = Phase.Battle;
-            nextMelee = nextRanged = nextWindup = 0;
+            phase = Phase.Battle;
             shots.Clear(); crescents.Clear(); enemies.Clear(); zones.Clear(); commands.Clear(); cues.Clear();
             for (int i = 0; i < players.Count; i++)
             {
-                var old = players[i];
-                var f = new Fighter
-                {
-                    Id = old.Id,
-                    Slots = old.Slots,
-                    Levels = old.Levels,
-                    Stats = old.Stats,
-                    Points = old.Points,
-                    Boons = old.Boons,
-                    DryRolls = old.DryRolls,
-                    DraftWait = old.DraftWait,
-                    LastDraft = old.LastDraft,
-                    OlderDraft = old.OlderDraft,
-                    LastUpgrade = old.LastUpgrade,
-                    LastShelf = old.LastShelf,
-                    OlderShelf = old.OlderShelf,
-                    Gold = old.Gold,
-                    Shield = old.NextShield ? 1 : 0,
-                    ShieldTime = old.NextShield ? 12 : 0,
-                    HpMax = old.HpMax,
-                    ArmorCharge = old.ArmorCharge,
-                    DrainCharge = old.DrainCharge,
-                    RegenCharge = old.RegenCharge,
-                    Kills = old.Kills,
-                    Fury = old.Fury,
-                    Fast = 3,
-                    Pos = Court.Map(836 + (i % 2 == 0 ? -1 : 1) * (i == 0 ? 0 : 49), 685 - (i / 2) * 52)
-                };
-                f.Hp = Math.Min(old.HpMax, old.Hp <= 0 ? 2 : old.Hp);
+                var f = RoomDirector.Enter(players[i], i);
                 players[i] = f; previous[f.Id] = 0;
             }
-            PlanWave(); Populate();
-            foreach (var f in players) RestartTracking(f);
+            rooms.Start(room + 1);
+            tactics.BeginRoom();
             Emit("room", players[0].Pos);
         }
         public bool Submit(int owner, Command input)
@@ -230,31 +146,26 @@ namespace RogueLike25D.Moonwell
             }
             TickWaves();
             TickZones();
-            if (waveDelay > 0)
+            if (rooms.Delay > 0)
             {
                 if (!players.Exists(f => f.Hp > 0)) { phase = Phase.Lost; return; }
-                if (--waveDelay == 0)
-                {
-                    Populate();
-                    Emit("room", Court.Shrine);
-                }
+                if (rooms.TickArrival()) Emit("room", Court.Shrine);
                 return;
             }
-            foreach (var e in enemies) if (e.Hp > 0) Think(e);
+            tactics.Tick(tick);
             TickShots();
             Contacts();
-            foreach (var f in players) Observe(f);
+            tactics.Observe(cues);
             enemies.RemoveAll(e => e.Hp <= 0);
             if (!players.Exists(f => f.Hp > 0)) { phase = Phase.Lost; return; }
             if (enemies.Count != 0) return;
             shots.Clear(); zones.Clear(); crescents.Clear();
-            if (wave < WaveCount(room))
+            if (rooms.QueueNextWave())
             {
-                wave++; waveDelay = ArrivalTicks; PlanWave();
                 Emit("warn", Court.Shrine);
                 return;
             }
-            if (room == LastRoom) { phase = Phase.Won; Emit("learn", players[0].Pos); return; }
+            if (rooms.Plan.Boss) { phase = Phase.Won; Emit("learn", players[0].Pos); return; }
             phase = Phase.Cleared;
             foreach (var f in players)
             {
@@ -294,7 +205,7 @@ namespace RogueLike25D.Moonwell
         }
         bool Complete(Fighter f)
         {
-            if (room % 3 == 0 && f.Page != RewardPage.Shop) { OpenShop(f); return true; }
+            if (rooms.Plan.Shop && f.Page != RewardPage.Shop) { OpenShop(f); return true; }
             f.Chosen = true;
             if (players.TrueForAll(x => x.Chosen)) NextRoom();
             return true;

@@ -16,7 +16,7 @@ namespace RogueLike25D.Moonwell
                     var n = delta.Length < .01f ? e.Dir : delta.Unit;
                     combat.Vitals.Hurt(f, .5f, n, true);
                     if (!e.Boss && e.Windup <= 0)
-                        Travel(e, Court.Move(e.Pos, n * (-17), e.Radius, false), .13f, true);
+                        EnemyAttacks.Travel(e, Court.Move(e.Pos, n * (-17), e.Radius, false), .13f, true);
                     e.ContactLock = .8f;
                 }
             }

@@ -63,6 +63,37 @@ public static void Cast(SpellCast cast, ISpellActions actions)
 
 单独验证用 `dotnet run --project Design/Moonwell/Trial.csproj -- --combat`。参考 [CombatChecks.cs](CombatChecks.cs) 在不启动 Unity 的情况下检查随机数消耗、事件顺序和多人击杀归属。
 
+## 协作开发 · 关卡、怪物与武器
+
+下面的查询不需要启动 Unity 或创建 BladeSession。编号从 1 开始，`CreateEnemy` 的波内位置索引从 0 开始。
+
+```csharp
+var room = new RoomPlan(16);
+var count = room.WaveSize(3);
+var party = new[] { new Fighter { Id = 1, Hp = 5, Pos = Court.Shrine } };
+var points = room.PlanSpawns(3, 42, party);
+var enemy = room.CreateEnemy(3, 0, 100, points[0], party.Length);
+var next = EnemyPatterns.Select(enemy, 90, allyAttacking: false, stillSeconds: 0, rainPending: false);
+var tell = new EnemyProfile(enemy.Boss, enemy.Ranged, next).Tell;
+var weapon = SkillCatalog.Get(Skill.Spear);
+var artSeconds = weapon.Weapon.ArtDuration;
+```
+
+| 工作内容 | 修改位置 | 调用约定 |
+| --- | --- | --- |
+| 修改关卡和敌人配置 | [RoomPlan.cs](../../Assets/Scripts/GAS/Core/Moonwell/RoomPlan.cs) | 波数、密度、区域锚点、难度、敌人属性、技能奖励关和商店关。预览不消耗战斗随机数 |
+| 控制刷怪和转场 | [RoomDirector.cs](../../Assets/Scripts/GAS/Core/Moonwell/RoomDirector.cs) | Start 立即生成首波。清场后 QueueNextWave 固定预警位置，TickArrival 倒计时结束才申请正式编号。敌人和子弹共用战局分配器 |
+| 修改走位和决策 | [BladeTactics.cs](../../Assets/Scripts/GAS/Core/Moonwell/BladeTactics.cs) 中的 EnemyTactics | BeginRoom 重置位置记录与攻击名额。Tick 做决策，子弹和接触伤害完成后 Observe 读取当帧事件。保留跨关习惯，不读取玩家输入 |
+| 修改怪物招式 | [EnemyPatterns.cs](../../Assets/Scripts/GAS/Core/Moonwell/EnemyPatterns.cs)、[EnemyProfile.cs](../../Assets/Scripts/GAS/Core/Moonwell/EnemyProfile.cs) | Select 只预览招式，执行时才推进连段。范围、蓄力和弹速由 EnemyProfile 提供。预警、躲避空间检查和命中在 EnemyAttacks，寻路在 CourtNavigation |
+| 修改武器 | [WarriorWeapons.cs](../../Assets/Scripts/GAS/Core/Moonwell/WarriorWeapons.cs)、[WeaponBehavior.cs](../../Assets/Scripts/GAS/Core/Moonwell/WeaponBehavior.cs) | 每把武器在定义中绑定行为和连招，WeaponCombat 统一处理输入后的连招时序、碰撞和命中结算 |
+
+### 新增武器行为
+
+1. 仅修改普攻倍率、前后摇、距离或动作时，调整 WarriorWeapons 的 WeaponProfile。旋转类可复用 SpinWeapon，分别指定次数、间隔、半径、倍率和重量。
+2. 新机制参考 [SpearWeapon.cs](../../Assets/Scripts/GAS/Core/Moonwell/SpearWeapon.cs)。继承 WeaponBehavior，在 Begin 中调用 `actions.ArtStrike`。只在武器技命中时执行的效果放在 OnArtHit。参数 winding 记录目标在命中前是否蓄力，damage 是目标实际损失的血量。战意规则可重写 ConsumeFury。
+3. 在 WarriorWeapons 登记带行为的 SkillDefinition。目录中的行为实例由所有玩家共享，运行时计时和连段放在 Fighter。动作、图标和表现资源仍需要在 Unity 层接入。保持已有技能编号不变。
+4. 使用 `dotnet run --project Design/Moonwell/Trial.csproj -- --modules`。可直接复制 [ModuleChecks.cs](ModuleChecks.cs) 的 RunWithoutSession，给 AI 和武器传入模拟对象，检查发弹、伤害、击退和冷却。
+
 ## 本地游戏
 
 - 在前七项属性中自由分配 30 点，暴击几率与暴击伤害只能靠稀有祝福提高，单项 0～10，必须用完。左侧可清空或选预设。武器、主动、被动各带一件进入。悬浮看具体效果。
@@ -76,7 +107,7 @@ public static void Cast(SpellCast cast, ISpellActions actions)
 - 第 9 关的集市开始有机会刷出稀有祝福。鹰眼每层提高 5 个百分点暴击率，蚀月每层提高 12 个百分点暴击伤害。两项各限 4 层，面板上限分别为 25% 与 198%。过关保留生命、战意、金币、祝福和配装并重置冷却。战败与通关均可重开。
 - 剑气纵横发出固定宽度的青色弧刃，射程 256，宽度从 1 级约 64 增至 5 级约 88，沿途不扩张。同一轮旋斩的四道剑气对单个敌人只结算一次。拔刀斩可在开局配装或关后抽取。按住所在的 E 或 R 键，0.84 秒蓄满，松开时朝鼠标释放逐渐扩大的金色斩波，最多按住 1.5 秒。射程从 110 增至 268，满蓄力伤害为未蓄力的 2.45 倍，冷却 5.5 秒。断潮拔刀依旧是穿身位移和回斩。
 - 敌人受击闪白，玩家闪红。像素数字合并同一时刻同一位置的连击伤害。暴击放大数字，震屏最短间隔 0.48 秒，单人慢动作最短间隔 1.4 秒。
-- 当前仅兵刃大师，武器进阶依靠更换武器。27 个技能与 5 把武器的名称、描述和冷却见 BladeTypes.cs。战斗素材和原声来自已选月泉神殿预览。
+- 当前仅兵刃大师，武器进阶依靠更换武器。27 个技能与 5 把武器的名称、描述和冷却见 WarriorSkills.cs 和 WarriorWeapons.cs。战斗素材和原声来自已选月泉神殿预览。
 
 ## v47 · 战斗状态与闪避
 
