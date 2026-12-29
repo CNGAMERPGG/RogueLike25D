@@ -18,7 +18,7 @@ namespace RogueLike25D.Rooms
         private Camera view;
         private int currentRoom = -1;
         private float cameraSize = 5.0f;
-        private readonly Vector3 cameraOffset = new Vector3(0f, 16f, -0.75f);
+        private readonly Vector3 cameraOffset = new Vector3(0f, 16f, 0f);
         private string status = "准备进入森林";
 
         private void Start()
@@ -205,7 +205,7 @@ namespace RogueLike25D.Rooms
             float targetSize = Mathf.Clamp(Mathf.Max(widthFit, heightFit), 3.6f, 8.0f);
             Vector3 target = room.WorldBounds.center;
             Vector3 desiredPosition = target + cameraOffset;
-            Quaternion desiredRotation = Quaternion.LookRotation(target - desiredPosition, Vector3.forward);
+            Quaternion desiredRotation = Quaternion.Euler(90f, 0f, 0f);
 
             if (snap)
             {

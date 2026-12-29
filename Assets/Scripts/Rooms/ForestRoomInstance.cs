@@ -18,6 +18,7 @@ namespace RogueLike25D.Rooms
         private readonly List<GameObject> doorLeaves = new List<GameObject>();
         private GameObject entryDoorLeaf;
         private GameObject exitDoorLeaf;
+        private Material wallSurfaceMaterial;
 
         public bool Contains(Vector3 worldPosition)
         {
@@ -106,6 +107,7 @@ namespace RogueLike25D.Rooms
             var wallCorners = ForestRoomRuntimeArt.GetWallCornerTiles(seed + Index * 37);
             var overlayTile = ForestRoomRuntimeArt.GetOverlayTile(seed + Index * 43);
             var innerEdgeTile = ForestRoomRuntimeArt.GetInnerEdgeTile(seed + Index * 47);
+            wallSurfaceMaterial = ForestRoomRuntimeArt.GetTileMaterial(wallTile);
 
             for (int x = 0; x < Definition.width; x++)
             for (int z = 0; z < Definition.height; z++)
@@ -130,6 +132,28 @@ namespace RogueLike25D.Rooms
                     if (innerEdge && !doorApproach) overlay.SetTile(cell, innerEdgeTile);
                     else if (((x * 31 + z * 17 + seed + Index) % 19) == 0) overlay.SetTile(cell, overlayTile);
                 }
+            }
+            BuildFloorSurface(floorTiles);
+        }
+
+        private void BuildFloorSurface(Tile[] floorTiles)
+        {
+            var root = new GameObject("High Resolution Floor Surface").transform;
+            root.SetParent(transform, false);
+            for (int x = 0; x < Definition.width; x++)
+            for (int z = 0; z < Definition.height; z++)
+            {
+                int variation = Mathf.Abs(unchecked(x * 73856093 ^ z * 19349663 ^ Index * 83492791));
+                int floorVariant = variation % 100 < 90 ? 0 : variation % 100 < 98 ? 1 : 2;
+                var tile = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                tile.name = $"Floor Tile {x:00}-{z:00}";
+                tile.transform.SetParent(root, false);
+                tile.transform.localPosition = new Vector3(x - Definition.width * 0.5f + 0.5f, -0.045f, z - Definition.height * 0.5f + 0.5f);
+                tile.transform.localScale = new Vector3(1f, 0.06f, 1f);
+                var collider = tile.GetComponent<BoxCollider>();
+                if (collider) Destroy(collider);
+                var renderer = tile.GetComponent<Renderer>();
+                if (renderer) renderer.sharedMaterial = ForestRoomRuntimeArt.GetTileMaterial(floorTiles[floorVariant]);
             }
         }
 
@@ -165,10 +189,12 @@ namespace RogueLike25D.Rooms
 
         private void CreateWall(string name, Vector3 localPosition, Vector3 size)
         {
-            var wall = new GameObject(name, typeof(BoxCollider));
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
             wall.transform.SetParent(transform, false);
             wall.transform.localPosition = localPosition;
-            wall.GetComponent<BoxCollider>().size = size;
+            wall.transform.localScale = size;
+            var renderer = wall.GetComponent<Renderer>();
+            if (renderer) renderer.sharedMaterial = wallSurfaceMaterial;
         }
 
         private void BuildDoors(bool firstRoom, bool entryInitiallyOpen)
@@ -218,6 +244,7 @@ namespace RogueLike25D.Rooms
     internal static class ForestRoomRuntimeArt
     {
         private static readonly Dictionary<string, Sprite> sprites = new Dictionary<string, Sprite>();
+        private static readonly Dictionary<int, Material> tileMaterials = new Dictionary<int, Material>();
         private static Material doorMaterial;
         private static Material surroundMaterial;
         private static Material innerShadowMaterial;
@@ -245,6 +272,17 @@ namespace RogueLike25D.Rooms
                 MakeTile("Forest Wall Corner SW", new Color(0.10f, 0.15f, 0.10f), new Color(0.27f, 0.32f, 0.18f), seed + 2),
                 MakeTile("Forest Wall Corner SE", new Color(0.10f, 0.15f, 0.10f), new Color(0.27f, 0.32f, 0.18f), seed + 3)
             };
+        }
+
+        public static Material GetTileMaterial(Tile tile)
+        {
+            if (!tile || !tile.sprite || !tile.sprite.texture) return GetInnerShadowMaterial();
+            int key = tile.sprite.texture.GetInstanceID();
+            if (tileMaterials.TryGetValue(key, out var cached)) return cached;
+            var material = CreateFlatMaterial(tile.name + " Material", Color.white);
+            material.mainTexture = tile.sprite.texture;
+            tileMaterials[key] = material;
+            return material;
         }
 
         public static Material GetSurroundMaterial()
