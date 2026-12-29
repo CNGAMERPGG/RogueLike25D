@@ -47,6 +47,7 @@ namespace RogueLike25D.Rooms
             transform.name = $"Forest Room {index + 1:00} - {definition.displayName}";
             WorldBounds = new Bounds(worldCenter + Vector3.up * 0.5f, new Vector3(definition.width, 1f, definition.height));
 
+            BuildRoomBackdrop();
             BuildTileLayers(seed);
             BuildBoundaryColliders();
             BuildDoors(firstRoom, entryInitiallyOpen);
@@ -70,6 +71,25 @@ namespace RogueLike25D.Rooms
             if (entryDoorLeaf) entryDoorLeaf.SetActive(!open);
         }
 
+        private void BuildRoomBackdrop()
+        {
+            CreateBackdrop("Forest Room Surround", new Vector3(Definition.width + 3.2f, 0.18f, Definition.height + 3.2f), -0.15f, ForestRoomRuntimeArt.GetSurroundMaterial());
+            CreateBackdrop("Forest Room Inner Shadow", new Vector3(Definition.width + 1.2f, 0.08f, Definition.height + 1.2f), -0.06f, ForestRoomRuntimeArt.GetInnerShadowMaterial());
+        }
+
+        private void CreateBackdrop(string name, Vector3 size, float y, Material material)
+        {
+            var plate = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            plate.name = name;
+            plate.transform.SetParent(transform, false);
+            plate.transform.localPosition = new Vector3(0f, y, 0f);
+            plate.transform.localScale = size;
+            var collider = plate.GetComponent<BoxCollider>();
+            if (collider) Destroy(collider);
+            var renderer = plate.GetComponent<Renderer>();
+            if (renderer) renderer.sharedMaterial = material;
+        }
+
         private void BuildTileLayers(int seed)
         {
             var gridObject = new GameObject("Tile Layers", typeof(Grid));
@@ -83,21 +103,33 @@ namespace RogueLike25D.Rooms
             var boundary = CreateTilemap(gridObject.transform, "Wall Boundary", 2);
             var floorTiles = ForestRoomRuntimeArt.GetFloorTiles(seed + Index * 19);
             var wallTile = ForestRoomRuntimeArt.GetWallTile(seed + Index * 31);
+            var wallCorners = ForestRoomRuntimeArt.GetWallCornerTiles(seed + Index * 37);
             var overlayTile = ForestRoomRuntimeArt.GetOverlayTile(seed + Index * 43);
+            var innerEdgeTile = ForestRoomRuntimeArt.GetInnerEdgeTile(seed + Index * 47);
 
             for (int x = 0; x < Definition.width; x++)
             for (int z = 0; z < Definition.height; z++)
             {
                 var cell = new Vector3Int(x, z, 0);
                 int variation = Mathf.Abs(unchecked(x * 73856093 ^ z * 19349663 ^ seed * 83492791 ^ Index * 265443576));
-                int floorVariant = variation % 100 < 72 ? 0 : variation % 100 < 93 ? 1 : 2;
+                int floorVariant = variation % 100 < 90 ? 0 : variation % 100 < 98 ? 1 : 2;
                 ground.SetTile(cell, floorTiles[floorVariant]);
                 bool edge = x == 0 || z == 0 || x == Definition.width - 1 || z == Definition.height - 1;
                 int doorCenter = Definition.height / 2;
                 bool doorway = (x == 0 || x == Definition.width - 1) && z >= doorCenter - 1 && z <= doorCenter;
-                if (edge && !doorway) boundary.SetTile(cell, wallTile);
-                else if (((x * 31 + z * 17 + seed + Index) % 19) == 0 || x == 1 || z == 1 || x == Definition.width - 2 || z == Definition.height - 2)
-                    overlay.SetTile(cell, overlayTile);
+                if (edge && !doorway)
+                {
+                    bool corner = (x == 0 || x == Definition.width - 1) && (z == 0 || z == Definition.height - 1);
+                    int cornerIndex = (x == Definition.width - 1 ? 1 : 0) + (z == Definition.height - 1 ? 2 : 0);
+                    boundary.SetTile(cell, corner ? wallCorners[cornerIndex] : wallTile);
+                }
+                else
+                {
+                    bool innerEdge = x == 1 || z == 1 || x == Definition.width - 2 || z == Definition.height - 2;
+                    bool doorApproach = (x <= 1 || x >= Definition.width - 2) && z >= doorCenter - 1 && z <= doorCenter;
+                    if (innerEdge && !doorApproach) overlay.SetTile(cell, innerEdgeTile);
+                    else if (((x * 31 + z * 17 + seed + Index) % 19) == 0) overlay.SetTile(cell, overlayTile);
+                }
             }
         }
 
@@ -187,27 +219,64 @@ namespace RogueLike25D.Rooms
     {
         private static readonly Dictionary<string, Sprite> sprites = new Dictionary<string, Sprite>();
         private static Material doorMaterial;
+        private static Material surroundMaterial;
+        private static Material innerShadowMaterial;
 
         public static Tile[] GetFloorTiles(int seed)
         {
             return new[]
             {
-                MakeTile("Forest Floor Moss", new Color(0.19f, 0.30f, 0.20f), new Color(0.25f, 0.38f, 0.22f), seed),
-                MakeTile("Forest Floor Soil", new Color(0.25f, 0.27f, 0.17f), new Color(0.36f, 0.32f, 0.18f), seed + 1),
-                MakeTile("Forest Floor Fern", new Color(0.21f, 0.34f, 0.22f), new Color(0.42f, 0.47f, 0.24f), seed + 2)
+                MakeTile("Forest Floor Moss", new Color(0.18f, 0.28f, 0.18f), new Color(0.25f, 0.35f, 0.20f), seed),
+                MakeTile("Forest Floor Soil", new Color(0.20f, 0.27f, 0.17f), new Color(0.28f, 0.33f, 0.19f), seed + 1),
+                MakeTile("Forest Floor Fern", new Color(0.19f, 0.29f, 0.18f), new Color(0.27f, 0.37f, 0.21f), seed + 2)
             };
         }
 
         public static Tile GetWallTile(int seed) => MakeTile("Forest Wall Moss", new Color(0.12f, 0.18f, 0.12f), new Color(0.31f, 0.36f, 0.20f), seed);
         public static Tile GetOverlayTile(int seed) => MakeTile("Forest Leaf Overlay", new Color(0.32f, 0.44f, 0.18f, 0.34f), new Color(0.60f, 0.51f, 0.19f, 0.44f), seed);
+        public static Tile GetInnerEdgeTile(int seed) => MakeTile("Forest Inner Edge", new Color(0.08f, 0.14f, 0.10f, 0.52f), new Color(0.20f, 0.27f, 0.14f, 0.62f), seed);
+
+        public static Tile[] GetWallCornerTiles(int seed)
+        {
+            return new[]
+            {
+                MakeTile("Forest Wall Corner NW", new Color(0.10f, 0.15f, 0.10f), new Color(0.27f, 0.32f, 0.18f), seed),
+                MakeTile("Forest Wall Corner NE", new Color(0.10f, 0.15f, 0.10f), new Color(0.27f, 0.32f, 0.18f), seed + 1),
+                MakeTile("Forest Wall Corner SW", new Color(0.10f, 0.15f, 0.10f), new Color(0.27f, 0.32f, 0.18f), seed + 2),
+                MakeTile("Forest Wall Corner SE", new Color(0.10f, 0.15f, 0.10f), new Color(0.27f, 0.32f, 0.18f), seed + 3)
+            };
+        }
+
+        public static Material GetSurroundMaterial()
+        {
+            if (surroundMaterial) return surroundMaterial;
+            surroundMaterial = CreateFlatMaterial("Forest Room Surround Material", new Color(0.11f, 0.16f, 0.10f));
+            return surroundMaterial;
+        }
+
+        public static Material GetInnerShadowMaterial()
+        {
+            if (innerShadowMaterial) return innerShadowMaterial;
+            innerShadowMaterial = CreateFlatMaterial("Forest Room Inner Shadow Material", new Color(0.08f, 0.12f, 0.08f));
+            return innerShadowMaterial;
+        }
 
         public static Material GetDoorMaterial()
         {
             if (doorMaterial) return doorMaterial;
-            doorMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "Forest Door Material" };
+            doorMaterial = CreateFlatMaterial("Forest Door Material", new Color(0.20f, 0.10f, 0.06f));
             doorMaterial.color = new Color(0.20f, 0.10f, 0.06f);
             doorMaterial.SetFloat("_Smoothness", 0f);
             return doorMaterial;
+        }
+
+        private static Material CreateFlatMaterial(string name, Color color)
+        {
+            var shader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (!shader) shader = Shader.Find("Universal Render Pipeline/Lit");
+            var material = new Material(shader) { name = name, color = color };
+            if (material.HasProperty("_Surface")) material.SetFloat("_Surface", 0f);
+            return material;
         }
 
         private static Tile MakeTile(string name, Color baseColor, Color accent, int seed)
@@ -224,17 +293,18 @@ namespace RogueLike25D.Rooms
         {
             string key = name + ":" + seed;
             if (sprites.TryGetValue(key, out var cached)) return cached;
-            const int size = 32;
-            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = name + " Texture", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            const int size = 256;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = name + " Texture", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, anisoLevel = 1 };
             var pixels = new Color[size * size];
             for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)
             {
                 float edge = Mathf.Min(Mathf.Min(x, size - 1 - x), Mathf.Min(y, size - 1 - y));
-                float noise = Mathf.PerlinNoise((x + seed * 3) * 0.18f, (y - seed * 2) * 0.18f);
-                float blend = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((noise - 0.35f) * 1.35f));
-                if (edge < 2f) blend *= 0.35f;
-                pixels[y * size + x] = Color.Lerp(baseColor, accent, blend * 0.28f);
+                float broadNoise = Mathf.PerlinNoise((x + seed * 3) * 0.045f, (y - seed * 2) * 0.045f);
+                float detailNoise = Mathf.PerlinNoise((x - seed * 5) * 0.12f, (y + seed) * 0.12f);
+                float blend = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((broadNoise * 0.78f + detailNoise * 0.22f - 0.34f) * 1.45f));
+                if (edge < 6f) blend *= 0.35f;
+                pixels[y * size + x] = Color.Lerp(baseColor, accent, blend * 0.30f);
             }
             texture.SetPixels(pixels);
             texture.Apply(false, false);

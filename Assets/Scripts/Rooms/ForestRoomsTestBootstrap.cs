@@ -18,7 +18,7 @@ namespace RogueLike25D.Rooms
         private Camera view;
         private int currentRoom = -1;
         private float cameraSize = 5.0f;
-        private readonly Vector3 cameraOffset = new Vector3(0f, 15f, -7f);
+        private readonly Vector3 cameraOffset = new Vector3(0f, 16f, -0.75f);
         private string status = "准备进入森林";
 
         private void Start()
@@ -188,7 +188,7 @@ namespace RogueLike25D.Rooms
             view.cullingMask = ~0;
             view.orthographic = true;
             view.clearFlags = CameraClearFlags.SolidColor;
-            view.backgroundColor = new Color(0.07f, 0.12f, 0.10f);
+            view.backgroundColor = new Color(0.11f, 0.16f, 0.10f);
             view.nearClipPlane = 0.1f;
             view.farClipPlane = 100f;
             view.transform.rotation = Quaternion.Euler(55f, 0f, 0f);
@@ -201,11 +201,11 @@ namespace RogueLike25D.Rooms
             // The camera is locked to the active room, like a single-screen roguelike room.
             // Use the larger fit so the whole room stays visible at a 16:9 aspect ratio.
             float widthFit = room.Definition.width / (2f * aspect) * 1.04f;
-            float heightFit = room.Definition.height * 0.48f;
+            float heightFit = room.Definition.height * 0.54f;
             float targetSize = Mathf.Clamp(Mathf.Max(widthFit, heightFit), 3.6f, 8.0f);
             Vector3 target = room.WorldBounds.center;
             Vector3 desiredPosition = target + cameraOffset;
-            Quaternion desiredRotation = Quaternion.LookRotation(target - desiredPosition, Vector3.up);
+            Quaternion desiredRotation = Quaternion.LookRotation(target - desiredPosition, Vector3.forward);
 
             if (snap)
             {

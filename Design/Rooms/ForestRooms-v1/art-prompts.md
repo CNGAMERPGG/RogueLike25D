@@ -15,6 +15,12 @@ no copyrighted character or exact franchise imitation
 
 所有装饰图追加 `transparent background, isolated reusable prop, grounded contact shadow`。
 
+## 参考效果拆解
+
+目标是单屏战斗房间的阅读方式。画面四周先用连续的墙体和角块包住房间，门洞放在东西或南北边的中心位置。地面使用一张低对比度的连续基底，再叠加少量落叶、草、裂痕和湿痕，避免高对比度棋盘格。墙体需要有外缘、内缘阴影和转角，接缝保持在图块安全区内。
+
+高清导出建议使用 256×256 或 512×512 图块，保留手绘笔触和软边缘。导入 Unity 时使用 Bilinear 采样，避免把素材压成明显的低分辨率像素点。装饰物集中在锚点和边缘，给角色与敌人留出中央战斗通道。
+
 ## 资源清单
 
 1. `mossy soil floor tile, deep green moss, dark soil, tiny stones`
