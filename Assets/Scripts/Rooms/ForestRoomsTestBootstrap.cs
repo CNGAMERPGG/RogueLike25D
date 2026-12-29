@@ -210,6 +210,12 @@ namespace RogueLike25D.Rooms
 
         public bool RunEditorSmokeTest(out string message)
         {
+            var smokeCamera = Camera.main;
+            if (!smokeCamera || !smokeCamera.enabled || !smokeCamera.gameObject.activeInHierarchy || smokeCamera.targetDisplay != 0)
+            {
+                message = "an active MainCamera targeting Display 1 is required";
+                return false;
+            }
             if (rooms.Count != 5) { message = "room count != 5"; return false; }
             for (int i = 0; i < rooms.Count; i++)
             {
