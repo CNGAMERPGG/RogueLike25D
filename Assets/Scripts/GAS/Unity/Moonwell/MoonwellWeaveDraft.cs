@@ -40,6 +40,28 @@ namespace RogueLike25D.GAS
         internal bool Offers(WeaveMove move) => Loom?.AllowsMove(Bar, move)
             ?? (move != WeaveMove.Native || Bar != 0) && (move != WeaveMove.Parry || Bar != 2);
         internal bool OffersTrait(int bar, int id) => Loom?.AllowsTrait(bar, id) != false;
+        // Read the detached draft, not the last submitted build. Both modifier
+        // sockets and all three bindings share the same inventory.
+        internal int Available(WeaveMove move)
+        {
+            int count = Loom?.OwnedMove(move) ?? int.MaxValue;
+            return count == int.MaxValue ? count : Math.Max(0, count - WeaveLoom.UsedMove(Bars, move));
+        }
+        internal int Available(WeaveMod mod)
+        {
+            int count = Loom?.OwnedMod(mod) ?? int.MaxValue;
+            return count == int.MaxValue ? count : Math.Max(0, count - WeaveLoom.UsedMod(Bars, mod));
+        }
+
+        // Reserve the new opener before filling an orphaned refund behind it.
+        // A full rack must still allow replacing a guard with a charged strike.
+        internal WeaveMove FollowUp(WeaveMove opener = WeaveMove.Weapon)
+        {
+            if (Available(WeaveMove.Sweep) > (opener == WeaveMove.Sweep ? 1 : 0)) return WeaveMove.Sweep;
+            if (Available(WeaveMove.Thrust) > (opener == WeaveMove.Thrust ? 1 : 0)) return WeaveMove.Thrust;
+            return WeaveMove.Weapon;
+        }
+
         internal bool HasTraits(int bar)
         {
             for (int i = 0; i < WeaveTraits.Count(bar); i++)
@@ -82,9 +104,15 @@ namespace RogueLike25D.GAS
         {
             var previous = Loom;
             Loom = build.Loom?.Copy();
-            history.Clear();
             Warning = null;
             if (Loom == null) return;
+            // Buying more move or modifier copies does not invalidate any undo
+            // frame. Rebase only when newly equipped traits change the live rack.
+            bool newTrait = liveTraits == null;
+            for (int bar = 0; !newTrait && bar <= WeaveTraits.Weapon; bar++)
+                newTrait = previous?.OwnedCount(bar) != Loom.OwnedCount(bar);
+            if (!newTrait) return;
+            history.Clear();
             for (int bar = 0; bar <= WeaveTraits.Weapon; bar++)
             {
                 int start = WeaveTraits.Start(bar), count = WeaveTraits.Limit(bar);
@@ -122,6 +150,8 @@ namespace RogueLike25D.GAS
         {
             if (!CanUndo) return;
             var old = history[history.Count - 1];
+            var error = Loom?.StockError(old.Bars) ?? Loom?.TraitError(old.Traits);
+            if (error != null) { Warning = error; return; }
             history.RemoveAt(history.Count - 1);
             Bars = old.Bars; Order = old.Order; Traits = old.Traits;
             Select(old.Bar, old.Slot);
@@ -225,7 +255,7 @@ namespace RogueLike25D.GAS
             FocusTrait(TraitBar, Math.Max(0, FreeTraitSlot(TraitBar)));
         }
 
-        internal string Check(int bar, WeaveCard[] cards)
+        string LaneError(int bar, WeaveCard[] cards)
         {
             if (Loom != null)
             {
@@ -241,16 +271,26 @@ namespace RogueLike25D.GAS
             return null;
         }
 
+        internal string Check(int bar, WeaveCard[] cards)
+        {
+            var error = LaneError(bar, cards);
+            if (error != null || Loom?.IsJourney != true) return error;
+            var next = (WeaveCard[][])Bars.Clone();
+            next[bar] = cards;
+            return Loom.StockError(next);
+        }
+
         // Validate both ends before committing a cross-bar drag. Only changed
         // arrays are replaced, so undo never observes a partial swap.
         bool Apply(int bar, int slot, WeaveCard[] cards, int other = -1, WeaveCard[] source = null, int[] order = null)
         {
-            var error = Check(bar, cards) ?? (other >= 0 ? Check(other, source) : null);
+            var next = (WeaveCard[][])Bars.Clone();
+            next[bar] = cards;
+            if (other >= 0) next[other] = source;
+            var error = LaneError(bar, cards) ?? (other >= 0 ? LaneError(other, source) : null) ?? Loom?.StockError(next);
             if (error != null) { Warning = error; return false; }
             Remember();
-            Bars = (WeaveCard[][])Bars.Clone();
-            Bars[bar] = cards;
-            if (other >= 0) Bars[other] = source;
+            Bars = next;
             if (order != null) Order = order;
             Select(bar, slot);
             return true;
@@ -270,7 +310,13 @@ namespace RogueLike25D.GAS
         {
             var plan = Loom?.IsJourney == true ? WeaveLoom.JourneyDefault(Bar) : WeavePlan.Default(Bar);
             if (plan.Length > Size(Bar)) Array.Resize(ref plan, Size(Bar));
-            if (Bar == 0 && Check(Bar, plan) != null) plan = new[] { new WeaveCard(WeaveMove.Weapon) };
+            if (Check(Bar, plan) != null)
+            {
+                // Resetting one binding cannot take a limited copy from another.
+                if (Bar == 0) plan[plan.Length - 1] = new WeaveCard(WeaveMove.Weapon);
+                else plan = new[] { plan[0] };
+                if (Check(Bar, plan) != null) plan = new[] { new WeaveCard(WeaveMove.Weapon) };
+            }
             Set(plan);
         }
         internal string LinkError(WeaveLink link)
@@ -278,7 +324,7 @@ namespace RogueLike25D.GAS
             if (Slot == 0 && link != WeaveLink.Input) return "第一格必须是起手动作。";
             var cards = (WeaveCard[])Cards.Clone();
             cards[Slot].Link = link;
-            return Check(Bar, cards);
+            return LaneError(Bar, cards);
         }
         internal bool Link(WeaveLink link)
         {
@@ -318,10 +364,10 @@ namespace RogueLike25D.GAS
         {
             if (slot >= Bars[bar].Length) { Warning = "先放入动作，再添加修饰。"; return; }
             var cards = (WeaveCard[])Bars[bar].Clone();
-            if (!CanModify(cards[slot].Move)) { Warning = "请将修饰拖到攻击动作上。"; return; }
+            if (!CanModify(cards[slot].Move)) { Warning = "请先选择攻击动作，再添加修饰。"; return; }
             bool extra = SecondMod && DoubleMod;
             if (extra && cards[slot].Mod == WeaveMod.None && mod != WeaveMod.None)
-            { Warning = "请先放入第一项修饰，再点击「二」。"; return; }
+            { Warning = "请先放入第一项修饰，再选「二」。"; return; }
             if (mod != WeaveMod.None && mod == (extra ? cards[slot].Mod : cards[slot].Extra))
             { Warning = "同一个动作不能重复使用同一项修饰。"; return; }
             if (extra) cards[slot].Extra = mod;
@@ -386,7 +432,10 @@ namespace RogueLike25D.GAS
                 // a refund. Provide a playable strike in place of an orphaned refund.
                 ref var next = ref cards[slot + 1];
                 if (next.Move == WeaveMove.Refresh && DefenseLink(move, bar, Art) == WeaveLink.Input)
-                    next = new WeaveCard(WeaveMove.Sweep, AppendLink(cards, bar, slot + 1, WeaveMove.Sweep));
+                {
+                    var attack = FollowUp(move);
+                    next = new WeaveCard(attack, AppendLink(cards, bar, slot + 1, attack));
+                }
                 if (move == WeaveMove.Charge && !StartsGroup(next.Move)) next.Link = WeaveLink.Charged;
                 RepairLink(cards, bar, slot + 1);
             }
@@ -430,7 +479,11 @@ namespace RogueLike25D.GAS
         internal void AddCounter()
         {
             if (!CanAddCounter) return;
-            if (Slot + 1 == Cards.Length) { Place(Bar, Slot + 1, WeaveMove.Wave); return; }
+            if (Slot + 1 == Cards.Length)
+            {
+                Place(Bar, Slot + 1, Available(WeaveMove.Wave) > 0 ? WeaveMove.Wave : FollowUp());
+                return;
+            }
             var cards = (WeaveCard[])Cards.Clone();
             cards[Slot + 1].Link = WeaveLink.PerfectParry;
             Apply(Bar, Slot + 1, cards);
@@ -464,7 +517,11 @@ namespace RogueLike25D.GAS
                 bool adjacent = dest == cards.Length;
                 Array.Resize(ref cards, dest + 1);
                 cards[dest] = InSlot(item, adjacent ? AppendLink(cards, bar, dest, item.Move) : WeaveLink.Input);
-                Apply(bar, dest, cards);
+                if (Loom?.IsJourney != true) { Apply(bar, dest, cards); return; }
+                // An empty destination counts as an exchange with an unmodified basic strike.
+                var source = (WeaveCard[])Bars[from].Clone();
+                source[index] = new WeaveCard(WeaveMove.Weapon, item.Link);
+                Apply(bar, dest, cards, from, source);
             }
             else
             {

@@ -6,11 +6,11 @@ namespace RogueLike25D.GAS
 {
     internal sealed partial class MoonwellView
     {
-        static readonly string[] traitTitles = { "左键专属", "右键专属", "闪避专属", "武器词条" };
+        static readonly string[] traitTitles = { "攻击专属", "主动专属", "闪避专属", "武器词条" };
         static readonly string[] traitHelp = {
-            "跟随左键出招，强化连击和收招。",
-            "跟随右键施放，影响主动技与自定义动作。",
-            "跟随空格闪避，强化路径、落点与反击。",
+            "跟随普通攻击出招，强化连击和收招。",
+            "跟随主动技施放，影响起手与自定义动作。",
+            "跟随闪避，强化路径、落点与反击。",
             "装备后，跟随武器攻击生效。"
         };
         Color PoolTint(int bar) => bar == 0 ? mint : bar == 1 ? violet :
@@ -132,7 +132,7 @@ namespace RogueLike25D.GAS
             int pages = Mathf.Max(1, (count + perPage - 1) / perPage);
             float x = BoardX, y = BoardY;
             Text("本局强化   /   " + count, x + 30, y + 151, 230, 53, 23, gold, true);
-            Text("每组上限 " + draft.Depth + " 招    /    " + (loom.Reverse ? "左键逆序" : "左键正序") +
+            Text("每组上限 " + draft.Depth + " 招    /    " + bindings[0] + (loom.Reverse ? "逆序" : "正序") +
                 (draft.DoubleMod ? "    /    双重修饰" : ""), x + 273, y + 151, 587, 53, 18, mint, true);
             if (pages > 1)
             {
@@ -154,6 +154,7 @@ namespace RogueLike25D.GAS
                     int at = shown++;
                     if (at < 0) continue;
                     Rect r = new Rect(x + 24 + (at % 3) * 394, y + 221 + (at / 3) * 73, 384, 64);
+                    PadTarget(r);
                     Color tint = SlotColor(LoomCards.Grade(perk));
                     bool hot = r.Contains(pointer);
                     Box(r.x, r.y, r.width, r.height, hot ? teal : ink);
@@ -183,7 +184,7 @@ namespace RogueLike25D.GAS
             Text(traitTitles[pool] + "   /   槽 " + (slot + 1), x + 28, y + 315, 229, 53, 22, color, true);
             int at = WeaveTraits.Start(pool), size = WeaveTraits.Limit(pool);
             bool extra = draft.Loom?.IsJourney == true && draft.Loom.OwnedCount(pool) > size;
-            string guide = extra ? "先选上方槽位，再点备用词条替换。卸下的词条会保留。" : traitHelp[pool];
+            string guide = extra ? "先选上方槽位，再选备用词条替换。卸下的词条会保留。" : traitHelp[pool];
             Text(guide, x + 262, y + 315, 488, 53, 17, extra ? gold : muted, true);
             if (draft.FreeTraitSlot(pool) >= 0)
                 Button("补齐本栏", x + 761, y + 319, 137, 44, () => draft.FillEmpty(pool), false, 17);
@@ -210,14 +211,17 @@ namespace RogueLike25D.GAS
                     Text("备", r.x + 4, r.y, 32, r.height, 16, gold);
                 if (pool == WeaveTraits.Weapon)
                     PaletteMark(r, WeaveLoom.TraitGrade(pool, i), saved.Loom?.AllowsTrait(pool, i) == false);
-                Text(option.Name, r.x + 30, r.y + 4, r.width - 43, r.height - 6, option.Name.Length > 5 ? 16 : 18, current ? color : ivory);
+                if (draft.Loom?.IsJourney == true) StockBadge(r, used >= 0 ? 0 : 1);
+                Text(option.Name, r.x + 30, r.y + 4, r.width - 60, r.height - 6, option.Name.Length > 5 ? 16 : 18, current ? color : ivory);
             }
             int inspect = hover.Kind == Part.Trait ? hover.Id : selected;
             if (hover.Kind == Part.Socket) inspect = draft.TraitAt(hover.Bar, hover.Id);
             var detail = inspect < 0 ? null : WeaveTraits.Get(pool, inspect);
             Box(x + 24, y + 564, 1172, 71, ink);
             Text(detail == null ? traitTitles[pool] : detail.Name, x + 38, y + 564, 163, 71, 20, color, true);
-            Text(draft.Warning ?? detail?.Text ?? "点击装入当前槽，或拖动到指定槽位。",
+            string description = detail?.Text ?? (padMode ? "按 A 装入当前槽，或按 X 拿起词条。" : "点击装入当前槽，或拖动到指定槽位。");
+            if (draft.Warning != null) description = hover.Kind == Part.Trait ? draft.Warning + "   " + description : draft.Warning;
+            Text(description,
                 x + 213, y + 564, 954, 71, 18, draft.Warning != null ? gold : ivory, true);
         }
     }

@@ -12,9 +12,9 @@ namespace RogueLike25D.GAS
         GUIStyle type;
         readonly string[] labels = { "右键", "E", "R", "被动 Ⅰ", "被动 Ⅱ" };
         static Color Fade(Color c, float a) { c.a = Mathf.Clamp01(a); return c; }
-        static void Box(float x, float y, float width, float height, Color c)
+        void Box(float x, float y, float width, float height, Color c)
         {
-            if (width <= 0 || height <= 0) return;
+            if (layoutOnly || width <= 0 || height <= 0) return;
             GUI.color = c; GUI.DrawTexture(new Rect(x, y, width, height), Texture2D.whiteTexture); GUI.color = Color.white;
         }
         void Bar(float x, float y, float width, float height, float t, Color c)
@@ -28,6 +28,7 @@ namespace RogueLike25D.GAS
         }
         void Text(string value, float x, float y, float width, float height, int size, Color c, bool left = false)
         {
+            if (layoutOnly) return;
             if (type == null) type = new GUIStyle { font = font, wordWrap = true, clipping = TextClipping.Clip };
             type.alignment = left ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter;
             type.fontSize = size; type.normal.textColor = c;
@@ -131,20 +132,20 @@ namespace RogueLike25D.GAS
             Panel(w / 2 - 185, 19, 370, 53, teal);
             Text("第 " + State.Room + " / " + BladeSession.LastRoom + " 关    ·    " + wave, w / 2 - 181, 20, 362, 50, 20, State.WaveDelay > 0 ? gold : ivory);
             Box(w - 271, 23, 248, 42, panel);
-            Text("M  全图     Esc  暂停", w - 271, 23, 248, 42, 17, muted);
+            Text(padMode ? "View  全图     Menu  暂停" : "M  全图     Esc  暂停", w - 271, 23, 248, 42, 17, muted);
             if (f.Forge?.Weave != null && !remote && !paused) WeaveHud(f.Forge);
             if (Mode == Phase.Cleared)
             {
                 bool near = (f.Pos - Court.Shrine).Length <= Court.Reach;
                 string reward = f.Forge?.Loom != null ? "编织强化三选一" : f.Forge != null ? "战士强化三选一" : BladeSession.SkillRoom(State.Room) ? "技能或武器" : "疗伤或随机奖励";
                 Panel(w / 2 - 267, h - 100, 534, 72, gold);
-                Text((near ? "[ F ]  激活祭坛" : "前往中央祭坛") + "     ·     " + reward, w / 2 - 265, h - 99, 530, 69, 23, near ? mint : ivory);
+                Text((near ? (padMode ? "[ A ]  激活祭坛" : "[ F ]  激活祭坛") : "前往中央祭坛") + "     ·     " + reward, w / 2 - 265, h - 99, 530, 69, 23, near ? mint : ivory);
                 return;
             }
             if (!remote && waitingForFirstMove && !paused)
             {
                 Panel(w / 2 - 316, h - 178, 632, 68, teal);
-                Text("WASD 移动   ·   左键攻击   ·   右键格挡   ·   空格闪避", w / 2 - 305, h - 173, 610, 56, 21, ivory);
+                Text(padMode ? "左摇杆移动   右摇杆瞄准   RT 攻击   LT 主动   LB 闪避" : "WASD 移动   ·   左键攻击   ·   右键主动   ·   空格闪避", w / 2 - 305, h - 173, 610, 56, 21, ivory);
             }
             // Leave room for the local charge meter at the southern edge of the court.
             bool raise = Mathf.Abs(localFoot.x - w / 2) < 336 && localFoot.y + 52 > h - 94;
@@ -227,6 +228,7 @@ namespace RogueLike25D.GAS
                 buttons.Add((area, () => menu.Pick(index)));
                 Panel(x, cy - 149, 416, 332, hot ? ivory : tone);
                 Box(x + 150, cy - 149, 116, 5, tone);
+                if (layoutOnly) continue;
                 if (i == 0)
                 {
                     if (full) HeartRow(x + 187, cy - 111, 1, 1, 42, true);
@@ -236,9 +238,9 @@ namespace RogueLike25D.GAS
                 Text(i == 0 ? (full ? "月华护盾" : "饮泉疗伤") : title, x, cy - 53, 416, 49, 29, tone);
                 Text(i == 0 ? (full ? "生命已满，下一关开始时获得 1 颗护盾心，持续 12 秒。" : "恢复 2 颗心\n当前生命 " + Self.Hp + "  /  " + Self.HpMax) : desc, x + 40, cy + 1, 336, 91, 20, ivory);
                 Box(x + 31, cy + 107, 354, 51, hot ? tone : ink);
-                Text(i == 0 ? (full ? "[ 1 ]  获得护盾" : "[ 1 ]  恢复生命") : "[ 2 ]  领取奖励", x, cy + 107, 416, 51, 20, hot ? ink : tone);
+                Text((padMode ? (hot ? "[ A ]  " : "") : "[ " + (i + 1) + " ]  ") + (i == 0 ? (full ? "获得护盾" : "恢复生命") : "领取奖励"), x, cy + 107, 416, 51, 20, hot ? ink : tone);
             }
-            Text(State.Room >= 19 ? "选择后进入最终战" : State.Room % 3 == 0 ? "选择后进入月泉集市" : "下一次集市在第 " + (State.Room / 3 * 3 + 3) + " 关结束后", cx - 375, cy + 202, 750, 38, 19, muted);
+            Text(State.Room >= BladeSession.LastRoom - 1 ? "选择后进入最终战" : State.Room % 3 == 0 ? "选择后进入月泉集市" : "下一次集市在第 " + (State.Room / 3 * 3 + 3) + " 关结束后", cx - 375, cy + 202, 750, 38, 19, muted);
             Button("跳过   X", cx - 103, cy + 259, 206, 46, menu.Skip);
         }
         void Shop(float cx, float cy)
@@ -259,7 +261,7 @@ namespace RogueLike25D.GAS
                 Text((rare ? "稀有" : "祝福") + "    ·    " + (Self.Stack(b) == 0 ? "新获得" : "已持有 " + Self.Stack(b) + " 级"), x, cy - 243, 324, 38, 17, tone);
                 Text(Blessings.Names[(int)b], x, cy - 195, 324, 45, 28, ivory);
                 Text(Blessings.Effects[(int)b], x + 26, cy - 150, 272, 102, 19, muted);
-                Button(sold ? "已售出" : "[ " + (i + 1) + " ]    " + price + " 金" + (Self.Gold < price ? "   ·   不足" : ""), x + 27, cy - 36, 270, 46, sold || Self.Gold < price ? null : (Action)(() => menu.Pick(index)), false, 18);
+                Button(sold ? "已售出" : (padMode ? "购买    " : "[ " + (i + 1) + " ]    ") + price + " 金" + (Self.Gold < price ? "   ·   不足" : ""), x + 27, cy - 36, 270, 46, sold || Self.Gold < price ? null : (Action)(() => menu.Pick(index)), false, 18);
             }
             if (Self.Choices.Length == 0) Text("本阶段祝福已收集完毕", cx - 300, cy - 140, 600, 42, 25, mint);
             if (Self.Forge?.Loom != null) ForgeSmith(cx, cy);
@@ -278,7 +280,7 @@ namespace RogueLike25D.GAS
                     Button(title, x, cy + 155, 242, 48, allowed ? (Action)(() => menu.Pick(slot + 2)) : null, false, 18);
                 }
             }
-            Button(Self.Refreshed ? "已刷新" : "[ R ]  刷新   10 金", cx - 314, cy + 257, 287, 57, Self.Refreshed || Self.Gold < BladeSession.RefreshCost ? null : (Action)(() => menu.Pick(7)));
+            Button(Self.Refreshed ? "已刷新" : padMode ? "[ Y ]  刷新   10 金" : "[ R ]  刷新   10 金", cx - 314, cy + 257, 287, 57, Self.Refreshed || Self.Gold < BladeSession.RefreshCost ? null : (Action)(() => menu.Pick(7)));
             Button("[ X ]  进入下一关", cx + 27, cy + 257, 287, 57, menu.Skip, true);
         }
         void Rewards()

@@ -364,6 +364,8 @@ namespace RogueLike25D.Moonwell
             if (Weave == null && (WeaveArt != null || WeaveStep != null)) return false;
             for (int bar = 0; bar < 3; bar++)
                 if (Bar(bar) != null && (Loom == null ? !WeavePlan.Valid(Bar(bar).Cards, bar, Art) : Loom.Error(Bar(bar).Cards, bar, Art) != null)) return false;
+            if (Loom?.IsJourney == true && Loom.StockError(new[] { Weave.Cards, WeaveArt.Cards, WeaveStep.Cards }) != null)
+                return false;
             if (Flow == null || !ForgeRule.ValidSet(Flow.Rules)) return false;
             if (Mods == null || Mods.Length != 11) return false;
             for (int g = 0; g < 3; g++) if (Index(g) < 0 || Index(g) >= ForgeCatalog.Count(g)) return false;

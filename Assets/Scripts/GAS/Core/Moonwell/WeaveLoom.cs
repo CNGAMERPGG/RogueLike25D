@@ -37,6 +37,8 @@ namespace RogueLike25D.Moonwell
         {
             var copy = (WeaveLoom)MemberwiseClone();
             copy.ownedTraits = Array.ConvertAll(ownedTraits, list => (int[])list.Clone());
+            copy.extraMoves = (byte[])extraMoves.Clone();
+            copy.extraMods = (byte[])extraMods.Clone();
             copy.retained = (byte[])retained.Clone();
             copy.ranks = (byte[])ranks.Clone();
             copy.rows = Array.ConvertAll(rows, row => (int[])row.Clone());

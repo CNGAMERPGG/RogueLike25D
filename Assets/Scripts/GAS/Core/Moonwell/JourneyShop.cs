@@ -28,12 +28,18 @@ namespace RogueLike25D.Moonwell
 
         public bool OnSale(int bar, int id)
         {
+            if (bar == MoveShelf || bar == ModShelf) return CanAddCopy(bar, id);
             int from = SaleStage(bar, id);
             return IsJourney && from > 0 && from <= Stage;
         }
 
         public int TraitPrice(int bar, int id)
         {
+            if (bar == MoveShelf || bar == ModShelf)
+            {
+                if (!ListsComponent(bar, id)) return 0;
+                return bar == MoveShelf ? movePrices[MoveGrade((WeaveMove)id)] : modPrices[ModGrade((WeaveMod)id)];
+            }
             switch (SaleStage(bar, id))
             {
                 case 1: return bar == WeaveTraits.Weapon ? 25 : 25 + 5 * (id % 4);
@@ -56,8 +62,12 @@ namespace RogueLike25D.Moonwell
             if (b?.Loom != this || !OnSale(bar, id) || AllowsTrait(bar, id)) return false;
             int price = TraitPrice(bar, id);
             if (price <= 0 || gold < price || TraitError(b.Traits) != null) return false;
-            Learn(bar, id);
-            TryEquip(b, bar, id);
+            if (bar == MoveShelf || bar == ModShelf) AddCopy(bar, id);
+            else
+            {
+                Learn(bar, id);
+                TryEquip(b, bar, id);
+            }
             gold -= price;
             return true;
         }

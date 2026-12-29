@@ -27,7 +27,8 @@ namespace RogueLike25D.Moonwell
             if (loom != null)
             {
                 if (loom.Error(left, 0, build.Art) != null || loom.Error(right, 1, build.Art) != null ||
-                    loom.Error(dash, 2, build.Art) != null || loom.TraitError(traits) != null) return false;
+                    loom.Error(dash, 2, build.Art) != null || loom.TraitError(traits) != null ||
+                    loom.StockError(new[] { left, right, dash }) != null) return false;
             }
             else if (!WeavePlan.Valid(left) || !WeavePlan.Valid(right, 1, build.Art) || !WeavePlan.Valid(dash, 2)) return false;
 

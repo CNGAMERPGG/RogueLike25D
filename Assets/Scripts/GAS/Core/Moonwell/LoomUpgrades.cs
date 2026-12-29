@@ -127,6 +127,7 @@ namespace RogueLike25D.Moonwell
                         break;
                     case LoomPerk.Duplicate:
                         var cards = b.Bar(bar).Cards;
+                        GrantDuplicate(cards[i]);
                         Array.Resize(ref cards, cards.Length + 1);
                         cards[cards.Length - 1] = cards[i];
                         cards[cards.Length - 1].Link = WeaveLink.Input;

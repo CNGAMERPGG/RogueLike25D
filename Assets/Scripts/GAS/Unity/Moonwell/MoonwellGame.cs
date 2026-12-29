@@ -38,13 +38,18 @@ namespace RogueLike25D.GAS
         {
             Cursor.visible = true; Cursor.lockState = CursorLockMode.None;
             view = new MoonwellView(this, impact, timeline.Active);
+            view.RestoreDisplay();
             audioBus = new MoonwellAudio(gameObject);
             Time.timeScale = 1;
             // Setup owns no running host. Start the room only after allocation and weapon choice.
             Array.Clear(view.points, 0, view.points.Length);
         }
 
-        void OnDestroy() => view?.Dispose();
+        void OnDestroy()
+        {
+            if (activePad != null && !ManualClock) Cursor.visible = true;
+            view?.Dispose();
+        }
 
         public void CancelSetup()
         {
@@ -117,6 +122,7 @@ namespace RogueLike25D.GAS
         void NewRoom()
         {
             view.CloseTraitShop();
+            view.ResetPadMenu();
             view.SetFrame(State, Self);
             view.replacing = -1;
             view.waitingForFirstMove = !view.remote && State.Room == 1;
@@ -164,7 +170,8 @@ namespace RogueLike25D.GAS
                 view.rulesOpen = view.paused = view.preBattle = false;
             }
             view.buttons.Clear();
-            controls.Reset();
+            controls.Reset(activePad, !open && Self?.ChargeSlot == 1);
+            rumble.Stop();
             accumulated = 0;
         }
 
@@ -172,6 +179,8 @@ namespace RogueLike25D.GAS
         {
             if (view.remote) return;
             view.CancelWeaveDrag();
+            rumble.Stop();
+            view.ResetPadMenu();
             view.CloseTraitShop();
             view.rulesOpen = view.preBattle = view.choosingWeapon = false;
             controls.Reset();
@@ -209,13 +218,14 @@ namespace RogueLike25D.GAS
             if (old.Phase != Mode)
             {
                 view.buttons.Clear();
-                if (!InRoom) { controls.Reset(); view.paused = false; }
+                if (!InRoom) { controls.Reset(); rumble.Stop(); view.paused = false; }
             }
             timeline.Advance(State, Feedback, feed.MissedEvents);
         }
 
         void Feedback(Cue cue)
         {
+            if (activePad != null && InRoom && !view.paused) rumble.Cue(cue, Local, Self);
             bool localParry = impact.Receive(cue, Local);
             if (cue.Kind == "parry" && cue.Owner == Local && !view.remote) controls.Parried(submitted);
             if (cue.Kind != "parry" || localParry) audioBus.PlayCue(cue);
@@ -284,23 +294,32 @@ namespace RogueLike25D.GAS
         Command InputForTick(Mouse mouse)
         {
             Vector2? pointerDelta = mouse == null ? (Vector2?)null : view.pointer - view.ScreenPoint(Self.Pos);
-            return controls.Build(Self, State.Tick + 1, pointerDelta);
+            return controls.Build(Self, State.Tick + 1, pointerDelta, State);
         }
 
         void OnApplicationFocus(bool focused)
         {
-            if (!focused) view?.CancelWeaveDrag();
+            if (ManualClock) return;
+            focusLost = !focused;
+            if (!focused && view != null)
+            {
+                rumble.Stop();
+                view.CancelWeaveDrag();
+                if (view.padMode) PauseLocal(true);
+            }
         }
 
         void Update()
         {
-            if (ManualClock) return;
+            if (ManualClock || focusLost && !view.remote) return;
             view.Resize();
             if (view.remote) Receive();
             var mouse = Mouse.current;
             var key = Keyboard.current;
             if (key?.f11Key.wasPressedThisFrame == true) { view.ToggleDisplay(); return; }
-            if (mouse != null)
+            DetectDevice(key, mouse);
+            if (activePad != null && HandlePad(activePad)) return;
+            if (mouse != null && !view.padMode)
             {
                 var pos = mouse.position.ReadValue();
                 view.pointer = new Vector2(pos.x, Screen.height - pos.y) / view.scale;
@@ -317,7 +336,15 @@ namespace RogueLike25D.GAS
                     else if (!left.isPressed) view.CancelWeaveDrag();
                     return;
                 }
-                if (left.wasPressedThisFrame && view.Click(view.pointer, PlayPick)) return;
+                if (left.wasPressedThisFrame)
+                {
+                    bool wasPaused = view.paused;
+                    if (view.Click(view.pointer, PlayPick))
+                    {
+                        if (wasPaused && !view.paused && InRoom) PauseLocal(false);
+                        return;
+                    }
+                }
             }
             if (view.shopOpen)
             {
@@ -339,15 +366,10 @@ namespace RogueLike25D.GAS
             }
             if (view.rulesOpen)
             {
-                if (mouse == null) view.CancelWeaveDrag();
+                if (mouse == null && !view.padMode) view.CancelWeaveDrag();
                 if (key?.ctrlKey.isPressed == true && key.zKey.wasPressedThisFrame) view.draft.Undo();
                 else if (key?.bKey.wasPressedThisFrame == true || key?.enterKey.wasPressedThisFrame == true) ToggleRules(false);
-                else if (key?.escapeKey.wasPressedThisFrame == true)
-                {
-                    if (view.draft.PickingTraits || view.draft.ViewingPerks) view.draft.CloseTraits();
-                    else if (view.preBattle) CancelSetup();
-                    else { view.BeginRules(Self.Forge); ToggleRules(false); }
-                }
+                else if (key?.escapeKey.wasPressedThisFrame == true) BackFromWeave();
                 else if (view.waitingForFirstMove && key?.pKey.wasPressedThisFrame == true) ResetBuild();
                 return;
             }
@@ -357,7 +379,7 @@ namespace RogueLike25D.GAS
             {
                 if (InRoom)
                 {
-                    view.paused = !view.paused; controls.Reset(); view.buttons.Clear();
+                    PauseLocal(!view.paused);
                 }
                 else if (Mode == Phase.Setup) CancelSetup();
                 else if (view.replacing >= 0) view.replacing = -1;
@@ -383,7 +405,7 @@ namespace RogueLike25D.GAS
             if (view.waitingForFirstMove && key?.pKey.wasPressedThisFrame == true) { ResetBuild(); return; }
 
             if (key?.mKey.wasPressedThisFrame == true) view.wide = !view.wide;
-            controls.Sample(key, mouse);
+            controls.Sample(key, mouse, activePad, view.padMode);
             if (Self.Forge != null && mouse?.rightButton.isPressed == true) controls.HoldArt();
             if (view.waitingForFirstMove && !controls.HasInput) { view.Follow(1); return; }
 
@@ -402,6 +424,7 @@ namespace RogueLike25D.GAS
                     if (impact.Stopped) { accumulated %= 1; break; }
                 }
             }
+            if (activePad != null && InRoom && !focusLost) rumble.Tick(activePad, Self);
             view.Follow(1 - Mathf.Exp(-Time.unscaledDeltaTime * 11));
         }
 

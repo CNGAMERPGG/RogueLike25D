@@ -96,7 +96,7 @@ namespace RogueLike25D.GAS
                 }
                 else Text(LoomCards.Description(deal.Perk), left + 24, y - 100, 320, 118, 19, ivory);
                 string choose = deal.IsWeapon ? "查看装备与拆解" : deal.NeedsChoice ? "选择编织格" : "获得";
-                Button("[ " + (j + 1) + " ]    " + choose, left + 23, y + 28, 322, 49,
+                Button(padMode ? choose : "[ " + (j + 1) + " ]    " + choose, left + 23, y + 28, 322, 49,
                     () => menu.Pick(index), replacing == index, 18);
             }
             if (replacing >= 0)
@@ -104,7 +104,7 @@ namespace RogueLike25D.GAS
                 var chosen = new LoomDeal(b.Deals[replacing]);
                 if (chosen.IsWeapon) GearOptions(b, chosen, x, y);
                 else TargetOptions(x, y);
-                Button("返回    Esc", x - 114, y + 282, 228, 50, () => replacing = -1, false, 18);
+                Button(padMode ? "返回    B" : "返回    Esc", x - 114, y + 282, 228, 50, () => replacing = -1, false, 18);
             }
             else
             {
@@ -124,6 +124,7 @@ namespace RogueLike25D.GAS
                 }
                 foreach (int id in b.Deals)
                     if (id == (int)LoomPerk.Reverse) hint = "逆序会先打末段。战意不够时，昂贵的起手会退回普攻。";
+                if (padMode) hint = hint.Replace("按 B", "按 Y").Replace("右键", "LT");
                 Text(hint, x - 575, y + 133, 1150, 50, 19, gold);
                 Text(BladeSession.SkillRoom(State.Room) ? (State.Room % 3 == 0 ? "选择后前往集市" : "选择后进入下一关") :
                     "选择后还可疗伤或领取金币", x - 458, y + 187, 916, 37, 17, muted);
@@ -138,10 +139,11 @@ namespace RogueLike25D.GAS
             bool learned = !LoomCards.CanTake(b, salvage);
             string reward = learned ? LoomDeal.ScrapGold + " 金" : LoomCards.Title(salvage);
             string hint = "换装后会适配新格位，请按 B 检查连击。    " + Info(gear.Card(0), 0);
-            Button("[ 1 ]  换上 " + gear.Card(0).Name, x - 543, y + 132, 348, 59, () => menu.Pick(replacing, 0), false, 19);
-            if (Button("[ 2 ]  拆出 " + reward, x - 174, y + 132, 348, 59, () => menu.Pick(replacing, 1), false, 19))
+            if (padMode) hint = hint.Replace("按 B", "按 Y");
+            Button((padMode ? "换上 " : "[ 1 ]  换上 ") + gear.Card(0).Name, x - 543, y + 132, 348, 59, () => menu.Pick(replacing, 0), false, 19);
+            if (Button((padMode ? "拆出 " : "[ 2 ]  拆出 ") + reward, x - 174, y + 132, 348, 59, () => menu.Pick(replacing, 1), false, 19))
                 hint = learned ? "可拆解的组件都已满级，折成金币。" : LoomCards.Description(salvage);
-            if (Button(canSmelt ? "[ 3 ]  熔炼 · 升级当前武器" : "当前武器已达阶段上限",
+            if (Button(canSmelt ? (padMode ? "熔炼 · 升级当前武器" : "[ 3 ]  熔炼 · 升级当前武器") : "当前武器已达阶段上限",
                 x + 195, y + 132, 348, 59, canSmelt ? (Action)(() => menu.Pick(replacing, 2)) : null, false, 19))
                 hint = b.Loom.IsStarter ? "熔炼为 " + ForgeCatalog.Get(0, b.Weapon).Name + "，激活武器特性并强化格位。" :
                     "保留 " + b.Card(0).Name + " 和已强化的格位，再提升一阶。";
@@ -153,7 +155,7 @@ namespace RogueLike25D.GAS
             {
                 int row = i;
                 bool enabled = Array.Exists(slotPreview[i], item => item != null);
-                Button(rewardBars[i], x - 328 + 166 * i, y + 111, 158, 38,
+                Button(padMode && i < 3 ? bindings[i] : rewardBars[i], x - 328 + 166 * i, y + 111, 158, 38,
                     enabled ? (Action)(() => loomTargetBar = row) : null, loomTargetBar == i, 17);
             }
             var options = slotPreview[loomTargetBar];
@@ -168,7 +170,7 @@ namespace RogueLike25D.GAS
                     preview = options[i];
                 Box(left + 4, y + 165, 72, 4, RankInk(grade));
             }
-            if (preview == null) Text("选择格位    /    悬停预览，点击确认", x - 417, y + 220, 834, 45, 17, muted);
+            if (preview == null) Text(padMode ? "选择格位    /    方向键预览，A 确认" : "选择格位    /    悬停预览，点击确认", x - 417, y + 220, 834, 45, 17, muted);
             else RankLine(preview.Loom, loomTargetBar, x, y + 234, 420);
         }
 
@@ -188,13 +190,14 @@ namespace RogueLike25D.GAS
                 Text((perkPage + 1) + " / " + pages, x + 865, y + 325, 105, 38, 18, ivory);
                 Button("›", x + 976, y + 325, 53, 38, () => perkPage = (perkPage + 1) % pages);
             }
-            string detail = list.Length == 0 ? "每关在祭坛选择新组件、提升品质或获得武器。" : "悬停查看效果。已获得的动作、修饰或衔接按 B 装配。";
+            string detail = list.Length == 0 ? "每关在祭坛选择新组件、提升品质或获得武器。" : padMode ? "方向键查看效果，按 Y 编织。" : "悬停查看效果。已获得的动作、修饰或衔接按 B 装配。";
             for (int i = 0; i < perPage && perkPage * perPage + i < list.Length; ++i)
             {
                 var perk = list[perkPage * perPage + i];
                 float left = x + 38 + (i % 4) * 251, top = y + 377 + (i / 4) * 47;
                 var label = LoomCards.Title(perk);
                 if (loom.Rank(perk) > 1) label += " × " + loom.Rank(perk);
+                PadTarget(new Rect(left, top, 243, 40));
                 bool hot = new Rect(left, top, 243, 40).Contains(pointer);
                 if (hot) detail = LoomCards.Description(perk);
                 Box(left, top, 243, 40, hot ? teal : ink);
@@ -217,7 +220,7 @@ namespace RogueLike25D.GAS
                 float left = x - 484 + (i - 1) * 325;
                 int current = slot == 1 ? b.Loom.WeaponGrade : b.Loom.Grade(slot - 1, target);
                 if (slot == 1 && b.Loom.IsStarter && available) text = "激活 " + ForgeCatalog.Get(0, b.Weapon).Name;
-                Text(smithLabels[i - 1] + "    " + (available ? text : ""), left, y + 101, 315, 38, 18,
+                Text((padMode && i > 1 ? bindings[i - 1] + " 精工" : smithLabels[i - 1]) + "    " + (available ? text : ""), left, y + 101, 315, 38, 18,
                     available ? RankInk(current + 1) : muted);
                 string action = Self.Trained ? "已锻造" : available ? "提升一级    " + price + " 金" : "已达阶段上限";
                 Button(action, left, y + 151, 315, 48, !Self.Trained && available && Self.Gold >= price

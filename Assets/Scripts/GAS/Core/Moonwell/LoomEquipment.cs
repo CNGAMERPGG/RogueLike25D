@@ -148,10 +148,16 @@ namespace RogueLike25D.Moonwell
                 if (bar == 1) source = WeavePlan.ForArt(source, b.Art);
                 var cards = new WeaveCard[Math.Max(1, Math.Min(Size(bar), source.Length))];
                 var basic = new WeaveCard(BasicMove(bar));
+                // Reserve the existing defence tiles. Equipment changes can turn several
+                // orphaned payloads into starters, but cannot mint free guards or dodges.
+                int spare = OwnedMove(basic.Move);
+                if (spare != int.MaxValue)
+                    spare -= UsedMove(new[] { b.Weave.Cards, b.WeaveArt.Cards, b.WeaveStep.Cards }, basic.Move);
+                WeaveCard Fallback() => spare-- > 0 ? basic : new WeaveCard(WeaveMove.Weapon);
                 bool orphan = false;
                 for (int i = 0; i < cards.Length; ++i)
                 {
-                    var card = i < source.Length ? source[i] : basic;
+                    var card = i < source.Length ? source[i] : Fallback();
                     if (card.Link == WeaveLink.Input) orphan = false;
                     if (!Has(LoomPerk.DoubleMod) || !Allows(card.Extra)) card.Extra = WeaveMod.None;
                     if (!Allows(card.Mod)) card.Mod = card.Extra = WeaveMod.None;
@@ -163,11 +169,11 @@ namespace RogueLike25D.Moonwell
                     }
                     if (orphan || !AllowsMove(bar, card.Move) || !Allows(card.Link) || !CanFire(cards, bar, i, 2))
                     {
-                        cards[i] = basic;
+                        cards[i] = Fallback();
                         orphan = true;
                     }
                 }
-                if (Error(cards, bar, b.Art) != null) cards = new[] { basic };
+                if (Error(cards, bar, b.Art) != null) cards = new[] { Fallback() };
                 state.Cards = cards;
                 state.Last = -1;
                 state.Cursor = WeavePlan.First(cards, bar == 0 && Reverse);

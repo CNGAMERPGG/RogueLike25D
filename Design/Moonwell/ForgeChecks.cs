@@ -496,6 +496,56 @@ internal static class ForgeChecks
         Console.WriteLine("PASS loom grade checks, 720 weapon rolls, reverse three-gold burst, costs, restart");
     }
 
+    static void StockChecks()
+    {
+        var s = Create(0, 7, 0);
+        var hero = s.players[0];
+        var b = hero.Forge;
+        var loom = WeaveLoom.BeginJourney(b, 0);
+        hero.Gold = 100;
+        var before = loom.Copy();
+        var left = b.Weave.Cards;
+        var right = b.WeaveArt.Cards;
+        var dash = b.WeaveStep.Cards;
+        var planes = new[] { left, right, dash };
+        Check(loom.OwnedMove(WeaveMove.Weapon) == int.MaxValue && loom.OwnedMove(WeaveMove.Sweep) == 1 &&
+            loom.OwnedMove(WeaveMove.Refresh) == 2 && loom.StockError(planes) == null, "starter inventory");
+        Check(!s.PurchaseTrait(1, 4, (int)WeaveMove.Weapon) && !s.PurchaseTrait(1, 4, (int)WeaveMove.Nova) &&
+              !s.PurchaseTrait(1, 5, (int)WeaveMod.None) && !s.PurchaseTrait(1, 5, -1) &&
+              !s.PurchaseTrait(1, 5, (int)WeaveMod.Thunder) && hero.Gold == 100, "no sale of locked or unlimited tiles");
+
+        var two = (WeaveCard[])left.Clone();
+        two[0] = new WeaveCard(WeaveMove.Sweep);
+        var counter = new[] { right[0], new WeaveCard(WeaveMove.Sweep, WeaveLink.PerfectParry) };
+        Check(!s.EditWeave(1, two) && !s.EditWeave(1, left, counter, dash) &&
+              b.Weave.Cards[0].Move == WeaveMove.Weapon && b.WeaveArt.Cards[1].Move == WeaveMove.Refresh,
+              "reject duplicate within or across bars atomically");
+        Check(s.PurchaseTrait(1, 4, (int)WeaveMove.Sweep) && hero.Gold == 80 && loom.OwnedMove(WeaveMove.Sweep) == 2 &&
+              before.OwnedMove(WeaveMove.Sweep) == 1 && s.EditWeave(1, two, right, dash) &&
+              !s.EditWeave(1, two, counter, dash) && s.EditWeave(1, left, counter, dash), "buy, move and reuse a shared copy");
+
+        var bleed = (WeaveCard[])left.Clone();
+        bleed[2].Mod = WeaveMod.Blood;
+        counter[1].Mod = WeaveMod.Blood;
+        Check(!s.EditWeave(1, bleed, counter, dash) && s.PurchaseTrait(1, 5, (int)WeaveMod.Blood) &&
+            hero.Gold == 55 && s.EditWeave(1, bleed, counter, dash) && b.Valid(), "buy extra modifier for perfect guard");
+        counter[1].Mod = WeaveMod.Thunder;
+        counter[1].Extra = WeaveMod.Blood;
+        Check(WeaveLoom.UsedMod(new[] { bleed, counter, dash }, WeaveMod.Blood) == 2,
+            "second modifier consumes one copy");
+        hero.Gold = 0;
+        Check(!s.PurchaseTrait(1, 4, (int)WeaveMove.Sweep) && loom.OwnedMove(WeaveMove.Sweep) == 2,
+            "no free copy without gold");
+        loom.Reach(b, 8);
+        loom.Equip(b, 6, 2, 1);
+        Check(loom.OwnedMove(WeaveMove.Sweep) == 2 && loom.OwnedMod(WeaveMod.Blood) == 2 &&
+              loom.OwnedMove(WeaveMove.Spin) == 1 && b.Valid(), "stock survives progression and weapon changes");
+        var restart = WeaveLoom.BeginJourney(b, 0);
+        Check(restart.OwnedMod(WeaveMod.Blood) == 1 && restart.OwnedMove(WeaveMove.Sweep) == 1 &&
+              restart.OwnedMove(WeaveMove.Spin) == 0, "fresh run has its own inventory");
+        Console.WriteLine("PASS shared stock, host validation, purchases, progression, replacement and restart");
+    }
+
     static void JourneyCombatChecks()
     {
         BladeSession Start()
@@ -512,7 +562,7 @@ internal static class ForgeChecks
         {
             var s = Start(); var f = s.players[0]; var b = f.Forge;
             var right = new[] { new WeaveCard(WeaveMove.Charge),
-                new WeaveCard(WeaveMove.Sweep, WeaveLink.Charged, WeaveMod.Blood) };
+                new WeaveCard(WeaveMove.Thrust, WeaveLink.Charged, WeaveMod.Blood) };
             Check(s.EditWeave(1, b.Weave.Cards, right, b.WeaveStep.Cards), "journey charge plan");
             for (int t = 1; t <= held; t++) Tick(s, t, Press.Weapon);
             bool full = held >= WeavePlan.ChargeTicks;
@@ -520,14 +570,14 @@ internal static class ForgeChecks
             Tick(s, held + 1, 0);
             Check(f.ChargeSlot < 0 && Casts(s, WeaveMove.Charge) == 1, "release once");
             Tick(s, held + 2, 0);
-            Check(Casts(s, WeaveMove.Sweep) == (full ? 1 : 0), "charged grade bonus " + held);
+            Check(Casts(s, WeaveMove.Thrust) == (full ? 1 : 0), "charged grade bonus " + held);
         }
 
         void Defend(bool dodge, int impact, bool replace)
         {
             var s = Start(); var f = s.players[0]; var b = f.Forge;
             var follow = (WeaveCard[])b.Bar(dodge ? 2 : 1).Cards.Clone();
-            if (replace) follow[1].Move = WeaveMove.Sweep;
+            if (replace) follow[1].Move = WeaveMove.Thrust;
             Check(s.EditWeave(1, b.Weave.Cards, dodge ? b.WeaveArt.Cards : follow,
                 dodge ? follow : b.WeaveStep.Cards), "journey defence plan");
             for (int t = 1; t <= impact; t++)
@@ -542,7 +592,7 @@ internal static class ForgeChecks
             Check(Casts(s, WeaveMove.Refresh) == (refund ? 1 : 0) &&
                 (dodge ? f.Dodges == 2 : f.Cd[1] == 0) == refund, label + " refund");
             Tick(s, impact + 1, 0);
-            Check(Casts(s, WeaveMove.Sweep) == (perfect && replace ? 1 : 0), label + " alternative");
+            Check(Casts(s, WeaveMove.Thrust) == (perfect && replace ? 1 : 0), label + " alternative");
         }
         foreach (bool replace in new[] { false, true })
         {
@@ -724,6 +774,7 @@ internal static class ForgeChecks
     {
         LoomChecks();
         LoomCombatChecks();
+        StockChecks();
         JourneyCombatChecks();
         LoomRoomChecks();
         WeaveChecks();

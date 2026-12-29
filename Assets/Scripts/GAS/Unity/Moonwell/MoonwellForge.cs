@@ -9,7 +9,9 @@ namespace RogueLike25D.GAS
         internal bool forgeMode = true;
         internal ForgeBuild setupBuild = new ForgeBuild { Art = 3 };
         int browse = -1, page, socket;
-        readonly string[] bindings = { "左键", "右键", "空格" };
+        static readonly string[] mouseBindings = { "左键", "右键", "空格" };
+        static readonly string[] padBindings = { "RT", "LT", "LB" };
+        string[] bindings => padMode ? padBindings : mouseBindings;
         static string Info(ForgeCard c, int group)
         {
             if (group == 0) return $"{c.Tag}    {c.Rate:0.##} 击 / 秒    {c.Power:0%} 攻击力";
@@ -168,7 +170,7 @@ namespace RogueLike25D.GAS
                 Text(hint, x + 38, y + 526, 1004, 45, 17, ivory, true);
                 Text($"调用基础概率 {b.CallChance}%    /    唤醒 {b.AutoChance}%    /    每 5 深度 +1%    /    闪避最多 2 格", x + 38, y + 570, 1004, 31, 16, muted, true);
             }
-            if (!remote) Button("武技编织    B", x + 42, y + 619, 274, 56, () => toggleRules(true));
+            if (!remote) Button(padMode ? "武技编织    Y" : "武技编织    B", x + 42, y + 619, 274, 56, () => toggleRules(true));
             if (!remote) Button("重新配装并重开", x + 399, y + 619, 282, 56, menu.ResetBuild);
             Button("继续战斗", x + 761, y + 619, 274, 56, () => paused = false, true);
         }

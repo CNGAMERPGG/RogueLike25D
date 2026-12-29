@@ -33,6 +33,13 @@ namespace RogueLike25D.GAS
         {
             ManualClock = true;
             yield return null;
+            var full = MoonwellView.DisplaySize(true, 1280, 720, 2560, 1440);
+            var window = MoonwellView.DisplaySize(false, 1440, 810, 1920, 1080);
+            var small = MoonwellView.DisplaySize(false, 1920, 1080, 1366, 768);
+            if (full != new Vector2Int(2560, 1440) || window != new Vector2Int(1440, 810) ||
+                small.x >= 1366 || small.y >= 768 || Mathf.Abs(small.x * 9 - small.y * 16) > 16)
+                throw new InvalidOperationException("Display mode selection");
+            Debug.Log("[DISPLAY] PASS native fullscreen and window fit");
             if (!Ready || Mode != Phase.Setup || view.choosingWeapon || view.FreePoints != Blades.Budget)
                 throw new InvalidOperationException("Allocation must precede the first room");
             view.AdvanceSetup();
@@ -64,6 +71,28 @@ namespace RogueLike25D.GAS
                 if (view.TraitCell(0, 0).width > 0 || view.PaletteCell(true, (int)WeaveMod.Blood).width <= 0 ||
                     view.PaletteCell(true, (int)WeaveMod.Thunder).width > 0)
                     throw new InvalidOperationException("Incorrect initial modifiers");
+                if (style == 1)
+                {
+                    var stock = view.draft;
+                    if (stock.Available(WeaveMove.Sweep) != 0 || stock.Available(WeaveMove.Weapon) != int.MaxValue ||
+                        stock.Available(WeaveMove.Refresh) != 0 || stock.Available(WeaveMod.Blood) != 1)
+                        throw new InvalidOperationException("Incorrect remaining counts");
+                    stock.Place(0, 0, WeaveMove.Sweep);
+                    if (stock.Bars[0][0].Move != WeaveMove.Weapon || stock.Warning == null)
+                        throw new InvalidOperationException("Empty stack accepted");
+                    stock.Place(0, 2, WeaveMove.Weapon);
+                    if (stock.Available(WeaveMove.Sweep) != 1) throw new InvalidOperationException("Return to stock");
+                    stock.Undo();
+                    if (stock.Available(WeaveMove.Sweep) != 0) throw new InvalidOperationException("Stock undo");
+                    view.OpenTraitShop(WeaveLoom.MoveShelf);
+                    if (!view.BuyOffer((int)WeaveMove.Sweep) || stock.Available(WeaveMove.Sweep) != 1)
+                        throw new InvalidOperationException("Stack purchase");
+                    view.CloseTraitShop();
+                    stock.Place(0, 0, WeaveMove.Sweep);
+                    if (stock.Available(WeaveMove.Sweep) != 0 || stock.Bars[0][0].Move != WeaveMove.Sweep)
+                        throw new InvalidOperationException("Cannot equip purchased copy");
+                    Debug.Log("[STOCK] PASS empty stack, remove, undo, buy and equip");
+                }
                 if (style == 0)
                 {
                     var opening = view.draft;
@@ -142,6 +171,9 @@ namespace RogueLike25D.GAS
             Debug.Log("[JOURNEY] PASS editable opening, shop, auto-equip, overflow, charge and conditional refresh");
             Debug.Log("[JOURNEY] PASS progressive tabs at 2, 3, 5, 8 and 18");
             Debug.Log("[JOURNEY] PASS points, return, 5 starting weapons, hidden controls, pre-battle and basic guard");
+
+            var padTests = PadChecks();
+            while (padTests.MoveNext()) yield return padTests.Current;
 
             // Independent catalogue fixture for the complete set of advanced editing interactions.
             view.journey = false;

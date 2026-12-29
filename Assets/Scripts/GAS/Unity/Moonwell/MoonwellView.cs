@@ -82,26 +82,15 @@ namespace RogueLike25D.GAS
             var matrix = GUI.matrix; var color = GUI.color;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1)); GUI.color = Color.white;
             buttons.Clear();
-            if (shopOpen) DrawTraitShop();
-            else if (Mode == Phase.Setup)
-            {
-                if (journey && forgeMode) JourneySetup();
-                else Setup();
-            }
-            else
+            if (!shopOpen && Mode != Phase.Setup)
             {
                 var stable = GUI.matrix;
                 if (!paused && Mode == Phase.Battle) GUI.matrix = stable * Matrix4x4.Translate(impact.Offset());
                 World();
                 GUI.matrix = stable;
-                if (InRoom)
-                {
-                    if (rulesOpen) WeaveBoard();
-                    else { Hud(); if (paused) PauseScreen(); }
-                }
-                else if (Mode == Phase.Reward) Rewards();
-                else End();
+                if (InRoom && !rulesOpen) Hud();
             }
+            MenuOverlay();
             GUI.color = color; GUI.matrix = matrix;
         }
     }

@@ -38,31 +38,79 @@ namespace RogueLike25D.GAS
             buttons.Clear();
         }
 
+        // One preference for the menu, gamepad and F11. Never resize the editor,
+        // a batch player or a player launched with explicit display overrides at startup.
+        const string FullscreenKey = "Moonwell.Display.Fullscreen";
+        const string WindowWidthKey = "Moonwell.Display.Width";
+        const string WindowHeightKey = "Moonwell.Display.Height";
+
+        internal static Vector2Int DisplaySize(bool full, int width, int height, int desktopW, int desktopH)
+        {
+            if (full) return new Vector2Int(desktopW, desktopH);
+            // Leave space for borders, taskbar and the title bar on smaller screens.
+            float fit = Mathf.Min(1f, Mathf.Min(desktopW * .94f / width, desktopH * .88f / height));
+            return new Vector2Int(Mathf.RoundToInt(width * fit), Mathf.RoundToInt(height * fit));
+        }
+
+        internal void RestoreDisplay()
+        {
+            if (Application.isEditor || Application.isBatchMode) return;
+            windowWidth = Mathf.Clamp(PlayerPrefs.GetInt(WindowWidthKey, windowWidth), 640, 16384);
+            windowHeight = Mathf.Clamp(PlayerPrefs.GetInt(WindowHeightKey, windowHeight), 360, 16384);
+            foreach (string arg in Environment.GetCommandLineArgs())
+                if (arg == "-screen-fullscreen" || arg == "-screen-width" || arg == "-screen-height" ||
+                    arg == "-window-mode" || arg == "-popupwindow") return;
+            ApplyDisplay(PlayerPrefs.GetInt(FullscreenKey, 1) != 0);
+        }
+
+        void ApplyDisplay(bool full)
+        {
+            var desktop = Screen.currentResolution;
+            if (desktop.width <= 0 || desktop.height <= 0) return;
+            var size = DisplaySize(full, windowWidth, windowHeight, desktop.width, desktop.height);
+            var mode = full ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
+            if (Screen.fullScreenMode != mode || Screen.width != size.x || Screen.height != size.y)
+                Screen.SetResolution(size.x, size.y, mode);
+        }
+
         internal void ToggleDisplay()
         {
             if (Application.isEditor || Application.isBatchMode) return;
             CancelWeaveDrag();
             buttons.Clear();
-            if (Screen.fullScreen)
+            ResetPadMenu();
+            bool full = !Screen.fullScreen;
+            if (full && Screen.width > 0 && Screen.height > 0)
             {
-                Screen.SetResolution(Math.Min(windowWidth, Screen.currentResolution.width),
-                    Math.Min(windowHeight, Screen.currentResolution.height), FullScreenMode.Windowed);
-                return;
+                windowWidth = Screen.width;
+                windowHeight = Screen.height;
+                PlayerPrefs.SetInt(WindowWidthKey, windowWidth);
+                PlayerPrefs.SetInt(WindowHeightKey, windowHeight);
             }
-            windowWidth = Screen.width;
-            windowHeight = Screen.height;
-            Screen.SetResolution(Screen.currentResolution.width, Screen.currentResolution.height, FullScreenMode.FullScreenWindow);
+            ApplyDisplay(full);
+            PlayerPrefs.SetInt(FullscreenKey, full ? 1 : 0);
+            PlayerPrefs.Save();
         }
 
         void DisplayButton(float x, float y)
         {
             if (Application.isEditor) return;
-            Button(Screen.fullScreen ? "窗口模式    F11" : "全屏模式    F11", x, y, 196, 44, ToggleDisplay, false, 18);
+            bool full = Screen.fullScreen;
+            Button("", x, y, 196, 44, ToggleDisplay);
+            for (int i = 0; i < 4; i++)
+            {
+                bool left = (i & 1) == 0, top = i < 2;
+                float xx = x + (left ? 13 : 28), yy = y + (top ? 11 : 26);
+                Box(xx, yy + (top != full ? 0 : 5), 8, 3, mint);
+                Box(xx + (left != full ? 0 : 5), yy, 3, 8, mint);
+            }
+            Text((full ? "切到窗口" : "切到全屏") + (padMode ? "    A" : "    F11"),
+                x + 43, y, 147, 44, 18, ivory);
         }
 
         void JourneySetup()
         {
-            GUI.DrawTexture(new Rect(0, 0, w, h), room, ScaleMode.ScaleAndCrop);
+            if (!layoutOnly) GUI.DrawTexture(new Rect(0, 0, w, h), room, ScaleMode.ScaleAndCrop);
             Box(0, 0, w, h, Fade(ink, .74f));
             float x = (w - 1110) * .5f, y = (h - 690) * .5f;
             Text("月 泉 神 殿", x, y, 300, 56, 34, ivory, true);
@@ -106,9 +154,9 @@ namespace RogueLike25D.GAS
             Panel(card, y + 89, 384, 584, teal);
             Text("兵 刃 大 师", card + 16, y + 114, 352, 50, 27, gold);
             Box(card + 39, y + 366, 306, 3, teal);
-            SpriteAt(0, 3, new Vector2(card + 192, y + 366), 186);
+            if (!layoutOnly) SpriteAt(0, 3, new Vector2(card + 192, y + 366), 186);
             Text("生命   " + Blades.Value(3, points[3]).ToString("0.#") + " 颗心", card + 20, y + 391, 344, 44, 23, ivory);
-            Text(free > 0 ? "每项最多 10 点\n也可以直接选一套加点方案" : "属性已分配完毕\n选择一把趁手的武器出发", card + 18, y + 459, 348, 76, 20, muted);
+            Text(padMode ? (free > 0 ? "方向键选择    A 增减或选预设\n每项最多 10 点" : "A 调整加点    Menu 选择武器") : free > 0 ? "每项最多 10 点\n也可以直接选一套加点方案" : "属性已分配完毕\n选择一把趁手的武器出发", card + 18, y + 459, 348, 76, 20, muted);
             Button(free > 0 ? "还需分配 " + free + " 点" : "选择武器    →", card + 26, y + 576, 332, 70,
                 free > 0 ? null : (Action)AdvanceSetup, free == 0, 23);
         }
@@ -116,7 +164,7 @@ namespace RogueLike25D.GAS
         void StarterWeapons(float x, float y)
         {
             Text("选择起始武器", x, y + 83, 565, 58, 29, ivory, true);
-            Text("数字键 1 至 5 切换武器", x + 754, y + 89, 356, 45, 18, muted);
+            Text(padMode ? "左右选择    A 进入编织" : "数字键 1 至 5 切换武器", x + 754, y + 89, 356, 45, 18, muted);
             for (int i = 0; i < StarterPoses.Length; i++)
             {
                 int style = i;
@@ -129,11 +177,11 @@ namespace RogueLike25D.GAS
                 Text("0" + (i + 1), area.x + 13, area.y + 9, 49, 30, 18, picked ? mint : muted, true);
                 var origin = new Vector2(area.center.x - 42, area.y + 145);
                 Vector2 direction = new Vector2(.88f, -.8f);
-                if (i == 1) Hold(StarterPoses[i], origin + new Vector2(14, 18), direction, 109, true);
-                Hold(StarterPoses[i], origin, direction, i == 1 ? 109 : 124);
+                if (!layoutOnly && i == 1) Hold(StarterPoses[i], origin + new Vector2(14, 18), direction, 109, true);
+                if (!layoutOnly) Hold(StarterPoses[i], origin, direction, i == 1 ? 109 : 124);
                 Text(item.Name, area.x, area.y + 177, area.width, 50, 26, ivory);
                 Text(Handling[i] + "  ·  " + WeaveTraits.Get(3, WeaveLoom.WeaponTrait(i)).Name, area.x, area.y + 229, area.width, 35, 19, picked ? mint : muted);
-                buttons.Add((area, () => starterStyle = style));
+                buttons.Add((area, () => { starterStyle = style; if (padMode) AdvanceSetup(); }));
             }
             var current = ForgeCatalog.Starter(starterStyle);
             Panel(x, y + 464, 1110, 118, teal);
@@ -142,7 +190,7 @@ namespace RogueLike25D.GAS
             Text(gift.Name + "   " + gift.Text, x + 26, y + 518, 654, 56, 18, muted, true);
             Text("单击威力   " + current.Power.ToString("0%") + " 攻击力", x + 700, y + 479, 380, 41, 21, mint);
             Text("基础攻速   " + current.Rate.ToString("0.##") + " 击 / 秒", x + 700, y + 526, 380, 41, 20, ivory);
-            Button("返回加点    Esc", x, y + 607, 211, 64, menu.CancelSetup);
+            Button(padMode ? "返回加点    B" : "返回加点    Esc", x, y + 607, 211, 64, menu.CancelSetup);
             Button("进入编织    →", x + 785, y + 607, 325, 64, AdvanceSetup, true, 23);
         }
     }
