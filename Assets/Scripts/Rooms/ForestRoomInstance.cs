@@ -277,7 +277,7 @@ namespace RogueLike25D.Rooms
         public static Material GetTileMaterial(Tile tile)
         {
             if (!tile || !tile.sprite || !tile.sprite.texture) return GetInnerShadowMaterial();
-            int key = tile.sprite.texture.GetInstanceID();
+            int key = tile.sprite.texture.GetHashCode();
             if (tileMaterials.TryGetValue(key, out var cached)) return cached;
             var material = CreateFlatMaterial(tile.name + " Material", Color.white);
             material.mainTexture = tile.sprite.texture;
