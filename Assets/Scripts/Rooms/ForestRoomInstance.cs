@@ -220,11 +220,13 @@ namespace RogueLike25D.Rooms
 
         private void BuildProps(int seed)
         {
+            int decoration = Mathf.Max(0, Definition.decorationCount);
+            BuildProceduralDecor(seed, Mathf.Max(10, decoration / 2 + 6));
+
             var library = Resources.Load<GAS.WoodlandLibrary>("Environments/Pine/WoodlandLibrary");
             if (library == null || !library.IsReady) return;
             var random = new System.Random(unchecked(seed + Index * 1009));
             int blocking = Mathf.Max(0, Definition.blockingPropCount);
-            int decoration = Mathf.Max(0, Definition.decorationCount);
             for (int i = 0; i < blocking + decoration; i++)
             {
                 int definitionIndex = i < blocking ? 3 + random.Next(0, 3) : 6 + random.Next(0, 3);
@@ -238,7 +240,6 @@ namespace RogueLike25D.Rooms
                 if (prop) { prop.Configure(library, definitionIndex); prop.SetMirrored(random.Next(2) == 0); }
                 item.transform.localScale *= 0.92f + (float)random.NextDouble() * 0.18f;
             }
-            BuildProceduralDecor(seed, Mathf.Max(8, decoration / 2 + 4));
         }
 
         private void BuildProceduralDecor(int seed, int count)
