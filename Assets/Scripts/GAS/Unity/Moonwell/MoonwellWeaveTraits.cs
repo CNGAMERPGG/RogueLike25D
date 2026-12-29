@@ -64,7 +64,7 @@ namespace RogueLike25D.GAS
             if (weapon)
             {
                 var blade = Self.Forge.Card(0);
-                Text(blade.Name, BoardX + 25, BoardY + 139, 215, 56, 24, ivory, true);
+                Text(blade.Name, BoardX + 25, BoardY + 139, 215, 56, 24, SlotColor(draft.Loom?.WeaponGrade ?? 0), true);
                 Text(blade.Text, BoardX + 248, BoardY + 139, 938, 56, 17, muted, true);
             }
             if (!draft.HasTraits(bar)) return;
@@ -81,19 +81,24 @@ namespace RogueLike25D.GAS
                 bool hot = cell.Contains(pointer);
                 string name = equipped >= 0 ? WeaveTraits.Get(bar, equipped).Name :
                     draft.FreeTraitSlot(bar) >= 0 ? "＋ 装配" : "空槽";
-                Box(cell.x, cell.y, cell.width, cell.height, hot || active ? color : equipped >= 0 ? Fade(color, .6f) : teal);
-                Box(cell.x + 2, cell.y + 2, cell.width - 4, cell.height - 4, hot || active ? teal : ink);
+                var itemTint = equipped < 0 ? muted : SlotColor(WeaveLoom.TraitGrade(bar, equipped));
                 if (weapon)
                 {
-                    var tint = SlotColor(draft.Loom?.Grade(bar, j) ?? 0);
-                    Box(cell.x + 3, cell.y + 2, cell.width - 6, 5, tint);
-                    Text("词条槽  " + (j + 1), cell.x, cell.y + 14, cell.width, 33, 17, tint);
-                    Text(name, cell.x, cell.y + 47, cell.width, 46, 22, equipped < 0 ? muted : ivory);
+                    int grade = draft.Loom?.Grade(bar, j) ?? 0;
+                    WeaveSlotFrame(cell, grade, active, hot);
+                    Text("词条槽  " + (j + 1), cell.x, cell.y + 14, cell.width, 33, 17, SlotColor(grade));
+                    if (equipped >= 0)
+                        Box(cell.center.x - name.Length * 11 - 16, cell.y + 57, 6, 26, itemTint);
+                    Text(name, cell.x, cell.y + 47, cell.width, 46, 22, itemTint);
                 }
                 else
                 {
+                    // Input-specific sockets have no grade restriction.
+                    Box(cell.x, cell.y, cell.width, cell.height, active || hot ? color : teal);
+                    Box(cell.x + 2, cell.y + 2, cell.width - 4, cell.height - 4, hot || active ? teal : ink);
                     Text((j + 1).ToString(), cell.x, cell.y, 42, cell.height, 17, color);
-                    Text(name, cell.x + 42, cell.y, cell.width - 55, cell.height, 18, equipped < 0 ? muted : ivory);
+                    if (equipped >= 0) Box(cell.x + 40, cell.y + 11, 5, 25, itemTint);
+                    Text(name, cell.x + 48, cell.y, cell.width - 58, cell.height, 18, itemTint);
                 }
             }
         }
@@ -207,14 +212,14 @@ namespace RogueLike25D.GAS
                 bool current = i == selected, hot = r.Contains(pointer);
                 Box(r.x, r.y, r.width, r.height, current || used >= 0 ? color : hot ? ivory : teal);
                 Box(r.x + 2, r.y + 2, r.width - 4, r.height - 4, current || hot || used >= 0 ? teal : ink);
+                int grade = WeaveLoom.TraitGrade(pool, i);
+                PaletteMark(r, grade, saved.Loom?.AllowsTrait(pool, i) == false);
                 if (used >= 0)
-                    Text((used - at + 1).ToString(), r.x + 4, r.y, 32, r.height, 16, color);
+                    Text((used - at + 1).ToString(), r.x + 10, r.y, 23, r.height, 16, color);
                 else if (extra)
-                    Text("备", r.x + 4, r.y, 32, r.height, 16, gold);
-                if (pool == WeaveTraits.Weapon)
-                    PaletteMark(r, WeaveLoom.TraitGrade(pool, i), saved.Loom?.AllowsTrait(pool, i) == false);
+                    Text("备", r.x + 10, r.y, 23, r.height, 16, gold);
                 if (draft.Loom?.IsJourney == true) StockBadge(r, 1);
-                Text(option.Name, r.x + 30, r.y + 4, r.width - 60, r.height - 6, option.Name.Length > 5 ? 16 : 18, current ? color : ivory);
+                Text(option.Name, r.x + 33, r.y + 4, r.width - 61, r.height - 6, option.Name.Length > 5 ? 16 : 18, SlotColor(grade));
             }
             if (!hasOptions)
                 Text("本栏词条已全部装配。卸下后可重新选择。", x + 24, y + 412, 1172, 68, 19, muted);
@@ -222,7 +227,8 @@ namespace RogueLike25D.GAS
             if (hover.Kind == Part.Socket) inspect = draft.TraitAt(hover.Bar, hover.Id);
             var detail = inspect < 0 ? null : WeaveTraits.Get(pool, inspect);
             Box(x + 24, y + 564, 1172, 71, ink);
-            Text(detail == null ? traitTitles[pool] : detail.Name, x + 38, y + 564, 163, 71, 20, color, true);
+            var detailTint = inspect < 0 ? color : SlotColor(WeaveLoom.TraitGrade(pool, inspect));
+            Text(detail == null ? traitTitles[pool] : detail.Name, x + 38, y + 564, 163, 71, 20, detailTint, true);
             string description = detail?.Text ?? (padMode ? "按 A 装入当前槽，或按 X 拿起词条。" : "点击装入当前槽，或拖动到指定槽位。");
             if (draft.Warning != null) description = hover.Kind == Part.Trait ? draft.Warning + "   " + description : draft.Warning;
             Text(description,

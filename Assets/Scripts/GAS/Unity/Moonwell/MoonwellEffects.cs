@@ -157,12 +157,62 @@ namespace RogueLike25D.GAS
                 last = tip; clipped = blocked;
             }
         }
+        // Show the full safe-to-wall segment from the first frame. Only the chevrons
+        // and brightness animate, so the player can read the gaps before a volley.
+        void ShotWarning(Enemy enemy, float progress)
+        {
+            bool barrage = enemy.Attack == Pattern.Barrage;
+            if (barrage) Ring(ScreenPoint(enemy.Pos), zoom * 55 * (1 + progress), 4, gold);
+            if (enemy.ShotPaths == null) return;
+            float flash = Mathf.SmoothStep(0, 1, (progress - .65f) / .35f);
+            var core = Color.Lerp(new Color(1, .33f, .19f), ivory, flash);
+            var flare = Color.Lerp(gold, Color.white, flash);
+            float stroke = (barrage ? 2.2f : 3.2f) + flash;
+            foreach (var path in enemy.ShotPaths)
+            {
+                var a = ScreenPoint(path.Origin);
+                var b = ScreenPoint(path.End);
+                var ray = b - a;
+                float length = ray.magnitude;
+                if (length < 2 || Mathf.Max(a.x, b.x) < -16 || Mathf.Min(a.x, b.x) > w + 16 ||
+                    Mathf.Max(a.y, b.y) < -16 || Mathf.Min(a.y, b.y) > h + 16) continue;
+                var old = GUI.matrix;
+                GUI.matrix = old * Matrix4x4.TRS(a, Quaternion.Euler(0, 0,
+                    Mathf.Atan2(ray.y, ray.x) * Mathf.Rad2Deg), Vector3.one);
+                try
+                {
+                    float band = (barrage ? 6 : 10) * zoom;
+                    Box(0, -band * .5f, length, band, Fade(red, .13f + .13f * progress));
+                    Box(0, -stroke, length, 2 * stroke, Fade(ink, .82f));
+                    Box(0, -stroke * .5f, length, stroke, core);
+                    Box(length - 2, -5, 2, 10, flare);
+                    // Stepped arrowheads travel outwards. Use simulation windup time
+                    // so pausing or slowing time keeps the cues in sync with the shot.
+                    float pitch = barrage ? 138 : 106;
+                    for (float x = 24 + progress * pitch; x < length - 3; x += pitch)
+                    {
+                        for (int j = 0; j < 3; j++)
+                        {
+                            float dx = x - j * 3, dy = 2 + j * 2;
+                            Box(dx, dy - 2, 3, 4, flare);
+                            Box(dx, -dy - 2, 3, 4, flare);
+                        }
+                    }
+                }
+                finally { GUI.matrix = old; }
+            }
+        }
+
         void Warn(Enemy e)
         {
-            if (e.Attack == Pattern.Bolt || e.Attack == Pattern.Fan) return;
+            float t = Mathf.Clamp01(1 - e.Windup / e.Tell);
+            if (e.Attack == Pattern.Bolt || e.Attack == Pattern.Fan || e.Attack == Pattern.Barrage)
+            {
+                ShotWarning(e, t);
+                return;
+            }
             var p = ScreenPoint(e.Pos);
             var dir = new Vector2(e.Dir.X, e.Dir.Y);
-            float t = 1 - e.Windup / e.Tell;
             if (e.Attack == Pattern.Rain)
             {
                 foreach (var mark in e.Marks)
@@ -188,7 +238,6 @@ namespace RogueLike25D.GAS
                     Line(p, p + Rotate(dir, half) * radius, 3, red);
                 }
             }
-            else if (e.Attack == Pattern.Barrage) Ring(p, zoom * 55 * (1 + t), 5, gold);
             else
             {
                 var b = ScreenPoint(e.Aim);

@@ -295,6 +295,7 @@ namespace RogueLike25D.Moonwell
         public float Travel, TravelMax;
         public V Start, End;
         public V[] Marks = Array.Empty<V>();
+        public EnemyShotPath[] ShotPaths = Array.Empty<EnemyShotPath>();
         EnemyProfile Profile => new EnemyProfile(Boss, Ranged, Attack);
         public float ImpactRadius => Profile.ImpactRadius;
         public float HalfAngle => Profile.HalfAngle;
@@ -307,10 +308,23 @@ namespace RogueLike25D.Moonwell
         public float Radius => Profile.Radius;
         public float Range => Profile.Range;
         public float Tell => Profile.Tell;
+        // Forced movement that did not interrupt a cast can move its origin,
+        // but cannot retarget it. Re-clip the same rays to the new wall distances.
+        internal void AnchorShots()
+        {
+            if (ShotPaths.Length == 0 || (ShotPaths[0].Origin - Pos).Length < .001f) return;
+            for (int i = 0; i < ShotPaths.Length; i++)
+                ShotPaths[i] = new EnemyShotPath(Pos, ShotPaths[i].Direction);
+        }
         public Enemy Copy()
         {
             var e = (Enemy)MemberwiseClone();
             if (Marks.Length > 0) e.Marks = (V[])Marks.Clone();
+            if (ShotPaths.Length > 0)
+            {
+                e.ShotPaths = (EnemyShotPath[])ShotPaths.Clone();
+                e.AnchorShots();
+            }
             return e;
         }
     }
@@ -349,7 +363,37 @@ namespace RogueLike25D.Moonwell
             return dx * dx + dy * dy <= body * body;
         }
     }
-    [Serializable] public struct Shot { public int Id; public V Pos, Dir; public float Damage, Life; }
+    [Serializable]
+    public struct Shot
+    {
+        internal const float Lifetime = 2.5f;
+        public int Id;
+        public V Pos, Dir;
+        public float Damage, Life;
+
+        // Telegraph and flight share the exact fixed step, collision radius and expiry.
+        internal bool Advance()
+        {
+            Life -= CombatClock.Step;
+            Pos += Dir * (CombatClock.Step * EnemyProfile.ProjectileSpeed);
+            if (!Court.Open(Pos, 4)) Life = 0;
+            return Life > 0;
+        }
+    }
+
+    [Serializable]
+    public struct EnemyShotPath
+    {
+        public V Origin, Direction, End;
+
+        internal EnemyShotPath(V origin, V direction)
+        {
+            Origin = End = origin;
+            Direction = direction;
+            var trace = new Shot { Pos = origin, Dir = direction, Life = Shot.Lifetime };
+            while (trace.Advance()) End = trace.Pos;
+        }
+    }
     [Serializable]
     public struct Cue
     {

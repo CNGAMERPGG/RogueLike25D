@@ -8,11 +8,25 @@ namespace RogueLike25D.GAS
     {
         internal WeaveDraft saved = new WeaveDraft(), draft;
         readonly Color violet = new Color(.79f, .69f, 1);
+        // Socket capacity uses a horizontal cap. Contents use their own ink
+        // and vertical stripe, including when a bonus lets them exceed the slot.
         static readonly Color[] weaveTints = {
-            new Color(.86f, .9f, .93f), new Color(.5f, .96f, .58f), new Color(.34f, .76f, 1),
-            new Color(.8f, .59f, 1), new Color(1, .77f, .29f)
+            new Color(.96f, .98f, 1), new Color(.23f, .98f, .43f), new Color(.29f, .71f, 1),
+            new Color(.89f, .53f, 1), new Color(1, .72f, .16f)
         };
         static Color SlotColor(int grade) => weaveTints[Mathf.Clamp(grade, 0, weaveTints.Length - 1)];
+
+        void WeaveSlotFrame(Rect r, int grade, bool selected, bool hot)
+        {
+            Box(r.x, r.y, r.width, r.height, SlotColor(grade));
+            Box(r.x + 3, r.y + 8, r.width - 6, r.height - 11, selected ? teal : hot ? Color.Lerp(ink, teal, .55f) : ink);
+            if (!selected && !hot) return;
+            // Focus lives in the gutter so neither the cap nor the content changes color.
+            Color accent = hot && dragging ? gold : selected ? mint : ivory;
+            float x = r.center.x;
+            Box(x - 19, r.y - 5, 38, 4, accent);
+            Box(x - 11, r.y - 7, 22, 2, accent);
+        }
         static readonly string[] weaveIcons ={
             ".......#./......##./.....##../....##.../.#.##..../..##...../.###...../#...#..../.........",
             "......##./....####./...###.../..###..../.###...../.##....../##......./#......../.........",
@@ -114,8 +128,8 @@ namespace RogueLike25D.GAS
                     float size = stride >= 24 ? 2 : 1.4f;
                     Box(cx, y + 2, stride - 2, 27, hot ? teal : ink);
                     var tint = build.Loom != null ? SlotColor(build.Loom.Grade(bar, j)) : mint;
-                    Box(cx, y + 2, stride - 2, 2, tint);
-                    Emblem(c.Move, cx + (stride - 2 - 9 * size) / 2, y + 16 - 4.5f * size, size, hot ? gold : tint);
+                    Box(cx, y + 2, stride - 2, 3, tint);
+                    Emblem(c.Move, cx + (stride - 2 - 9 * size) / 2, y + 16 - 4.5f * size, size, SlotColor(WeaveLoom.MoveGrade(c.Move)));
                     if (j == live.Cursor) Box(cx, y + 29, stride - 2, 3, mint);
                 }
                 if (live.Last >= 0 && live.LastTick > tick) { last = bar; tick = live.LastTick; }
@@ -161,12 +175,20 @@ namespace RogueLike25D.GAS
             return WeavePlan.Links[(int)link];
         }
 
-        static string ModsLabel(WeaveCard card, bool compact)
+        void ModifierTags(Rect cell, WeaveCard card, bool compact)
         {
-            string first = WeavePlan.Mods[(int)card.Mod];
-            if (card.Extra == WeaveMod.None) return card.Mod == WeaveMod.None && compact ? "·" : first;
-            string second = WeavePlan.Mods[(int)card.Extra];
-            return card.Mod == WeaveMod.None ? second : first + (compact ? "·" : " + ") + second;
+            int count = card.Extra == WeaveMod.None ? 1 : 2;
+            float width = Mathf.Min(75, (cell.width - 16 - (count - 1) * 4) / count);
+            float x = cell.center.x - (width * count + (count - 1) * 4) * .5f;
+            for (int i = 0; i < count; i++)
+            {
+                WeaveMod mod = i == 0 ? card.Mod : card.Extra;
+                var tint = SlotColor(WeaveLoom.ModGrade(mod));
+                Box(x, cell.y + 72, width, 23, Color.Lerp(ink, tint, .13f));
+                Box(x, cell.y + 72, 4, 23, tint);
+                Text(WeavePlan.Mods[(int)mod], x + 4, cell.y + 72, width - 4, 23, compact ? 13 : 15, tint);
+                x += width + 4;
+            }
         }
 
         static readonly string[] mouseTabs = { "左键  ·  攻击", "右键  ·  主动", "空格  ·  闪避", "武器" };
@@ -201,7 +223,10 @@ namespace RogueLike25D.GAS
             string order = reverse ? "逆序   ←   从最后一组起手" : cards.Length + "  /  " + draft.Size(bar) + " 格";
             Text(order, x + 223, y + 139, 248, 56, 17, reverse ? gold : muted, true);
             if (draft.Loom?.IsJourney == true)
-                Text("右上角为可用数量", x + 476, y + 139, 193, 56, 16, muted);
+            {
+                Text("外框看槽位，字色看词条", x + 476, y + 141, 193, 25, 16, ivory);
+                Text("右上角为可用数量", x + 476, y + 166, 193, 25, 16, muted);
+            }
             TraitRow(bar);
             int beat = 0;
             if (reverse)
@@ -214,11 +239,8 @@ namespace RogueLike25D.GAS
                 var cell = WeaveCell(row, j);
                 float cx = cell.x, cy = cell.y, width = cell.width;
                 bool compact = width < 146, hot = cell.Contains(pointer);
-                var tint = SlotColor(draft.Loom?.Grade(bar, j) ?? 0);
                 bool selected = !draft.PickingTraits && draft.Slot == j;
-                Box(cx, cy, width, cell.height, hot && dragging ? gold : selected ? mint : hot ? ivory : teal);
-                Box(cx + 2, cy + 2, width - 4, cell.height - 4, selected ? teal : ink);
-                Box(cx + 3, cy + 2, width - 6, 5, tint);
+                WeaveSlotFrame(cell, draft.Loom?.Grade(bar, j) ?? 0, selected, hot);
                 if (j >= cards.Length)
                 {
                     bool open = bar == 0 || j == cards.Length;
@@ -233,23 +255,28 @@ namespace RogueLike25D.GAS
                 int cost = card.Move == WeaveMove.Native && bar == 1 ? Self.Forge.ArtCost :
                     draft.Loom?.Price(cards, bar, j) ?? card.Cost;
                 bool excess = draft.Loom?.Overflow(cards, bar, j) == true;
-                if (excess) Box(cx + 3, cell.yMax - 5, width - 6, 3, red);
-                if (compact && !input) Text(trigger, cx, cy + 9, width, 24, 15, violet);
+                if (excess) Box(cx + 4, cell.yMax - 8, width - 8, 4, red);
+                var triggerTint = input ? muted : SlotColor(WeaveLoom.LinkGrade(card.Link));
+                if (compact && !input) Text(trigger, cx, cy + 9, width, 24, 15, triggerTint);
                 else
                 {
-                    Text(trigger, cx + 9, cy + 9, width - (compact ? 54 : 75), 24, 15, input ? mint : violet, true);
+                    Text(trigger, cx + 9, cy + 9, width - (compact ? 54 : 75), 24, 15, triggerTint, true);
                     Text(cost + (compact ? "" : " 战意"), cell.xMax - (compact ? 41 : 71), cy + 9,
                         compact ? 36 : 66, 24, 15, excess ? red : gold);
                 }
-                if (!compact) Emblem(card.Move, cx + 14, cy + 41, 2.5f, tint);
-                Text(CardName(Self.Forge, bar, card), cx + (compact ? 0 : 36), cy + 34,
-                    width - (compact ? 0 : 42), 37, compact ? 17 : 21, ivory);
-                string sub = card.Move == WeaveMove.Parry ? compact ? "0.15 秒" : "完美格挡 0.15 秒" :
-                    card.Move == WeaveMove.Refresh ? (bar == 2 ? "返还一次" : "重置冷却") :
-                    card.Move == WeaveMove.Native ? "装备原技" :
-                    card.Mod != WeaveMod.None ? ModsLabel(card, compact) :
-                    card.Move == WeaveMove.Charge ? "按住 1 秒" : "";
-                Text(sub, cx + 1, cy + 72, width - 2, 24, compact ? 13 : 15, card.Mod == WeaveMod.None ? muted : tint);
+                var moveTint = SlotColor(WeaveLoom.MoveGrade(card.Move));
+                if (!compact) Emblem(card.Move, cx + 14, cy + 41, 2.5f, moveTint);
+                Text(CardName(Self.Forge, bar, card), cx + (compact ? 4 : 36), cy + 34,
+                    width - (compact ? 8 : 42), 37, compact ? 17 : 21, moveTint);
+                if (card.Mod != WeaveMod.None) ModifierTags(cell, card, compact);
+                else
+                {
+                    string sub = card.Move == WeaveMove.Parry ? compact ? "0.15 秒" : "完美格挡 0.15 秒" :
+                        card.Move == WeaveMove.Refresh ? (bar == 2 ? "返还一次" : "重置冷却") :
+                        card.Move == WeaveMove.Native ? "装备原技" :
+                        card.Move == WeaveMove.Charge ? "按住 1 秒" : "";
+                    Text(sub, cx + 4, cy + 72, width - 8, 24, compact ? 13 : 15, muted);
+                }
             }
         }
         enum Part { Outside, Handle, Slot, Move, Modifier, Socket, Trait }
@@ -490,8 +517,11 @@ namespace RogueLike25D.GAS
 
         void PaletteMark(Rect r, int grade, bool fresh)
         {
-            Box(r.x + 2, r.y + 2, r.width - 4, 4, SlotColor(grade));
-            if (fresh) Box(r.x + 5, r.y + 9, 6, 6, gold);
+            // A vertical swatch is reserved for items. Keep it readable even
+            // on the bright fill of a selected trigger.
+            Box(r.x + 2, r.y + 2, 8, r.height - 4, ink);
+            Box(r.x + 2, r.y + 2, 6, r.height - 4, SlotColor(grade));
+            if (fresh) Box(r.x + 12, r.y + 6, 6, 6, gold);
         }
 
         void StockBadge(Rect area, int count)
@@ -642,11 +672,14 @@ namespace RogueLike25D.GAS
                     Box(r.x + 2, r.y + 2, r.width - 4, r.height - 4, on || hot ? teal : ink);
                     bool stocked = draft.Loom?.IsJourney == true && (!mod || j != (int)WeaveMod.None);
                     int count = mod ? draft.Available((WeaveMod)j) : draft.Available((WeaveMove)j);
-                    float inset = stocked ? 20 : 4;
-                    Text(title, r.x, r.y + inset, r.width, r.height - inset - 1, r.width < 85 ? 15 : 17,
-                        on ? mint : ivory);
+                    // A full palette still fits four-character names under the count.
+                    bool narrow = r.width < 75;
+                    float inset = stocked || narrow ? 20 : 4;
+                    float labelWidth = r.width - (narrow ? 2 : 10);
+                    int fontSize = Mathf.Min(17, Mathf.FloorToInt(labelWidth / title.Length));
+                    Text(title, r.x + (narrow ? 1 : 9), r.y + inset, labelWidth, r.height - inset - 1, fontSize, SlotColor(tier));
                     bool fresh = mod ? saved.Loom?.Allows((WeaveMod)j) == false : saved.Loom?.AllowsMove(bar, (WeaveMove)j) == false;
-                    PaletteMark(r, tier, fresh);
+                    PaletteMark(narrow ? new Rect(r.x, r.y, r.width, 20) : r, tier, fresh);
                     if (stocked) StockBadge(r, count);
                     if (hot) hint = mod ? WeavePlan.ModDetails[j] : MoveHelp(bar, (WeaveMove)j);
                     if (hot && mod && !WeaveDraft.CanModify(card.Move)) hint += "   请先选择攻击动作。";

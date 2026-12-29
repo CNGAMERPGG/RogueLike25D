@@ -183,7 +183,25 @@ class Program
             e.Cooldown = 0;
             var initial = Tick(session);
             Check(e.Attack == attack && e.Windup > 0, "select pattern " + attack);
-            Check(initial.Events.Any(c => c.Kind == "warn") == (attack != Pattern.Bolt && attack != Pattern.Fan), "warning " + attack);
+            Check(initial.Events.Any(c => c.Kind == "warn"), "warning " + attack);
+            int count = attack == Pattern.Bolt ? 1 : attack == Pattern.Fan ? 3 : attack == Pattern.Barrage ? 18 : 0;
+            var paths = initial.Enemies[0].ShotPaths;
+            Check(paths.Length == count && initial.Shots.Length == 0, "preview before damage " + attack);
+            if (count > 0)
+            {
+                foreach (var path in paths)
+                {
+                    var delta = path.End - path.Origin;
+                    Check((path.Origin - e.Pos).Length < .01f && path.Direction.Dot(delta.Unit) > .999f &&
+                        Court.Open(path.End, 4), "valid lane " + attack);
+                    Check(delta.Length >= EnemyProfile.ProjectileSpeed * 2.5f - 6 ||
+                        !Court.Open(path.End + path.Direction * 5, 4), "preview ends at cover " + attack);
+                }
+                var detached = session.Read().Enemies[0].ShotPaths;
+                detached[0] = default;
+                Check(e.ShotPaths[0].Direction.Length > .99f, "preview snapshot is isolated");
+                f.Pos = Court.Move(f.Pos, new V(0, 63));
+            }
             if (attack == Pattern.Rain)
             {
                 Check(e.Marks.Length == 4, "multi point rain");
@@ -194,14 +212,25 @@ class Program
             while (e.Windup > 0) Tick(session);
             if (attack == Pattern.Thrust)
                 Check((e.Pos - start).Length > 0 && (e.Pos - start).Length < 20, "thrust travel");
-            if (attack == Pattern.Barrage || attack == Pattern.Bolt || attack == Pattern.Fan)
-                Check(session.Read().Shots.Length == (attack == Pattern.Barrage ? 18 : attack == Pattern.Fan ? 3 : 1), "bolt count");
+            if (count > 0)
+            {
+                var after = session.Read();
+                Check(after.Shots.Length == count && after.Enemies[0].ShotPaths.Length == 0, "fire and clear " + attack);
+                for (int i = 0; i < count; i++)
+                {
+                    var shot = after.Shots[i];
+                    Check((shot.Dir - paths[i].Direction).Length < .001f &&
+                        (shot.Pos - paths[i].Origin - shot.Dir * (EnemyProfile.ProjectileSpeed / 60)).Length < .01f,
+                        "shot follows preview after player moves " + attack + " " + i);
+                }
+            }
             else
             {
                 for (int i = 0; i < 15; i++) Tick(session);
                 Check(f.Hp < f.HpMax, "landed " + attack);
             }
         }
+        Console.WriteLine("PASS telegraphs: shot, fan, boss barrage, ground marks, cover and aim lock");
         var push = Open(Surge);
         var enemy = push.enemies[0];
         enemy.Pos = push.players[0].Pos + new V(65, 0);
@@ -246,19 +275,39 @@ class Program
     {
         var s = Duel(); var f = s.players[0]; var e = s.enemies[0];
         Check(f.Hp == 5 && f.HpMax == 5, "five hearts");
-        Tick(s);
-        Check(f.Hp == 4.5f && f.Immunity == .8f, "contact");
-        for (int i = 0; i < 46; i++) Tick(s);
-        Check((e.Pos - f.Pos).Length > 28 && f.Hp == 4.5f, "separation");
-        e.ContactLock = 0; e.Pos = f.Pos; Tick(s);
+        foreach (bool boss in new[] { false, true })
+        {
+            e.Boss = boss;
+            e.Pos = f.Pos;
+            e.ContactLock = 0;
+            e.Travel = 0;
+            f.Shield = .5f;
+            f.ShieldTime = 3;
+            f.ArmorCharge = 100;
+            for (int i = 0; i < 60; i++) Tick(s);
+            Check(f.Hp == 5 && f.Shield == .5f && f.ArmorCharge == 100 &&
+                f.Immunity == 0 && f.Stagger == 0, "touch is harmless, boss=" + boss);
+            if (!boss) Check((e.Pos - f.Pos).Length > 28, "body separation still works");
+            f.Shield = 0;
+            f.ArmorCharge = 0;
+            e.Pos = f.Pos;
+            e.ContactLock = e.Travel = 0;
+            var overlap = Tick(s);
+            Check(f.Hp == 5 && f.Immunity == 0 && f.Stagger == 0 &&
+                !overlap.Events.Any(c => c.Kind == "hurt" || c.Kind == "parry" || c.Kind == "evade"),
+                "no touch damage or defence triggers, boss=" + boss);
+        }
+        s = Duel(); f = s.players[0]; e = s.enemies[0];
+        // Exercise real projectile damage, immunity and armor without relying on contact.
+        s.AddStationaryTestShot(1, f.Pos, .5f); Tick(s);
+        Check(f.Hp == 4.5f && f.Immunity > 0, "projectile hit");
+        s.AddStationaryTestShot(2, f.Pos, .5f); Tick(s);
         Check(f.Hp == 4.5f, "immune");
-        for (int i = 0; i < 3; i++) Tick(s);
-        Check(f.Hp == 4, "next contact");
-        f.Immunity = 0; e.ContactLock = 0; e.Travel = 0; e.Stun = 1; e.Pos = f.Pos; Tick(s);
-        Check(f.Hp == 4, "stunned");
-        e.Stun = 0; e.Air = .5f; Tick(s); Check(f.Hp == 4, "airborne");
-        e.Air = 0; f.ContactGrace = .2f; Tick(s); Check(f.Hp == 4, "skill dash");
-        f.ContactGrace = 0; f.ArmorCharge = 100; Tick(s);
+        for (int i = 0; i < 60; i++) Tick(s);
+        s.AddStationaryTestShot(3, f.Pos, .5f); Tick(s);
+        Check(f.Hp == 4, "second projectile");
+        f.Immunity = 0; f.ArmorCharge = 100;
+        s.AddStationaryTestShot(4, f.Pos, .5f); Tick(s);
         Check(f.Hp == 4 && f.ArmorCharge < 100, "defense ready");
         f.RegenCharge = 99.999f; Tick(s);
         Check(f.Hp == 4.5f, "half recovery");
@@ -272,11 +321,11 @@ class Program
         for (int i = 0; i < 83; i++) Tick(s);
         Check(f.Hp == 4 && e.ContactLock > 0, "no double thrust");
         s = Duel(); f = s.players[0]; e = s.enemies[0];
-        f.Levels[(int)Delay] = 1; Tick(s);
+        f.Levels[(int)Delay] = 1; s.AddStationaryTestShot(1, f.Pos, .5f); Tick(s);
         Check(f.Debt == .5f && f.Hp == 5, "deferred hit");
         for (int i = 0; i < 182; i++) Tick(s);
         Check(f.Hp == 4.5f && f.Debt == 0, "debt expires");
-        Console.WriteLine("PASS hearts, growth cap, recovery, contact, control immunity, delay, thrust");
+        Console.WriteLine("PASS hearts, growth cap, recovery, harmless overlap, projectile immunity, delay, thrust");
     }
 
     static void Tactics()
@@ -354,14 +403,15 @@ class Program
         }
         var s = Duel(); var f = s.players[0];
         f.Spin = 2; f.SpinTime = .25f; f.AttackTime = .2f;
-        Tick(s);
+        s.AddStationaryTestShot(1, f.Pos, .5f); Tick(s);
         Check(f.Stagger > 0 && f.Spin == 0 && f.AttackTime == 0, "recoil breaks spin");
         var b = Tick(s, Press.E | Press.Weapon | Press.Dodge | Press.Attack);
         Check(f.Cd.All(x => x == 0) && !b.Events.Any(x => x.Kind == "slash"), "lockout");
         for (int i = 0; i < 14; i++) Tick(s);
         Tick(s, Press.Dodge); Check(f.Dash > 0, "recovered");
-        s = Duel(); f = s.players[0]; f.Shield = .5f; f.ShieldTime = 3; Tick(s);
-        Check(f.Hp == 5 && f.Stagger == 0, "shield resists stagger");
+        s = Duel(); f = s.players[0]; f.Shield = .5f; f.ShieldTime = 3;
+        s.AddStationaryTestShot(1, f.Pos, .5f); Tick(s);
+        Check(f.Hp == 5 && f.Stagger == 0 && f.Shield == 0, "shield resists stagger");
         Check(!s.Read().Events.Any(c => c.Kind == "parry"), "shield is not a parry");
         s = Duel(); f = s.players[0]; f.Dash = .2f;
         s.enemies[0].Windup = .01f; s.enemies[0].Attack = Pattern.Sweep;
@@ -515,6 +565,7 @@ class Program
             Check(!f.InBasic && !f.Winding && !cancel.Events.Any(c => c.Kind == "slash"), "cancel before impact");
         }
         var duel = Duel(); var player = duel.players[0];
+        duel.AddStationaryTestShot(1, player.Pos, .5f);
         Tick(duel, Press.Attack);
         Check(player.Hp < 5 && player.InBasic && player.Winding, "hit cannot cancel");
         bool struck = false;
@@ -829,7 +880,7 @@ namespace RogueLike25D.Moonwell
 {
     public sealed partial class BladeSession
     {
-        internal void AddStationaryTestShot(int id, V position) =>
-            shots.Add(new Shot { Id = id, Pos = position, Life = 2 });
+        internal void AddStationaryTestShot(int id, V position, float damage = 0) =>
+            shots.Add(new Shot { Id = id, Pos = position, Damage = damage, Life = 2 });
     }
 }

@@ -22,7 +22,7 @@ namespace RogueLike25D.Moonwell
         public float Radius => Boss ? BossRadius : GuardRadius;
         public float Range => Boss ? 295 : Ranged ? 310 : 127;
         public float Tell => Attack == Pattern.Rain ? (Boss ? .87f : 1.03f) :
-            Boss ? (Attack == Pattern.Barrage ? .42f : Attack == Pattern.Nova ? .78f : .55f) : Ranged ? .23f :
+            Boss ? (Attack == Pattern.Barrage ? .42f : Attack == Pattern.Nova ? .78f : .55f) : Ranged ? .35f :
             Attack == Pattern.Heavy ? .85f : Attack == Pattern.Sweep ? .45f : .55f;
     }
 }

@@ -90,7 +90,7 @@ namespace RogueLike25D.Moonwell
 
         void Fire(Enemy e, V direction, float damage)
         {
-            shots.Add(new Shot { Id = AllocateId(), Pos = e.Pos, Dir = direction, Damage = damage, Life = 2.5f });
+            shots.Add(new Shot { Id = AllocateId(), Pos = e.Pos, Dir = direction, Damage = damage, Life = Shot.Lifetime });
         }
         void TickShots()
         {
@@ -98,9 +98,7 @@ namespace RogueLike25D.Moonwell
             {
                 var s = shots[i];
                 var previous = s.Pos;
-                s.Life -= Dt; s.Pos += s.Dir * (Dt * EnemyProfile.ProjectileSpeed);
-                if (!Court.Open(s.Pos, 4)) s.Life = 0;
-                if (s.Life > 0) foreach (var f in players)
+                if (s.Advance()) foreach (var f in players)
                         if (f.Hp > 0 && (f.Pos - s.Pos).Length < 20) { combat.Vitals.Hurt(f, s.Damage, s.Dir); s.Life = 0; break; }
                 // Physical targets take priority, even if a different player's
                 // dodge origin overlaps this tick. An origin never consumes a shot.

@@ -51,6 +51,7 @@ namespace RogueLike25D.Moonwell
             e.FollowUp = e.Retaliate = false;
             e.Decide = e.Windup = e.Strike = e.Travel = 0;
             e.Marks = Array.Empty<V>();
+            e.ShotPaths = Array.Empty<EnemyShotPath>();
             e.Cooldown = Math.Max(.45f, e.Cooldown);
             e.Stun = Math.Max(e.Stun, duration);
             if (lift) e.Air = .42f;

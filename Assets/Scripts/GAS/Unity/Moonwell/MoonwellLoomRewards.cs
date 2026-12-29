@@ -14,8 +14,72 @@ namespace RogueLike25D.GAS
         ForgeBuild[][] slotPreview;
         int previewIndex;
 
-        Color RankInk(int grade) => grade == 4 ? gold : grade == 3 ? new Color(.79f, .69f, 1) :
-            grade == 2 ? new Color(.43f, .76f, 1) : grade == 1 ? new Color(.49f, .93f, .55f) : ivory;
+        Color RankInk(int grade) => SlotColor(grade);
+
+        // Category answers what the choice does. Only the frame, title and socket
+        // preview use rarity colours. The badge has its own silhouette and palette.
+        static bool UnlocksSkill(LoomPerk perk) =>
+            (int)perk >= (int)LoomPerk.Blades && (int)perk <= (int)LoomPerk.Loop;
+
+        static (string name, WeaveMove icon, Color tint) RewardBadge(LoomDeal deal)
+        {
+            if (deal.IsWeapon) return ("装备", WeaveMove.Weapon, new Color(1f, .66f, .32f));
+            var p = deal.Perk;
+            if (deal.NeedsChoice || p == LoomPerk.Gild || p == LoomPerk.Temper)
+                return ("编织", WeaveMove.Blades, new Color(1f, .52f, .75f));
+            if (UnlocksSkill(p))
+                return ("技能", WeaveMove.Storm, new Color(.38f, .86f, 1f));
+            return ("被动", WeaveMove.Native, new Color(.43f, 1f, .72f));
+        }
+
+        internal static string RewardCategory(LoomDeal deal) => RewardBadge(deal).name;
+
+        string RewardBand(LoomDeal deal, ForgeBuild build, ForgeBuild gear, float left, float top)
+        {
+            var badge = RewardBadge(deal);
+            string detail, action;
+            var perk = deal.Perk;
+            if (deal.IsWeapon)
+            {
+                detail = gear.Card(0).Tag;
+                action = "查看装备与拆解";
+            }
+            else if (deal.NeedsChoice)
+            {
+                detail = "指定格位";
+                action = "选择编织格";
+            }
+            else if (perk == LoomPerk.Gild || perk == LoomPerk.Temper)
+            {
+                detail = perk == LoomPerk.Gild ? "限下一关" : "全部初阶格";
+                action = "强化编织格";
+            }
+            else if (UnlocksSkill(perk))
+            {
+                string part = (int)perk <= (int)LoomPerk.Nova ? "动作" :
+                    (int)perk <= (int)LoomPerk.Pierce ? "修饰" : "衔接";
+                detail = part + "  ·  需编织";
+                action = "解锁" + part;
+            }
+            else
+            {
+                int rank = build.Loom.Rank(perk);
+                detail = perk == LoomPerk.Reverse ? "改变出招顺序" :
+                    perk == LoomPerk.Signal || perk == LoomPerk.Call || perk == LoomPerk.Auto ? "自动化组件" :
+                    LoomCards.MaxRank(perk) > 1 ? $"层数  {rank} → {rank + 1}" : "本局生效";
+                action = rank > 0 ? "强化被动" : "获得被动";
+            }
+            if (!layoutOnly)
+            {
+                Box(left + 3, top, 362, 40, ink);
+                Box(left + 3, top, 128, 40, Fade(badge.tint, .19f));
+                Box(left + 3, top, 5, 40, badge.tint);
+                Emblem(badge.icon, left + 22, top + 6, 3, badge.tint);
+                Text(badge.name, left + 55, top, 65, 40, 21, badge.tint);
+                Text(detail, left + 137, top, 222, 40, 17, ivory);
+            }
+            return action;
+        }
 
         // All variants are carried by the server offer. Preview only copies of
         // the current frame, once per hand, never by advancing the combat RNG.
@@ -81,12 +145,9 @@ namespace RogueLike25D.GAS
                 var deal = new LoomDeal(b.Deals[j]);
                 var gear = gearPreview[j];
                 var tone = RankInk(deal.Grade);
-                var caption = deal.IsWeapon ? gear.Card(0).Tag : deal.NeedsChoice ? "编织格强化" :
-                    deal.Perk == LoomPerk.Reverse ? "规则改变" : "本局强化";
                 float left = x - 576 + j * 392;
                 Panel(left, y - 195, 368, 292, replacing == j ? ivory : tone);
-                Box(left + 3, y - 192, 362, 40, Fade(tone, .1f));
-                Text(caption, left, y - 192, 368, 40, 17, tone);
+                string choose = RewardBand(deal, b, gear, left, y - 192);
                 Text(deal.IsWeapon ? gear.Card(0).Name : LoomCards.Title(deal.Perk),
                     left + 14, y - 146, 340, 44, 26, tone);
                 if (deal.IsWeapon)
@@ -95,7 +156,6 @@ namespace RogueLike25D.GAS
                     Text(gear.Card(0).Text, left + 22, y - 70, 324, 97, 17, ivory);
                 }
                 else Text(LoomCards.Description(deal.Perk), left + 24, y - 100, 320, 118, 19, ivory);
-                string choose = deal.IsWeapon ? "查看装备与拆解" : deal.NeedsChoice ? "选择编织格" : "获得";
                 Button(padMode ? choose : "[ " + (j + 1) + " ]    " + choose, left + 23, y + 28, 322, 49,
                     () => menu.Pick(index), replacing == index, 18);
             }
@@ -108,7 +168,7 @@ namespace RogueLike25D.GAS
             }
             else
             {
-                string hint = "编织组件可在下一关按 B 装配    /    规则卡立即生效";
+                string hint = "技能需在下一关按 B 编织    /    装备可换装或拆解    /    被动无需装配";
                 if (b.Loom.IsJourney)
                 {
                     switch (State.Room)

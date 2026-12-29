@@ -40,6 +40,13 @@ namespace RogueLike25D.GAS
                 small.x >= 1366 || small.y >= 768 || Mathf.Abs(small.x * 9 - small.y * 16) > 16)
                 throw new InvalidOperationException("Display mode selection");
             Debug.Log("[DISPLAY] PASS native fullscreen and window fit");
+            string Category(LoomPerk p) => MoonwellView.RewardCategory(new LoomDeal((int)p));
+            if (Category(LoomPerk.Blades) != "技能" || Category(LoomPerk.Split) != "技能" ||
+                Category(LoomPerk.Kill) != "技能" || Category(LoomPerk.Reverse) != "被动" ||
+                Category(LoomPerk.Training) != "被动" || Category(LoomPerk.Polish) != "编织" ||
+                MoonwellView.RewardCategory(new LoomDeal(LoomDeal.RollWeapon(3, 4, 2))) != "装备")
+                throw new InvalidOperationException("Incorrect upgrade category");
+            Debug.Log("[REWARDS] PASS skill, equipment, passive and slot upgrade categories");
             if (!Ready || Mode != Phase.Setup || view.choosingWeapon || view.FreePoints != Blades.Budget)
                 throw new InvalidOperationException("Allocation must precede the first room");
             view.AdvanceSetup();

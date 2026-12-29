@@ -45,16 +45,34 @@ namespace RogueLike25D.Moonwell
             AimAttack(e, target, next, m);
         }
 
+        static EnemyShotPath[] PlanShots(Enemy e)
+        {
+            int count = e.Attack == Pattern.Bolt ? 1 : e.Attack == Pattern.Fan ? 3 :
+                e.Attack == Pattern.Barrage ? 18 : 0;
+            if (count == 0) return Array.Empty<EnemyShotPath>();
+            var paths = new EnemyShotPath[count];
+            for (int i = 0; i < count; i++)
+            {
+                var dir = e.Dir;
+                if (e.Attack == Pattern.Fan) dir = (dir + Side(dir) * (.31f * (i - 1))).Unit;
+                if (e.Attack == Pattern.Barrage) dir = Ray(.4f * e.Cycle + i * 6.2831853f / count);
+                paths[i] = new EnemyShotPath(e.Pos, dir);
+            }
+            return paths;
+        }
+
         internal void AimAttack(Enemy e, Fighter target, Pattern next, EnemyTactics.Memory m)
         {
+            e.Attack = next;
             bool projectile = next == Pattern.Bolt || next == Pattern.Fan;
-            var point = Predict(e, target, m, projectile ? .23f + (e.Pos - target.Pos).Length / EnemyProfile.ProjectileSpeed : .48f);
+            var point = Predict(e, target, m, projectile ? e.Tell + (e.Pos - target.Pos).Length / EnemyProfile.ProjectileSpeed : .48f);
             if (!projectile && next != Pattern.Thrust) point = target.Pos;
             var dir = (point - e.Pos).Unit;
             if (dir.Length > .1f) e.Dir = dir;
             e.Origin = e.Pos;
             e.Windup = e.Tell;
             e.Marks = Array.Empty<V>();
+            e.ShotPaths = PlanShots(e);
             e.Aim = Court.Move(e.Pos, e.Dir * e.Range, 3, false);
             if (next == Pattern.Rain)
             {
@@ -97,7 +115,7 @@ namespace RogueLike25D.Moonwell
                 e.Windup = 0; e.Marks = Array.Empty<V>(); e.Cooldown = .31f; e.Intent = Intent.Recover;
                 return;
             }
-            if (!projectile) Emit("warn", e.Pos, e.Aim);
+            Emit("warn", e.Pos, e.Aim);
         }
 
         bool EscapeAvailable(Fighter f, float time)
@@ -227,15 +245,15 @@ namespace RogueLike25D.Moonwell
                     }
                     e.Marks = Array.Empty<V>();
                     break;
+                case Pattern.Bolt:
                 case Pattern.Fan:
-                    for (int i = -1; i <= 1; i++) Fire(e, (e.Dir + Side(e.Dir) * (.31f * i)).Unit, .5f);
-                    Emit("orb", e.Pos); break;
                 case Pattern.Barrage:
-                    for (int i = 0; i < 18; i++) Fire(e, Ray(.4f * e.Cycle + i * 6.2831853f / 18), 1);
+                    e.AnchorShots();
+                    foreach (var path in e.ShotPaths)
+                        Fire(e, path.Direction, e.Attack == Pattern.Barrage ? 1 : .5f);
+                    e.ShotPaths = Array.Empty<EnemyShotPath>();
                     Emit("orb", e.Pos);
                     break;
-                default:
-                    Fire(e, e.Dir, .5f); Emit("orb", e.Pos); break;
             }
         }
     }

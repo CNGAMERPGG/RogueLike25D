@@ -110,20 +110,26 @@ namespace RogueLike25D.GAS
             }
         }
 
+        void ShopItemHeader(float x, float y, int id, int grade, WeaveMove icon, string name)
+        {
+            var tint = SlotColor(grade);
+            Panel(x, y, 528, 202, id == lastBought ? mint : teal);
+            PaletteMark(new Rect(x, y, 528, 202), grade, false);
+            Emblem(icon, x + 21, y + 23, 3, tint);
+            Text(name, x + 65, y + 10, Components ? 238 : 394, 48, 24, tint, true);
+        }
+
         void ComponentCard(int id, int index)
         {
             var loom = Self.Forge.Loom;
             var area = BuyArea(index);
             float x = area.x - 364, y = area.y - 144;
             bool mod = shopBar == WeaveLoom.ModShelf;
-            var color = SlotColor(mod ? WeaveLoom.ModGrade((WeaveMod)id) : WeaveLoom.MoveGrade((WeaveMove)id));
+            int grade = mod ? WeaveLoom.ModGrade((WeaveMod)id) : WeaveLoom.MoveGrade((WeaveMove)id);
             var move = (WeaveMove)id;
             int owned = mod ? loom.OwnedMod((WeaveMod)id) : loom.OwnedMove(move);
             int remaining = !rulesOpen ? 0 : mod ? draft.Available((WeaveMod)id) : draft.Available(move);
-            Panel(x, y, 528, 202, id == lastBought ? mint : teal);
-            Box(x + 2, y + 2, 524, 4, color);
-            Emblem(mod ? WeaveMove.Nova : move, x + 21, y + 23, 3, color);
-            Text(ComponentName(id), x + 65, y + 10, 238, 48, 24, ivory, true);
+            ShopItemHeader(x, y, id, grade, mod ? WeaveMove.Nova : move, ComponentName(id));
             string stock = (rulesOpen ? "可用 " + remaining + "  /  " : "") + "持有 " + owned;
             Text(stock, x + 304, y + 12, 207, 44, 18, mint);
             string detail = mod ? WeavePlan.ModDetails[id] :
@@ -147,15 +153,12 @@ namespace RogueLike25D.GAS
             float x = area.x - 364, y = area.y - 144;
             bool owned = loom.AllowsTrait(shopBar, id);
             int price = loom.TraitPrice(shopBar, id);
+            int grade = WeaveLoom.TraitGrade(shopBar, id);
             bool fits = shopBar != WeaveTraits.Weapon;
             for (int i = 0; !fits && i < WeaveTraits.Limit(shopBar); ++i)
-                fits = loom.Grade(shopBar, i) >= WeaveLoom.TraitGrade(shopBar, id);
+                fits = loom.Grade(shopBar, i) >= grade;
             bool affordable = fits && Self.Gold >= price;
-            var tint = SlotColor(WeaveLoom.TraitGrade(shopBar, id));
-            Panel(x, y, 528, 202, id == lastBought ? mint : teal);
-            Box(x + 2, y + 2, 524, 4, tint);
-            Emblem(tabIcons[shopBar], x + 21, y + 23, 3, tint);
-            Text(item.Name, x + 65, y + 10, 394, 48, 24, ivory, true);
+            ShopItemHeader(x, y, id, grade, tabIcons[shopBar], item.Name);
             Text(item.Text, x + 22, y + 60, 482, 78, 19, muted, true);
             if (owned || !affordable) PadTarget(area);
             if (owned)
