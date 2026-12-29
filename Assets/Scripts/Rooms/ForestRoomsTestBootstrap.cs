@@ -29,6 +29,7 @@ namespace RogueLike25D.Rooms
         private void Update()
         {
             if (!player) return;
+            if (!view || !view.enabled || !view.gameObject.activeInHierarchy) EnsureLightingAndCamera();
             int roomIndex = FindRoom(player.transform.position);
             if (roomIndex >= 0)
             {
@@ -155,9 +156,15 @@ namespace RogueLike25D.Rooms
             light.intensity = 1.4f;
             light.shadows = LightShadows.Soft;
             sun.transform.rotation = Quaternion.Euler(48f, -35f, 0f);
-            var cameraObject = GameObject.Find("Forest Test Camera") ?? new GameObject("Forest Test Camera");
+            view = Camera.main;
+            if (!view) view = UnityEngine.Object.FindAnyObjectByType<Camera>(FindObjectsInactive.Include);
+            var cameraObject = view ? view.gameObject : GameObject.Find("Forest Test Camera") ?? new GameObject("Forest Test Camera");
             view = cameraObject.GetComponent<Camera>() ?? cameraObject.AddComponent<Camera>();
+            cameraObject.SetActive(true);
             cameraObject.tag = "MainCamera";
+            view.enabled = true;
+            view.targetDisplay = 0;
+            view.cullingMask = ~0;
             view.orthographic = true;
             view.clearFlags = CameraClearFlags.SolidColor;
             view.backgroundColor = new Color(0.07f, 0.12f, 0.10f);
