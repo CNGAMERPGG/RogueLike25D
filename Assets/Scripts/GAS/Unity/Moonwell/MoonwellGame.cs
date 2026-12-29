@@ -24,7 +24,7 @@ namespace RogueLike25D.GAS
         internal bool ManualClock { get; set; }
         internal Snapshot State => feed?.State;
         int Local => feed.Owner;
-        Fighter Self => feed.Self;
+        Fighter Self => feed?.Self;
         Phase Mode => State == null ? Phase.Setup : State.Phase;
         bool InRoom => Mode == Phase.Battle || Mode == Phase.Cleared;
         internal bool Ready => view.Ready && audioBus.Ready;
@@ -40,14 +40,26 @@ namespace RogueLike25D.GAS
             view = new MoonwellView(this, impact, timeline.Active);
             audioBus = new MoonwellAudio(gameObject);
             Time.timeScale = 1;
-            StartTrial();
+            // Setup owns no running host. Start the room only after allocation and weapon choice.
+            Array.Clear(view.points, 0, view.points.Length);
         }
 
         void OnDestroy() => view?.Dispose();
 
         public void CancelSetup()
         {
-            if (view.remote || previousBuild == null) return;
+            if (view.remote) return;
+            if (view.journey)
+            {
+                if (view.preBattle)
+                {
+                    ResetBuild();
+                    view.choosingWeapon = true;
+                }
+                else if (Mode == Phase.Setup) view.choosingWeapon = false;
+                return;
+            }
+            if (previousBuild == null) return;
             if (view.CloseBrowser()) return;
             view.points = previousPoints;
             view.setupBuild = previousBuild;
@@ -57,18 +69,31 @@ namespace RogueLike25D.GAS
         public void StartTrial()
         {
             if (view.remote) return;
-            var bars = view.saved.Bars;
-            view.setupBuild.Traits = (int[])view.saved.Traits.Clone();
-            view.setupBuild.Weave = new WeaveState { Cards = bars[0] };
-            view.setupBuild.WeaveArt = new WeaveState { Cards = WeavePlan.ForArt(bars[1], view.setupBuild.Art) };
-            view.setupBuild.WeaveStep = new WeaveState { Cards = bars[2] };
-            // Saved bindings are a convenience, never carry run-only unlocks into a fresh run.
-            WeaveLoom.Begin(view.setupBuild);
+            bool journey = view.journey && view.forgeMode;
+            if (journey)
+            {
+                if (Mode == Phase.Won || Mode == Phase.Lost) { ResetBuild(); return; }
+                if (Mode != Phase.Setup || !view.choosingWeapon || view.FreePoints != 0) return;
+                view.setupBuild = new ForgeBuild();
+                WeaveLoom.BeginJourney(view.setupBuild, view.starterStyle);
+                view.saved = new WeaveDraft();
+            }
+            else
+            {
+                // Retained for the opt-in catalogue and animation checks only.
+                var bars = view.saved.Bars;
+                view.setupBuild.Traits = (int[])view.saved.Traits.Clone();
+                view.setupBuild.Weave = new WeaveState { Cards = bars[0] };
+                view.setupBuild.WeaveArt = new WeaveState { Cards = WeavePlan.ForArt(bars[1], view.setupBuild.Art) };
+                view.setupBuild.WeaveStep = new WeaveState { Cards = bars[2] };
+                WeaveLoom.Begin(view.setupBuild);
+            }
             var host = new MatchHost(ManualClock ? 213 : Guid.NewGuid().GetHashCode());
             if (!host.Join(1, view.points, view.weapon, view.active, view.passive) ||
                 (view.forgeMode && !host.EquipForge(1, view.setupBuild)) || !host.Begin()) return;
             Attach(host.Connect(1), host);
-            if (Self.Forge != null && !ManualClock) ToggleRules(true);
+            view.preBattle = journey;
+            if (Self.Forge != null && (journey || !ManualClock)) ToggleRules(true);
         }
 
         // Call on the Unity thread once the first complete frame is available.
@@ -81,6 +106,7 @@ namespace RogueLike25D.GAS
             solo = localHost;
             feed = next;
             view.remote = solo == null;
+            view.preBattle = false;
             view.rulesOpen = false;
             view.toggleRules = ToggleRules;
             view.paused = view.wide = false;
@@ -125,7 +151,7 @@ namespace RogueLike25D.GAS
                 if (!feed.Poll()) return;
                 view.saved = view.draft.FromLive(Self.Forge);
                 view.SetFrame(State, Self);
-                view.rulesOpen = view.paused = false;
+                view.rulesOpen = view.paused = view.preBattle = false;
             }
             view.buttons.Clear();
             controls.Reset();
@@ -135,7 +161,10 @@ namespace RogueLike25D.GAS
         public void ResetBuild()
         {
             if (view.remote) return;
-            view.rulesOpen = false;
+            view.CancelWeaveDrag();
+            view.rulesOpen = view.preBattle = view.choosingWeapon = false;
+            controls.Reset();
+            impact.Reset();
             previousPoints = (int[])view.points.Clone();
             previousBuild = view.setupBuild.Copy();
             view.CloseBrowser();
@@ -259,6 +288,7 @@ namespace RogueLike25D.GAS
             if (view.remote) Receive();
             var mouse = Mouse.current;
             var key = Keyboard.current;
+            if (key?.f11Key.wasPressedThisFrame == true) { view.ToggleDisplay(); return; }
             if (mouse != null)
             {
                 var pos = mouse.position.ReadValue();
@@ -278,6 +308,18 @@ namespace RogueLike25D.GAS
                 }
                 if (left.wasPressedThisFrame && view.Click(view.pointer, PlayPick)) return;
             }
+            if (Mode == Phase.Setup && view.journey)
+            {
+                if (key?.escapeKey.wasPressedThisFrame == true) CancelSetup();
+                else if (key?.enterKey.wasPressedThisFrame == true) view.AdvanceSetup();
+                else if (view.choosingWeapon && key != null)
+                {
+                    int choice = key.digit1Key.wasPressedThisFrame ? 0 : key.digit2Key.wasPressedThisFrame ? 1 :
+                        key.digit3Key.wasPressedThisFrame ? 2 : key.digit4Key.wasPressedThisFrame ? 3 : key.digit5Key.wasPressedThisFrame ? 4 : -1;
+                    if (choice >= 0) view.starterStyle = choice;
+                }
+                return;
+            }
             if (view.rulesOpen)
             {
                 if (mouse == null) view.CancelWeaveDrag();
@@ -286,9 +328,10 @@ namespace RogueLike25D.GAS
                 else if (key?.escapeKey.wasPressedThisFrame == true)
                 {
                     if (view.draft.PickingTraits || view.draft.ViewingPerks) view.draft.CloseTraits();
+                    else if (view.preBattle) CancelSetup();
                     else { view.BeginRules(Self.Forge); ToggleRules(false); }
                 }
-                else if (view.waitingForFirstMove && key?.pKey.wasPressedThisFrame == true) { ToggleRules(false); ResetBuild(); }
+                else if (view.waitingForFirstMove && key?.pKey.wasPressedThisFrame == true) ResetBuild();
                 return;
             }
             if (InRoom && !view.remote && Self.Forge != null && key?.bKey.wasPressedThisFrame == true)

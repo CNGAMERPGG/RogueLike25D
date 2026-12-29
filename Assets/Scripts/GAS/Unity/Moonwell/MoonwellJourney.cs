@@ -1,0 +1,148 @@
+using System;
+using RogueLike25D.Moonwell;
+using UnityEngine;
+
+namespace RogueLike25D.GAS
+{
+    internal sealed partial class MoonwellView
+    {
+        internal bool journey = true, preBattle, choosingWeapon;
+        internal int starterStyle;
+        int windowWidth = 1280, windowHeight = 720;
+        static readonly int[] Assault = { 10, 10, 3, 2, 1, 0, 4, 0, 0 };
+        static readonly int[] Steady = { 6, 3, 6, 8, 4, 0, 3, 0, 0 };
+        static readonly Skill[] StarterPoses = { Skill.Magic, Skill.Twins, Skill.Greatsword, Skill.Hammer, Skill.Spear };
+        static readonly string[] Handling = { "攻守均衡", "贴身快攻", "大幅横扫", "近身重击", "远距突刺" };
+
+        internal int FreePoints
+        {
+            get
+            {
+                int remaining = Blades.Budget;
+                foreach (int point in points) remaining -= point;
+                return remaining;
+            }
+        }
+
+        internal void ApplyPreset(int index)
+        {
+            if (index == 3) Array.Clear(points, 0, points.Length);
+            else points = (int[])(index == 0 ? Blades.Balanced : index == 1 ? Assault : Steady).Clone();
+        }
+
+        internal void AdvanceSetup()
+        {
+            if (FreePoints != 0) return;
+            if (!choosingWeapon) choosingWeapon = true;
+            else menu.StartTrial();
+            buttons.Clear();
+        }
+
+        internal void ToggleDisplay()
+        {
+            if (Application.isEditor || Application.isBatchMode) return;
+            CancelWeaveDrag();
+            buttons.Clear();
+            if (Screen.fullScreen)
+            {
+                Screen.SetResolution(Math.Min(windowWidth, Screen.currentResolution.width),
+                    Math.Min(windowHeight, Screen.currentResolution.height), FullScreenMode.Windowed);
+                return;
+            }
+            windowWidth = Screen.width;
+            windowHeight = Screen.height;
+            Screen.SetResolution(Screen.currentResolution.width, Screen.currentResolution.height, FullScreenMode.FullScreenWindow);
+        }
+
+        void DisplayButton(float x, float y)
+        {
+            if (Application.isEditor) return;
+            Button(Screen.fullScreen ? "窗口模式    F11" : "全屏模式    F11", x, y, 196, 44, ToggleDisplay, false, 18);
+        }
+
+        void JourneySetup()
+        {
+            GUI.DrawTexture(new Rect(0, 0, w, h), room, ScaleMode.ScaleAndCrop);
+            Box(0, 0, w, h, Fade(ink, .74f));
+            float x = (w - 1110) * .5f, y = (h - 690) * .5f;
+            Text("月 泉 神 殿", x, y, 300, 56, 34, ivory, true);
+            int step = choosingWeapon ? 1 : 0;
+            for (int i = 0; i < 3; i++)
+            {
+                float xx = x + 301 + i * 176;
+                Text(i == 0 ? "01   属性加点" : i == 1 ? "02   选择武器" : "03   武技编织",
+                    xx, y, 170, 54, 20, step == i ? mint : step > i ? ivory : muted);
+                Box(xx, y + 54, 170, 3, i <= step ? mint : teal);
+            }
+            DisplayButton(x + 914, y + 5);
+            if (choosingWeapon) StarterWeapons(x, y);
+            else AllocatePoints(x, y);
+        }
+
+        void AllocatePoints(float x, float y)
+        {
+            int free = FreePoints;
+            Panel(x, y + 89, 702, 584, teal);
+            Text("分配属性", x + 32, y + 108, 268, 58, 28, ivory, true);
+            Text("剩余   " + free + " / " + Blades.Budget, x + 457, y + 111, 208, 50, 24, free == 0 ? mint : gold);
+            Box(x + 32, y + 174, 636, 2, teal);
+            for (int i = 0; i < 7; i++)
+            {
+                int stat = i;
+                float top = y + 195 + 58 * i;
+                Text(Blades.Stats[i], x + 33, top, 126, 43, 20, ivory, true);
+                Text(Blades.Value(i, points[i]).ToString("0.##") + StatSuffix(i), x + 150, top, 118, 43, 19, mint);
+                Button("−", x + 282, top, 43, 43, points[i] == 0 ? null : (Action)(() => points[stat]--), false, 24);
+                for (int n = 0; n < 10; n++)
+                    Box(x + 342 + 19 * n, top + 11, 15, 21, points[i] > n ? mint : teal);
+                Text(points[i].ToString(), x + 539, top, 54, 43, 22, ivory);
+                Button("+", x + 617, top, 43, 43, free == 0 || points[i] >= 10 ? null : (Action)(() => points[stat]++), false, 24);
+            }
+            Button("均衡", x + 32, y + 604, 144, 46, () => ApplyPreset(0));
+            Button("强攻", x + 195, y + 604, 144, 46, () => ApplyPreset(1));
+            Button("坚守", x + 358, y + 604, 144, 46, () => ApplyPreset(2));
+            Button("清空", x + 521, y + 604, 144, 46, () => ApplyPreset(3));
+            float card = x + 726;
+            Panel(card, y + 89, 384, 584, teal);
+            Text("兵 刃 大 师", card + 16, y + 114, 352, 50, 27, gold);
+            Box(card + 39, y + 366, 306, 3, teal);
+            SpriteAt(0, 3, new Vector2(card + 192, y + 366), 186);
+            Text("生命   " + Blades.Value(3, points[3]).ToString("0.#") + " 颗心", card + 20, y + 391, 344, 44, 23, ivory);
+            Text(free > 0 ? "每项最多 10 点\n也可以直接选一套加点方案" : "属性已分配完毕\n选择一把趁手的武器出发", card + 18, y + 459, 348, 76, 20, muted);
+            Button(free > 0 ? "还需分配 " + free + " 点" : "选择武器    →", card + 26, y + 576, 332, 70,
+                free > 0 ? null : (Action)AdvanceSetup, free == 0, 23);
+        }
+
+        void StarterWeapons(float x, float y)
+        {
+            Text("选择起始武器", x, y + 83, 565, 58, 29, ivory, true);
+            Text("数字键 1 至 5 切换武器", x + 754, y + 89, 356, 45, 18, muted);
+            for (int i = 0; i < StarterPoses.Length; i++)
+            {
+                int style = i;
+                var item = ForgeCatalog.Starter(i);
+                var area = new Rect(x + i * 224, y + 157, 214, 290);
+                bool picked = i == starterStyle;
+                var edge = picked ? mint : area.Contains(pointer) ? gold : teal;
+                Panel(area.x, area.y, area.width, area.height, edge);
+                if (picked) Box(area.x + 2, area.y + 2, 210, 286, Fade(mint, .07f));
+                Text("0" + (i + 1), area.x + 13, area.y + 9, 49, 30, 18, picked ? mint : muted, true);
+                var origin = new Vector2(area.center.x - 42, area.y + 145);
+                Vector2 direction = new Vector2(.88f, -.8f);
+                if (i == 1) Hold(StarterPoses[i], origin + new Vector2(14, 18), direction, 109, true);
+                Hold(StarterPoses[i], origin, direction, i == 1 ? 109 : 124);
+                Text(item.Name, area.x, area.y + 177, area.width, 50, 26, ivory);
+                Text(Handling[i], area.x, area.y + 229, area.width, 35, 19, picked ? mint : muted);
+                buttons.Add((area, () => starterStyle = style));
+            }
+            var current = ForgeCatalog.Starter(starterStyle);
+            Panel(x, y + 464, 1110, 118, teal);
+            Text(current.Text, x + 26, y + 476, 664, 47, 21, ivory, true);
+            Text("左键   攻击          右键   格挡          空格   闪避", x + 26, y + 527, 650, 40, 19, muted, true);
+            Text("单击威力   " + current.Power.ToString("0%") + " 攻击力", x + 700, y + 479, 380, 41, 21, mint);
+            Text("基础攻速   " + current.Rate.ToString("0.##") + " 击 / 秒", x + 700, y + 526, 380, 41, 20, ivory);
+            Button("返回加点    Esc", x, y + 607, 211, 64, menu.CancelSetup);
+            Button("进入编织    →", x + 785, y + 607, 325, 64, AdvanceSetup, true, 23);
+        }
+    }
+}

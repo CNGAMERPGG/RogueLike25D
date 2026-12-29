@@ -15,7 +15,7 @@ namespace RogueLike25D.Moonwell
             new[] { "010", "0112", "12123", "12134", "23244" }       // spear
         };
         static readonly int[] styles = { 0, 1, 2, 3, 4, 0, 2, 1, 3, 4, 1, 2, 0, 0, 4, 0 };
-        static int[] PatternFor(int family, int grade, int variant)
+        int[] PatternFor(int family, int grade, int variant)
         {
             int style = styles[family];
             string pattern = templates[style][grade];
@@ -36,19 +36,77 @@ namespace RogueLike25D.Moonwell
                 pattern = pattern[pattern.Length - 1] + pattern.Substring(0, pattern.Length - 1);
             }
             else if (variant == 2 && grade < 4) pattern = "0" + pattern;
-            return Array.ConvertAll(pattern.ToCharArray(), c => c - '0');
+            return Array.ConvertAll(pattern.ToCharArray(), c => IsJourney ? Math.Min(grade, c - '0') : c - '0');
         }
-        static int[] Sockets(int grade) => new[] { grade <= 2 ? grade : grade - 1,
+        int[] Sockets(int grade) => IsJourney ? new[] { Math.Max(0, grade - 1), grade, grade } :
+            new[] { grade <= 2 ? grade : grade - 1,
             Math.Min(4, grade + 1), Math.Min(4, grade + 2) };
+
+        public static WeaveLoom BeginJourney(ForgeBuild b, int style)
+        {
+            if (b == null) throw new ArgumentNullException(nameof(b));
+            if ((uint)style >= templates.Length) throw new ArgumentOutOfRangeException(nameof(style));
+            var loom = new WeaveLoom { Stage = 1 };
+            b.Loom = loom;
+            b.Weapon = style * 3;
+            b.Art = 7;
+            b.Step = 0;
+            b.Level = b.StepLevel = 1;
+            b.Lab = b.Sanctuary = b.UsedManualArt = false;
+            b.Split = true;
+            b.Storage = b.Count = b.Depth = 0;
+            b.Recall = b.Echo = b.AnchorLife = b.Saved = b.GuardMeter = b.MoonCharge = 0;
+            b.Traits = WeaveTraits.Empty();
+            b.Flow = new RuleState();
+            for (int i = 0; i < b.Flow.Rules.Length; i++) b.Flow.Rules[i].Enabled = false;
+            b.Mods = new int[11];
+            for (int i = 0; i < b.Mods.Length; i++) b.Mods[i] = -1;
+            b.Deals = Array.Empty<int>();
+            loom.rows[0] = loom.PatternFor(b.Family, 0, 0);
+            loom.rows[1] = new int[3];
+            loom.rows[2] = new int[3];
+            loom.rows[3] = loom.Sockets(0);
+            WeaveState Initial(int bar) => new WeaveState { Cards = new[] { new WeaveCard(loom.BasicMove(bar)) } };
+            b.Weave = Initial(0);
+            b.WeaveArt = Initial(1);
+            b.WeaveStep = Initial(2);
+            return loom;
+        }
+
+        // Grant milestones once, including when a resumed run advances several rooms.
+        // A player's own slot improvements never grant the starter weapon its unique passive.
+        public void Reach(ForgeBuild b, int room)
+        {
+            if (!IsJourney || b?.Loom != this || room <= Stage) return;
+            int next = Math.Min(RoomPlan.LastRoom, room);
+            if (Stage < 3 && next >= 3)
+            {
+                int tail = Size(0) - 1;
+                rows[0][tail] = Math.Max(rows[0][tail], 1);
+                rows[3][0] = Math.Max(rows[3][0], 1);
+            }
+            for (int tier = 1; tier <= 4; tier++)
+            {
+                int unlock = 3 + (tier - 1) * 5;
+                if (Stage >= unlock || next < unlock) continue;
+                for (int bar = 1; bar <= 2; bar++)
+                {
+                    int end = Size(bar) - 1;
+                    rows[bar][end] = Math.Max(rows[bar][end], tier);
+                    rows[bar][0] = Math.Max(rows[bar][0], Math.Max(1, tier - 1));
+                }
+            }
+            Stage = next;
+        }
 
         public static WeaveLoom Begin(ForgeBuild b)
         {
             var loom = new WeaveLoom { WeaponGrade = 2 };
             b.Loom = loom;
-            loom.rows[0] = PatternFor(b.Family, 2, 0);
+            loom.rows[0] = loom.PatternFor(b.Family, 2, 0);
             loom.rows[1] = b.Card(1).Rate >= 9 ? new[] { 3, 3, 4 } : new[] { 2, 3, 4 };
             loom.rows[2] = b.Card(2).Rate >= 4.5f ? new[] { 3, 3, 4 } : new[] { 2, 3, 4 };
-            loom.rows[3] = Sockets(2);
+            loom.rows[3] = loom.Sockets(2);
             if (b.Weave == null) b.Weave = new WeaveState { Cards = WeavePlan.Default(0) };
             if (b.WeaveArt == null) b.WeaveArt = new WeaveState { Cards = WeavePlan.Default(1) };
             if (b.WeaveStep == null) b.WeaveStep = new WeaveState { Cards = WeavePlan.Default(2) };
@@ -71,7 +129,7 @@ namespace RogueLike25D.Moonwell
                 var source = state.Cards ?? WeavePlan.Default(bar);
                 if (bar == 1) source = WeavePlan.ForArt(source, b.Art);
                 var cards = new WeaveCard[Math.Max(1, Math.Min(Size(bar), source.Length))];
-                var basic = new WeaveCard(bar == 0 ? WeaveMove.Weapon : WeaveMove.Native);
+                var basic = new WeaveCard(BasicMove(bar));
                 bool orphan = false;
                 for (int i = 0; i < cards.Length; ++i)
                 {
@@ -85,7 +143,7 @@ namespace RogueLike25D.Moonwell
                         cards[i].Extra = WeaveMod.None;
                         if (!CanFire(cards, bar, i, 2)) cards[i].Mod = WeaveMod.None;
                     }
-                    if (orphan || !Allows(card.Move) || !Allows(card.Link) || !CanFire(cards, bar, i, 2))
+                    if (orphan || !AllowsMove(bar, card.Move) || !Allows(card.Link) || !CanFire(cards, bar, i, 2))
                     {
                         cards[i] = basic;
                         orphan = true;

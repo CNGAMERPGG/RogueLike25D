@@ -15,6 +15,22 @@ namespace RogueLike25D.Moonwell
         public static readonly string[] Styles = { "三段连斩，第三剑可转向", "左右交替，第六刀交叉切入", "横扫接下劈，收招时可蓄下一剑", "侧撞接砸地，锤头命中削韧翻倍", "两刺接横扫，枪尖最后四分之一为甜点区", "盾推接剑斩，起手 0.15 秒可正面格挡", "拔刀接斜斩，停攻 0.6 秒归鞘", "直拳连打，第五拳上勾", "斜砍接回拉，内刃把敌人拉近半步", "甩出再收回，往返各分一半伤害", "连刺三次，最后一刺前踏半步", "半环割草，外沿命中留下 3 秒镰痕", "双轮轮流掷出，去回各一半，接住可立即续掷", "伞尖点刺两次，第三次开伞横扫", "旗杆横击，第三段在脚下插旗 6 秒，限一面", "逐柄射出六剑，第六击后自动收剑 0.7 秒" };
         public static int Count(int pool) => Rows[pool].Length;
         public static ForgeCard Get(int pool, int id) => Rows[pool][id];
+
+        // Journey starters share the family's pose and slot layout, not its unique effects.
+        // Do not append them to Rows: those indices are also draft and save identifiers.
+        static readonly ForgeCard[] starters =
+        {
+            new ForgeCard("单手剑", "单手剑", "横斩 → 反挑 → 直刺。攻速适中，末击向前刺出。", 1.70f, 80),
+            new ForgeCard("双刀", "双刀", "左斩 → 右斩 → 快切 → 十字斩。攻速最快，距离短。", 3.00f, 45),
+            new ForgeCard("双手剑", "双手剑", "斜劈 → 回旋横斩。出手慢，第二击覆盖更宽。", 1.05f, 132),
+            new ForgeCard("大锤", "大锤", "横抡 → 下砸。出手最慢，单击伤害最高。", .92f, 154),
+            new ForgeCard("长枪", "长枪", "直刺 → 探枪 → 横扫。前两击窄而远，第三击扫向两侧。", 1.65f, 82)
+        };
+        public static ForgeCard Starter(int style) => starters[style];
+        internal static readonly ForgeCard BasicGuard = new ForgeCard("格挡", "弹反",
+            "正面格挡 0.5 秒，前 0.15 秒为完美弹反。成功时反击并刷新冷却。", 8f, 0);
+        internal static readonly ForgeCard BasicDodge = new ForgeCard("闪避", "位移",
+            "沿移动方向闪避 3 米，静止时朝鼠标方向闪避。可储存两次。", 3f, 0);
         static readonly ForgeCard[][] Rows ={
             new [] {
                 new ForgeCard("听潮", "单手剑", "每第三次普攻发射一道固定宽度的月牙，造成 70% 伤害。", 1.70f, 90),
@@ -311,7 +327,15 @@ namespace RogueLike25D.Moonwell
             return lab ? max : Math.Min(max, 1 + floor / 5);
         }
         public int Index(int g) => g == 0 ? Weapon : g == 1 ? Art : Step;
-        public ForgeCard Card(int g) => ForgeCatalog.Get(g, Index(g));
+        internal bool StarterWeapon => Loom?.IsStarter == true && (uint)Family < 5 && Weapon % 3 == 0;
+        internal bool BasicGuard => Loom?.IsJourney == true && Art == 7;
+        public ForgeCard Card(int g)
+        {
+            if (g == 0 && StarterWeapon) return ForgeCatalog.Starter(Family);
+            if (g == 1 && BasicGuard) return ForgeCatalog.BasicGuard;
+            if (g == 2 && Loom?.IsJourney == true && Step == 0) return ForgeCatalog.BasicDodge;
+            return ForgeCatalog.Get(g, Index(g));
+        }
         public int Family => Weapon / 3;
         public bool Has(int g, int i) => Array.IndexOf(Mods, i, Start(g), Limit(g, 20, true)) >= 0;
         bool AutoKit => Loom != null && Loom.Has(LoomPerk.Signal) && Loom.Has(LoomPerk.Call) && Loom.Has(LoomPerk.Auto);

@@ -131,7 +131,7 @@ namespace RogueLike25D.GAS
             Panel(w / 2 - 185, 19, 370, 53, teal);
             Text("第 " + State.Room + " / " + BladeSession.LastRoom + " 关    ·    " + wave, w / 2 - 181, 20, 362, 50, 20, State.WaveDelay > 0 ? gold : ivory);
             Box(w - 271, 23, 248, 42, panel);
-            Text("M  全图    /    Esc  暂停配装", w - 271, 23, 248, 42, 17, muted);
+            Text("M  全图     Esc  暂停", w - 271, 23, 248, 42, 17, muted);
             if (f.Forge?.Weave != null && !remote && !paused) WeaveHud(f.Forge);
             if (Mode == Phase.Cleared)
             {
@@ -144,8 +144,7 @@ namespace RogueLike25D.GAS
             if (!remote && waitingForFirstMove && !paused)
             {
                 Panel(w / 2 - 316, h - 178, 632, 68, teal);
-                Text("WASD 移动即开战", w / 2 - 303, h - 173, 263, 56, 21, ivory);
-                Button("[ P ]  初始加点与配装  ·  30 点", w / 2 - 24, h - 168, 325, 47, menu.ResetBuild, true, 19);
+                Text("WASD 移动   ·   左键攻击   ·   右键格挡   ·   空格闪避", w / 2 - 305, h - 173, 610, 56, 21, ivory);
             }
             // Leave room for the local charge meter at the southern edge of the court.
             bool raise = Mathf.Abs(localFoot.x - w / 2) < 336 && localFoot.y + 52 > h - 94;
@@ -338,8 +337,7 @@ namespace RogueLike25D.GAS
             Panel(x - 416, y - 180, 832, 360, gold);
             Text(Mode == Phase.Won ? "月泉已澄    /    试炼完成" : "试炼未竟", x - 410, y - 146, 820, 72, 37, gold);
             Text("第 " + State.Room + " 关     ·     击败 " + Self.Kills + " 名守卫     ·     战斗 " + State.Tick / 60 + " 秒", x - 410, y - 53, 820, 58, 22, ivory);
-            if (!remote) Button("重新配装", x - 240, y + 63, 224, 65, menu.ResetBuild);
-            if (!remote) Button("再战一次", x + 16, y + 63, 224, 65, menu.StartTrial, true);
+            if (!remote) Button("再战一次", x - 142, y + 63, 284, 65, menu.ResetBuild, true);
         }
     }
 }

@@ -81,7 +81,11 @@ namespace RogueLike25D.GAS
             var matrix = GUI.matrix; var color = GUI.color;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1)); GUI.color = Color.white;
             buttons.Clear();
-            if (Mode == Phase.Setup) Setup();
+            if (Mode == Phase.Setup)
+            {
+                if (journey && forgeMode) JourneySetup();
+                else Setup();
+            }
             else
             {
                 var stable = GUI.matrix;

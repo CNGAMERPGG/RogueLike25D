@@ -11,28 +11,34 @@ namespace RogueLike25D.GAS
             "跟随左键出招，强化连击和收招。",
             "跟随右键施放，影响主动技与自定义动作。",
             "跟随空格闪避，强化路径、落点与反击。",
-            "下方彩条标明所需品质，词条只能装进同级或更高的格子。"
+            "装备后，跟随武器攻击生效。"
         };
         Color PoolTint(int bar) => bar == 0 ? mint : bar == 1 ? violet :
             bar == 2 ? new Color(.49f, .82f, 1) : gold;
         internal Rect TraitCell(int bar, int slot)
         {
-            if (bar == WeaveTraits.Weapon)
-                return new Rect(BoardX + 198 + slot * 246, BoardY + 346, 237, 45);
-            int row = Array.IndexOf(draft.Order, bar);
-            return new Rect(BoardX + 1080 + 126 * slot, BoardY + 60 + 95 * row, 120, 88);
+            if (FirstLesson || draft.ViewingPerks || draft.Page != bar || !draft.HasTraits(bar)) return HiddenCell;
+            return bar == WeaveTraits.Weapon
+                ? new Rect(BoardX + 24 + slot * 394, BoardY + 202, 384, 104)
+                : new Rect(BoardX + 806 + 199 * slot, BoardY + 144, 191, 47);
         }
-        internal Rect TraitOption(int id) => new Rect(BoardX + 25 + (id % 8) * 164,
-            BoardY + 460 + (id / 8) * 68, 155, 60);
+        internal Rect TraitOption(int id)
+        {
+            int bar = draft.TraitBar;
+            if (FirstLesson || bar < 0 || draft.ViewingPerks || !draft.OffersTrait(bar, id)) return HiddenCell;
+            int at = 0;
+            for (int i = 0; i < id; i++) if (draft.OffersTrait(bar, i)) at++;
+            return new Rect(BoardX + 24 + (at % 6) * 197, BoardY + 380 + (at / 6) * 59, 187, 51);
+        }
 
         Token TraitAtPoint(Vector2 point)
         {
-            for (int bar = 0; bar <= WeaveTraits.Weapon; bar++)
-                for (int slot = 0; slot < WeaveTraits.Limit(bar); slot++)
-                    if (TraitCell(bar, slot).Contains(point)) return new Token(Part.Socket, bar, slot);
+            int bar = draft.Page;
+            for (int slot = 0; slot < WeaveTraits.Limit(bar); slot++)
+                if (TraitCell(bar, slot).Contains(point)) return new Token(Part.Socket, bar, slot);
             if (draft.PickingTraits)
-                for (int id = 0; id < WeaveTraits.Count(draft.TraitBar); id++)
-                    if (TraitOption(id).Contains(point)) return new Token(Part.Trait, draft.TraitBar, id);
+                for (int id = 0; id < WeaveTraits.Count(bar); id++)
+                    if (TraitOption(id).Contains(point)) return new Token(Part.Trait, bar, id);
             return default;
         }
 
@@ -41,7 +47,7 @@ namespace RogueLike25D.GAS
             if (dest.Kind == Part.Outside) return;
             if (dest.Kind != Part.Socket || src.Bar != dest.Bar)
             {
-                draft.Warning = "只能放入「" + traitTitles[src.Bar] + "」槽。拖动行头可以调整整栏的显示位置。";
+                draft.Warning = "只能放入「" + traitTitles[src.Bar] + "」槽。";
                 return;
             }
             int id = src.Kind == Part.Socket ? draft.TraitAt(src.Bar, src.Id) : src.Id;
@@ -52,25 +58,18 @@ namespace RogueLike25D.GAS
         {
             bool weapon = bar == WeaveTraits.Weapon;
             Color color = PoolTint(bar);
+            if (!draft.HasTraits(bar))
+            {
+                if (weapon) OpeningPage(bar);
+                return;
+            }
             if (weapon)
             {
-                var top = BoardY + 346;
-                Button("武器  ·  " + Self.Forge.Card(0).Name, BoardX + 24, top, 166, 45,
-                    () => draft.FocusTrait(WeaveTraits.Weapon, 0), draft.TraitBar == bar, 17);
-                if (draft.Loom != null)
-                {
-                    bool fresh = HasNewPerks(draft.Loom);
-                    Button(draft.ViewingPerks ? "返回编织" : fresh ? "本局强化  · 新" : "本局强化", BoardX + 943, top, 157, 45,
-                        () =>
-                        {
-                            bool close = draft.ViewingPerks;
-                            draft.CloseTraits();
-                            if (!close) draft.PerkPage = 0;
-                        }, draft.ViewingPerks || fresh, 17);
-                }
-                Button(draft.HasEmpty ? "一键补齐所有空槽" : "已装满 9 个槽", BoardX + 1109, top, 217, 45,
-                    draft.HasEmpty ? (Action)draft.FillEmpty : null, false, 17);
+                var blade = Self.Forge.Card(0);
+                Text(blade.Name, BoardX + 25, BoardY + 139, 215, 56, 24, ivory, true);
+                Text(blade.Text, BoardX + 248, BoardY + 139, 938, 56, 17, muted, true);
             }
+            else Text("专属词条", BoardX + 692, BoardY + 144, 106, 47, 18, color);
             for (int j = 0; j < WeaveTraits.Limit(bar); j++)
             {
                 Rect cell = TraitCell(bar, j);
@@ -82,16 +81,15 @@ namespace RogueLike25D.GAS
                 Box(cell.x + 2, cell.y + 2, cell.width - 4, cell.height - 4, hot || active ? teal : ink);
                 if (weapon)
                 {
-                    int grade = draft.Loom?.Grade(bar, j) ?? 0;
-                    var tint = SlotColor(grade);
-                    Box(cell.x + 2, cell.y + 2, 5, cell.height - 4, tint);
-                    Text(WeaveLoom.GradeName(grade), cell.x + 10, cell.y, 56, cell.height, 16, tint);
-                    Text(name, cell.x + 66, cell.y, 165, cell.height, 18, equipped < 0 ? muted : ivory);
+                    var tint = SlotColor(draft.Loom?.Grade(bar, j) ?? 0);
+                    Box(cell.x + 3, cell.y + 2, cell.width - 6, 5, tint);
+                    Text("词条槽  " + (j + 1), cell.x, cell.y + 14, cell.width, 33, 17, tint);
+                    Text(name, cell.x, cell.y + 47, cell.width, 46, 22, equipped < 0 ? muted : ivory);
                 }
                 else
                 {
-                    Text("◇ 专属 " + (j + 1), cell.x, cell.y + 7, cell.width, 27, 15, color);
-                    Text(name, cell.x, cell.y + 34, cell.width, 44, 18, equipped < 0 ? muted : ivory);
+                    Text((j + 1).ToString(), cell.x, cell.y, 42, cell.height, 17, color);
+                    Text(name, cell.x + 42, cell.y, cell.width - 55, cell.height, 18, equipped < 0 ? muted : ivory);
                 }
             }
         }
@@ -106,6 +104,21 @@ namespace RogueLike25D.GAS
             return false;
         }
 
+        void PerkButton()
+        {
+            var loom = draft.Loom;
+            if (loom == null) return;
+            for (int i = 0; i < LoomCards.Count; i++)
+            {
+                if (!loom.Has((LoomPerk)i)) continue;
+                bool fresh = HasNewPerks(loom);
+                Button(draft.ViewingPerks ? "返回编织" : fresh ? "本局强化  · 新" : "本局强化",
+                    BoardX + 711, BoardY + 12, 188, 43, () => draft.PerkPage = draft.ViewingPerks ? -1 : 0,
+                    draft.ViewingPerks || fresh, 17);
+                return;
+            }
+        }
+
         void PerkPanel()
         {
             var loom = draft.Loom;
@@ -114,13 +127,15 @@ namespace RogueLike25D.GAS
             for (int i = 0; i < LoomCards.Count; i++) if (loom.Has((LoomPerk)i)) count++;
             int pages = Mathf.Max(1, (count + perPage - 1) / perPage);
             float x = BoardX, y = BoardY;
-            Text("本局强化  /  " + count, x + 30, y + 397, 216, 53, 21, gold, true);
+            Text("本局强化   /   " + count, x + 30, y + 151, 230, 53, 23, gold, true);
             Text("每组上限 " + draft.Depth + " 招    /    " + (loom.Reverse ? "左键逆序" : "左键正序") +
-                "    /    " + (draft.DoubleMod ? "双重修饰" : "单修饰"), x + 265, y + 397, 587, 53, 18, mint, true);
-            Button("‹", x + 878, y + 401, 52, 44, draft.PerkPage > 0 ? (Action)(() => draft.PerkPage--) : null);
-            Text((draft.PerkPage + 1) + " / " + pages, x + 931, y + 401, 88, 44, 17, ivory);
-            Button("›", x + 1021, y + 401, 52, 44, draft.PerkPage + 1 < pages ? (Action)(() => draft.PerkPage++) : null);
-            Button("返回编织", x + 1110, y + 401, 216, 44, draft.CloseTraits, false, 18);
+                (draft.DoubleMod ? "    /    双重修饰" : ""), x + 273, y + 151, 587, 53, 18, mint, true);
+            if (pages > 1)
+            {
+                Button("‹", x + 996, y + 155, 52, 44, draft.PerkPage > 0 ? (Action)(() => draft.PerkPage--) : null);
+                Text((draft.PerkPage + 1) + " / " + pages, x + 1049, y + 155, 88, 44, 17, ivory);
+                Button("›", x + 1138, y + 155, 52, 44, draft.PerkPage + 1 < pages ? (Action)(() => draft.PerkPage++) : null);
+            }
 
             int shown = -draft.PerkPage * perPage;
             int inspect = -1;
@@ -134,71 +149,68 @@ namespace RogueLike25D.GAS
                     if (!loom.Has(perk) || (section == 0) != fresh) continue;
                     int at = shown++;
                     if (at < 0) continue;
-                    Rect r = new Rect(x + 25 + (at % 4) * 328, y + 454 + (at / 4) * 57, 318, 50);
+                    Rect r = new Rect(x + 24 + (at % 3) * 394, y + 221 + (at / 3) * 73, 384, 64);
                     Color tint = SlotColor(LoomCards.Grade(perk));
                     bool hot = r.Contains(pointer);
                     Box(r.x, r.y, r.width, r.height, hot ? teal : ink);
                     Box(r.x, r.y, 5, r.height, tint);
                     if (fresh) Text("新", r.x + 7, r.y, 34, r.height, 15, gold);
-                    Text(LoomCards.Title(perk), r.x + 43, r.y, 205, r.height, 18, tint, true);
-                    Text("× " + loom.Rank(perk), r.x + 250, r.y, 66, r.height, 16, ivory);
+                    Text(LoomCards.Title(perk), r.x + 43, r.y, 249, r.height, 20, tint, true);
+                    Text("× " + loom.Rank(perk), r.x + 303, r.y, 66, r.height, 18, ivory);
                     if (hot || inspect < 0) inspect = i;
                 }
             }
-            if (count == 0)
-                Text("通关后可选择锻造、获取新组件或改变编织规则。", x + 30, y + 479, 1290, 84, 21, muted);
             if (inspect >= 0)
             {
                 var item = (LoomPerk)inspect;
-                Text(LoomCards.Title(item), x + 32, y + 629, 201, 45, 19, SlotColor(LoomCards.Grade(item)), true);
-                Text(LoomCards.Description(item), x + 238, y + 622, 1086, 52, 17, ivory, true);
+                Box(x + 24, y + 527, 1172, 89, ink);
+                Text(LoomCards.Title(item), x + 42, y + 527, 201, 89, 21, SlotColor(LoomCards.Grade(item)), true);
+                Text(LoomCards.Description(item), x + 244, y + 527, 932, 89, 19, ivory, true);
             }
-            Text("选中动作格返回编织。新解锁的组件在对应栏中有金色标记。", x + 28, y + 685, 880, 45, 17, mint, true);
         }
 
         void TraitPicker(Token hover)
         {
             int pool = draft.TraitBar, slot = draft.TraitSlot;
+            if (!draft.HasTraits(pool)) return;
             var color = PoolTint(pool);
             int selected = draft.TraitAt(pool, slot);
             float x = BoardX, y = BoardY;
-            Text(traitTitles[pool] + "   /   槽 " + (slot + 1), x + 28, y + 397, 268, 53, 22, color, true);
-            Text(traitHelp[pool], x + 295, y + 397, 635, 53, 17, muted, true);
-            Button("卸下", x + 954, y + 401, 146, 44,
-                selected >= 0 ? (Action)(() => draft.EquipTrait(pool, slot, -1)) : null, false, 18);
-            Button("返回动作    Esc", x + 1110, y + 401, 216, 44, draft.CloseTraits, false, 18);
+            Text(traitTitles[pool] + "   /   槽 " + (slot + 1), x + 28, y + 315, 229, 53, 22, color, true);
+            Text(traitHelp[pool], x + 262, y + 315, 495, 53, 17, muted, true);
+            int at = WeaveTraits.Start(pool), size = WeaveTraits.Limit(pool);
+            if (draft.FreeTraitSlot(pool) >= 0)
+                Button("补齐本栏", x + 761, y + 319, 137, 44, () => draft.FillEmpty(pool), false, 17);
+            if (selected >= 0)
+                Button("卸下", x + 908, y + 319, 109, 44, () => draft.EquipTrait(pool, slot, -1), false, 17);
+            if (pool != WeaveTraits.Weapon)
+                Button("返回动作", x + 1027, y + 319, 168, 44, draft.CloseTraits, false, 17);
+            bool equipped = false;
+            for (int i = at; i < at + size; i++) if (draft.Traits[i] >= 0) equipped = true;
+            if (equipped)
+                Button("清空本栏", x + 1032, y + 12, 163, 43, draft.ClearTraits, false, 17);
             for (int i = 0; i < WeaveTraits.Count(pool); i++)
             {
                 Rect r = TraitOption(i);
+                if (r.width <= 0) continue;
                 var option = WeaveTraits.Get(pool, i);
-                int used = Array.IndexOf(draft.Traits, i, WeaveTraits.Start(pool), WeaveTraits.Limit(pool));
+                int used = Array.IndexOf(draft.Traits, i, at, size);
                 bool current = i == selected, hot = r.Contains(pointer);
                 Box(r.x, r.y, r.width, r.height, current || used >= 0 ? color : hot ? ivory : teal);
-                if (!current) Box(r.x + 2, r.y + 2, r.width - 4, r.height - 4, hot || used >= 0 ? teal : ink);
-                Text(used < 0 ? (i + 1).ToString("00") : "◆" + (used - WeaveTraits.Start(pool) + 1),
-                    r.x + 3, r.y, 40, r.height, 15, current ? ink : used < 0 ? muted : color);
-                bool weapon = pool == WeaveTraits.Weapon && draft.Loom != null;
-                int tier = weapon ? WeaveLoom.TraitGrade(pool, i) : 0;
-                bool fits = !weapon || draft.Loom.Grade(pool, slot) >= tier;
-                if (weapon) Box(r.x + 4, r.yMax - 6, r.width - 8, 4, SlotColor(tier));
-                Text(option.Name, r.x + 41, r.y, r.width - 45, r.height, 18, current ? ink : fits ? ivory : muted);
+                Box(r.x + 2, r.y + 2, r.width - 4, r.height - 4, current || hot || used >= 0 ? teal : ink);
+                if (used >= 0)
+                    Text((used - at + 1).ToString(), r.x + 4, r.y, 32, r.height, 16, color);
+                if (pool == WeaveTraits.Weapon)
+                    PaletteMark(r, WeaveLoom.TraitGrade(pool, i), saved.Loom?.AllowsTrait(pool, i) == false);
+                Text(option.Name, r.x + 33, r.y + 4, r.width - 55, r.height - 6, 18, current ? color : ivory);
             }
             int inspect = hover.Kind == Part.Trait ? hover.Id : selected;
-            int group = pool;
-            if (hover.Kind == Part.Socket && draft.TraitAt(hover.Bar, hover.Id) >= 0)
-            {
-                group = hover.Bar; inspect = draft.TraitAt(group, hover.Id);
-            }
-            var detail = inspect < 0 ? null : WeaveTraits.Get(group, inspect);
-            Box(x + 25, y + 598, 1300, 57, ink);
-            Text(detail == null ? traitTitles[pool] : detail.Name, x + 38, y + 598, 177, 57, 20, PoolTint(group), true);
-            string info = detail?.Text ?? "悬停查看效果，点击装入当前槽，或拖动到对应的专属槽。";
-            if (group == WeaveTraits.Weapon && inspect >= 0)
-                info = "需要" + WeaveLoom.GradeName(WeaveLoom.TraitGrade(group, inspect)) + "格    " + info;
-            Text(info, x + 203, y + 598, 1104, 57, 18, ivory, true);
-            Text(draft.Warning ?? "点击装入并选中下一空槽    /    同栏拖动交换    /    词条不占动作格",
-                x + 28, y + 672, 895, 44, 17, draft.Warning != null ? gold : mint, true);
-            Text("每种限装一次    /    Ctrl + Z 撤销    /    B 应用", x + 28, y + 715, 868, 38, 16, muted, true);
+            if (hover.Kind == Part.Socket) inspect = draft.TraitAt(hover.Bar, hover.Id);
+            var detail = inspect < 0 ? null : WeaveTraits.Get(pool, inspect);
+            Box(x + 24, y + 564, 1172, 71, ink);
+            Text(detail == null ? traitTitles[pool] : detail.Name, x + 38, y + 564, 163, 71, 20, color, true);
+            Text(draft.Warning ?? detail?.Text ?? "点击装入当前槽，或拖动到指定槽位。",
+                x + 213, y + 564, 954, 71, 18, draft.Warning != null ? gold : ivory, true);
         }
     }
 }

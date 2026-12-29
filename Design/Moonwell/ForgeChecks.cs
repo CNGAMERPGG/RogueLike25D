@@ -498,9 +498,54 @@ internal static class ForgeChecks
 
     static void LoomRoomChecks()
     {
+        for (int style = 0; style < 5; ++style)
+        {
+            var plain = new ForgeBuild();
+            var map = WeaveLoom.BeginJourney(plain, style);
+            Check(plain.Valid() && plain.Weapon == 3 * style && map.IsStarter &&
+                  plain.Card(0).Name == ForgeCatalog.Starter(style).Name &&
+                  plain.Card(1).Name == "格挡" && plain.Card(2).Name == "闪避", "plain equipment " + style);
+            Check(plain.Weave.Cards.Single().Move == WeaveMove.Weapon &&
+                  plain.WeaveArt.Cards.Single().Move == WeaveMove.Parry && plain.WeaveStep.Cards.Single().Move == WeaveMove.Native &&
+                  plain.Traits.All(i => i == -1) && plain.Mods.All(i => i == -1), "basic bars and no traits");
+            for (int bar = 0; bar < 4; ++bar)
+                for (int cell = 0; cell < map.Size(bar); cell++)
+                    Check(map.Grade(bar, cell) == 0, "starter socket grade");
+            var run = new BladeSession(201 + style);
+            Check(run.Join(1, Blades.Balanced, Skill.Greatsword, Skill.Waves, Skill.Bleed) &&
+                  run.EquipForge(1, plain) && run.Begin(), "starter join");
+            Check(!run.EditWeave(1, new[] { new WeaveCard(WeaveMove.Spin) }) &&
+                  !run.EditWeave(1, new[] { new WeaveCard(WeaveMove.Weapon), new WeaveCard(WeaveMove.Weapon) }),
+                  "host rejects unreached abilities");
+            Tick(run, 1, Press.Weapon);
+            Check(run.players[0].Guard > 0 && run.players[0].PerfectGuardTicks > 0, "ordinary guard starts");
+            var attack = new BladeSession(801 + style);
+            Check(attack.Join(1, Blades.Balanced, Skill.Greatsword, Skill.Waves, Skill.Bleed) &&
+                  attack.EquipForge(1, plain) && attack.Begin(), "starter basic join");
+            foreach (var enemy in attack.enemies)
+            {
+                enemy.Pos = attack.players[0].Pos + new V(37, 0); enemy.Stun = 100; enemy.Hp = enemy.HpMax = 100000;
+            }
+            for (int i = 1; i < 300 && attack.players[0].Forge.Weave.Serial < 4; i++)
+            {
+                Tick(attack, i, Press.Attack);
+                Check(!attack.CopyEvents().Any(e => e.Kind == "wave" || e.Kind == "nova" || e.Kind == "wall"), "no free weapon abilities");
+            }
+            Check(attack.players[0].Forge.Weave.Serial == 4 && attack.enemies.Any(e => e.Hp < e.HpMax), "basic damage " + style);
+        }
+        var guard = Create(0, 7, 0);
+        var loadout = guard.players[0].Forge;
+        WeaveLoom.BeginJourney(loadout, 0).Reach(loadout, 3);
+        var traits = WeaveTraits.Empty();
+        traits[WeaveTraits.Start(1)] = 3;
+        Check(!loadout.Loom.AllowsMove(1, WeaveMove.Native) &&
+            guard.EditWeave(1, loadout.Weave.Cards, loadout.WeaveArt.Cards, loadout.WeaveStep.Cards, traits),
+            "only one guard entry and a legal guard modifier");
+        Tick(guard, 1, Press.Weapon);
+        Check(guard.players[0].Guard > 0 && guard.CopyEvents().Any(c => c.Kind == "weaveFrost"), "guard activates moon ring");
         var s = new BladeSession(97);
-        var setup = new ForgeBuild { Art = 3 };
-        WeaveLoom.Begin(setup);
+        var setup = new ForgeBuild();
+        WeaveLoom.BeginJourney(setup, 0);
         Check(s.Join(1, Blades.Balanced, Skill.Greatsword, Skill.Waves, Skill.Bleed) &&
               s.EquipForge(1, setup) && s.Begin(), "graded run");
         int tick = 0, drafts = 0;
@@ -516,17 +561,24 @@ internal static class ForgeChecks
             }
             if (hero.Page != RewardPage.Skills) { Check(s.Skip(1, s.CurrentRoom), "shop skip"); continue; }
             int floor = s.CurrentRoom;
-            Check(++drafts <= 19 && hero.Forge.Deals.Length == 3 && hero.Forge.Valid(), "room draft " + floor);
+            var loom = hero.Forge.Loom;
+            Check(++drafts < RoomPlan.LastRoom && hero.Forge.Deals.Length == 3 && hero.Forge.Valid() && loom.Stage == floor, "room draft " + floor);
+            Check(loom.Allows(WeaveMove.Sweep) == (floor >= 2) && loom.Allows(WeaveLink.Hit) == (floor >= 3) &&
+                  loom.Allows(WeaveMod.Thunder) == (floor >= 4) && loom.Allows(WeaveLink.PerfectParry) == (floor >= 5) &&
+                  loom.Allows(WeaveMove.Spin) == (floor >= 6) && loom.Allows(WeaveMod.Triple) == (floor >= 8),
+                  "progressive palettes " + floor);
             var choices = hero.Forge.Deals.Select(code => new LoomDeal(code)).ToArray();
             int index = 0;
-            if (floor == 2) index = Array.FindIndex(choices, d => !d.IsWeapon && d.Perk == LoomPerk.Reverse);
-            if (floor == 15) index = Array.FindIndex(choices, d => d.IsWeapon && d.Weapon / 3 == 1 && d.Grade == 4 && d.Variant == 2);
-            if (floor == 13 || floor == 14) index = Array.FindIndex(choices, d => !d.IsWeapon && (d.Perk == LoomPerk.Blades || d.Perk == LoomPerk.Nova));
+            if (floor < 3) Check(choices.All(d => !d.IsWeapon), "early weapon drop");
+            if (floor == 3) index = Array.FindIndex(choices, d => d.IsWeapon && d.Grade == 1);
+            if (floor == 6) index = Array.FindIndex(choices, d => !d.IsWeapon && d.Perk == LoomPerk.Reverse);
+            if (floor == 20) index = Array.FindIndex(choices, d => d.IsWeapon && d.Weapon / 3 == 1 && d.Grade == 4 && d.Variant == 2);
+            if (floor == 17 || floor == 18) index = Array.FindIndex(choices, d => !d.IsWeapon && (d.Perk == LoomPerk.Blades || d.Perk == LoomPerk.Nova));
             Check(index >= 0 && !s.ForgePick(1, floor, index, 999), "guaranteed choice " + floor);
             Check(s.ForgePick(1, floor, index, choices[index].IsWeapon ? 0 : -1), "valid choice " + floor);
         }
-        Check(drafts == 19 && s.CurrentPhase == Phase.Won, "graded 20 rooms");
-        Console.WriteLine("PASS loom 19 drafts, reverse, gold skills, legendary twins, shop, victory");
+        Check(drafts == RoomPlan.LastRoom - 1 && s.CurrentPhase == Phase.Won && s.players[0].Forge.Loom.Reverse, "journey victory");
+        Console.WriteLine("PASS journey 5 plain weapons, attack, guard, unlock gates, 23 drafts, reverse, gold skills, legendary twins, shop, victory");
     }
 
     static void LoomCombatChecks()
@@ -680,7 +732,7 @@ internal static class ForgeChecks
                 f.Pos = Court.Shrine; Tick(s, ++j, s.CurrentPhase == Phase.Cleared ? Press.Interact : 0);
             }
         }
-        Check(s.CurrentPhase == Phase.Won, "clear"); Console.WriteLine("20 rooms OK");
+        Check(s.CurrentPhase == Phase.Won, "clear"); Console.WriteLine("24 rooms OK");
     }
 }
 

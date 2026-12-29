@@ -133,13 +133,14 @@ namespace RogueLike25D.GAS
                 Bar(x + 5, row - 23, 198, 6, 1 - cd / (leftGuard ? WeavePlan.LeftParryCooldown : i == 0 ? Mathf.Max(.01f, f.BasicLength) : i == 1 ? b.ArtPeriod : f.DodgeInterval), mint);
             }
             Box(23, 141, 344, 31, panel);
-            Text("战意 " + Mathf.FloorToInt(f.Fury) + "   ·   深度 " + b.Depth + (b.Weapon == 8 ? " / 100" : ""), 34, 141, 320, 31, 17, gold, true);
+            Text("战意 " + Mathf.FloorToInt(f.Fury) + (b.Depth == 0 && b.Weapon != 8 ? "" : "   ·   深度 " + b.Depth + (b.Weapon == 8 ? " / 100" : "")), 34, 141, 320, 31, 17, gold, true);
         }
         void ForgePause()
         {
             var b = Self.Forge; float x = (w - 1080) / 2, y = (h - 700) / 2;
             Box(0, 0, w, h, Fade(ink, .78f)); Panel(x, y, 1080, 700, teal);
-            Text("战士    /    当前配装        " + Self.Gold + " 金        深度 " + b.Depth + "        储存 " + b.Storage, x + 38, y + 18, 1010, 49, 27, gold, true);
+            Text("当前配装     /     第 " + State.Room + " 关        " + Self.Gold + " 金", x + 38, y + 18, 680, 49, 27, gold, true);
+            DisplayButton(x + 842, y + 20);
             string hint = "悬停词条查看详细效果。自动化需要信号、事件调用和改写入口，并联可恢复手动。";
             for (int g = 0; g < 3; g++)
             {

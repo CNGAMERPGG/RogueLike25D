@@ -54,11 +54,12 @@ static class ClientChecks
 
         for (int room = 1; room <= 3; room++)
         {
-            session.enemies.Clear();
-            host.Step();
-            for (int i = 0; i < RoomPlan.ArrivalTicks; i++) host.Step();
-            session.enemies.Clear();
-            host.Step();
+            for (int wave = 1; wave <= RoomPlan.CountWaves(room); wave++)
+            {
+                if (wave > 1) for (int i = 0; i < RoomPlan.ArrivalTicks; i++) host.Step();
+                session.enemies.Clear();
+                host.Step();
+            }
             session.players[0].Pos = Court.Shrine;
             Check(other.Poll() && other.Send(new Command { Player = 2, Tick = other.State.Tick + 1, Buttons = Press.Interact }),
                 "interact");

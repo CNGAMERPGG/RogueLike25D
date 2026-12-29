@@ -73,7 +73,7 @@ static class ModuleChecks
         int id = 100;
         var director = new RoomDirector(-71, party, () => id++, spawned.Add);
         director.Start(16);
-        Check(spawned.Count == 3 && director.Plan.Stage == 6, "room setup");
+        Check(spawned.Count == 3 && director.Plan.Stage == 4, "room setup");
         spawned.Clear();
         Check(director.QueueNextWave() && !director.QueueNextWave() && id == 103, "one pending wave, no early IDs");
         var expected = director.CopyArrivals();
@@ -83,7 +83,16 @@ static class ModuleChecks
         Check(director.TickArrival() && !director.TickArrival() && spawned.Select(e => e.Pos).SequenceEqual(expected),
             "warning positions persist after movement");
         Check(spawned[0].Id == 103 && id == 106 && director.CopyArrivals().Length == 0, "arrival consumes IDs once");
-        var plan = new RoomPlan(20);
+        int[] totals = { 3, 3, 4, 5, 5, 5, 6, 6, 6, 7, 7, 7, 8, 8, 9, 9, 10, 10, 10, 12, 12, 13, 13, 1 };
+        Check(RoomPlan.LastRoom == totals.Length, "journey length");
+        for (int floor = 1; floor <= totals.Length; ++floor)
+        {
+            var route = new RoomPlan(floor);
+            int total = 0;
+            for (int wave = 1; wave <= route.WaveCount; wave++) total += route.WaveSize(wave);
+            Check(total == totals[floor - 1] && route.WaveCount == (floor <= 3 || route.Boss ? 1 : floor < 15 ? 2 : 3), "encounter pacing");
+        }
+        var plan = new RoomPlan(RoomPlan.LastRoom);
         Check(plan.WaveCount == 1 && plan.WaveSize(1) == 1 && plan.CreateEnemy(1, 0, 7, default, 2).Hp == 7100 * 1.65f,
             "boss party scaling");
     }

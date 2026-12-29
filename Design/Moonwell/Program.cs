@@ -109,18 +109,17 @@ class Program
         s.enemies.Clear(); s.Step();
         if (s.Read().Phase == Phase.Won) return;
         int floor = s.Read().Room;
-        var sizes = floor <= 6 ? new[] { 3, 3 } : floor <= 9 ? new[] { 3, 4 } : floor <= 12 ? new[] { 4, 4 } :
-            floor <= 15 ? new[] { 3, 3, 3 } : new[] { 3, 3, 4 };
-        for (int index = 1; index < sizes.Length; index++)
+        var plan = new RoomPlan(floor);
+        for (int index = 1; index < plan.WaveCount; index++)
         {
             var waiting = s.Read();
-            Check(waiting.Phase == Phase.Battle && waiting.Enemies.Length == 0 && waiting.Arrivals.Length == sizes[index], "defer reward");
+            Check(waiting.Phase == Phase.Battle && waiting.Enemies.Length == 0 && waiting.Arrivals.Length == plan.WaveSize(index + 1), "defer reward");
             s.players[0].Pos = Court.Shrine;
             Tick(s, Press.Interact);
             for (int i = 1; i < BladeSession.ArrivalTicks; i++) s.Step();
-            int ranged = sizes[index] == 4 && floor >= 10 ? 2 : 1;
-            Check(s.enemies.Count == sizes[index] && s.enemies.Count(e => e.Ranged) == ranged && s.Read().Wave == index + 1, "next wave");
-            Check(s.enemies.Select(e => e.Sector).Distinct().Count() == sizes[index], "distinct sectors");
+            int ranged = plan.WaveSize(index + 1) >= 4 && floor >= 10 && index + 1 == plan.WaveCount ? 2 : 1;
+            Check(s.enemies.Count == plan.WaveSize(index + 1) && s.enemies.Count(e => e.Ranged) == ranged && s.Read().Wave == index + 1, "next wave");
+            Check(s.enemies.Select(e => e.Sector).Distinct().Count() == plan.WaveSize(index + 1), "distinct sectors");
             foreach (var e in s.enemies) Check(Court.Open(e.Pos, e.Radius), "wave spawn " + e.Pos.X + " " + e.Pos.Y);
             s.enemies.Clear(); s.Step();
         }
@@ -787,7 +786,7 @@ class Program
             for (int room = 1; room <= BladeSession.LastRoom; room++)
             {
                 foreach (var e in s.enemies) Check(Court.Open(e.Pos, e.Radius), "spawn " + room + " " + e.Pos.X);
-                if (room < BladeSession.LastRoom) Check(s.enemies.Count == (room >= 10 && room <= 12 ? 4 : 3) && s.enemies.Count(e => e.Ranged) == 1, "density");
+                if (room < BladeSession.LastRoom) Check(s.enemies.Count == new RoomPlan(room).WaveSize(1) && s.enemies.Count(e => e.Ranged) == 1, "density");
                 Clear(s); if (room == BladeSession.LastRoom) break; f = s.players[0];
                 if (f.Page == RewardPage.Fork)
                 {
@@ -821,7 +820,7 @@ class Program
             }
             Check(s.Read().Phase == Phase.Won, "end");
         }
-        Console.WriteLine("PASS 4 owners, 20 slots, 5 weapons, combo, replacement, 100 seeds x 20 rooms");
+        Console.WriteLine("PASS 4 owners, 20 slots, 5 weapons, combo, replacement, 100 seeds x 24 rooms");
     }
 }
 

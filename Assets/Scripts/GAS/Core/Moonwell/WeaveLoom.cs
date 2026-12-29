@@ -12,6 +12,9 @@ namespace RogueLike25D.Moonwell
         static readonly byte[] links = { 0, 0, 0, 0, 0, 2, 2, 1, 1, 3, 4 };
         static readonly byte[] traits = { 2, 2, 3, 2, 2, 1, 3, 3, 1, 1, 3, 2, 4, 2, 3, 4 };
 
+        public int Stage { get; private set; }
+        public bool IsJourney => Stage > 0;
+        public bool IsStarter => IsJourney && WeaponGrade == 0;
         public int WeaponGrade { get; private set; }
         public int Variant { get; private set; }
         public int Restored { get; private set; }
@@ -46,11 +49,37 @@ namespace RogueLike25D.Moonwell
         public static int Need(WeaveCard c) => Math.Max(Math.Max(MoveGrade(c.Move), LinkGrade(c.Link)),
             Math.Max(ModGrade(c.Mod), ModGrade(c.Extra)));
 
-        public bool Allows(WeaveMove m) => (uint)m < moves.Length &&
+        // Stage zero is the unrestricted sandbox. Acquired components still need their own card.
+        static readonly byte[] moveStage = { 1, 2, 2, 6, 4, 6, 6, 4, 1, 1 };
+        static readonly byte[] modStage = { 1, 3, 4, 4, 8, 8 };
+        static readonly byte[] linkStage = { 1, 3, 3, 5, 5 };
+        bool Open(int id, byte[] schedule) => !IsJourney || id >= schedule.Length || Stage >= schedule[id];
+
+        public bool AllowsMove(int bar, WeaveMove m)
+        {
+            if ((uint)bar > 2 || !Allows(m)) return false;
+            if (Stage == 1) return m == BasicMove(bar);
+            // The journey's innate right action is already represented by the guard tile.
+            if (IsJourney && bar == 1 && m == WeaveMove.Native) return false;
+            return !(m == WeaveMove.Native && bar == 0 || m == WeaveMove.Parry && bar == 2);
+        }
+
+        WeaveMove BasicMove(int bar) => bar == 0 ? WeaveMove.Weapon :
+            IsJourney && bar == 1 ? WeaveMove.Parry : WeaveMove.Native;
+
+        public bool AllowsTrait(int bar, int id)
+        {
+            if ((uint)bar > 3 || (uint)id >= WeaveTraits.Count(bar)) return false;
+            if (!IsJourney) return true;
+            int tier = bar == WeaveTraits.Weapon ? TraitGrade(bar, id) - 1 : id / 4;
+            return Stage >= 3 + tier * 4;
+        }
+
+        public bool Allows(WeaveMove m) => (uint)m < moves.Length && Open((int)m, moveStage) &&
             ((int)m < (int)WeaveMove.Blades || Has(LoomPerk.Blades + ((int)m - (int)WeaveMove.Blades)));
-        public bool Allows(WeaveMod m) => (uint)m < mods.Length &&
+        public bool Allows(WeaveMod m) => (uint)m < mods.Length && Open((int)m, modStage) &&
             ((int)m < (int)WeaveMod.Split || Has(LoomPerk.Split + ((int)m - (int)WeaveMod.Split)));
-        public bool Allows(WeaveLink link) => (uint)link < links.Length &&
+        public bool Allows(WeaveLink link) => (uint)link < links.Length && Open((int)link, linkStage) &&
             ((int)link < (int)WeaveLink.Crit || Has(LoomPerk.Crit + ((int)link - (int)WeaveLink.Crit)));
 
         public static int Bonus(WeaveLink link) =>
@@ -78,26 +107,30 @@ namespace RogueLike25D.Moonwell
         public string Error(WeaveCard[] cards, int bar, int art)
         {
             if (!WeavePlan.Valid(cards, bar, art, Depth)) return "检查起手、原技与衔接条件，每组最多 " + Depth + " 招。";
+            if (Stage == 1 && cards.Length != 1) return "第二关起可以编排连击。";
             if (cards.Length > Size(bar)) return "本栏只有 " + Size(bar) + " 格，可在结算时选择扩容。";
             for (int i = 0; i < cards.Length; i++)
             {
                 var c = cards[i];
-                if (!Allows(c.Move) || !Allows(c.Mod) || !Allows(c.Extra) || !Allows(c.Link)) return "该组件需在本局获得后才能编织。";
+                if (!AllowsMove(bar, c.Move) || !Allows(c.Mod) || !Allows(c.Extra) || !Allows(c.Link)) return "该组件需在本局获得后才能编织。";
                 if (c.Extra != WeaveMod.None && !Has(LoomPerk.DoubleMod)) return "需要先获得双重编织。";
                 if (!CanFire(cards, bar, i, 2))
-                    return $"第 {i + 1} 格需要{GradeName(Need(c))}品质。本格与起手格取较低者，完美衔接可升两阶。";
+                    return $"第 {i + 1} 格阶位不足。本格与起手格取较低者，完美衔接可升两阶。";
             }
             return null;
         }
         public string TraitError(int[] slots)
         {
             if (!WeaveTraits.Valid(slots)) return "检查词条的类型与重复项。";
-            for (int i = 0; i < 3; i++)
-            {
-                int id = slots[WeaveTraits.Start(3) + i];
-                if (id >= 0 && Grade(3, i) < TraitGrade(3, id))
-                    return $"第 {i + 1} 个武器槽需要{GradeName(TraitGrade(3, id))}品质。";
-            }
+            for (int bar = 0; bar <= WeaveTraits.Weapon; bar++)
+                for (int i = 0; i < WeaveTraits.Limit(bar); i++)
+                {
+                    int id = slots[WeaveTraits.Start(bar) + i];
+                    if (id < 0) continue;
+                    if (!AllowsTrait(bar, id)) return "该词条尚未解锁。";
+                    if (bar == WeaveTraits.Weapon && Grade(bar, i) < TraitGrade(bar, id))
+                        return $"第 {i + 1} 个武器槽阶位不足。";
+                }
             return null;
         }
 

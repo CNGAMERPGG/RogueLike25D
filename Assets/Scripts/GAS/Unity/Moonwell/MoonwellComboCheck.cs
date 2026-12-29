@@ -17,6 +17,8 @@ namespace RogueLike25D.GAS
             Application.runInBackground = true;
             ManualClock = true;
             view.forgeMode = false;
+            view.points = (int[])Blades.Balanced.Clone();
+            StartTrial();
             StartCoroutine(CheckComboPlayer());
         }
 

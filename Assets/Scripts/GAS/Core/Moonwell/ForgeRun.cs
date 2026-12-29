@@ -47,6 +47,8 @@ namespace RogueLike25D.Moonwell
                     f.Forge.MoonCharge = 0;
                     if (!f.Forge.Has(6, 14)) f.Forge.Storage = 0;
                     f.Forge.Deals = Array.Empty<int>();
+                    // RoomDirector starts the next floor after this transfer of the loadout.
+                    if (f.Forge.Loom?.IsJourney == true) f.Forge.Loom.Reach(f.Forge, room + 1);
                     f.Forge.Loom?.EnterRoom(f.Forge);
                     f.Fury = Math.Max(f.Fury, 40);
                     forge.Add(f.Id, new ForgeFighter(this, f));

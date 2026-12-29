@@ -150,6 +150,14 @@ namespace RogueLike25D.Moonwell
                 if (b.Weave != null) rate *= BladeRate();
                 if (Gift(LoomPerk.Plain) && nextLeft.Mod == WeaveMod.None && nextLeft.Extra == WeaveMod.None) rate *= 1.25f;
                 int ticks = Math.Max(timing.Drive + timing.Hold + 3, (int)Math.Round(60 / rate));
+                if (b.StarterWeapon)
+                {
+                    // Scale the complete combo to the card's mean attack speed while preserving
+                    // its short cuts, longer finishers and the authored impact/hold frames.
+                    int count = WeaponProfile.Count(id), totalFrames = 0;
+                    for (int i = 0; i < count; i++) totalFrames += WeaponProfile.Of(id, i).Timing.Length;
+                    ticks = timing.Duration(60f * count / (totalFrames * rate));
+                }
                 b.Count++; b.Depth = Depth(true); f.Winding = true;
                 f.Cd[3] = f.BasicLength = f.AttackTime = ticks * Dt; f.ChainWindow = f.Cd[3] + .52f; f.SwingAim = Aim;
                 if (K == 5 && f.Dash <= 0 && b.Count % 2 == 1) Guard(GuardSource.Shield, .15f);
@@ -194,7 +202,7 @@ namespace RogueLike25D.Moonwell
                         {
                             f.Cd[f.GuardSlot] = 0;
                             if (guardKind != GuardSource.Left) f.ArtTime = 0;
-                            Blast(P, 96, guardKind == GuardSource.NativeArt ? ArtPower * (A == 7 ? 2 : 1.6f) : Atk * 1.25f);
+                            Blast(P, 96, guardKind == GuardSource.NativeArt && !b.BasicGuard ? ArtPower * (A == 7 ? 2 : 1.6f) : Atk * 1.25f);
                             FinishGuard(perfectBlock);
                         }
                         if (guardKind == GuardSource.Shoulder)

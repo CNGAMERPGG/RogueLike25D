@@ -9,7 +9,103 @@ namespace RogueLike25D.GAS
     {
         IEnumerator ForgeValidation()
         {
+            var stages = CheckJourneyAndForge();
+            while (true)
+            {
+                bool more;
+                try { more = stages.MoveNext(); }
+                catch (Exception error)
+                {
+                    Debug.Log("[JOURNEY] FAIL " + error);
+#if UNITY_EDITOR
+                    UnityEditor.EditorApplication.Exit(8);
+#else
+                    Application.Quit(8);
+#endif
+                    throw;
+                }
+                if (!more) yield break;
+                yield return stages.Current;
+            }
+        }
+
+        IEnumerator CheckJourneyAndForge()
+        {
             ManualClock = true;
+            yield return null;
+            if (!Ready || Mode != Phase.Setup || view.choosingWeapon || view.FreePoints != Blades.Budget)
+                throw new InvalidOperationException("Allocation must precede the first room");
+            view.AdvanceSetup();
+            if (view.choosingWeapon) throw new InvalidOperationException("Unspent points accepted");
+            for (int preset = 2; preset >= 0; preset--)
+            {
+                view.ApplyPreset(preset);
+                if (view.FreePoints != 0) throw new InvalidOperationException("Invalid preset");
+            }
+            view.AdvanceSetup();
+            yield return null;
+            if (!view.choosingWeapon || State != null) throw new InvalidOperationException("Missing starter picker");
+            CancelSetup();
+            if (view.choosingWeapon || view.FreePoints != 0) throw new InvalidOperationException("Lost allocation");
+            view.AdvanceSetup();
+            for (int style = 0; style < 5; ++style)
+            {
+                view.starterStyle = style;
+                view.AdvanceSetup();
+                yield return null;
+                if (!view.preBattle || !view.rulesOpen || State?.Tick != 0 || Self.Forge.Family != style ||
+                    !Self.Forge.Loom.IsStarter || Self.Forge.WeaveArt.Cards[0].Move != WeaveMove.Parry ||
+                    Self.Forge.Weave.Cards.Length != 1 || Self.Forge.WeaveStep.Cards[0].Move != WeaveMove.Native)
+                    throw new InvalidOperationException("Starter bar mismatch " + style);
+                if (view.PaletteCell(false, (int)WeaveMove.Nova).width > 0 ||
+                    view.TraitCell(0, 0).width > 0 || view.PaletteCell(true, (int)WeaveMod.Blood).width > 0)
+                    throw new InvalidOperationException("Locked starter controls visible");
+                if (style == 0)
+                {
+                    for (int page = 1; page <= 3; page++)
+                    {
+                        Click(view.WeaveTab(page));
+                        if (view.draft.Page != page) throw new InvalidOperationException("Opening page " + page);
+                        yield return null;
+                    }
+                }
+                if (style != 4) CancelSetup();
+            }
+            ToggleRules(false);
+            if (view.rulesOpen || view.preBattle) throw new InvalidOperationException("Starter apply");
+            Advance(new Command { Player = 1, Tick = 1, Aim = new V(1, 0), Buttons = Press.Weapon });
+            if (Self.Guard <= 0) throw new InvalidOperationException("Basic right guard");
+            yield return null;
+            // Exercise early and advanced palettes on the detached client frame.
+            foreach (int floor in new[] { 2, 3, 5, 8, 18 })
+            {
+                var build = Self.Forge;
+                build.Loom.Reach(build, floor);
+                view.BeginRules(build);
+                var draft = view.draft;
+                if ((view.PaletteCell(false, (int)WeaveMove.Spin).width > 0) != (floor >= 6) ||
+                    (view.PaletteCell(true, (int)WeaveMod.Blood).width > 0) != (floor >= 3) ||
+                    view.PaletteCell(false, (int)WeaveMove.Nova).width > 0)
+                    throw new InvalidOperationException("Incorrect palette at room " + floor);
+                Tab(1);
+                if (view.PaletteCell(false, (int)WeaveMove.Native).width > 0 ||
+                    (view.TraitCell(1, 0).width > 0) != (floor >= 3) ||
+                    draft.CanAddCounter != (floor >= 5))
+                    throw new InvalidOperationException("Incorrect guard unlock at room " + floor);
+                yield return null;
+                Tab(3);
+                yield return null;
+            }
+            ResetBuild();
+            Debug.Log("[JOURNEY] PASS progressive tabs at 2, 3, 5, 8 and 18");
+            Debug.Log("[JOURNEY] PASS points, return, 5 starting weapons, hidden controls, pre-battle and basic guard");
+
+            // Independent catalogue fixture for the complete set of advanced editing interactions.
+            view.journey = false;
+            view.saved = new WeaveDraft();
+            view.setupBuild = new ForgeBuild { Art = 3 };
+            StartTrial();
+            ToggleRules(true);
             yield return null;
             if (!Ready || Self?.Forge?.Weapon != 1) throw new InvalidOperationException("Missing Moonwell build");
             if (!view.rulesOpen || Self.Forge.WeaveStep == null || Self.Forge.WeaveArt == null)
@@ -24,14 +120,23 @@ namespace RogueLike25D.GAS
             }
             var d = view.draft;
             void Click(Rect r) => Drag(r, r);
+            void Tab(int bar) => Click(view.WeaveTab(bar));
+            void Across(Rect from, int bar, int slot)
+            {
+                if (!view.TakeWeave(from.center)) throw new InvalidOperationException("No cross-tab source");
+                view.TrackWeave(view.WeaveTab(bar).center);
+                var to = view.WeaveCell(bar, slot);
+                view.TrackWeave(to.center);
+                view.ReleaseWeave(to.center);
+            }
             if (d.Loom == null || d.Size(0) < 5 || d.Size(0) > 12 ||
-                view.WeaveCell(0, d.Size(0) - 1).xMax >= view.TraitCell(0, 0).x)
+                view.WeaveCell(0, d.Size(0) - 1).Overlaps(view.TraitCell(0, 0)))
                 throw new InvalidOperationException("Invalid graded weapon layout");
             var initial = d.Cards;
             Drag(view.PaletteCell(false, (int)WeaveMove.Wave), view.WeaveCell(0, 0));
             if (d.Warning == null || d.Cards != initial) throw new InvalidOperationException("Low grade accepted a wave");
-            Drag(view.PaletteCell(false, (int)WeaveMove.Nova), view.WeaveCell(0, 4));
-            if (d.Warning == null || d.Cards != initial) throw new InvalidOperationException("Locked move accepted");
+            if (view.PaletteCell(false, (int)WeaveMove.Nova).width > 0 || d.Cards != initial)
+                throw new InvalidOperationException("Locked move exposed");
             Drag(view.PaletteCell(false, (int)WeaveMove.Wave), view.WeaveCell(0, 4));
             if (d.Slot != 4 || d.Cards.Length != 5 || d.Cards[3].Move != WeaveMove.Weapon ||
                 d.Cards[3].Link != WeaveLink.Input || d.Cards[4].Move != WeaveMove.Wave)
@@ -39,7 +144,7 @@ namespace RogueLike25D.GAS
             yield return null;
             d.Undo();
             if (d.Cards != initial) throw new InvalidOperationException("Gap edit undo");
-            Debug.Log("[LOOM] PASS variable slots, quality rejection, locked drop, gap fill and undo");
+            Debug.Log("[LOOM] PASS variable slots, quality rejection, hidden locks, gap fill and undo");
             d.EquipTrait(0, 1, 0);
             d.FillEmpty();
             if (d.HasEmpty || !WeaveTraits.Valid(d.Traits) || d.TraitAt(0, 1) != 0)
@@ -50,6 +155,7 @@ namespace RogueLike25D.GAS
             d.Undo();
             for (int bar = 0; bar <= WeaveTraits.Weapon; bar++)
             {
+                Tab(bar);
                 var first = view.TraitCell(bar, 0);
                 var second = view.TraitCell(bar, 1);
                 Click(first);
@@ -72,8 +178,8 @@ namespace RogueLike25D.GAS
                     if (d.TraitAt(bar, 0) != 15 || d.TraitAt(bar, 1) != 0) throw new InvalidOperationException("Swap traits");
                     d.Undo();
                 }
-                Drag(view.TraitOption(6), view.TraitCell((bar + 1) % 4, 0));
-                if (d.Warning == null || d.TraitAt(bar, 0) != 0 || d.TraitAt((bar + 1) % 4, 0) == 6)
+                Drag(view.TraitOption(6), view.WeaveTab((bar + 1) % 4));
+                if (d.Warning == null || view.TraitCell((bar + 1) % 4, 0).width > 0 || d.TraitAt(bar, 0) != 0 || d.TraitAt((bar + 1) % 4, 0) == 6)
                     throw new InvalidOperationException("Cross-bar exclusive accepted");
                 d.ClearTraits();
                 if (d.TraitAt(bar, 0) >= 0 || d.TraitAt(bar, 1) >= 0) throw new InvalidOperationException("Clear sockets");
@@ -82,11 +188,12 @@ namespace RogueLike25D.GAS
             }
             if (d.TraitAt(3, 2) != 15 || d.TraitAt(3, 1) != 4) throw new InvalidOperationException("Weapon socket #3");
             d.CloseTraits();
-            var parryCell = view.PaletteCell(false, (int)WeaveMove.Parry);
+
             for (int bar = 0; bar < 2; bar++)
             {
+                Tab(bar);
                 d.Select(bar, 0);
-                Click(parryCell);
+                Click(view.PaletteCell(false, (int)WeaveMove.Parry));
                 if (!d.CanAddCounter || d.Selected.Move != WeaveMove.Parry)
                     throw new InvalidOperationException("Missing guard on attack or art");
                 d.AddCounter();
@@ -95,27 +202,32 @@ namespace RogueLike25D.GAS
                 yield return null;
                 d.Undo(); d.Undo();
             }
-            d.Select(2, 0);
-            if (view.TakeWeave(parryCell.center)) throw new InvalidOperationException("Guard in dodge palette");
+            Tab(2);
+            if (view.PaletteCell(false, (int)WeaveMove.Parry).width > 0) throw new InvalidOperationException("Guard in dodge palette");
             Debug.Log("[WEAVE] Guard palette and conditional counter PASS");
+            Tab(0);
             d.Select(0, 0);
             Drag(view.WeaveCell(0, 2), view.WeaveCell(0, 1));
             if (d.Cards[0].Move != WeaveMove.Weapon || d.Cards[1].Move != WeaveMove.Wave ||
                 d.Cards[2].Move != WeaveMove.Spin || d.Cards[2].Link != WeaveLink.Hit)
                 throw new InvalidOperationException("Move and preserve triggers");
             d.Undo();
+            Tab(1);
             Drag(view.PaletteCell(false, (int)WeaveMove.Wave), view.WeaveCell(1, 0));
             Drag(view.PaletteCell(true, (int)WeaveMod.Blood), view.WeaveCell(1, 0));
+            Tab(2);
             Drag(view.PaletteCell(false, (int)WeaveMove.Frost), view.WeaveCell(2, 1));
             if (d.Bars[2][1].Link != WeaveLink.End) throw new InvalidOperationException("Missing landing link");
-            Drag(view.WeaveCell(2, 1), view.WeaveCell(1, 0));
+            Across(view.WeaveCell(2, 1), 1, 0);
             if (d.Bars[1][0].Move != WeaveMove.Frost || d.Bars[2][1].Mod != WeaveMod.Blood)
                 throw new InvalidOperationException("Cross-bar swap");
             d.Undo();
-            Drag(view.WeaveCell(0, 2), view.WeaveCell(1, 1));
+            Tab(0);
+            Across(view.WeaveCell(0, 2), 1, 1);
             if (d.Bars[1].Length != 2 || d.Bars[0].Length != 3) throw new InvalidOperationException("Cross-bar copy");
             d.Undo();
-            Drag(view.WeaveCell(2, 0), view.WeaveCell(0, 0));
+            Tab(2);
+            Across(view.WeaveCell(2, 0), 0, 0);
             if (d.Warning == null || d.Bars[0][0].Move != WeaveMove.Weapon || d.Bars[2][0].Move != WeaveMove.Native)
                 throw new InvalidOperationException("Invalid swap was not atomic");
             Drag(view.WeaveCell(2, -1), view.WeaveCell(0, -1));
@@ -126,7 +238,7 @@ namespace RogueLike25D.GAS
             ToggleRules(false);
             if (!Self.Forge.Trait(3, 15) || !Self.Forge.Trait(2, 0) || !Self.Forge.Trait(1, 15) || !Self.Forge.Trait(0, 0))
                 throw new InvalidOperationException("Equipped traits lost after HUD reorder");
-            Debug.Log("[TRAITS] PASS all four pickers, 9 sockets, fill empty, auto-advance, swap, undo, clear, cross-bar rejection and apply");
+            Debug.Log("[TRAITS] PASS all four pickers, 9 sockets, fill empty, auto-advance, swap, undo, clear, tab isolation and apply");
             Advance(new Command { Player = 1, Tick = 1, Aim = new V(1, 0), Buttons = Press.Weapon });
             Advance(new Command { Player = 1, Tick = 2, Aim = new V(1, 0), Buttons = Press.Dodge });
             if (Self.Forge.WeaveArt.Serial != 1 || Self.Forge.WeaveStep.Serial != 1 ||

@@ -40,16 +40,19 @@ namespace RogueLike25D.Moonwell
                 V p = P, dir = aimed.Length > .001f ? aimed : Aim;
                 if (turn) { dir = (Closest(P, 140)?.Pos - P)?.Unit ?? dir; turn = false; }
                 f.SwingAim = dir;
-                float reach = ranges[K] * (M(15) ? 1.22f : 1) + (W == 12 ? heat * 33 : 0);
+                bool plain = b.StarterWeapon;
+                var pose = plain ? WeaponProfile.Of(f.Slots[0], f.ChainStep) : default;
+                float reach = (plain ? pose.Reach : ranges[K]) * (M(15) ? 1.22f : 1) + (!plain && W == 12 ? heat * 33 : 0);
                 if (source != null && source.Has(WeaveMod.Pierce)) reach *= 1.25f;
                 if (K == 10 && end) { Move(dir * 14); p = P; }
-                bool line = K == 4 && !end || K == 9 || K == 10 || K == 12 || K == 13 && !end || K == 15;
+                bool line = plain ? pose.Move == Motion.Thrust :
+                    K == 4 && !end || K == 9 || K == 10 || K == 12 || K == 13 && !end || K == 15;
                 bool sweep = K == 11 || K == 2 && count % 2 == 0 || K == 13 && end || K == 4 && end;
                 V z = Court.Move(p, dir * reach, 3, false);
-                float dot = M(14) ? -.35f : sweep ? -.1f : K == 3 ? .32f : .52f;
+                float dot = M(14) ? -.35f : plain ? (float)Math.Cos(pose.HalfAngle) : sweep ? -.1f : K == 3 ? .32f : .52f;
                 if (W == 1) for (int i = -1; i <= 1; i++) Show("cut", p, p + (dir + Side(dir) * (.36f * i)) * reach);
                 s.Emit("slash", p, p + dir * reach, (int)f.Slots[0], f.Id, f.ChainStep);
-                if (line) Show("hook", p, z);
+                if (line && !plain) Show("hook", p, z);
                 if (K == 14 && end)
                 {
                     if (W == 43 && b.AnchorLife > 0) Blast(b.Anchor, 100, 0, e => { Hit(e, e.Burn * .09f * Atk); e.Burn = 0; });
@@ -60,7 +63,7 @@ namespace RogueLike25D.Moonwell
                     if (W == 40) Anchor(p, 3);
                     else { int m = ClearShots(p, p + dir * 86, 53); if (W == 39) Gain(Math.Min(m, 4) * 5); else stock = Math.Min(8, stock + m); }
                 }
-                if (W == 6 && count % 2 == 0) Wall(z);
+                if (!plain && W == 6 && count % 2 == 0) Wall(z);
                 if (W == 7) { int waves = 0; foreach (var e in Foes) if (e.Windup > 0 && Near(e, p, 155) && ++waves <= 3) Delay(p, waves * 10, 80 + waves * 16, Atk * .5f); }
                 if (W == 11 && walk >= 165) { Ray(track, p, 30, Atk * 1.7f); walk = 0; track = p; }
                 if (W == 19 && idle >= 36) Later(48, () => Ray(p, z, 30, Atk * 1.3f));
@@ -75,8 +78,8 @@ namespace RogueLike25D.Moonwell
                         Recall(p, Atk * (W == 45 ? .25f : .12f)); f.Cd[3] += .7f;
                     }
                 }
-                if (W == 0 && end || f.Waves > 0 || M(25) && manualParry > T || M(31) && s.Roll(100) < 30)
-                    Wave(p, dir, Atk * (W == 0 ? .7f : .65f));
+                if (!plain && W == 0 && end || f.Waves > 0 || M(25) && manualParry > T || M(31) && s.Roll(100) < 30)
+                    Wave(p, dir, Atk * (!plain && W == 0 ? .7f : .65f));
                 if (M(27) && end) Later(24, () => Ray(p, z, 32, Atk * .5f));
                 if (M(24) && end) Ray(lastOrigin, p, 24, Atk * .65f);
                 if (recordLimit > T && recorded++ < 3) Later(120, () => Ray(p, z, 30, Atk * .55f));
@@ -95,7 +98,7 @@ namespace RogueLike25D.Moonwell
                 if (K == 12) { pins.Add(z); lastPoint = p; lastWheel = z; if (pins.Count > 2) pins.RemoveAt(0); }
                 int hit = 0, kills = f.Kills;
                 float scale = b.Card(0).Power * (M(9) ? 1.28f : 1) * (idle >= 48 && M(10) ? 1.6f : 1);
-                if (K == 1 && count % 6 == 0 || K == 7 && count % 5 == 0) scale *= 1.5f;
+                if (!plain && K == 1 && count % 6 == 0 || K == 7 && count % 5 == 0) scale *= 1.5f;
                 if (W == 23) { scale *= 1 + punch; punch = 0; }
                 if (W == 2 && T < stashEnd) scale += stored * .9f;
                 if (manualParry > T) { if (M(18)) scale *= 2; if (W == 15) scale += 1.5f * f.StatValue(Stat.Armor) / Atk; }
@@ -106,19 +109,25 @@ namespace RogueLike25D.Moonwell
                 foreach (var e in Foes)
                 {
                     if (!Near(e, p, reach)) continue;
-                    if (line ? !On(e, p, z, 12) : (e.Pos - p).Unit.Dot(dir) < dot && (e.Pos - p).Length > 24) continue;
+                    if (plain && pose.Move == Motion.Slam)
+                    {
+                        if (!Near(e, p + dir * (reach * .59f), reach * .41f)) continue;
+                    }
+                    else if (line ? !On(e, p, z, plain ? 9 : 12) : (e.Pos - p).Unit.Dot(dir) < dot && (e.Pos - p).Length > 24) continue;
+                    if (plain && hit == 0 && (K == 2 || K == 3))
+                        s.Emit("weight", p, p + dir, (int)f.Slots[0], f.Id, f.ChainStep);
                     bool tip = (e.Pos - p).Length >= reach * .72f;
                     hit++;
                     float mult = scale * AttackBoost(source);
                     if (W == 13) mult *= 1 + .25f * Math.Min(4, hit - 1);
-                    if (W == 12) heat = tip ? Math.Min(3, heat + 1) : 0;
+                    if (!plain && W == 12) heat = tip ? Math.Min(3, heat + 1) : 0;
                     if (W == 14 && tip) Pin(e.Pos);
                     if (W == 18 && idle >= 36) { Cold(e); Cold(e); }
                     if (W == 20 && cuts.Count < 3 && !cuts.Contains(e)) cuts.Add(e);
                     if (W == 29 && e != lastVictim) { paired = lastVictim; lastVictim = e; pairUntil = T + 240; if (paired == null) { V stitch = e.Pos; Later(120, () => { if (paired == null && e.Hp > 0) Ray(stitch, e.Pos, 21, Atk); }); } }
                     if (W == 31 && chainId == e.Id && T - repeat >= 180) { nextCrit = true; repeat = T; }
-                    if (K == 3 && tip) e.Poise += 12;
-                    if (W == 9) { if ((lastPoint - e.Pos).Length < 52) Blast(e.Pos, 66, Atk * .9f); else Show("crack", e.Pos); lastPoint = e.Pos; }
+                    if (!plain && K == 3 && tip) e.Poise += 12;
+                    if (!plain && W == 9) { if ((lastPoint - e.Pos).Length < 52) Blast(e.Pos, 66, Atk * .9f); else Show("crack", e.Pos); lastPoint = e.Pos; }
                     if (W == 10 && (e.Shred > 0 || count % 3 == 0) && ++heat >= 3) { Pool(e.Pos, 4, true); heat = 0; }
                     if (W == 25 && e.Hp / e.HpMax < .15f) mult *= e.Boss ? 1.8f : 100;
                     if (W == 26) mult *= hit > 1 ? 1.5f : 1;
@@ -178,7 +187,7 @@ namespace RogueLike25D.Moonwell
                 {
                     if (chainId != e.Id) { chainId = e.Id; chain = 0; repeat = T; }
                     chain++;
-                    if (W == 3) { if (count % 2 == 1) Bleed(e); else if (back) Hit(e, e.Stacks * e.BleedDamage); }
+                    if (!b.StarterWeapon && W == 3) { if (count % 2 == 1) Bleed(e); else if (back) Hit(e, e.Stacks * e.BleedDamage); }
                     if (W == 4) { if (count % 2 == 1) lastPoint = e.Pos; else { Ray(lastPoint, e.Pos, 16, .5f * Atk, Burn); Pool(e.Pos, 2, true); } }
                     if (W == 5) { if (chain > 1 && back != lastBack && T >= shadowReady) { shadowReady = T + 360; mark = T + 60; } lastBack = back; }
                     if (W == 21 && count % 5 == 0) Burn(e);
@@ -187,7 +196,7 @@ namespace RogueLike25D.Moonwell
                     if (W == 30 && chain % 3 == 0) e.Vulnerable = 3;
                     if (W == 46) { if (count % 3 == 1) Bolt(e); else if (count % 3 == 2) Bleed(e); else Cold(e); }
                 }
-                if (K == 3 && basic && count % 2 == 0) Fx.Shred(e, 1.4f, .15f);
+                if (!b.StarterWeapon && K == 3 && basic && count % 2 == 0) Fx.Shred(e, 1.4f, .15f);
                 int parts = W == 1 ? 3 : 1;
                 float damage = Atk * scale * (parts == 3 ? .4f : 1);
                 float prior = e.Hp;

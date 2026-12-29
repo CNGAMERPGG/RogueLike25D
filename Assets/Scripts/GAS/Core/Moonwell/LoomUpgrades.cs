@@ -16,7 +16,7 @@ namespace RogueLike25D.Moonwell
             {
                 case LoomPerk.Temper: return grade == 0;
                 case LoomPerk.Gild: return bar < 3 && grade < 4 && gildBar < 0;
-                case LoomPerk.Polish:
+                case LoomPerk.Polish: return grade < (IsJourney ? LoomDeal.RewardLimit(Stage) : 4);
                 case LoomPerk.Overstep:
                 case LoomPerk.Wild: return grade < 4;
                 case LoomPerk.First: return slot == 0 && grade < 4;
