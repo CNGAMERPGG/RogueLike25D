@@ -120,9 +120,91 @@ internal static class ForgeChecks
         Check(empty.players[0].Forge.Weave.Fallback&&empty.players[0].Fury>=8&&empty.enemies[0].Hp<100000,"fallback hit and energy");
         Console.WriteLine("PASS weave order, carry origin, impact/expiration, triple, independent flight, energy fallback");
     }
+    static void WeaveBarChecks()
+    {
+        var native = new WeaveCard(WeaveMove.Native);
+        var frost = new WeaveCard(WeaveMove.Frost, WeaveLink.Hit);
+        var left = WeavePlan.Example(0);
+        var right = new[] { new WeaveCard(WeaveMove.Wave), frost, native };
+        var step = new[] { native, new WeaveCard(WeaveMove.Frost, WeaveLink.Perfect) };
+        var s = Create(1, 4, 0);
+        var f = s.players[0];
+        var b = f.Forge;
+        Check(s.EditWeave(1, left, right, step), "equip three bars");
+        Check(!s.EditWeave(1, WeavePlan.Example(1), WeavePlan.Default(1), new[] { native, frost })
+            && b.Bar(0).Cards[0].Move == WeaveMove.Sweep && b.Bar(1).Cards.Length == 3, "reject invalid set atomically");
+        Check(!WeavePlan.Valid(new[] { native }, 0) && !WeavePlan.Valid(step, 1), "native and perfect are lane specific");
+        var copy = s.Read().Players[0].Forge;
+        right[0] = default; step[1] = default;
+        copy.Bar(1).Cards[1] = default; copy.Bar(2).Cards[0] = default;
+        Check(b.Bar(1).Cards[0].Move == WeaveMove.Wave && b.Bar(1).Cards[1].Move == WeaveMove.Frost &&
+            b.Bar(2).Cards[0].Move == WeaveMove.Native && b.Bar(2).Cards[1].Link == WeaveLink.Perfect, "detached bar inputs and snapshots");
+
+        // Enough for the custom chain, but not for the equipped right-click art.
+        foreach (var mob in s.enemies) mob.Pos = f.Pos + new V(118, 0);
+        f.Fury = WeavePlan.Cost(b.Bar(1).Cards, 0);
+        Tick(s, 1, Press.Weapon);
+        Check(f.Fury < 1 && f.Cd[1] > 0 && f.Waves == 0 && b.Bar(1).Cursor == 2, "custom art cost and cooldown");
+        float cooldown = f.Cd[1];
+        Check(s.EditWeave(1, WeavePlan.Example(1), b.Bar(1).Cards, b.Bar(2).Cards) &&
+            f.Cd[1] == cooldown && b.Bar(1).Cursor == 2, "left edit preserves right progress");
+        f.Fury = 60;
+        int pulses = 0;
+        for (int t = 2; t <= 40; t++)
+        {
+            Tick(s, t, t == 25 ? Press.Weapon : 0);
+            pulses += s.CopyEvents().Count(c => c.Kind == "weaveFrost");
+        }
+        Check(pulses == 1 && f.Waves == 0 && b.Bar(1).Serial == 1 && b.Bar(0).Serial == 0 &&
+            b.Bar(2).Serial == 0, "right on-hit chain, independent cursors and cooldown");
+
+        var after = new[] { native, new WeaveCard(WeaveMove.Frost, WeaveLink.End) };
+        s = Create(1, 4, 0);
+        f = s.players[0];
+        Check(s.EditWeave(1, left, after, WeavePlan.Default(2)), "native right and payload");
+        f.Fury = f.Forge.ArtCost + after[1].Cost;
+        pulses = 0;
+        for (int t = 1; t <= 20; t++)
+        {
+            Tick(s, t, t == 1 ? Press.Weapon : 0);
+            pulses += s.CopyEvents().Count(c => c.Kind == "weaveFrost");
+        }
+        Check(f.Waves > 0 && pulses == 1 && f.Fury < 2, "native art and continuation each billed once");
+
+        void Dodge(WeaveCard[] bar, bool threatened, int fury, bool expectFrost)
+        {
+            var trial = Create(1, 4, 0);
+            var hero = trial.players[0];
+            var start = hero.Pos;
+            hero.Fury = fury;
+            Check(trial.EditWeave(1, left, WeavePlan.Default(1), bar), "equip step");
+            if (threatened) trial.ForgeTestShot();
+            int hits = 0;
+            for (int t = 1; t <= 20; t++)
+            {
+                Tick(trial, t, t == 1 ? Press.Dodge : 0);
+                foreach (var cue in trial.CopyEvents()) if (cue.Kind == "weaveFrost")
+                {
+                    hits++;
+                    Check((cue.From - start).Length > 50, "step follow-up emitted at landing");
+                }
+            }
+            Check((hero.Pos - start).Length > 50 && hero.Dodges == 1 && hero.Cd[4] > 0, "step always moves and spends one charge");
+            Check(hits == (expectFrost ? 1 : 0) && (expectFrost || hero.Fury >= fury), "step trigger and cost");
+        }
+        var perfect = new[] { native, new WeaveCard(WeaveMove.Frost, WeaveLink.Perfect) };
+        Dodge(perfect, false, 40, false);
+        Dodge(perfect, true, 40, true);
+        Dodge(after, false, 40, true);
+        Dodge(new[] { new WeaveCard(WeaveMove.Frost) }, false, 40, true);
+        Dodge(new[] { new WeaveCard(WeaveMove.Frost) }, false, 0, false);
+        Console.WriteLine("PASS three weave bars, atomic edits, art cooldown, landing, perfect dodge and safe fallback");
+    }
+
     internal static void Run()
     {
         WeaveChecks();
+        WeaveBarChecks();
         ConditionChecks();
         var s = Create(1, 0, 5, 0, 2, 1, -1, -1, -1, -1, -1, -1, -1, -1);
         Tick(s, 1, Press.Weapon);

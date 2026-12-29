@@ -247,10 +247,21 @@ namespace RogueLike25D.Moonwell
     [Serializable]
     public sealed class ForgeBuild
     {
-        public WeaveState Weave;
+        public WeaveState Weave, WeaveArt, WeaveStep;
+        public WeaveState Bar(int bar) => bar == 0 ? Weave : bar == 1 ? WeaveArt : bar == 2 ? WeaveStep : null;
         public RuleState Flow = new RuleState();
         public float ArtPeriod => Card(1).Rate * .78f * (Has(4, 6) ? .82f : 1) * (1 - .08f * (Level - 1));
-        public int ArtCost => Art == 2 || Art == 7 ? 0 : Has(4, 2) ? 8 : 14;
+        int BaseArtCost => Art == 2 || Art == 7 ? 0 : 14;
+        int Discount(int cost) => Has(4, 2) ? Math.Max(0, cost - 6) : cost;
+        public int ArtCost => Discount(BaseArtCost);
+        internal bool UsedManualArt;
+        public int GetArtCost(WeaveCard[] cards, int index, bool automatic = false)
+        {
+            // Bill the complete cast once, even if it includes a native action.
+            // The first manual discount belongs to the room, not the edited bar.
+            if (!automatic && !UsedManualArt && Has(4, 0)) return 0;
+            return cards == null ? ArtCost : Discount(WeavePlan.Cost(cards, index, BaseArtCost));
+        }
         public int Weapon = 1, Art, Step = 5, Level = 1, StepLevel = 1, CallChance = 60, AutoChance = 70;
         public int[] Mods = { 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 };
         public int[] Deals = Array.Empty<int>();
@@ -281,11 +292,15 @@ namespace RogueLike25D.Moonwell
             var b = (ForgeBuild)MemberwiseClone();
             b.Flow = Flow.Copy();
             b.Weave = Weave?.Copy();
+            b.WeaveArt = WeaveArt?.Copy();
+            b.WeaveStep = WeaveStep?.Copy();
             b.Mods = (int[])Mods.Clone(); b.Deals = (int[])Deals.Clone(); return b;
         }
         public bool Valid()
         {
-            if (Weave != null && !WeavePlan.Valid(Weave.Cards)) return false;
+            if (Weave == null && (WeaveArt != null || WeaveStep != null)) return false;
+            for (int bar = 0; bar < 3; bar++)
+                if (Bar(bar) != null && !WeavePlan.Valid(Bar(bar).Cards, bar)) return false;
             if (Flow == null || !ForgeRule.ValidSet(Flow.Rules)) return false;
             if (Mods == null || Mods.Length != 11) return false;
             for (int g = 0; g < 3; g++) if (Index(g) < 0 || Index(g) >= ForgeCatalog.Count(g)) return false;

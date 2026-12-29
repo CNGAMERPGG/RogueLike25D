@@ -7,23 +7,38 @@ namespace RogueLike25D.Moonwell
     {
         internal bool EditWeave(int owner, WeaveCard[] cards)
         {
-            if ((phase != Phase.Battle && phase != Phase.Cleared) || !WeavePlan.Valid(cards)) return false;
             var build = players.Find(x => x.Id == owner)?.Forge;
-            if (build == null) return false;
-            if (build.Weave == null) build.Weave = new WeaveState { Cards = (WeaveCard[])cards.Clone() };
-            var state = build.Weave;
-            bool changed = state.Cards.Length != cards.Length;
-            for (int i = 0; !changed && i < cards.Length; i++)
-            {
-                var a = state.Cards[i]; var b = cards[i];
-                changed = a.Link != b.Link || a.Move != b.Move || a.Mod != b.Mod;
-            }
-            if (changed)
-            {
-                state.Cards = (WeaveCard[])cards.Clone();
-                state.Cursor = 0; state.Last = -1; state.Fallback = false;
-            }
+            return EditWeave(owner, cards, build?.WeaveArt?.Cards ?? WeavePlan.Default(1),
+                build?.WeaveStep?.Cards ?? WeavePlan.Default(2));
+        }
+
+        internal bool EditWeave(int owner, WeaveCard[] left, WeaveCard[] right, WeaveCard[] dash)
+        {
+            if (phase != Phase.Battle && phase != Phase.Cleared) return false;
+            var build = players.Find(x => x.Id == owner)?.Forge;
+            if (build == null || !WeavePlan.Valid(left) || !WeavePlan.Valid(right, 1) || !WeavePlan.Valid(dash, 2)) return false;
+
+            // Validate the complete edit before touching the host's plans. Keep
+            // untouched bars live, including their cursors and in-flight cues.
+            build.Weave = Revised(build.Weave, left);
+            build.WeaveArt = Revised(build.WeaveArt, right);
+            build.WeaveStep = Revised(build.WeaveStep, dash);
             return true;
+        }
+
+        static WeaveState Revised(WeaveState state, WeaveCard[] cards)
+        {
+            if (state != null && state.Cards.Length == cards.Length)
+            {
+                int i = 0;
+                for (; i < cards.Length; i++)
+                {
+                    var a = state.Cards[i]; var b = cards[i];
+                    if (a.Link != b.Link || a.Move != b.Move || a.Mod != b.Mod) break;
+                }
+                if (i == cards.Length) return state;
+            }
+            return new WeaveState { Cards = (WeaveCard[])cards.Clone(), Serial = state?.Serial ?? 0 };
         }
 
         sealed partial class ForgeFighter
@@ -31,7 +46,8 @@ namespace RogueLike25D.Moonwell
             // A cast keeps its original plan even if the player edits during flight.
             sealed class CastGroup
             {
-                public WeaveCard[] Plan;
+                public WeaveState State;
+                public WeaveCard[] Plan => State.Cards;
                 public int Root, Serial;
                 public bool Returned;
             }
@@ -45,23 +61,78 @@ namespace RogueLike25D.Moonwell
                 public bool First => Index == Cast.Root;
             }
 
+            CastGroup Advance(WeaveState state)
+            {
+                int root = state.Cursor;
+                state.Cursor = WeavePlan.Next(state.Cards, root);
+                state.Last = root; state.LastTick = T; state.Serial++; state.Fallback = false;
+                return new CastGroup { State = state, Root = root, Serial = state.Serial };
+            }
+
             void WeaveStrike()
             {
-                var w = b.Weave;
-                int start = w.Cursor;
-                var cards = w.Cards;
-                int price = WeavePlan.Cost(cards, start);
-                w.Cursor = WeavePlan.Next(cards, start);
-                w.Last = start; w.LastTick = T; w.Serial++;
-                w.Fallback = f.Fury < price;
-                if (w.Fallback)
+                var cast = Advance(b.Weave);
+                int cost = WeavePlan.Cost(cast.Plan, cast.Root);
+                if (f.Fury < cost)
                 {
+                    cast.State.Fallback = true;
                     NativeStrike(null);
                     return;
                 }
-                f.Fury -= price;
-                var chain = new CastGroup { Plan = cards, Root = start, Serial = w.Serial };
-                EmitSegment(chain, start, P, Aim);
+                f.Fury -= cost;
+                EmitSegment(cast, cast.Root, P, Aim);
+            }
+
+            // Native actions have their own timing. A charge releases on button
+            // up, a recast resolves at its destination, and a spin must finish.
+            CastGroup pendingArt, pendingPerfect;
+
+            void NativeCue(CastGroup cast)
+            {
+                s.Emit("weave", P, P + Aim, (int)WeaveMove.Native, f.Id, cast.Root);
+            }
+            void EndArt()
+            {
+                var cast = pendingArt;
+                pendingArt = null;
+                if (cast != null) Link(new Segment { Cast = cast, Index = cast.Root }, WeaveLink.End, P, Aim);
+            }
+
+            void WeaveDodge(bool perfectNow)
+            {
+                var cast = Advance(b.WeaveStep);
+                pendingPerfect = null;
+                if (cast.Plan[cast.Root].Move == WeaveMove.Native)
+                {
+                    NativeCue(cast);
+                    int next = cast.Root + 1;
+                    if (next >= cast.Plan.Length || cast.Plan[next].Link == WeaveLink.Input) return;
+                    if (cast.Plan[next].Link == WeaveLink.Perfect && !perfectNow)
+                    {
+                        // A projectile or guard can still confirm this dodge later.
+                        pendingPerfect = cast;
+                        return;
+                    }
+                }
+                Land(cast);
+            }
+            void ConfirmDodge()
+            {
+                var cast = pendingPerfect;
+                pendingPerfect = null;
+                if (cast != null) Land(cast);
+            }
+            void Land(CastGroup cast)
+            {
+                int cost = WeavePlan.Cost(cast.Plan, cast.Root);
+                if (f.Fury < cost)
+                {
+                    if (cast.State.Serial == cast.Serial) cast.State.Fallback = true;
+                    return;
+                }
+                f.Fury -= cost;
+                if (cast.Plan[cast.Root].Move != WeaveMove.Native) EmitSegment(cast, cast.Root, P, Aim);
+                else Link(new Segment { Cast = cast, Index = cast.Root }, cast.Plan[cast.Root + 1].Link, P, Aim);
             }
 
             void EmitSegment(CastGroup cast, int index, V origin, V dir)
@@ -71,7 +142,7 @@ namespace RogueLike25D.Moonwell
                 // Even when a group hits many targets, only the first direct hit
                 // advances a link. No additional roll for bleed, lightning or splash.
                 node.Pending = mod == WeaveMod.Triple ? 3 : mod == WeaveMod.Echo ? 2 : 1;
-                if (b.Weave.Serial == cast.Serial) { b.Weave.Last = index; b.Weave.LastTick = T; }
+                if (cast.State.Serial == cast.Serial) { cast.State.Last = index; cast.State.LastTick = T; }
                 s.Emit("weave", origin, origin + dir, (int)node.Card.Move, f.Id, index);
                 if (node.First && node.Card.Move == WeaveMove.Weapon)
                     NativeStrike(node);
@@ -117,7 +188,9 @@ namespace RogueLike25D.Moonwell
             void PlayMove(Segment node, V p, V dir, float strength, bool primary)
             {
                 var move = node.Card.Move;
-                bool player = node.First && primary;
+                // Step payloads originate at the destination. Do not add a
+                // second lunge or lock the player into a spin after an evade.
+                bool player = node.First && primary && node.Cast.State != b.WeaveStep;
                 bool follow = player && move == WeaveMove.Spin;
                 float scale = strength * (node.First ? 1 : .77f);
                 void Touch(Enemy enemy, float power)

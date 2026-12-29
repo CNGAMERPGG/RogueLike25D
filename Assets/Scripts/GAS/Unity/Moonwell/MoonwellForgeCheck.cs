@@ -12,35 +12,67 @@ namespace RogueLike25D.GAS
             ManualClock = true;
             yield return null;
             if (!Ready || Self?.Forge?.Weapon != 1) throw new InvalidOperationException("Missing Moonwell build");
-            if (!view.rulesOpen || !view.weaveTab || Self.Forge.Weave == null) throw new InvalidOperationException("Missing weave window");
-            view.draftChain = WeavePlan.Example(0);
+            if (!view.rulesOpen || Self.Forge.WeaveStep == null || Self.Forge.WeaveArt == null)
+                throw new InvalidOperationException("Missing three-bar board");
+
+            // Exercise the editor's own hit regions and drag handlers without physical input.
+            void Drag(Rect from, Rect to)
+            {
+                if (!view.TakeWeave(from.center)) throw new InvalidOperationException("No drag source");
+                view.TrackWeave(to.center);
+                view.ReleaseWeave(to.center);
+            }
+            var d = view.draft;
+            Drag(view.WeaveCell(0, 2), view.WeaveCell(0, 0));
+            if (d.Cards[0].Move != WeaveMove.Wave || d.Cards[1].Move != WeaveMove.Weapon ||
+                d.Cards[2].Move != WeaveMove.Spin || d.Cards[2].Link != WeaveLink.Hit)
+                throw new InvalidOperationException("Move and preserve triggers");
+            d.Undo();
+            Drag(view.PaletteCell(false, (int)WeaveMove.Wave), view.WeaveCell(1, 0));
+            Drag(view.PaletteCell(true, (int)WeaveMod.Blood), view.WeaveCell(1, 0));
+            Drag(view.PaletteCell(false, (int)WeaveMove.Frost), view.WeaveCell(2, 1));
+            if (d.Bars[2][1].Link != WeaveLink.End) throw new InvalidOperationException("Missing landing link");
+            Drag(view.WeaveCell(2, 1), view.WeaveCell(1, 0));
+            if (d.Bars[1][0].Move != WeaveMove.Frost || d.Bars[2][1].Mod != WeaveMod.Blood)
+                throw new InvalidOperationException("Cross-bar swap");
+            d.Undo();
+            Drag(view.WeaveCell(0, 2), view.WeaveCell(1, 1));
+            if (d.Bars[1].Length != 2 || d.Bars[0].Length != 3) throw new InvalidOperationException("Cross-bar copy");
+            d.Undo();
+            Drag(view.WeaveCell(2, 0), view.WeaveCell(0, 0));
+            if (d.Warning == null || d.Bars[0][0].Move != WeaveMove.Weapon || d.Bars[2][0].Move != WeaveMove.Native)
+                throw new InvalidOperationException("Invalid swap was not atomic");
+            Drag(view.WeaveCell(2, -1), view.WeaveCell(0, -1));
+            Drag(view.PaletteCell(false, (int)WeaveMove.Quake), new Rect(-30, -30, 1, 1));
+            if (d.Order[0] != 2 || d.Order[1] != 0 || d.Bars[2][1].Move != WeaveMove.Frost)
+                throw new InvalidOperationException("Bar reorder or drag cancel");
+            yield return null;
             ToggleRules(false);
+            Advance(new Command { Player = 1, Tick = 1, Aim = new V(1, 0), Buttons = Press.Weapon });
+            Advance(new Command { Player = 1, Tick = 2, Aim = new V(1, 0), Buttons = Press.Dodge });
+            if (Self.Forge.WeaveArt.Serial != 1 || Self.Forge.WeaveStep.Serial != 1 ||
+                Self.Forge.WeaveArt.Cards[0].Mod != WeaveMod.Blood || Self.Dodges != 1)
+                throw new InvalidOperationException("Applied art and dodge");
+            ToggleRules(true);
+            if (view.draft.Order[0] != 2) throw new InvalidOperationException("Missing HUD order");
+            view.draft.Select(0, 0);
+            view.draft.Set(WeavePlan.Example(0));
+            ToggleRules(false);
+            if (State.Tick != 2 || Self.Cd[1] <= 0 || Self.Forge.WeaveStep.Serial != 1)
+                throw new InvalidOperationException("Live edit reset combat");
+            Debug.Log("[WEAVE] PASS three bars, drag, modifiers, cross-bar swap/copy, cancel, undo, hot edit, separate inputs");
+
+            view.saved = new WeaveDraft();
+            view.saved.Set(WeavePlan.Example(0));
+            StartTrial();
             for (int j = 1; j <= 72; j++)
                 Advance(new Command { Player = 1, Tick = j, Aim = new V(1, 0), Buttons = Press.Attack });
             if (Self.Forge.Weave.Serial < 3) throw new InvalidOperationException("Broken weave sequence");
-            ToggleRules(true);
-            view.draftChain = WeavePlan.Example(2);
-            yield return null;
-            ToggleRules(false);
-            if (Self.Forge.Weave.Cards[1].Move != WeaveMove.Wave || State.Tick != 72) throw new InvalidOperationException("Change weave");
-            ToggleRules(true);
-            view.weaveTab = false;
-            ToggleRules(false);
-            if (Self.Forge.Weave != null) throw new InvalidOperationException("Restore rule mode");
-            Debug.Log("[WEAVE] PASS opening board, chained actions, edit during battle, switch to legacy");
-            StartTrial(); ToggleRules(true);
-            if (!view.rulesOpen || view.draftRules[0].First.Value != 3) throw new InvalidOperationException("Missing condition editor");
-            view.draftRules[0].First.Value = 2;
-            ToggleRules(false);
-            if (view.rulesOpen || Self.Forge.Flow.Rules[0].First.Value != 2) throw new InvalidOperationException("Cannot apply rules");
-            for (int t = 1; t <= 43; t++) Advance(new Command { Player = 1, Tick = t, Aim = new V(1, 0), Buttons = Press.Attack });
-            if (Self.Forge.Flow.Ready[0] <= 43 || Self.Cd[1] > 0) throw new InvalidOperationException("No independent conditional spin");
-            ToggleRules(true);
-            int oldTick = State.Tick;
-            yield return null;
-            ToggleRules(false);
-            if (State.Tick != oldTick || Self.Forge.Flow.Ready[0] <= 43) throw new InvalidOperationException("Edit reset fight");
-            Debug.Log("[FORGE] PASS default condition window, live edit, second attack, independent cooldown, resume");
+            ResetBuild();
+            view.points[0] = 0;
+            CancelSetup();
+            if (Self?.Forge?.Weave == null) throw new InvalidOperationException("Setup cancel");
+            view.saved.Set(new[] { new WeaveCard(WeaveMove.Weapon) });
             view.setupBuild = new ForgeBuild { Weapon = 42, Art = 3 };
             StartTrial();
             for (int t = 1; t <= 150; t++)

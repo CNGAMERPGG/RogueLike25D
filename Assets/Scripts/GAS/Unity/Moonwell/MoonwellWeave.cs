@@ -6,11 +6,8 @@ namespace RogueLike25D.GAS
 {
     internal sealed partial class MoonwellView
     {
-        internal bool useWeave = true, weaveTab;
-        internal WeaveCard[] savedChain = WeavePlan.Example(1), draftChain;
-        int chosen;
+        internal WeaveDraft saved = new WeaveDraft(), draft;
         readonly Color violet = new Color(.79f, .69f, 1);
-        static readonly string[] presets = { "三段连招", "旋斩射剑气", "剑气送旋斩", "飞剑落锤" };
         static readonly string[] modInfo = { "保留动作本身的效果。", "命中附加流血。", "命中追加雷击，可与流血反应。", "命中附加寒冷，配合流血可冻结。", "向两侧各复制一份半伤动作。", "稍后在原地重放一次，威力 68%。" };
         static readonly string[] weaveIcons ={
             ".......#./......##./.....##../....##.../.#.##..../..##...../.###...../#...#..../.........",
@@ -20,7 +17,8 @@ namespace RogueLike25D.GAS
             "...###.../.....##../.##...##./...##..#./....#..##/...##..#./.##...##./.....##../...###...",
             "....#..../.#..#..#./..#.#.#../...###.../#########/...###.../..#.#.#../.#..#..#./....#....",
             "...##..../..####.../.######../..####.../...##..../...#...../..#...#../##..##.##/..##.....",
-            "......##./.....##../....##.../...##..../..##...#./.##....#./.##...##./..#####../...###..."
+            "......##./.....##../....##.../...##..../..##...#./.##....#./.##...##./..#####../...###...",
+            "....#..../...###.../..#.#.#../.#..#..#./#########/.#..#..#./..#.#.#../...###.../....#...."
         };
         void Emblem(WeaveMove move, float x, float y, float size, Color tint)
         {
@@ -54,139 +52,306 @@ namespace RogueLike25D.GAS
                 SpriteAt(2, Mathf.Min(3, (int)(t * 4)), p, HeightAt(cue.From, 40), false, Fade(mint, (1 - t) * .65f));
         }
 
-        void WeaveHud(WeaveState live)
+        static string CardName(ForgeBuild b, int bar, WeaveCard c) =>
+            c.Move == WeaveMove.Native ? b.Card(bar).Name : c.Name;
+
+        static string NextName(ForgeBuild b, int bar)
+        {
+            var live = b.Bar(bar);
+            if (live == null) return b.Card(bar).Name;
+            var c = live.Cards[live.Cursor];
+            if (bar == 2)
+            {
+                if (c.Move != WeaveMove.Native) return "落地 · " + c.Name;
+                int next = live.Cursor + 1;
+                if (next < live.Cards.Length && live.Cards[next].Link != WeaveLink.Input)
+                {
+                    var action = live.Cards[next];
+                    return (action.Link == WeaveLink.Perfect ? "完闪 · " : "落地 · ") + action.Name;
+                }
+            }
+            return CardName(b, bar, c);
+        }
+        static readonly string[] lowEnergy = { "改用武器", "战意不足", "仅闪避" };
+        void WeaveHud(ForgeBuild build)
         {
             Button("[ B ]    武技编织", w - 271, 74, 248, 43, () => toggleRules(true), false, 18);
-            int n = live.Cards.Length;
-            float x = w - 147 - n * 18;
-            Box(w - 271, 120, 248, 48, panel);
-            for (int j = 0; j < n; j++)
+            int last = -1, tick = State.Tick - 45;
+            for (int row = 0; row < 3; row++)
             {
-                var c = live.Cards[j]; float cx = x + j * 36;
-                bool hot = j == live.Last && State.Tick - live.LastTick < 16;
-                Box(cx, 127, 32, 32, hot ? teal : ink);
-                Emblem(c.Move, cx + 7, 134, 2, hot ? gold : c.Link == WeaveLink.Input ? mint : violet);
-                if (j == live.Cursor) Box(cx, 161, 32, 3, gold);
+                int bar = saved.Order[row];
+                var live = build.Bar(bar);
+                if (live == null) continue;
+                float y = 120 + 34 * row;
+                Box(w - 271, y, 248, 33, panel);
+                Text(bindings[bar], w - 270, y, 46, 32, 15, muted);
+                for (int j = 0; j < live.Cards.Length; j++)
+                {
+                    var c = live.Cards[j]; float cx = w - 220 + j * 32;
+                    bool hot = j == live.Last && State.Tick - live.LastTick < 16;
+                    Box(cx, y + 2, 29, 27, hot ? teal : ink);
+                    Emblem(c.Move, cx + 5, y + 6, 2, hot ? gold : c.Link == WeaveLink.Input ? mint : violet);
+                    if (j == live.Cursor) Box(cx, y + 29, 29, 3, gold);
+                }
+                if (live.Last >= 0 && live.LastTick > tick) { last = bar; tick = live.LastTick; }
             }
-            if (live.Last >= 0 && State.Tick - live.LastTick < 45)
-            {
-                var c = live.Cards[live.Last];
-                Box(w - 271, 170, 248, 31, panel);
-                Text(live.Fallback ? "战意不足 · 改用武器" : (c.Link == WeaveLink.Input ? "出招" : WeavePlan.Links[(int)c.Link]) + "  ·  " + c.Name, w - 271, 170, 248, 31, 16, live.Fallback ? gold : mint);
-            }
+            if (last < 0) return;
+            var state = build.Bar(last);
+            var card = state.Cards[state.Last];
+            Box(w - 271, 223, 248, 31, panel);
+            string label = state.Fallback ? lowEnergy[last] : CardName(build, last, card);
+            Text(bindings[last] + "  ·  " + label, w - 271, 223, 248, 31, 16, state.Fallback ? gold : mint);
         }
-        void PickChain(int index)
-        {
-            draftChain = WeavePlan.Example(index);
-            chosen = index == 0 ? 0 : 1;
-        }
-        void ShiftCard(int direction)
-        {
-            int dest = chosen + direction;
-            if (dest < 0 || dest >= draftChain.Length) return;
-            // Links belong to the positions, so swapping two cards reverses the carrier and payload.
-            var a = draftChain[chosen]; var b = draftChain[dest];
-            draftChain[chosen] = new WeaveCard(b.Move, a.Link, b.Mod);
-            draftChain[dest] = new WeaveCard(a.Move, b.Link, a.Mod);
-            chosen = dest;
-        }
-        void RemoveCard()
-        {
-            var old = draftChain;
-            if (old.Length == 1) return;
-            draftChain = new WeaveCard[old.Length - 1];
-            Array.Copy(old, draftChain, chosen);
-            Array.Copy(old, chosen + 1, draftChain, chosen, old.Length - chosen - 1);
-            if (old[chosen].Link == WeaveLink.Input && chosen < draftChain.Length) draftChain[chosen].Link = WeaveLink.Input;
-            chosen = Math.Min(chosen, draftChain.Length - 1);
-        }
-        bool AllowLink(WeaveLink link)
-        {
-            var config = (WeaveCard[])draftChain.Clone();
-            config[chosen].Link = link;
-            return WeavePlan.Valid(config);
-        }
-        void WeaveBoard()
-        {
-            float x = (w - 1296) / 2, y = (h - 748) / 2;
-            var cards = draftChain;
-            var current = cards[chosen];
-            Box(0, 0, w, h, Fade(ink, .83f)); Panel(x, y, 1296, 748, teal);
-            Text("武 技 编 织", x + 32, y + 14, 296, 59, 32, ivory, true);
-            Text(Self.Forge.Card(0).Name + "   /   右键 " + Self.Forge.Card(1).Name + "   /   空格 " + Self.Forge.Card(2).Name, x + 339, y + 15, 696, 57, 18, muted, true);
-            Button("切换至条件 Build", x + 1056, y + 20, 207, 46, () => weaveTab = false, false, 17);
-            Box(x + 27, y + 79, 1242, 2, teal);
 
-            Text("快速试配", x + 34, y + 96, 150, 45, 20, gold, true);
-            for (int j = 0; j < 4; j++)
+        static readonly string[,] examples = {
+            { "三段连招", "旋斩射剑气", "剑气送旋斩", "飞剑落锤" },
+            { "原技接冰环", "钩刃接震地", "三重雷刃", "剑气送旋斩" },
+            { "落地冰环", "完闪震地", "落地反击", "完闪剑气" }
+        };
+        static WeaveCard[] Preset(int bar, int id)
+        {
+            if (bar == 0) return WeavePlan.Example(id);
+            var native = new WeaveCard(WeaveMove.Native);
+            if (bar == 1)
             {
-                int preset = j;
-                Button(presets[j], x + 172 + j * 224, y + 95, 211, 47, () => PickChain(preset), false, 18);
+                if (id == 0) return new[] { native, new WeaveCard(WeaveMove.Frost, WeaveLink.End) };
+                if (id == 1) return new[] { new WeaveCard(WeaveMove.Hook), new WeaveCard(WeaveMove.Quake, WeaveLink.End) };
+                if (id == 2) return new[] { new WeaveCard(WeaveMove.Wave, WeaveLink.Input, WeaveMod.Triple), new WeaveCard(WeaveMove.Sweep, WeaveLink.Hit, WeaveMod.Thunder) };
+                return new[] { new WeaveCard(WeaveMove.Wave), new WeaveCard(WeaveMove.Spin, WeaveLink.Hit) };
             }
-            Text("左键循环", x + 1080, y + 96, 176, 45, 18, mint);
+            if (id == 0) return new[] { native, new WeaveCard(WeaveMove.Frost, WeaveLink.End) };
+            if (id == 1) return new[] { native, new WeaveCard(WeaveMove.Quake, WeaveLink.Perfect) };
+            if (id == 2) return new[] { new WeaveCard(WeaveMove.Sweep), new WeaveCard(WeaveMove.Spin, WeaveLink.Hit) };
+            return new[] { native, new WeaveCard(WeaveMove.Wave, WeaveLink.Perfect, WeaveMod.Triple) };
+        }
+
+        static string LinkLabel(WeaveCard[] cards, int index, int bar, WeaveLink link)
+        {
+            if (link == WeaveLink.Input) return index == 0 ? "起手" : "再按一次";
+            if (link == WeaveLink.End && index > 0 && cards[index - 1].Move == WeaveMove.Native)
+                return bar == 2 ? "落地时" : "施放后";
+            return WeavePlan.Links[(int)link];
+        }
+
+        void DrawLane(int row, Token target)
+        {
+            int bar = draft.Order[row];
+            var r = WeaveCell(row, -1);
+            var cards = draft.Bars[bar];
+            bool active = draft.Bar == bar;
+            bool moving = dragging && heldItem.Kind == Part.Handle;
+            var edge = moving && target.Bar == bar && (target.Kind == Part.Handle || target.Kind == Part.Slot)
+                ? gold : active || r.Contains(pointer) ? mint : teal;
+            Panel(r.x, r.y, r.width, r.height, edge);
+            if (active) Box(r.x, r.y, 5, r.height, mint);
+            for (int k = 0; k < 3; k++) Box(r.x + 14, r.y + 40 + k * 7, 16, 3, edge);
+            Text(bindings[bar] + (bar == 0 ? " · 连击" : bar == 1 ? " · 主动" : " · 闪避"), r.x + 30, r.y + 9, 137, 40, 21, active ? mint : ivory);
+            Text(Self.Forge.Card(bar).Name, r.x + 32, r.y + 48, 132, 37, 17, muted);
             int beat = 0;
             for (int j = 0; j < WeavePlan.Capacity; j++)
             {
-                int index = j; float cx = x + 32 + j * 207, cy = y + 164;
+                var cell = WeaveCell(row, j);
+                float x = cell.x, y = cell.y;
+                bool hot = cell.Contains(pointer);
                 if (j >= cards.Length)
                 {
-                    if (j == cards.Length) Button("＋ 追加", cx, cy, 194, 144, () =>
-                    {
-                        Array.Resize(ref draftChain, index + 1); chosen = index;
-                    }, false, 19);
-                    else Box(cx, cy, 194, 144, Fade(teal, .28f));
+                    bool next = j == cards.Length;
+                    Box(x, y, cell.width, cell.height, hot && dragging ? teal : Fade(teal, next ? .52f : .18f));
+                    if (next || hot) Text(dragging ? "＋ 放入" : "＋ 追加", x, y, cell.width, cell.height, 18, hot ? gold : muted);
                     continue;
                 }
                 var card = cards[j]; bool input = card.Link == WeaveLink.Input;
+                bool selected = active && draft.Slot == j;
                 if (input) beat++;
                 var color = input ? mint : violet;
-                var area = new Rect(cx, cy, 194, 144);
-                buttons.Add((area, () => chosen = index));
-                Box(cx, cy, 194, 144, chosen == j ? gold : area.Contains(pointer) ? ivory : teal);
-                Box(cx + 2, cy + 2, 190, 140, chosen == j ? teal : ink);
-                Text(input ? "左键   " + beat : "↳   " + WeavePlan.Links[(int)card.Link], cx + 14, cy + 6, 164, 33, 17, color, true);
-                Emblem(card.Move, cx + 13, cy + 55, 4, color);
-                Text(card.Name, cx + 56, cy + 46, 135, 46, 22, ivory);
-                Text(card.Mod == WeaveMod.None ? "原式" : WeavePlan.Mods[(int)card.Mod], cx + 7, cy + 102, 87, 30, 16, color);
-                Text(card.Cost + " 战意", cx + 94, cy + 102, 88, 30, 16, gold);
+                Box(x, y, 178, 98, hot && dragging ? mint : selected ? gold : hot ? ivory : teal);
+                Box(x + 2, y + 2, 174, 94, selected ? teal : ink);
+                string trigger = input ? "第 " + beat + " 次" : "↳ " + LinkLabel(cards, j, bar, card.Link);
+                int cost = card.Move == WeaveMove.Native && bar == 1 ? Self.Forge.ArtCost : card.Cost;
+                Text(trigger, x + 10, y + 4, 106, 26, 15, color, true);
+                Text(cost + " 战意", x + 104, y + 4, 70, 26, 15, gold);
+                Emblem(card.Move, x + 11, y + 39, 3, color);
+                Text(CardName(Self.Forge, bar, card), x + 40, y + 28, 132, 41, 20, ivory);
+                string sub = card.Move == WeaveMove.Native ? "装备原技" : WeavePlan.Mods[(int)card.Mod];
+                if (input && bar == 2 && card.Move != WeaveMove.Native) sub = "落地 · " + sub;
+                Text(sub, x + 4, y + 64, 170, 29, 15, card.Mod == WeaveMod.None ? muted : color);
             }
-            int start = chosen;
+        }
+        enum Part { Outside, Handle, Slot, Move, Modifier }
+        struct Token
+        {
+            public Part Kind;
+            public int Bar, Id;
+            public Token(Part kind, int bar, int id) { Kind = kind; Bar = bar; Id = id; }
+        }
+        Token heldItem;
+        Vector2 grab;
+        bool dragging;
+        internal bool HoldingCard => heldItem.Kind != Part.Outside;
+        internal void CancelWeaveDrag() { dragging = false; heldItem = default; }
+
+        float BoardX => (w - 1350) / 2;
+        float BoardY => (h - 780) / 2;
+        internal Rect WeaveCell(int row, int slot) => new Rect(
+            BoardX + (slot < 0 ? 24 : 211 + 187 * slot), BoardY + 73 + 106 * row, 178, 98);
+        internal Rect PaletteCell(bool mod, int i) => new Rect(
+            BoardX + 120 + i * (mod ? 202 : 134), BoardY + (mod ? 557 : 504), mod ? 194 : 126, 45);
+
+        Token TokenAt(Vector2 point)
+        {
+            for (int row = 0; row < 3; row++)
+            {
+                int bar = draft.Order[row];
+                if (WeaveCell(row, -1).Contains(point)) return new Token(Part.Handle, bar, 0);
+                for (int slot = 0; slot < WeavePlan.Capacity; slot++)
+                    if (WeaveCell(row, slot).Contains(point))
+                        return new Token(Part.Slot, bar, Math.Min(slot, draft.Bars[bar].Length));
+            }
+            for (int j = 0; j < WeavePlan.Moves.Length; j++)
+                if (PaletteCell(false, j).Contains(point)) return new Token(Part.Move, draft.Bar, j);
+            for (int j = 0; j < WeavePlan.Mods.Length; j++)
+                if (PaletteCell(true, j).Contains(point)) return new Token(Part.Modifier, draft.Bar, j);
+            return default;
+        }
+
+        internal bool TakeWeave(Vector2 point)
+        {
+            var token = TokenAt(point);
+            if (token.Kind == Part.Outside) return false;
+            grab = point;
+            heldItem = token;
+            dragging = false;
+            draft.Warning = null;
+            return true;
+        }
+        internal void TrackWeave(Vector2 point)
+        {
+            if (HoldingCard && (point - grab).sqrMagnitude >= 36) dragging = true;
+        }
+        internal void ReleaseWeave(Vector2 point)
+        {
+            TrackWeave(point);
+            var src = heldItem;
+            bool moved = dragging;
+            CancelWeaveDrag();
+            if (!moved)
+            {
+                switch (src.Kind)
+                {
+                    case Part.Handle: draft.Select(src.Bar, 0); break;
+                    case Part.Slot:
+                        if (src.Id == draft.Bars[src.Bar].Length)
+                            draft.Place(src.Bar, src.Id, src.Bar == 0 ? WeaveMove.Weapon : WeaveMove.Sweep);
+                        else draft.Select(src.Bar, src.Id);
+                        break;
+                    case Part.Move: draft.Place(draft.Bar, draft.Slot, (WeaveMove)src.Id); break;
+                    case Part.Modifier: draft.Modify(draft.Bar, draft.Slot, (WeaveMod)src.Id); break;
+                }
+                return;
+            }
+            var dest = TokenAt(point);
+            if (src.Kind == Part.Handle)
+            {
+                if (dest.Kind == Part.Handle || dest.Kind == Part.Slot) draft.Reorder(src.Bar, dest.Bar);
+                return;
+            }
+            if (dest.Kind != Part.Slot) return;
+            if (src.Kind == Part.Slot && src.Id < draft.Bars[src.Bar].Length)
+                draft.Move(src.Bar, src.Id, dest.Bar, dest.Id);
+            if (src.Kind == Part.Move) draft.Place(dest.Bar, dest.Id, (WeaveMove)src.Id);
+            if (src.Kind == Part.Modifier) draft.Modify(dest.Bar, dest.Id, (WeaveMod)src.Id);
+        }
+        void DragLabel()
+        {
+            if (!dragging) return;
+            string title;
+            switch (heldItem.Kind)
+            {
+                case Part.Handle: title = bindings[heldItem.Bar] + " 整栏"; break;
+                case Part.Slot:
+                    var cards = draft.Bars[heldItem.Bar];
+                    if (heldItem.Id >= cards.Length) return;
+                    title = CardName(Self.Forge, heldItem.Bar, cards[heldItem.Id]); break;
+                case Part.Move: title = WeavePlan.Moves[heldItem.Id]; break;
+                default: title = WeavePlan.Mods[heldItem.Id]; break;
+            }
+            float x = Mathf.Min(w - 176, pointer.x + 13), y = Mathf.Min(h - 56, pointer.y + 12);
+            Panel(x, y, 166, 48, gold);
+            Text(title, x, y, 166, 48, 18, gold);
+        }
+        void WeaveBoard()
+        {
+            float x = BoardX, y = BoardY;
+            int bar = draft.Bar, slot = draft.Slot;
+            var cards = draft.Cards;
+            var card = draft.Selected;
+            var b = Self.Forge;
+            Box(0, 0, w, h, Fade(ink, .83f)); Panel(x, y, 1350, 780, teal);
+            Text("武 技 编 织", x + 24, y + 8, 223, 58, 31, ivory, true);
+            Text("拖行头调整显示顺序    /    拖卡片排序    /    拖动作或修饰到卡槽", x + 250, y + 12, 725, 49, 18, muted, true);
+            Button("撤销", x + 1000, y + 14, 139, 43, draft.CanUndo ? (Action)draft.Undo : null, false, 17);
+            Button("重置" + bindings[bar], x + 1151, y + 14, 178, 43, () => draft.Set(WeavePlan.Default(bar)), false, 17);
+            var target = TokenAt(pointer);
+            for (int row = 0; row < 3; row++) DrawLane(row, target);
+
+            int start = slot;
             while (start > 0 && cards[start].Link != WeaveLink.Input) start--;
-            int cost = WeavePlan.Cost(cards, start);
-            string phrase = cards[start].Name;
+            int cost = bar == 1 ? b.GetArtCost(cards, start, b.ArtAuto && !b.Parallel) : WeavePlan.Cost(cards, start);
+            bool payHealth = bar == 1 && cost > Self.Fury && b.Has(4, 17) && Self.Hp > .5f;
+            string phrase = bar == 2 && cards[start].Move != WeaveMove.Native ? "闪避落地 → " : "";
+            phrase += CardName(b, bar, cards[start]);
             for (int k = start + 1; k < cards.Length && cards[k].Link != WeaveLink.Input; k++)
-                phrase += "  →  " + WeavePlan.Links[(int)cards[k].Link] + "接" + cards[k].Name;
-            Text("这一招    " + phrase, x + 33, y + 316, 950, 49, 20, ivory, true);
-            Text("合计 " + cost + " 战意", x + 1000, y + 316, 247, 49, 19, Self.Fury < cost ? red : gold);
-            Box(x + 30, y + 368, 1236, 2, teal);
-            Text("衔接", x + 32, y + 383, 105, 48, 19, muted, true);
-            for (int j = 0; j < 3; j++)
+                phrase += "   →   " + LinkLabel(cards, k, bar, cards[k].Link) + "接" + CardName(b, bar, cards[k]);
+            Text(bindings[bar] + "    " + phrase, x + 29, y + 386, 964, 53, 20, ivory, true);
+            string total = payHealth ? "战意不足 · 消耗半颗心" : "这一招 " + cost + " 战意    /    当前 " + Mathf.FloorToInt(Self.Fury);
+            Text(total, x + 1010, y + 386, 318, 53, 18, Self.Fury < cost ? red : gold);
+            Box(x + 24, y + 439, 1303, 2, teal);
+
+            Text("衔接", x + 28, y + 451, 86, 44, 18, muted, true);
+            for (int j = 0; j < (bar == 2 ? 4 : 3); j++)
             {
                 var link = (WeaveLink)j;
-                Button(chosen == 0 && j == 0 ? "左键起手" : WeavePlan.Links[j], x + 141 + j * 153, y + 384, 144, 45,
-                    AllowLink(link) ? (Action)(() => draftChain[chosen].Link = link) : null, link == current.Link, 17);
+                Button(LinkLabel(cards, slot, bar, link), x + 120 + 157 * j, y + 451, 148, 44,
+                    draft.Link(link, true) ? (Action)(() => draft.Link(link, false)) : null, card.Link == link, 17);
             }
-            Button("向左换位", x + 747, y + 384, 155, 45, chosen > 0 ? (Action)(() => ShiftCard(-1)) : null, false, 17);
-            Button("向右换位", x + 917, y + 384, 155, 45, chosen + 1 < cards.Length ? (Action)(() => ShiftCard(1)) : null, false, 17);
-            Button("拆下", x + 1087, y + 384, 171, 45, cards.Length > 1 ? (Action)RemoveCard : null, false, 17);
-            Text("动作", x + 32, y + 442, 104, 46, 19, muted, true);
-            for (int j = 0; j < WeavePlan.Moves.Length; j++)
+            Text("一次按键最多接两招", x + 763, y + 451, 296, 44, 17, muted);
+            Button("拆下这张", x + 1100, y + 451, 224, 44, cards.Length > 1 ? (Action)draft.Remove : null, false, 17);
+
+            string hint = WeavePlan.Details[(int)card.Move] + "   " + modInfo[(int)card.Mod];
+            for (int group = 0; group < 2; group++)
             {
-                var move = (WeaveMove)j;
-                Button(WeavePlan.Moves[j], x + 141 + j * 141, y + 444, 131, 46, () => draftChain[chosen].Move = move, current.Move == move, 17);
+                bool mod = group == 1;
+                Text(mod ? "修饰" : "动作", x + 28, y + (mod ? 557 : 504), 86, 45, 18, muted, true);
+                var labels = mod ? WeavePlan.Mods : WeavePlan.Moves;
+                for (int j = 0; j < labels.Length; j++)
+                {
+                    var r = PaletteCell(mod, j);
+                    bool hot = r.Contains(pointer);
+                    bool on = j == (mod ? (int)card.Mod : (int)card.Move);
+                    bool native = !mod && j == (int)WeaveMove.Native;
+                    string title = native ? "装备原技" : labels[j];
+                    Box(r.x, r.y, r.width, r.height, on ? mint : hot ? gold : teal);
+                    if (!on) Box(r.x + 1, r.y + 1, r.width - 2, r.height - 2, hot ? teal : ink);
+                    Text(title, r.x, r.y, r.width, r.height, 17, on ? ink : native && bar == 0 ? muted : ivory);
+                    if (hot) hint = mod ? modInfo[j] : WeavePlan.Details[j];
+                }
             }
-            Text("修饰", x + 32, y + 501, 103, 46, 19, muted, true);
-            for (int j = 0; j < WeavePlan.Mods.Length; j++)
+            if (dragging) hint = heldItem.Kind == Part.Handle ? "拖到另一行可调整显示顺序，按键不变，战斗 HUD 同步排序。"
+                : heldItem.Kind == Part.Slot ? "行内移动保留槽位的触发条件。跨行拖到卡片上交换，拖到空位复制。"
+                : "拖到目标卡槽松开，拖到面板外取消。";
+            Text(draft.Warning ?? hint, x + 28, y + 603, 1295, 43, 17, draft.Warning != null ? gold : ivory, true);
+            Text("试配", x + 28, y + 649, 86, 46, 18, gold, true);
+            for (int j = 0; j < 4; j++)
             {
-                var mod = (WeaveMod)j;
-                Button(WeavePlan.Mods[j], x + 141 + j * 188, y + 502, 178, 45, () => draftChain[chosen].Mod = mod, current.Mod == mod, 17);
+                int preset = j;
+                Button(examples[bar, j], x + 120 + j * 196, y + 649, 186, 46, () => draft.Set(Preset(bar, preset)), false, 17);
             }
-            Text(WeavePlan.Details[(int)current.Move] + "   " + modInfo[(int)current.Mod], x + 34, y + 554, 1224, 52, 17, ivory, true);
-            Box(x + 30, y + 613, 1236, 2, teal);
-            Text("金框为正在编辑的卡。交换位置保留衔接方式，每招最多接两次。", x + 34, y + 625, 836, 46, 18, mint, true);
-            Text("左键可长按   /   战意不足改用武器   /   B 随时改招   /   Esc 取消", x + 34, y + 671, 830, 47, 17, muted, true);
-            if (waitingForFirstMove) Button("P  开局配装", x + 840, y + 648, 165, 62, () => { toggleRules(false); menu.ResetBuild(); }, false, 17);
-            Button("应用并战斗   Enter", x + 1018, y + 643, 243, 72, () => toggleRules(false), true, 19);
+            string help = bar == 0 ? "可长按连击，战意不足改用武器攻击。" :
+                bar == 1 ? payHealth ? "空匣印生效，战意不足时消耗半颗心。" : "使用装备主动技的冷却，战意不足不出招。" : "始终闪避，战意不足跳过后招。完美闪避需先放装备原技。";
+            Text(help + "   /   B 应用   /   Esc 取消", x + 28, y + 705, 899, 52, 17, mint, true);
+            if (waitingForFirstMove) Button("P  开局配装", x + 932, y + 676, 157, 64, () => { toggleRules(false); menu.ResetBuild(); }, false, 17);
+            Button("应用并战斗  Enter", x + 1102, y + 669, 223, 77, () => toggleRules(false), true, 19);
+            DragLabel();
         }
     }
 }

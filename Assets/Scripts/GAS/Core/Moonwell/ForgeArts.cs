@@ -10,21 +10,22 @@ namespace RogueLike25D.Moonwell
             int recast, bloodRush, lamp, drum, recordStart, bounty, refresh, wallEnd, lureEnd, swapEnd;
             float walk;
             V spot, wall, lure;
-            int Cost() => b.ArtCost;
-            bool Ready(bool automatic) => f.Cd[1] <= 0 && recast == 0 && (f.Fury >= Cost() || R(0) && first && !automatic || R(17) && f.Hp > .5f);
+            int ArtPrice(bool automatic) => b.GetArtCost(b.WeaveArt?.Cards, b.WeaveArt?.Cursor ?? 0, automatic);
+            bool Ready(bool automatic) => f.Cd[1] <= 0 && recast == 0 &&
+                (f.Fury >= ArtPrice(automatic) || R(17) && f.Hp > .5f);
             void CastArt(bool automatic)
             {
                 float beforeCost = f.Fury;
                 Cancel(); autoAction = automatic;
                 V p = P, dir = Aim, z = Court.Move(p, dir * 165, 5, false);
                 if (R(13) && f.Fury >= 100) nextDepth += 16;
-                if (!(first && R(0) && !automatic))
-                {
-                    if (f.Fury >= Cost()) f.Fury -= Cost();
-                    else if (R(17) && f.Hp > .5f) f.Hp -= .5f;
-                    else return;
-                }
-                first = false;
+                int cost = ArtPrice(automatic);
+                if (f.Fury >= cost) f.Fury -= cost;
+                else if (R(17) && f.Hp > .5f) f.Hp -= .5f;
+                else return;
+                if (!automatic) b.UsedManualArt = true;
+                var cast = b.WeaveArt == null ? null : Advance(b.WeaveArt);
+                bool native = cast == null || cast.Plan[cast.Root].Move == WeaveMove.Native;
                 f.Cd[1] = b.ArtPeriod;
                 f.ArtTime = .18f; f.SwingAim = dir; f.FocusTime = 3;
                 Show("skill", p, z);
@@ -54,6 +55,13 @@ namespace RogueLike25D.Moonwell
                 if (R(29)) { bounty = T + 180; recordStart = f.Kills; }
                 if (R(30)) { var target = Closest(p); if (target != null) Bolt(target); }
                 if (R(31)) { Delay(p - dir * 36, 15, 52, Atk * .65f); Delay(p - dir * 78, 32, 52, Atk * .65f); }
+                if (!native)
+                {
+                    EmitSegment(cast, cast.Root, P, dir);
+                    return;
+                }
+                pendingArt = cast;
+                if (cast != null) NativeCue(cast);
                 float n = ArtPower;
                 switch (A)
                 {
@@ -106,6 +114,7 @@ namespace RogueLike25D.Moonwell
                         break;
                 }
                 if (!automatic) Rule(1, P, null, beforeCost);
+                if (!charged && recast == 0 && spinLeft == 0 && !(f.Guard > 0 && guardKind == 1)) EndArt();
                 if (W == 23) punch = Math.Min(1.5f, (P - p).Length / 132);
             }
             void Release()
@@ -115,20 +124,23 @@ namespace RogueLike25D.Moonwell
                 if (A == 1) Wave(P, Aim, ArtPower * (1.2f + 2 * Math.Min(1, q / 1.2f)), true);
                 if (A == 14) Blast(P, 103, ArtPower * (1.5f + Math.Min(2, q)));
                 if (A == 23) Ray(P, P + Aim * 139, 35, ArtPower * (!autoAction && q >= .65f && q <= .85f ? 4 : 1.2f));
+                EndArt();
             }
             void Spin()
             {
                 spinLeft--; spinTick = T + 15; Show("spin", P);
                 foreach (var e in Foes) if (Near(e, P, 90)) WeaponHit(e, .6f * (1 + .2f * (b.Level - 1)), false);
+                if (spinLeft == 0) EndArt();
             }
             void Recast()
             {
                 V p = P; bool expired = T >= recast; recast = 0;
-                if (A == 16) { Blast(spot, 90, 3 * ArtPower); return; }
-                if (expired) return;
+                if (A == 16) { Blast(spot, 90, 3 * ArtPower); EndArt(); return; }
+                if (expired) { pendingArt = null; return; }
                 Move(spot - P);
                 if (A == 8) Blast(P, 79, 1.8f * ArtPower);
                 if (A == 22) { Ray(p, P, 24, 1.8f * ArtPower); Anchor(p, 3); }
+                EndArt();
                 if (W == 23) punch = Math.Min(1.5f, (P - p).Length / 132);
             }
             void Anchor(V p, float time) { extended = false; b.Anchor = p; b.AnchorLife = time; Show("star", p); }

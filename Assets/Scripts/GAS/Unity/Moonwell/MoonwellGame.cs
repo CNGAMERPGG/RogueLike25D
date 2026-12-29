@@ -19,7 +19,8 @@ namespace RogueLike25D.GAS
         float accumulated;
         int lastSent;
         Press submitted;
-        bool leaving;
+        int[] previousPoints;
+        ForgeBuild previousBuild;
         internal bool ManualClock { get; set; }
         internal Snapshot State => feed?.State;
         int Local => feed.Owner;
@@ -44,17 +45,22 @@ namespace RogueLike25D.GAS
 
         void OnDestroy() => view?.Dispose();
 
-        public void Exit()
+        public void CancelSetup()
         {
-            if (leaving) return;
-            leaving = true; CharacterSession.RequestSelection();
-            SceneManager.LoadSceneAsync("GASDemo");
+            if (view.remote || previousBuild == null) return;
+            if (view.CloseBrowser()) return;
+            view.points = previousPoints;
+            view.setupBuild = previousBuild;
+            StartTrial();
         }
 
         public void StartTrial()
         {
             if (view.remote) return;
-            view.setupBuild.Weave = view.useWeave ? new WeaveState { Cards = view.savedChain } : null;
+            var bars = view.saved.Bars;
+            view.setupBuild.Weave = new WeaveState { Cards = bars[0] };
+            view.setupBuild.WeaveArt = new WeaveState { Cards = bars[1] };
+            view.setupBuild.WeaveStep = new WeaveState { Cards = bars[2] };
             var host = new MatchHost(ManualClock ? 213 : Guid.NewGuid().GetHashCode());
             if (!host.Join(1, view.points, view.weapon, view.active, view.passive) ||
                 (view.forgeMode && !host.EquipForge(1, view.setupBuild)) || !host.Begin()) return;
@@ -106,15 +112,15 @@ namespace RogueLike25D.GAS
             }
             else
             {
-                if (view.weaveTab)
+                view.CancelWeaveDrag();
+                var bars = view.draft.Bars;
+                if (!solo.EditWeave(Local, bars[0], bars[1], bars[2]))
                 {
-                    if (!solo.EditWeave(Local, view.draftChain)) return;
-                    view.savedChain = (WeaveCard[])view.draftChain.Clone();
+                    view.draft.Warning = "编织未应用，请检查按键起手和衔接。";
+                    return;
                 }
-                else if (!solo.EditRules(Local, view.draftRules)) return;
-                view.useWeave = view.weaveTab;
-                view.setupBuild.Flow.Rules = (ForgeRule[])view.draftRules.Clone();
                 if (!feed.Poll()) return;
+                view.saved = view.draft.FromLive(Self.Forge);
                 view.SetFrame(State, Self);
                 view.rulesOpen = view.paused = false;
             }
@@ -127,6 +133,9 @@ namespace RogueLike25D.GAS
         {
             if (view.remote) return;
             view.rulesOpen = false;
+            previousPoints = (int[])view.points.Clone();
+            previousBuild = view.setupBuild.Copy();
+            view.CloseBrowser();
             solo = null;
             feed = null;
             view.SetFrame(null, null);
@@ -228,9 +237,14 @@ namespace RogueLike25D.GAS
             return controls.Build(Self, State.Tick + 1, pointerDelta);
         }
 
+        void OnApplicationFocus(bool focused)
+        {
+            if (!focused) view?.CancelWeaveDrag();
+        }
+
         void Update()
         {
-            if (leaving || ManualClock) return;
+            if (ManualClock) return;
             view.Resize();
             if (view.remote) Receive();
             var mouse = Mouse.current;
@@ -239,11 +253,26 @@ namespace RogueLike25D.GAS
             {
                 var pos = mouse.position.ReadValue();
                 view.pointer = new Vector2(pos.x, Screen.height - pos.y) / view.scale;
-                if (mouse.leftButton.wasPressedThisFrame && view.Click(view.pointer, PlayPick)) return;
+                var left = mouse.leftButton;
+                if (view.rulesOpen && (view.HoldingCard || (left.wasPressedThisFrame && view.TakeWeave(view.pointer))))
+                {
+                    view.TrackWeave(view.pointer);
+                    if (key?.escapeKey.wasPressedThisFrame == true) view.CancelWeaveDrag();
+                    else if (left.wasReleasedThisFrame)
+                    {
+                        view.ReleaseWeave(view.pointer);
+                        PlayPick();
+                    }
+                    else if (!left.isPressed) view.CancelWeaveDrag();
+                    return;
+                }
+                if (left.wasPressedThisFrame && view.Click(view.pointer, PlayPick)) return;
             }
             if (view.rulesOpen)
             {
-                if (key?.bKey.wasPressedThisFrame == true || key?.enterKey.wasPressedThisFrame == true) ToggleRules(false);
+                if (mouse == null) view.CancelWeaveDrag();
+                if (key?.ctrlKey.isPressed == true && key.zKey.wasPressedThisFrame) view.draft.Undo();
+                else if (key?.bKey.wasPressedThisFrame == true || key?.enterKey.wasPressedThisFrame == true) ToggleRules(false);
                 else if (key?.escapeKey.wasPressedThisFrame == true) { view.BeginRules(Self.Forge); ToggleRules(false); }
                 else if (view.waitingForFirstMove && key?.pKey.wasPressedThisFrame == true) { ToggleRules(false); ResetBuild(); }
                 return;
@@ -256,7 +285,7 @@ namespace RogueLike25D.GAS
                 {
                     view.paused = !view.paused; controls.Reset(); view.buttons.Clear();
                 }
-                else if (Mode == Phase.Setup) Exit();
+                else if (Mode == Phase.Setup) CancelSetup();
                 else if (view.replacing >= 0) view.replacing = -1;
                 return;
             }
@@ -304,7 +333,7 @@ namespace RogueLike25D.GAS
 
         void OnGUI()
         {
-            if (leaving || Event.current.type != EventType.Repaint) return;
+            if (Event.current.type != EventType.Repaint) return;
             view.Resize();
             view.DrawView();
         }

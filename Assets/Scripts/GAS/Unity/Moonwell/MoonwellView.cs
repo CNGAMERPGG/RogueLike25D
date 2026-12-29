@@ -7,7 +7,7 @@ namespace RogueLike25D.GAS
 {
     internal interface IMoonwellMenu
     {
-        void Exit();
+        void CancelSetup();
         void StartTrial();
         void ResetBuild();
         void Pick(int index, int slot = -1);
@@ -90,7 +90,7 @@ namespace RogueLike25D.GAS
                 GUI.matrix = stable;
                 if (InRoom)
                 {
-                    if (rulesOpen) RulesBoard();
+                    if (rulesOpen) WeaveBoard();
                     else { Hud(); if (paused) PauseScreen(); }
                 }
                 else if (Mode == Phase.Reward) Rewards();

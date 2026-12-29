@@ -55,7 +55,7 @@ namespace RogueLike25D.GAS
             Box(0, 0, w, h, Fade(ink, .76f));
             float x = (w - 1310) / 2, y = (h - 752) / 2;
             Text("月 泉 神 殿    /    兵 刃 大 师", x, y, 810, 55, 34, ivory, true);
-            Button("返回模式选择", x + 1120, y + 6, 190, 41, menu.Exit);
+            Button("取消更改  Esc", x + 1110, y + 6, 200, 41, menu.CancelSetup);
             int free = Blades.Budget;
             foreach (var n in points) free -= n;
             Panel(x, y + 78, 480, 580, teal);
@@ -75,7 +75,6 @@ namespace RogueLike25D.GAS
             Button("清空", x + 25, y + 598, 120, 41, () => Array.Clear(points, 0, 9));
             Button("均衡", x + 161, y + 598, 130, 41, () => points = (int[])Blades.Balanced.Clone());
             Button("强攻", x + 307, y + 598, 144, 41, () => points = new[] { 10, 10, 4, 0, 0, 2, 4, 0, 0 });
-            Button(forgeMode ? "切换经典版" : "切换新版", x + 925, y + 6, 175, 41, () => forgeMode = !forgeMode, false, 18);
             if (forgeMode) { ForgeSetup(x, y, free); return; }
             float col = x + 505;
             Panel(col, y + 78, 805, 580, teal);
@@ -133,7 +132,7 @@ namespace RogueLike25D.GAS
             Text("第 " + State.Room + " / " + BladeSession.LastRoom + " 关    ·    " + wave, w / 2 - 181, 20, 362, 50, 20, State.WaveDelay > 0 ? gold : ivory);
             Box(w - 271, 23, 248, 42, panel);
             Text("M  全图    /    Esc  暂停配装", w - 271, 23, 248, 42, 17, muted);
-            if (f.Forge != null && !remote && !paused) RuleHud(f.Forge);
+            if (f.Forge?.Weave != null && !remote && !paused) WeaveHud(f.Forge);
             if (Mode == Phase.Cleared)
             {
                 bool near = (f.Pos - Court.Shrine).Length <= Court.Reach;
@@ -178,7 +177,6 @@ namespace RogueLike25D.GAS
             string list = "";
             for (int i = 0; i < Self.Boons.Length; i++) if (Self.Boons[i] > 0) list += Blessings.Names[i] + " " + Self.Boons[i] + "    ";
             Text(list == "" ? "防御蓄满抵挡半颗心，恢复蓄满回复半颗心。每三关逛集市，战意满值强化武器技。" : "赐福    " + list, x + 35, y + 493, 994, 61, 17, muted);
-            Button("返回模式选择", x + 88, y + 564, 242, 61, menu.Exit);
             if (!remote) Button("重新配装", x + 411, y + 564, 242, 61, menu.ResetBuild);
             Button("继续战斗", x + 734, y + 564, 242, 61, () => paused = false, true);
         }
@@ -336,9 +334,8 @@ namespace RogueLike25D.GAS
             Panel(x - 416, y - 180, 832, 360, gold);
             Text(Mode == Phase.Won ? "月泉已澄    /    试炼完成" : "试炼未竟", x - 410, y - 146, 820, 72, 37, gold);
             Text("第 " + State.Room + " 关     ·     击败 " + Self.Kills + " 名守卫     ·     战斗 " + State.Tick / 60 + " 秒", x - 410, y - 53, 820, 58, 22, ivory);
-            Button("返回模式选择", x - 368, y + 63, 224, 65, menu.Exit);
-            if (!remote) Button("重新配装", x - 112, y + 63, 224, 65, menu.ResetBuild);
-            if (!remote) Button("再战一次", x + 144, y + 63, 224, 65, menu.StartTrial, true);
+            if (!remote) Button("重新配装", x - 240, y + 63, 224, 65, menu.ResetBuild);
+            if (!remote) Button("再战一次", x + 16, y + 63, 224, 65, menu.StartTrial, true);
         }
     }
 }

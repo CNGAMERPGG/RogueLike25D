@@ -16,14 +16,20 @@ namespace RogueLike25D.GAS
             if (group == 1) return c.Tag + "    基础冷却 " + (c.Rate * .78f).ToString("0.##") + " 秒";
             return group == 2 ? c.Tag + "    每格 " + c.Rate + " 秒" : c.Tag;
         }
+        internal bool CloseBrowser()
+        {
+            if (browse < 0) return false;
+            browse = -1;
+            return true;
+        }
         void ChangeSlot(int group, int index = 0) { browse = group; socket = index; page = 0; }
         void ForgeSetup(float x, float y, int free)
         {
             float col = x + 505, top = y + 78; var b = setupBuild;
             Panel(col, top, 805, 580, teal);
             if (browse >= 0) { BrowseForge(col, top, b); return; }
-            Text(b.Lab ? "自由试配    /    全部槽位开放" : "战士    /    本局起手", col + 25, top + 12, 510, 47, 25, gold, true);
-            Button(b.Lab ? "返回正常闯关" : "自由试配", col + 602, top + 12, 178, 43, () =>
+            Text(b.Lab ? "战士    /    全部槽位开放" : "战士    /    本局起手", col + 25, top + 12, 510, 47, 25, gold, true);
+            Button(b.Lab ? "恢复闯关槽位" : "开放全部槽位", col + 602, top + 12, 178, 43, () =>
             {
                 setupBuild = new ForgeBuild { Weapon = b.Weapon, Art = b.Art, Step = b.Step, Lab = !b.Lab, Flow = b.Flow };
             }, false, 18);
@@ -60,7 +66,7 @@ namespace RogueLike25D.GAS
                 Text("更换武器、主动或闪避只需点击它的名称。", col + 26, top + 537, 720, 31, 16, muted, true);
             }
             Text("WASD 移动    /    左键连击    /    右键主动    /    空格闪避    /    F 祭坛", x, y + 672, 975, 44, 20, ivory, true);
-            Text(b.Lab ? "试配示例    五拍 ＋ 量锋 ＋ 折返乘算 ＋ 蓄存。或用危险感知 ＋ 改写入口 ＋ 事件调用。" : "每关可抽词条。第 5、10、15 关扩充槽位。选自由试配可以直接测试完整组合。", x, y + 717, 985, 40, 17, muted, true);
+            Text(b.Lab ? "试配示例    五拍 ＋ 量锋 ＋ 折返乘算 ＋ 蓄存。或用危险感知 ＋ 改写入口 ＋ 事件调用。" : "每关可抽词条。第 5、10、15 关扩充槽位。开放全部槽位可直接试配完整组合。", x, y + 717, 985, 40, 17, muted, true);
             Button(free == 0 ? "进入月泉神殿  →" : "还需分配 " + free + " 点", x + 1000, y + 680, 310, 66, free == 0 ? menu.StartTrial : (Action)null, free == 0, 24);
         }
         void BrowseForge(float x, float y, ForgeBuild b)
@@ -101,15 +107,23 @@ namespace RogueLike25D.GAS
         void ForgeHud(Fighter f, float row)
         {
             var b = f.Forge;
-            for (int i = 0; i < 3; i++)
+            var art = b.Bar(1);
+            int cost = art == null ? b.ArtCost : b.GetArtCost(art.Cards, art.Cursor, b.ArtAuto && !b.Parallel);
+            for (int column = 0; column < 3; column++)
             {
-                float x = w / 2 - 322 + i * 216;
+                int i = saved.Order[column];
+                float x = w / 2 - 322 + column * 216;
                 bool auto = i == 1 && b.ArtAuto || i == 2 && b.DodgeAuto;
                 var cd = i == 0 ? f.Cd[3] : i == 1 ? f.Cd[1] : f.Cd[4];
-                string status = i == 0 && b.Weave != null ? "下一招" : i == 0 ? "第 " + b.Count + " 刀" : i == 2 ? f.Dodges + " / 2" : cd > 0 ? cd.ToString("0.0") + " 秒" : f.Fury < b.ArtCost && b.Art != 2 && b.Art != 7 ? "战意不足" : "就绪";
+                string status;
+                if (i == 0) status = b.Weave != null ? "下一招" : "第 " + b.Count + " 刀";
+                else if (i == 2) status = f.Dodges + " / 2";
+                else if (cd > 0) status = cd.ToString("0.0") + " 秒";
+                else if (f.Fury >= cost) status = "就绪";
+                else status = b.Has(4, 17) && f.Hp > .5f ? "消耗半心" : "战意不足";
                 Panel(x, row - 94, 208, 78, auto ? gold : teal);
                 Text((auto ? b.Parallel ? "手动+自动" : "自动" : bindings[i]) + "    " + status, x, row - 91, 208, 27, 16, auto ? gold : mint);
-                Text(i == 0 && b.Weave != null ? b.Weave.Cards[b.Weave.Cursor].Name : b.Card(i).Name, x, row - 66, 208, 38, 21, ivory);
+                Text(NextName(b, i), x, row - 66, 208, 38, 21, ivory);
                 Bar(x + 5, row - 23, 198, 6, 1 - cd / (i == 0 ? Mathf.Max(.01f, f.BasicLength) : i == 1 ? b.ArtPeriod : f.DodgeInterval), mint);
             }
             Box(23, 141, 344, 31, panel);
@@ -143,7 +157,7 @@ namespace RogueLike25D.GAS
             }
             Text(hint, x + 38, y + 526, 1004, 45, 17, ivory, true);
             Text($"调用基础概率 {b.CallChance}%    /    唤醒 {b.AutoChance}%    /    每 5 深度 +1%    /    闪避最多 2 格", x + 38, y + 570, 1004, 31, 16, muted, true);
-            Button("返回模式选择", x + 42, y + 619, 274, 56, menu.Exit);
+            if (!remote) Button("武技编织    B", x + 42, y + 619, 274, 56, () => toggleRules(true));
             if (!remote) Button("重新配装并重开", x + 399, y + 619, 282, 56, menu.ResetBuild);
             Button("继续战斗", x + 761, y + 619, 274, 56, () => paused = false, true);
         }

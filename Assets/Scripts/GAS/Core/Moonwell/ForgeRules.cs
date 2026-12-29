@@ -109,7 +109,7 @@ namespace RogueLike25D.Moonwell
             if ((phase != Phase.Battle && phase != Phase.Cleared) || !ForgeRule.ValidSet(rules)) return false;
             var f = players.Find(x => x.Id == owner);
             if (f?.Forge == null) return false;
-            f.Forge.Weave = null;
+            f.Forge.Weave = f.Forge.WeaveArt = f.Forge.WeaveStep = null;
             f.Forge.Flow.Rules = (ForgeRule[])rules.Clone();
             return true;
         }

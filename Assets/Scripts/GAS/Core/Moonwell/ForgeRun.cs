@@ -10,10 +10,14 @@ namespace RogueLike25D.Moonwell
         {
             var f = players.Find(p => p.Id == owner);
             if (phase != Phase.Setup || f == null || setup == null || !setup.Valid()) return false;
+            WeaveState InitialBar(int bar) => setup.Weave == null ? null : new WeaveState
+            {
+                Cards = setup.Bar(bar) == null ? WeavePlan.Default(bar) : (WeaveCard[])setup.Bar(bar).Cards.Clone()
+            };
             f.Forge = new ForgeBuild
             {
                 Flow = new RuleState { Rules = (ForgeRule[])setup.Flow.Rules.Clone() },
-                Weave = setup.Weave == null ? null : new WeaveState { Cards = (WeaveCard[])setup.Weave.Cards.Clone() },
+                Weave = InitialBar(0), WeaveArt = InitialBar(1), WeaveStep = InitialBar(2),
                 Weapon = setup.Weapon,
                 Art = setup.Art,
                 Step = setup.Step,
@@ -36,6 +40,7 @@ namespace RogueLike25D.Moonwell
                     f.Slots[0] = f.Forge.Pose;
                     f.Forge.Recall = f.Forge.Echo = f.Forge.AnchorLife = f.Forge.Saved = f.Forge.GuardMeter = 0;
                     f.Forge.Sanctuary = false;
+                    f.Forge.UsedManualArt = false;
                     if (!f.Forge.Has(6, 14)) f.Forge.Storage = 0;
                     f.Forge.Deals = Array.Empty<int>();
                     f.Fury = Math.Max(f.Fury, 40);

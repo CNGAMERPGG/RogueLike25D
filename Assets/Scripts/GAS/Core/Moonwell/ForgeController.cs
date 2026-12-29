@@ -10,7 +10,7 @@ namespace RogueLike25D.Moonwell
             int shieldEnd, queuedArt, queuedStep;
             int lastAttack = -180, lastThreat = -120, autoTick, attempts, perfect = -999, nextDepth, bonusHit;
             int chargeStart, spinLeft, spinTick, instant, rapid, manualParry, guardKind, autoEnd;
-            bool killEvent, autoAction, first = true, charged;
+            bool killEvent, autoAction, charged;
             float distance;
             V landing, previousStep;
             int CountNear(float radius)
@@ -59,6 +59,7 @@ namespace RogueLike25D.Moonwell
                 for (int i = 0; i < 5; i++) f.Cd[i] = Down(f.Cd[i]);
                 if (f.Dodges < 2 && f.Cd[4] <= .00001f) f.Cd[4] = ++f.Dodges == 2 ? 0 : f.DodgeInterval;
                 f.Stagger = Down(f.Stagger); f.AttackTime = Down(f.AttackTime); f.Dash = Down(f.Dash);
+                if (f.Guard > 0 && f.Guard <= Dt && guardKind == 1) EndArt();
                 f.Guard = Down(f.Guard); f.HitFlash = Down(f.HitFlash); f.ArtTime = Down(f.ArtTime);
                 f.ChainWindow = Down(f.ChainWindow); f.SpinTime = Down(f.SpinTime);
                 FighterBuffs.Tick(f); s.combat.Vitals.Tick(f);
@@ -70,7 +71,11 @@ namespace RogueLike25D.Moonwell
                 if (b.Weave != null) Gain(3 * Dt);
                 if (spinLeft > 0 && T >= spinTick) Spin();
                 bool slain = killEvent; killEvent = false;
-                if (f.Stagger > 0 && !f.InBasic) { f.Winding = false; f.BasicLength = 0; spinLeft = 0; charged = false; f.ChargeSlot = -1; return; }
+                if (f.Stagger > 0 && !f.InBasic)
+                {
+                    if (charged || spinLeft > 0) pendingArt = null;
+                    f.Winding = false; f.BasicLength = 0; spinLeft = 0; charged = false; f.ChargeSlot = -1; return;
+                }
                 var move = cmd.Move.Unit; f.Moving = move.Length > .01f;
                 if (f.Moving && f.Stagger <= 0)
                 {
@@ -135,11 +140,12 @@ namespace RogueLike25D.Moonwell
                 for (int i = 0; i < n; i++)
                 {
                     var cue = s.cues[i]; if (cue.Owner != f.Id) continue;
+                    if (cue.Kind == "evade" && f.Dash > 0) ConfirmDodge();
                     if (cue.Kind == "parry")
                     {
                         perfect = T; manualParry = T + 180;
-                        if (guardKind == 1) { f.Cd[1] = 0; f.ArtTime = 0; Blast(P, 96, ArtPower * (A == 7 ? 2 : 1.6f)); }
-                        if (guardKind == 2) { Refund(); if (S(12)) Ray(P, P + Aim * 110, 26, Atk * 1.05f); }
+                        if (guardKind == 1) { f.Cd[1] = 0; f.ArtTime = 0; Blast(P, 96, ArtPower * (A == 7 ? 2 : 1.6f)); EndArt(); }
+                        if (guardKind == 2) { ConfirmDodge(); Refund(); if (S(12)) Ray(P, P + Aim * 110, 26, Atk * 1.05f); }
                         if (R(21) && T >= parryHeal) { Heal(); parryHeal = T + 360; }
                         if (W == 17) { if (shieldSpot.Length > 0 && T < shieldEnd) Ray(shieldSpot, P + Aim * 92, 25, Atk); shieldSpot = P; shieldEnd = T + 180; }
                         if (W == 16 || W == 41) stock = Math.Min(8, stock + 1);
