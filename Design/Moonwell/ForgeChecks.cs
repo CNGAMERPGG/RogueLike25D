@@ -201,10 +201,116 @@ internal static class ForgeChecks
         Console.WriteLine("PASS three weave bars, atomic edits, art cooldown, landing, perfect dodge and safe fallback");
     }
 
+    static void TraitChecks()
+    {
+        var left = new[] { new WeaveCard(WeaveMove.Sweep) };
+        var right = WeavePlan.Default(1);
+        var step = WeavePlan.Default(2);
+        var traits = WeaveTraits.Empty();
+        Check(traits.Length == 9 && traits.All(x => x == -1), "empty trait slots");
+        int offset = 0;
+        for (int bar = 0; bar < 4; ++bar)
+        {
+            Check(WeaveTraits.Start(bar) == offset && WeaveTraits.Limit(bar) == (bar == 3 ? 3 : 2), "trait slot layout");
+            Check(WeaveTraits.Count(bar) == 16, "exclusive trait count");
+            for (int id = 0; id < WeaveTraits.Count(bar); ++id)
+            {
+                var card = WeaveTraits.Get(bar, id);
+                Check(!string.IsNullOrWhiteSpace(card.Name) && !string.IsNullOrWhiteSpace(card.Text), "trait label");
+            }
+            traits[offset] = bar == 1 ? 2 : 0;
+            offset += WeaveTraits.Limit(bar);
+        }
+
+        var s = Create(2, 4, 0);
+        var b = s.players[0].Forge;
+        Check(s.EditWeave(1, left, right, step, traits), "equip per-bar traits");
+        traits[0] = 1;
+        s.Read().Players[0].Forge.Traits[0] = 2;
+        Check(s.EditWeave(1, left, right, step) && b.Trait(0, 0) && !b.Trait(0, 1) && b.Trait(3, 0),
+            "old overload preserves isolated trait data");
+        foreach (int invalid in new[] { 0, -2, 16 })
+        {
+            var bad = (int[])b.Traits.Clone();
+            bad[WeaveTraits.Start(3) + 2] = invalid;
+            Check(!s.EditWeave(1, WeavePlan.Example(1), right, step, bad) &&
+                b.Bar(0).Cards.Length == 1 && b.Traits.Last() == -1, "reject trait edit atomically");
+        }
+        Check(!s.EditWeave(1, left, right, step, new int[8]), "reject truncated traits");
+
+        // The second enemy is outside sweep range. Only the weapon's piercing follow-up reaches it.
+        s.enemies[0].Pos = Court.Shrine + new V(45, 0);
+        var rear = s.enemies[1];
+        rear.Pos = Court.Shrine + new V(128, 0);
+        s.enemies[2].Pos = Court.Shrine + new V(-180, 0);
+        int t = 0;
+        for (int strike = 1; strike <= 3; ++strike)
+        {
+            while (b.Weave.Serial < strike && t < 180) Tick(s, ++t, Press.Attack);
+            Check(b.Weave.Serial == strike && s.CopyEvents().Count(c => c.Kind == "wave") == (strike == 3 ? 3 : 0),
+                "three crescents only on third left cast");
+            if (strike == 1) Check(rear.Hp < rear.HpMax, "weapon pierce on woven sweep");
+        }
+        s = Create(2, 4, 0);
+        var f = s.players[0];
+        Check(s.EditWeave(1, left, right, step, b.Traits), "art and dodge traits");
+        for (int i = 1; i < s.enemies.Count; ++i) s.enemies[i].Pos = Court.Shrine + new V(-180, 0);
+        Tick(s, 1, Press.Weapon);
+        Check(Math.Abs(f.Cd[1] - f.Forge.ArtPeriod * .9f) < .001f, "art refund for one close foe");
+        var origin = f.Pos;
+        Tick(s, 2, Press.Dodge);
+        Check(f.Forge.Echo > 1 && (f.Forge.AfterImage - origin).Length < .01f, "dodge decoy at departure");
+
+        // The art enhancement must change the actual hit radius, not just the effect.
+        var ice = new[] { new WeaveCard(WeaveMove.Frost) };
+        var custom = WeaveTraits.Empty();
+        custom[WeaveTraits.Start(1)] = 3;
+        s = Create(2, 4, 0);
+        Check(s.EditWeave(1, left, ice, step, custom), "expanded right strike");
+        var edge = s.enemies[0];
+        edge.Pos = Court.Shrine + new V(105 + edge.Radius, 0);
+        Tick(s, 1, Press.Weapon);
+        Check(edge.Hp < edge.HpMax && s.CopyEvents().Any(c => c.Kind == "weaveFrost" && c.Value > 119),
+            "expanded right collision and visual");
+
+        // Release a held art before full charge. Its bonus wave fires exactly once.
+        custom[WeaveTraits.Start(1)] = 0;
+        custom[WeaveTraits.Start(1) + 1] = 1;
+        s = Create(2, 4, 0);
+        Check(s.EditWeave(1, left, ice, step, custom), "held right traits");
+        int bonusWaves = 0, streams = 0;
+        for (t = 1; t <= 40; t++)
+        {
+            Tick(s, t, t <= 30 ? Press.Weapon : 0);
+            if (t == 30) Check(Math.Abs(s.Read().Players[0].Forge.MoonCharge - .5f) < .001f, "charge progress");
+            if (t >= 31) Check(s.players[0].Forge.MoonCharge == 0, "released charge");
+            bonusWaves += s.CopyEvents().Count(c => c.Kind == "wave");
+            streams += s.CopyEvents().Count(c => c.Kind == "cut");
+        }
+        Check(bonusWaves == 1 && streams == 2, "charge release and channel cadence");
+
+        // Rotate every new trait through its first socket while also using the secondary slots.
+        for (int id = 0; id < 16; ++id)
+        {
+            s = Create(2, 4, 0);
+            f = s.players[0];
+            for (int bar = 0; bar < 4; ++bar)
+                for (int j = 0; j < WeaveTraits.Limit(bar); ++j)
+                    traits[WeaveTraits.Start(bar) + j] = (id + j) % 16;
+            Check(s.EditWeave(1, left, new[] { new WeaveCard(WeaveMove.Wave) }, step, traits), "trait mix " + id);
+            for (t = 1; t <= 150; ++t)
+                Tick(s, t, t <= 35 ? Press.Weapon : t == 65 ? Press.Dodge : Press.Attack);
+            Check(f.Pos.Valid && f.Fury >= 0 && f.Fury <= 100 && f.Dodges >= 0 && f.Dodges <= 2 &&
+                f.Forge.Weave.Serial > 0 && f.Forge.WeaveArt.Serial > 0 && f.Forge.WeaveStep.Serial > 0, "trait combat " + id);
+        }
+        Console.WriteLine("PASS 64 exclusive traits, snapshots, isolation, piercing, third strike, refund and decoy");
+    }
+
     internal static void Run()
     {
         WeaveChecks();
         WeaveBarChecks();
+        TraitChecks();
         ConditionChecks();
         var s = Create(1, 0, 5, 0, 2, 1, -1, -1, -1, -1, -1, -1, -1, -1);
         Tick(s, 1, Press.Weapon);

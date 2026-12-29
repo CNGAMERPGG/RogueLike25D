@@ -17,6 +17,7 @@ namespace RogueLike25D.Moonwell
             f.Forge = new ForgeBuild
             {
                 Flow = new RuleState { Rules = (ForgeRule[])setup.Flow.Rules.Clone() },
+                Traits = (int[])setup.Traits.Clone(),
                 Weave = InitialBar(0), WeaveArt = InitialBar(1), WeaveStep = InitialBar(2),
                 Weapon = setup.Weapon,
                 Art = setup.Art,
@@ -41,6 +42,7 @@ namespace RogueLike25D.Moonwell
                     f.Forge.Recall = f.Forge.Echo = f.Forge.AnchorLife = f.Forge.Saved = f.Forge.GuardMeter = 0;
                     f.Forge.Sanctuary = false;
                     f.Forge.UsedManualArt = false;
+                    f.Forge.MoonCharge = 0;
                     if (!f.Forge.Has(6, 14)) f.Forge.Storage = 0;
                     f.Forge.Deals = Array.Empty<int>();
                     f.Fury = Math.Max(f.Fury, 40);

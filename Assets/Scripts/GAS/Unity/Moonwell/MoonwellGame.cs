@@ -58,6 +58,7 @@ namespace RogueLike25D.GAS
         {
             if (view.remote) return;
             var bars = view.saved.Bars;
+            view.setupBuild.Traits = (int[])view.saved.Traits.Clone();
             view.setupBuild.Weave = new WeaveState { Cards = bars[0] };
             view.setupBuild.WeaveArt = new WeaveState { Cards = bars[1] };
             view.setupBuild.WeaveStep = new WeaveState { Cards = bars[2] };
@@ -114,7 +115,7 @@ namespace RogueLike25D.GAS
             {
                 view.CancelWeaveDrag();
                 var bars = view.draft.Bars;
-                if (!solo.EditWeave(Local, bars[0], bars[1], bars[2]))
+                if (!solo.EditWeave(Local, bars[0], bars[1], bars[2], view.draft.Traits))
                 {
                     view.draft.Warning = "编织未应用，请检查按键起手和衔接。";
                     return;
@@ -273,7 +274,11 @@ namespace RogueLike25D.GAS
                 if (mouse == null) view.CancelWeaveDrag();
                 if (key?.ctrlKey.isPressed == true && key.zKey.wasPressedThisFrame) view.draft.Undo();
                 else if (key?.bKey.wasPressedThisFrame == true || key?.enterKey.wasPressedThisFrame == true) ToggleRules(false);
-                else if (key?.escapeKey.wasPressedThisFrame == true) { view.BeginRules(Self.Forge); ToggleRules(false); }
+                else if (key?.escapeKey.wasPressedThisFrame == true)
+                {
+                    if (view.draft.PickingTraits) view.draft.CloseTraits();
+                    else { view.BeginRules(Self.Forge); ToggleRules(false); }
+                }
                 else if (view.waitingForFirstMove && key?.pKey.wasPressedThisFrame == true) { ToggleRules(false); ResetBuild(); }
                 return;
             }

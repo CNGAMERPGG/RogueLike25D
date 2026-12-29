@@ -247,6 +247,15 @@ namespace RogueLike25D.Moonwell
     [Serializable]
     public sealed class ForgeBuild
     {
+        public float MoonCharge;
+        public int[] Traits = WeaveTraits.Empty();
+        public bool Trait(int bar, int id)
+        {
+            if (Weave == null || (uint)bar > WeaveTraits.Weapon || id < 0) return false;
+            int offset = WeaveTraits.Start(bar);
+            return Traits[offset] == id || Traits[offset + 1] == id ||
+                (bar == WeaveTraits.Weapon && Traits[offset + 2] == id);
+        }
         public WeaveState Weave, WeaveArt, WeaveStep;
         public WeaveState Bar(int bar) => bar == 0 ? Weave : bar == 1 ? WeaveArt : bar == 2 ? WeaveStep : null;
         public RuleState Flow = new RuleState();
@@ -290,6 +299,7 @@ namespace RogueLike25D.Moonwell
         public ForgeBuild Copy()
         {
             var b = (ForgeBuild)MemberwiseClone();
+            b.Traits = (int[])Traits.Clone();
             b.Flow = Flow.Copy();
             b.Weave = Weave?.Copy();
             b.WeaveArt = WeaveArt?.Copy();
@@ -298,6 +308,7 @@ namespace RogueLike25D.Moonwell
         }
         public bool Valid()
         {
+            if (!WeaveTraits.Valid(Traits)) return false;
             if (Weave == null && (WeaveArt != null || WeaveStep != null)) return false;
             for (int bar = 0; bar < 3; bar++)
                 if (Bar(bar) != null && !WeavePlan.Valid(Bar(bar).Cards, bar)) return false;

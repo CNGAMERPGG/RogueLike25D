@@ -68,6 +68,7 @@ namespace RogueLike25D.Moonwell
                     { var job = jobs[j]; jobs.RemoveAt(j); job.fire(); }
                 if (cmd.Aim.Length > .001f) f.Aim = cmd.Aim.Unit;
                 Timers();
+                if (b.Weave != null) SkillTraitTick(cmd);
                 if (b.Weave != null) Gain(3 * Dt);
                 if (spinLeft > 0 && T >= spinTick) Spin();
                 bool slain = killEvent; killEvent = false;
@@ -119,6 +120,7 @@ namespace RogueLike25D.Moonwell
                 f.ChainStep = f.ChainWindow > 0 ? (f.ChainStep + 1) % WeaponProfile.Count(id) : 0;
                 var timing = WeaponProfile.Of(id, f.ChainStep).Timing;
                 float rate = b.Card(0).Rate * f.StatValue(Stat.Haste) * .01f * (bloodRush > T ? 1.35f : 1) * (M(9) ? .87f : 1);
+                if (b.Weave != null) rate *= BladeRate();
                 int ticks = Math.Max(timing.Drive + timing.Hold + 3, (int)Math.Round(60 / rate));
                 b.Count++; b.Depth = Depth(true); f.Winding = true;
                 f.Cd[3] = f.BasicLength = f.AttackTime = ticks * Dt; f.ChainWindow = f.Cd[3] + .52f; f.SwingAim = Aim;

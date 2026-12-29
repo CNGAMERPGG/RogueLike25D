@@ -81,6 +81,7 @@ namespace RogueLike25D.Moonwell
                 if (S(25)) foreach (var e in Foes) if (On(e, p, z, 23) && e.Burn > 0) nextCrit = true;
                 if (S(26)) { Delay(p, 25, 52, Atk * .6f); Delay(z, 47, 52, Atk * .6f); }
                 if (S(27)) restoreHit = true;
+                StepTraits(p, z, perfectNow && D != 7);
                 if (b.WeaveStep != null) WeaveDodge(perfectNow && D != 7);
                 else if (!automatic) Rule(2, P, null, beforeStep);
                 lastStep = T; landing = p; previousStep = dir;

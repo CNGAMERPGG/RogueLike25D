@@ -22,7 +22,12 @@ namespace RogueLike25D.Moonwell
             void Strike()
             {
                 f.Winding = false;
-                if (b.Weave != null) WeaveStrike();
+                if (b.Weave != null)
+                {
+                    V origin = P, dir = Aim;
+                    WeaveStrike();
+                    BladeBeat(origin, dir);
+                }
                 else NativeStrike(null);
             }
             void NativeStrike(Segment source)
@@ -155,7 +160,11 @@ namespace RogueLike25D.Moonwell
             void WeaponHit(Enemy e, float scale, bool basic)
             {
                 if (e.Hp <= 0) return;
-                if (e.Block > 0 && (P - e.Pos).Unit.Dot(e.Dir) > .2f) { scale *= .3f; Show("block", e.Pos); }
+                if (e.Block > 0 && (P - e.Pos).Unit.Dot(e.Dir) > .2f)
+                {
+                    if (EdgeTrait(8)) { e.Block = 0; Show("breakGuard", e.Pos); }
+                    else { scale *= .3f; Show("block", e.Pos); }
+                }
                 bool back = (P - e.Pos).Unit.Dot(e.Dir) < 0;
                 int count = b.Flow.BasicCount;
                 if (basic)
@@ -206,15 +215,24 @@ namespace RogueLike25D.Moonwell
                 if (M(1) || L(20) && b.Depth >= 35) Bolt(e);
                 if (W == 29 && paired != null && pairUntil > T && (e == lastVictim || e == paired)) Hit(e == paired ? lastVictim : paired, damage * .3f);
                 if (mark > T) damage *= 1.3f;
+                if (e.Hp > 0) InfuseBlade(e, back);
+                directHits = EdgeTrait(12) ? directHits + 1 : 0;
+                bool forced = directHits == 6 || EdgeTrait(6) && (e.Shock > 0 || e.Paralyzed > 0);
+                if (directHits == 6) directHits = 0;
+                float chance = f.StatValue(Stat.Crit) + (EdgeTrait(5) && Closest(e.Pos, 110, e) == null ? 25 : 0);
+                float critPower = (f.StatValue(Stat.Multiplier) + (EdgeTrait(11) ? 18 * e.Stacks : 0)) * .01f;
+                float direct = 0;
+                bool critical = false;
                 for (int i = 0; i < parts && e.Hp > 0; i++)
                 {
                     if (parts == 3 && !b.Split && i > 0) { if (M(0)) Bleed(e); if (M(2)) Cold(e); if (M(1)) Bolt(e); }
-                    bool crit = nextCrit || bloodCrit && e.Stacks > 0 || f.Hunt > 0 && e.Stacks >= 3 || M(33) && e.Hp < .3f * e.HpMax || s.Roll(100) < f.StatValue(Stat.Crit);
-                    float value = damage * (crit ? f.StatValue(Stat.Multiplier) * .01f : 1);
-                    Hit(e, value, crit);
+                    bool crit = forced || nextCrit || bloodCrit && e.Stacks > 0 || f.Hunt > 0 && e.Stacks >= 3 || M(33) && e.Hp < .3f * e.HpMax || s.Roll(100) < chance;
+                    float value = damage * (crit ? critPower : 1);
+                    if (Hit(e, value, crit) > 0) { direct += value; critical |= crit; }
                     if (crit && M(21) && e.Burn > 0 && T >= fireReady) { Pool(e.Pos, 2, true); fireReady = T + 180; }
                     if (M(38)) Spell(e, .35f * Power);
                 }
+                if (direct > 0) BladeAfterHit(e, direct, critical);
                 if (M(32) && parts > 1) { var adj = Closest(e.Pos, 150, e); if (adj != null) Hit(adj, damage * .5f); }
                 if (M(26)) Delay(e.Pos, 72, 44, (prior - e.Hp) * .4f);
                 if (bloodRush > T || M(34) && f.Hp <= 2) s.combat.Vitals.Drain(f, e, (prior - e.Hp) * .45f);

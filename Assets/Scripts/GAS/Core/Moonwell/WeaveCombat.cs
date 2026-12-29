@@ -14,12 +14,19 @@ namespace RogueLike25D.Moonwell
 
         internal bool EditWeave(int owner, WeaveCard[] left, WeaveCard[] right, WeaveCard[] dash)
         {
+            return EditWeave(owner, left, right, dash, players.Find(x => x.Id == owner)?.Forge?.Traits);
+        }
+
+        internal bool EditWeave(int owner, WeaveCard[] left, WeaveCard[] right, WeaveCard[] dash, int[] traits)
+        {
             if (phase != Phase.Battle && phase != Phase.Cleared) return false;
+            if (!WeaveTraits.Valid(traits)) return false;
             var build = players.Find(x => x.Id == owner)?.Forge;
             if (build == null || !WeavePlan.Valid(left) || !WeavePlan.Valid(right, 1) || !WeavePlan.Valid(dash, 2)) return false;
 
             // Validate the complete edit before touching the host's plans. Keep
             // untouched bars live, including their cursors and in-flight cues.
+            build.Traits = (int[])traits.Clone();
             build.Weave = Revised(build.Weave, left);
             build.WeaveArt = Revised(build.WeaveArt, right);
             build.WeaveStep = Revised(build.WeaveStep, dash);
@@ -49,7 +56,8 @@ namespace RogueLike25D.Moonwell
                 public WeaveState State;
                 public WeaveCard[] Plan => State.Cards;
                 public int Root, Serial;
-                public bool Returned;
+                public bool Returned, Step;
+                public float Reach;
             }
 
             sealed class Segment
@@ -66,7 +74,12 @@ namespace RogueLike25D.Moonwell
                 int root = state.Cursor;
                 state.Cursor = WeavePlan.Next(state.Cards, root);
                 state.Last = root; state.LastTick = T; state.Serial++; state.Fallback = false;
-                return new CastGroup { State = state, Root = root, Serial = state.Serial };
+                return new CastGroup
+                {
+                    State = state, Root = root, Serial = state.Serial,
+                    Step = state == b.WeaveStep,
+                    Reach = state == b.WeaveArt && b.Trait(1, 3) ? 1.3f : 1f
+                };
             }
 
             void WeaveStrike()
@@ -118,6 +131,7 @@ namespace RogueLike25D.Moonwell
             }
             void ConfirmDodge()
             {
+                ConfirmStepTraits();
                 var cast = pendingPerfect;
                 pendingPerfect = null;
                 if (cast != null) Land(cast);
@@ -190,7 +204,8 @@ namespace RogueLike25D.Moonwell
                 var move = node.Card.Move;
                 // Step payloads originate at the destination. Do not add a
                 // second lunge or lock the player into a spin after an evade.
-                bool player = node.First && primary && node.Cast.State != b.WeaveStep;
+                bool player = node.First && primary && !node.Cast.Step;
+                float area = move == WeaveMove.Weapon ? 1f : node.Cast.Reach;
                 bool follow = player && move == WeaveMove.Spin;
                 float scale = strength * (node.First ? 1 : .77f);
                 void Touch(Enemy enemy, float power)
@@ -211,7 +226,7 @@ namespace RogueLike25D.Moonwell
                     Show("cut", start, end);
                     foreach (var enemy in Foes) if (On(enemy, start, end, radius)) Touch(enemy, power);
                 }
-                float reach = move == WeaveMove.Hook ? 158 : move == WeaveMove.Thrust ? 128 : 86;
+                float reach = area * (move == WeaveMove.Hook ? 158 : move == WeaveMove.Thrust ? 128 : 86);
                 V z = Court.Move(p, dir * reach, 4, false);
                 switch (move)
                 {
@@ -223,14 +238,14 @@ namespace RogueLike25D.Moonwell
                         Finish(node, z, dir); break;
                     case WeaveMove.Thrust:
                         if (player) Move(dir * 38);
-                        Slash(p, z, 15, 1.23f); Finish(node, z, dir); break;
+                        Slash(p, z, 15 * area, 1.23f); Finish(node, z, dir); break;
                     case WeaveMove.Spin:
                         if (follow) f.SpinTime = .32f;
                         void Pulse(bool end)
                         {
                             V at = follow ? P : p;
-                            Show("weaveSpin", at, at + dir, 80);
-                            foreach (var e in Foes) if (Near(e, at, 80)) Touch(e, .49f);
+                            Show("weaveSpin", at, at + dir, 80 * area);
+                            foreach (var e in Foes) if (Near(e, at, 80 * area)) Touch(e, .49f);
                             if (end) Finish(node, at, dir);
                         }
                         Pulse(false); Later(8, () => Pulse(false)); Later(16, () => Pulse(true)); break;
@@ -240,26 +255,26 @@ namespace RogueLike25D.Moonwell
                         {
                             Source = f,
                             Victims = new HashSet<int>(),
-                            Shape = new Crescent { Owner = f.Id, Origin = p, Dir = dir, Distance = 0, Reach = 262, FixedRadius = 42 },
+                            Shape = new Crescent { Owner = f.Id, Origin = p, Dir = dir, Distance = 0, Reach = 262 * area, FixedRadius = 42 * area },
                             Contact = e => Touch(e, 1.02f),
                             End = end => Finish(node, end, dir)
                         });
                         Show("wave", p); break;
                     case WeaveMove.Frost:
-                        Show("weaveFrost", p, p + dir, 92);
-                        foreach (var e in Foes) if (Near(e, p, 92)) { Cold(e); Touch(e, .74f); }
+                        Show("weaveFrost", p, p + dir, 92 * area);
+                        foreach (var e in Foes) if (Near(e, p, 92 * area)) { Cold(e); Touch(e, .74f); }
                         Finish(node, p, dir); break;
                     case WeaveMove.Quake:
-                        Show("star", p, default, 95);
+                        Show("star", p, default, 95 * area);
                         Later(12, () =>
                         {
-                            Show("quake", p, default, 95);
-                            foreach (var e in Foes) if (Near(e, p, 95)) { Fx.Shred(e, 2, .23f); Touch(e, 1.24f); }
+                            Show("quake", p, default, 95 * area);
+                            foreach (var e in Foes) if (Near(e, p, 95 * area)) { Fx.Shred(e, 2, .23f); Touch(e, 1.24f); }
                             Finish(node, p, dir);
                         }); break;
                     case WeaveMove.Hook:
                         Show("hook", p, z);
-                        foreach (var e in Foes) if (On(e, p, z, 19))
+                        foreach (var e in Foes) if (On(e, p, z, 19 * area))
                             {
                                 Touch(e, .82f);
                                 if (e.Hp > 0) Push(e, (p - e.Pos).Unit * Math.Min(69, (p - e.Pos).Length));

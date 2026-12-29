@@ -23,6 +23,39 @@ namespace RogueLike25D.GAS
                 view.ReleaseWeave(to.center);
             }
             var d = view.draft;
+            void Click(Rect r) => Drag(r, r);
+            d.EquipTrait(0, 1, 0);
+            d.FillEmpty();
+            if (d.HasEmpty || !WeaveTraits.Valid(d.Traits) || d.TraitAt(0, 1) != 0)
+                throw new InvalidOperationException("Fill overwrote an existing socket");
+            d.Undo();
+            if (!d.HasEmpty || d.TraitAt(0, 0) != -1 || d.TraitAt(0, 1) != 0)
+                throw new InvalidOperationException("Fill undo must be atomic");
+            d.Undo();
+            for (int bar = 0; bar <= WeaveTraits.Weapon; bar++)
+            {
+                var first = view.TraitCell(bar, 0);
+                var second = view.TraitCell(bar, 1);
+                Click(first);
+                if (d.TraitBar != bar) throw new InvalidOperationException("Trait socket hitbox");
+                Click(view.TraitOption(0));
+                if (d.TraitAt(bar, 0) != 0 || d.TraitSlot != 1) throw new InvalidOperationException("Auto advance trait");
+                Drag(view.TraitOption(15), second);
+                Drag(second, first);
+                if (d.TraitAt(bar, 0) != 15 || d.TraitAt(bar, 1) != 0) throw new InvalidOperationException("Swap traits");
+                d.Undo();
+                Drag(view.TraitOption(6), view.TraitCell((bar + 1) % 4, 0));
+                if (d.Warning == null || d.TraitAt(bar, 0) != 0 || d.TraitAt((bar + 1) % 4, 0) == 6)
+                    throw new InvalidOperationException("Cross-bar exclusive accepted");
+                d.ClearTraits();
+                if (d.TraitAt(bar, 0) >= 0 || d.TraitAt(bar, 1) >= 0) throw new InvalidOperationException("Clear sockets");
+                d.Undo();
+                if (bar == WeaveTraits.Weapon) Drag(view.TraitOption(1), view.TraitCell(bar, 2));
+                yield return null;
+            }
+            if (d.TraitAt(3, 2) != 1 || d.TraitAt(3, 1) != 15) throw new InvalidOperationException("Weapon socket #3");
+            d.CloseTraits();
+            d.Select(0, 0);
             Drag(view.WeaveCell(0, 2), view.WeaveCell(0, 0));
             if (d.Cards[0].Move != WeaveMove.Wave || d.Cards[1].Move != WeaveMove.Weapon ||
                 d.Cards[2].Move != WeaveMove.Spin || d.Cards[2].Link != WeaveLink.Hit)
@@ -48,6 +81,9 @@ namespace RogueLike25D.GAS
                 throw new InvalidOperationException("Bar reorder or drag cancel");
             yield return null;
             ToggleRules(false);
+            if (!Self.Forge.Trait(3, 1) || !Self.Forge.Trait(2, 0) || !Self.Forge.Trait(1, 15) || !Self.Forge.Trait(0, 0))
+                throw new InvalidOperationException("Equipped traits lost after HUD reorder");
+            Debug.Log("[TRAITS] PASS all four pickers, 9 sockets, fill empty, auto-advance, swap, undo, clear, cross-bar rejection and apply");
             Advance(new Command { Player = 1, Tick = 1, Aim = new V(1, 0), Buttons = Press.Weapon });
             Advance(new Command { Player = 1, Tick = 2, Aim = new V(1, 0), Buttons = Press.Dodge });
             if (Self.Forge.WeaveArt.Serial != 1 || Self.Forge.WeaveStep.Serial != 1 ||

@@ -29,6 +29,7 @@ namespace RogueLike25D.Moonwell
                 f.Cd[1] = b.ArtPeriod;
                 f.ArtTime = .18f; f.SwingAim = dir; f.FocusTime = 3;
                 Show("skill", p, z);
+                RightTraits(automatic, native, p, dir, beforeCost >= cost ? cost : 0);
                 if (W == 41 && stock > 0) { Ray(p, z, 46, Atk * .55f * stock); stock = 0; }
                 if (R(1)) instant = T + 120;
                 if (R(3)) Blast(p, 95, 0, e => Fx.Shred(e, 3, .3f));

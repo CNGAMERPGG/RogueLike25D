@@ -14,8 +14,17 @@ namespace RogueLike25D.GAS
         internal WeaveCard[] Cards => Bars[Bar];
         internal WeaveCard Selected => Cards[Slot];
         internal string Warning;
-        readonly List<(WeaveCard[][] Bars, int[] Order, int Bar, int Slot)> history =
-            new List<(WeaveCard[][], int[], int, int)>();
+        internal int[] Traits = WeaveTraits.Empty();
+        internal int TraitBar = -1, TraitSlot;
+        internal bool PickingTraits => TraitBar >= 0;
+
+        struct Change
+        {
+            public WeaveCard[][] Bars;
+            public int[] Order, Traits;
+            public int Bar, Slot, TraitBar, TraitSlot;
+        }
+        readonly List<Change> history = new List<Change>();
         internal bool CanUndo => history.Count != 0;
 
         internal WeaveDraft()
@@ -27,19 +36,87 @@ namespace RogueLike25D.GAS
             var next = new WeaveDraft { Order = (int[])Order.Clone(), Bar = Bar };
             for (int b = 0; b < 3; b++)
                 next.Bars[b] = (WeaveCard[])(build.Bar(b)?.Cards ?? Bars[b]).Clone();
+            next.Traits = (int[])build.Traits.Clone();
             next.Slot = Math.Min(Slot, next.Cards.Length - 1);
             return next;
         }
         internal void Select(int bar, int slot)
         {
-            Bar = bar; Slot = slot; Warning = null;
+            Bar = bar; Slot = slot; CloseTraits();
         }
         internal void Undo()
         {
             if (!CanUndo) return;
             var old = history[history.Count - 1];
             history.RemoveAt(history.Count - 1);
-            Bars = old.Bars; Order = old.Order; Select(old.Bar, old.Slot);
+            Bars = old.Bars; Order = old.Order; Traits = old.Traits;
+            Select(old.Bar, old.Slot);
+            TraitBar = old.TraitBar; TraitSlot = old.TraitSlot;
+        }
+
+        void Remember()
+        {
+            if (history.Count == 30) history.RemoveAt(0);
+            history.Add(new Change { Bars = Bars, Order = Order, Bar = Bar, Slot = Slot,
+                Traits = Traits, TraitBar = TraitBar, TraitSlot = TraitSlot });
+        }
+
+        internal void CloseTraits() { TraitBar = -1; TraitSlot = 0; Warning = null; }
+        internal void FocusTrait(int bar, int slot)
+        {
+            if (bar != WeaveTraits.Weapon && bar != Bar) Select(bar, 0);
+            TraitBar = bar; TraitSlot = slot; Warning = null;
+        }
+        internal int TraitAt(int bar, int slot) => Traits[WeaveTraits.Start(bar) + slot];
+        internal void EquipTrait(int bar, int slot, int id, bool advance = false)
+        {
+            int start = WeaveTraits.Start(bar), limit = WeaveTraits.Limit(bar);
+            if ((uint)slot >= limit || id < -1 || id >= WeaveTraits.Count(bar)) return;
+            int dest = start + slot;
+            if (Traits[dest] != id)
+            {
+                Remember();
+                Traits = (int[])Traits.Clone();
+                int old = id < 0 ? -1 : Array.IndexOf(Traits, id, start, limit);
+                if (old >= 0) Traits[old] = Traits[dest];
+                Traits[dest] = id;
+            }
+            int free = advance ? Array.IndexOf(Traits, -1, start, limit) : -1;
+            FocusTrait(bar, free < 0 ? slot : free - start);
+        }
+        // Suggestions are local to each binding. Fill empty sockets only, with one undo step.
+        static readonly int[][] suggestions = {
+            new[] { 0, 1 },     // 三叠浪、疾拍
+            new[] { 0, 3 },     // 蓄月、月轮
+            new[] { 0, 9 },     // 镜返、沾露
+            new[] { 0, 4, 15 }  // 透骨钉、霜釉、雪崩
+        };
+        internal bool HasEmpty => Array.IndexOf(Traits, -1) >= 0;
+        internal void FillEmpty()
+        {
+            if (!HasEmpty) return;
+            Remember();
+            Traits = (int[])Traits.Clone();
+            for (int bar = 0; bar < suggestions.Length; bar++)
+            {
+                int start = WeaveTraits.Start(bar), limit = WeaveTraits.Limit(bar);
+                foreach (int id in suggestions[bar])
+                {
+                    int free = Array.IndexOf(Traits, -1, start, limit);
+                    if (free < 0) break;
+                    if (Array.IndexOf(Traits, id, start, limit) < 0) Traits[free] = id;
+                }
+            }
+            Warning = null;
+        }
+
+        internal void ClearTraits()
+        {
+            Remember();
+            Traits = (int[])Traits.Clone();
+            for (int i = 0; i < WeaveTraits.Limit(TraitBar); i++)
+                Traits[WeaveTraits.Start(TraitBar) + i] = -1;
+            FocusTrait(TraitBar, 0);
         }
 
         // Validate both ends before committing a cross-bar drag. Only changed
@@ -51,8 +128,7 @@ namespace RogueLike25D.GAS
                 Warning = "无法放入。装备原技只能在右键或空格起手，不能修饰或接命中。完美闪避需接在闪避原技后。";
                 return false;
             }
-            if (history.Count == 30) history.RemoveAt(0);
-            history.Add((Bars, Order, Bar, Slot));
+            Remember();
             Bars = (WeaveCard[][])Bars.Clone();
             Bars[bar] = cards;
             if (other >= 0) Bars[other] = source;

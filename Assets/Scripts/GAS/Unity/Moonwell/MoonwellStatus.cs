@@ -44,6 +44,11 @@ namespace RogueLike25D.GAS
             }
             y += 13;
             if (f.Stagger > 0) { Bar(x - 27, y, 54, 7, f.Stagger / .32f, red); y += 9; }
+            if (f.Forge != null && f.Forge.MoonCharge > 0)
+            {
+                Bar(x - 52, y, 104, 8, f.Forge.MoonCharge, violet);
+                y += 10;
+            }
             if (f.ChargeSlot > 0) Bar(x - 52, y, 104, 9, f.Charge / (f.Forge == null ? .84f : f.Forge.Art == 1 ? 1.2f : f.Forge.Art == 14 ? 2 : 1), gold);
             else if (f.ChainWindow > 0)
             {
