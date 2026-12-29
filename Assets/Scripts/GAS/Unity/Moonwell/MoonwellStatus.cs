@@ -3,8 +3,14 @@ using UnityEngine;
 
 namespace RogueLike25D.GAS
 {
-    public sealed partial class MoonwellGame
+    public sealed partial class MoonwellGame : IStatusCanvas
     {
+        void IStatusCanvas.Crystal(Vector2 p, Color c, float width, float height) => Glyph(Sigil.Crystal, p, c, width, height);
+        void IStatusCanvas.Stroke(Vector2 a, Vector2 b, float width, Color c) => Line(a, b, width, c);
+        void IStatusCanvas.Spark(Vector2 p, Color c, float r) => Glint(p, c, r);
+        void IStatusCanvas.Circle(Vector2 p, float r, float width, Color c, float squash) => Ring(p, r, width, c, squash);
+        void IStatusCanvas.Debris(Vector2 p, Color c, float t, int count, float range) => Fragments(p, c, t, count, range);
+
         // IMGUI uses positive Y down. Sample the simulation clock, including during hit stop.
         Vector2 localFoot;
         float Beat => State.Tick / (float)BladeSession.Hz;
@@ -111,7 +117,7 @@ namespace RogueLike25D.GAS
                 Mark(Sigil.Drop, Blood);
                 for (int j = 0; j < e.Stacks; j++) Box(left - 19 + j * 6, p.y + 7, 4, 3, red);
             }
-            if (e.Frozen > 0) Mark(Sigil.Frost, Ice);
+            if (e.Frozen > 0) Mark(Sigil.Frost, FrostPresentation.Ice);
             if (e.Paralyzed > 0) Mark(Sigil.Bolt, gold);
             if (e.Shred > 0) Mark(Sigil.Armor, gold);
             if (e.WeakOwner != 0) Mark(Sigil.Target, red);
@@ -119,7 +125,7 @@ namespace RogueLike25D.GAS
         }
         Color? StatusTint(Enemy e)
         {
-            if (e.Frozen > 0) return Fade(Ice, .51f);
+            if (e.Frozen > 0) return FrostPresentation.Tint;
             if (e.Paralyzed > 0) return Fade(gold, State.Tick % 8 < 4 ? .42f : .16f);
             return null;
         }
@@ -167,20 +173,7 @@ namespace RogueLike25D.GAS
                     Glint(foot + Up * (size - 5) + new Vector2(Mathf.Cos(angle) * 24, Mathf.Sin(angle) * 6),
                         e.Stun > .14f ? gold : ivory, 9);
                 }
-            if (e.Frozen > 0)
-            {
-                float s = Mathf.Clamp01(e.Frozen * 16);
-                for (int j = -1; j <= 1; j++)
-                {
-                    float height = size * (j == 0 ? 1.03f : .69f) * s;
-                    var tip = foot + new Vector2(j * r * .84f, -height);
-                    var edge = foot + new Vector2(j * r * .57f, 5);
-                    Glyph(Sigil.Crystal, (tip + edge) / 2, Fade(Ice, j == 0 ? .43f : .76f), r * .93f, height);
-                    Line(edge, tip, 2, Fade(Color.white, .87f));
-                    Glint(tip, Ice, 7);
-                }
-                Ring(foot, r, 3, Ice, .35f);
-            }
+            if (e.Frozen > 0) FrostPresentation.DrawShell(this, foot, size, e.Frozen);
             if (e.Stacks > 0)
             {
                 for (int j = 0; j < e.Stacks; j++)
@@ -330,7 +323,7 @@ namespace RogueLike25D.GAS
                     }
                     if (e.Kind == "weakHit") Glint(center, Fade(gold, fade), 24);
                     break;
-                case "thaw": Fragments(center, Ice, t, 13, 61); break;
+                case Cue.Thaw: FrostPresentation.Shatter(this, center, t); break;
                 case "shred": Fragments(center, gold, t, 7, 41); break;
                 case "breakGuard": Fragments(center, gold, t, 18, 118); break;
                 case "resist":

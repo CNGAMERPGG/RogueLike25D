@@ -32,7 +32,7 @@ namespace RogueLike25D.Moonwell
             if (f.FocusTime > 0) n *= 1 + .1f * f.Stack(Blessing.Focus);
             n *= 1 + e.Shred + (e.Vulnerable > 0 ? .35f : 0); e.Hp = Math.Max(0, e.Hp - n); e.Alert = true; e.Flash = .105f;
             Emit(critical ? "crit" : "hit", e.Pos, f.Pos, n, f.Id);
-            if (e.Hp <= 0 && e.Frozen > 0) Emit("thaw", e.Pos);
+            if (e.Hp <= 0 && e.Frozen > 0) Emit(Cue.Thaw, e.Pos);
             if (e.Hp <= 0) { f.Kills++; f.Cd[0] = Math.Max(0, f.Cd[0] - .35f * f.Stack(Blessing.Tide)); Gain(f, 8); Emit("break", e.Pos, default, 0, f.Id); }
         }
         static void BleedOn(Fighter f, Enemy e, int rank)

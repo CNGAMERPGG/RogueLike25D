@@ -235,7 +235,7 @@ namespace RogueLike25D.GAS
             switch (e.Kind)
             {
                 case "ripple": return 17;
-                case "thaw": case "drain": case "rupture": case "wall": case "evade": case "riposte": return 24;
+                case Cue.Thaw: case "drain": case "rupture": case "wall": case "evade": case "riposte": return 24;
                 case "recover": case "spring": return 39;
                 case "parry": return 32;
                 case "star": return 29;
@@ -283,8 +283,9 @@ namespace RogueLike25D.GAS
                     Ring(p, e.Value * zoom, 4, Fade(gold, .9f), 1);
                     Ring(p, (1 - t) * e.Value * zoom, 5, Fade(ivory, .85f));
                     Line(p - Vector2.up * 200 * (1 - t), p, 4, Fade(gold, t)); break;
-                case "frost":
-                    Ring(p, e.Value * zoom * (.5f + .5f * t), 16, Fade(mint, 1 - t)); break;
+                case Cue.Area:
+                    if (e.Source == Skill.Frost) FrostPresentation.Pulse(this, p, e.AsArea().Radius * zoom, t);
+                    break;
                 case "pierce":
                     StrikeFx(Skill.Spear, p, (b - p).normalized, (b - p).magnitude, t); break;
                 case "slash":

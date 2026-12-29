@@ -617,6 +617,68 @@ class Program
         }
         Console.WriteLine("PASS reserve, cooldown continuity, no third cancel, three recharge speeds");
     }
+    sealed class SpellProbe : ISpellActions
+    {
+        public readonly System.Collections.Generic.List<string> Calls = new System.Collections.Generic.List<string>();
+        public void ClearProjectiles(V center, float radius)
+        {
+            Check(center.X == 50 && radius == 135, "clear shot radius"); Calls.Add("clear");
+        }
+        public System.Collections.Generic.IEnumerable<int> VisibleEnemies(V center, float radius)
+        {
+            Check(center.X == 50 && radius == 135, "query radius");
+            return new[] { 21, 11 };
+        }
+        public void SpellHit(int owner, int target, float damage)
+        {
+            Check(owner == 8 && Math.Abs(damage - 151) < .001f, "spell source and damage");
+            Calls.Add("hit" + target);
+        }
+        public void Freeze(int target, float seconds)
+        {
+            Check(Math.Abs(seconds - 1.04f) < .001f, "level 3 duration"); Calls.Add("freeze" + target);
+        }
+        public void Pulse(AreaPulse pulse)
+        {
+            Check(pulse.Owner == 8 && pulse.Center.X == 50 && pulse.Source == Frost && pulse.Radius == 135, "pulse");
+            Calls.Add("pulse");
+        }
+    }
+
+    static void SpellChecks()
+    {
+        // Test the public skill in isolation: no session, fighter, level, content loading or Unity.
+        var probe = new SpellProbe();
+        SkillCatalog.Get(Frost).Execute(new SpellCast(8, new V(50, 70), 3, 100), probe);
+        Check(string.Join(",", probe.Calls) == "clear,hit21,freeze21,hit11,freeze11,pulse", "cast order");
+
+        var s = Open(); var f = s.players[0]; f.Pos = Court.Shrine;
+        f.Slots[2] = Frost; f.Levels[(int)Frost] = 1;
+        var a = s.enemies[0]; var b = s.enemies[1];
+        a.Pos = f.Pos + new V(135 + a.Radius, 0);
+        b.Pos = f.Pos + new V(136 + b.Radius, 0);
+        a.Hp = b.Hp = 5000; a.Cooldown = b.Cooldown = 10;
+        a.Frozen = a.Stun = 1.3f;
+        s.AddStationaryTestShot(1, f.Pos + new V(0, 135));
+        s.AddStationaryTestShot(2, f.Pos + new V(0, 136));
+        var snap = Tick(s, Press.R);
+        Check(a.Hp < 5000 && a.Frozen > 1.25f && b.Hp == 5000 && b.Frozen == 0, "body radius and refresh");
+        Check(snap.Shots.Length == 1 && snap.Shots[0].Id == 2, "projectile center boundary");
+        Check(snap.Events.Single(c => c.Kind == Cue.Area).AsArea().Source == Frost && f.Cd[2] == 8, "area dispatch");
+        Tick(s); Check(!Tick(s, Press.R).Events.Any(c => c.Kind == Cue.Area), "cooldown");
+        s = Duel(); f = s.players[0]; a = s.enemies[0];
+        f.Slots[1] = Frost; f.Levels[(int)Frost] = 1;
+        f.Pos = Court.Map(290, 573); a.Pos = Court.Map(440, 573);
+        a.Hp = 1000;
+        Check(!Court.Clear(f.Pos, a.Pos) && (f.Pos - a.Pos).Length < 135, "occlusion fixture");
+        Tick(s, Press.E); Check(a.Hp == 1000 && a.Frozen == 0, "pillar blocks freeze");
+        s = Open(); f = s.players[0]; f.Pos = Court.Shrine;
+        f.Slots[1] = Frost; f.Levels[(int)Frost] = 1;
+        a = s.enemies[0]; a.Pos = f.Pos + new V(46, 0); a.Frozen = a.Stun = .4f; a.Hp = 1;
+        Check(Tick(s, Press.E).Events.Count(c => c.Kind == Cue.Thaw) == 1, "death shatter");
+        Check(!Tick(s).Events.Any(c => c.Kind == Cue.Thaw), "no duplicate shatter");
+        Console.WriteLine("PASS isolated frost, order, radius, refresh, cooldown, cover and death");
+    }
     static void StatusWindows()
     {
         var s = Open(); var f = s.players[0]; f.Pos = Court.Shrine;
@@ -658,9 +720,10 @@ class Program
     }
     static void Main(string[] args)
     {
+        if (args.Contains("--frost")) { SpellChecks(); StatusWindows(); return; }
         CatalogChecks();
         if (args.Contains("--catalog")) { Arsenal(); return; }
-        StatusWindows();
+        SpellChecks(); StatusWindows();
         DodgeReserve();
         CombatTiming();
         Chains();
@@ -752,5 +815,15 @@ class Program
             Check(s.Read().Phase == Phase.Won, "end");
         }
         Console.WriteLine("PASS 4 owners, 20 slots, 5 weapons, combo, replacement, 100 seeds x 20 rooms");
+    }
+}
+
+// Trial.csproj only. Keep test arrangement out of the Unity runtime API.
+namespace RogueLike25D.Moonwell
+{
+    public sealed partial class BladeSession
+    {
+        internal void AddStationaryTestShot(int id, V position) =>
+            shots.Add(new Shot { Id = id, Pos = position, Life = 2 });
     }
 }

@@ -30,11 +30,17 @@ namespace RogueLike25D.Moonwell
             }
             if (id == Scale && f.Scale > 0) { CancelBasic(f); ReleaseScale(f); return; }
             if (f.Cd[slot] > 0) return;
-            var target = Target(f, id == Hook ? 320 : 167, id == Shadow ? .05f : .76f);
+            var definition = SkillCatalog.Get(id);
+            var target = definition.Execute == null ? Target(f, id == Hook ? 320 : 167, id == Shadow ? .05f : .76f) : null;
             if (id == Shadow && target == null) { Emit("miss", f.Pos); return; }
             CancelBasic(f);
-            f.FocusTime = 3; f.Cd[slot] = SkillCatalog.Get(id).Cooldown; Gain(f, 7);
+            f.FocusTime = 3; f.Cd[slot] = definition.Cooldown; Gain(f, 7);
             Emit("skill", f.Pos, f.Pos + f.Aim * 68, (int)id, f.Id);
+            if (definition.Execute != null)
+            {
+                definition.Execute(new SpellCast(f.Id, f.Pos, f.Rank(id), MagicDamage(f)), spellActions);
+                return;
+            }
             switch (id)
             {
                 case Surge:
@@ -46,18 +52,6 @@ namespace RogueLike25D.Moonwell
                     }
                     break;
                 case Parry: f.BeginGuard(slot, .85f); break;
-                case Frost:
-                    shots.RemoveAll(s => (s.Pos - f.Pos).Length <= 135);
-                    foreach (var e in enemies)
-                        if (InCone(f, e, 135, -1.1f))
-                        {
-                            Hit(f, e, MagicDamage(f) * (.85f + .22f * f.Rank(Frost)));
-                            float freeze = .65f + .13f * f.Rank(Frost);
-                            Interrupt(e, freeze, false);
-                            if (!e.Boss && e.Hp > 0) e.Frozen = Math.Max(e.Frozen, freeze);
-                        }
-                    Emit("frost", f.Pos, default, 135, f.Id);
-                    break;
                 case Starfall:
                     V center = Court.Move(f.Pos, f.Aim * 128, 3, false);
                     zones.Add(new Zone { Owner = f, A = center, Life = .48f, Star = true });
@@ -200,7 +194,7 @@ namespace RogueLike25D.Moonwell
             e.FlinchLock = Down(e.FlinchLock); e.Flash = Down(e.Flash); e.Shock = Down(e.Shock); e.Stun = Down(e.Stun);
             if (e.Air > 0 && (e.Air = Down(e.Air)) == 0) Emit("land", e.Pos);
             e.Paralyzed = Down(e.Paralyzed);
-            if (e.Frozen > 0 && (e.Frozen = Down(e.Frozen)) == 0) Emit("thaw", e.Pos);
+            if (e.Frozen > 0 && (e.Frozen = Down(e.Frozen)) == 0) Emit(Cue.Thaw, e.Pos);
             e.ArmorTime = Down(e.ArmorTime); if (e.ArmorTime <= 0) e.Shred = 0;
             if (e.Bleed > 0)
             {

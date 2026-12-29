@@ -23,7 +23,11 @@ namespace RogueLike25D.Moonwell
         V[] arrivals = Array.Empty<V>();
         Phase phase;
 
-        public BladeSession(int seed) { this.seed = seed; random = unchecked((uint)seed); }
+        public BladeSession(int seed)
+        {
+            this.seed = seed; random = unchecked((uint)seed);
+            spellActions = new SessionSpellActions(this);
+        }
         int Roll(int n) { random = unchecked(random * 1664525u + 1013904223u); return (int)((random >> 8) % (uint)n); }
         internal void Emit(string kind, V from, V to = default, float value = 0, int owner = 0, int step = 0)
         {

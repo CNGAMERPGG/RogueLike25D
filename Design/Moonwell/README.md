@@ -20,6 +20,16 @@ var secondHit = SkillCatalog.Get(Skill.Spear).Strikes[1];
 - SkillDraft.cs 负责抽卡和近期去重，权重与已有技能协同限制由 DraftRule 声明。只使用战局提供的随机函数。等级上限和商店经济仍由 BladeRewards.cs 控制。
 - 定向验证用 `dotnet run --project Design/Moonwell/Trial.csproj -- --catalog`。添加初始选项时同步核对预期顺序，UI 超出单页后自动分页。
 
+## 协作开发 · 新增一个瞬发范围技能
+
+从 [凝霜环](../../Assets/Scripts/GAS/Core/Moonwell/FrostRing.cs) 开始。此模板用于无需预选目标的瞬发技。蓄力、回斩、架刀和被动仍使用原流程。不要在技能里新建战局、读键盘或写冷却。
+
+1. 在 Skill 末尾保留一个新编号，检查同伴使用的编号。复制 FrostRing.cs 并重命名，替换 Definition 和 Cast，避免复用凝霜环的事件来源。新技能默认不进开局菜单，如需开局可选，显式传入 starter: true。
+2. 在 WarriorSkills.Register 添加一行 `entries.Add(新类名.Definition);`。基础战斗流程自动结算打断、冷却和战意。用 `cast.Rank` 读取等级，按目标顺序执行命中。控制只需 `actions.Freeze(target, seconds)`，命中、抗性、续期、死亡和破势由战斗适配层处理。
+3. 用 [SpellActions.cs](../../Assets/Scripts/GAS/Core/Moonwell/SpellActions.cs) 中的接口传入所需操作。单独验证时可实现 ISpellActions 并记录调用，参考 [Program.cs](Program.cs) 中的 SpellProbe。仅需要施加控制的辅助函数只接收 IControlEffects。正式运行由 SessionSpellActions 对接权威战局。
+4. 纯表现开发可直接调用 [FrostPresentation.DrawShell](../../Assets/Scripts/GAS/Unity/Moonwell/FrostPresentation.cs)，传入绘制画布、脚底屏幕位置、身高和剩余秒数，无需创建角色。音效与冰壳颜色也在该文件。新范围特效使用 Cue.Area 和 Source 路由，渲染与声音入口分别在 MoonwellWorld 和 MoonwellGame。旧的 `"frost"` 事件已迁移到 `cue.Kind == Cue.Area && cue.Source == Skill.Frost`，通过 `cue.AsArea()` 读取中心、来源玩家和半径。
+5. 运行 `dotnet run --project Design/Moonwell/Trial.csproj -- --frost` 检查示例。测试覆盖脱离战局的释放顺序、等级缩放、弹心与目标半径边界、遮挡、续冻、首领免控、冷却和碎冰。提交新增 Unity 文件时一并提交 .meta。
+
 ## 本地游戏
 
 - 在前七项属性中自由分配 30 点，暴击几率与暴击伤害只能靠稀有祝福提高，单项 0～10，必须用完。左侧可清空或选预设。武器、主动、被动各带一件进入。悬浮看具体效果。

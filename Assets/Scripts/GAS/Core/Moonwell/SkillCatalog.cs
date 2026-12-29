@@ -16,7 +16,15 @@ namespace RogueLike25D.Moonwell
         public bool Starter { get; }
         public DraftRule Draft { get; }
         public string Chain { get; }
+        public SpellAction Execute { get; }
         public IReadOnlyList<WeaponProfile> Strikes { get; }
+
+        public SkillDefinition(Skill id, string name, string description, float cooldown,
+            DraftRule draft, SpellAction execute, bool starter = false)
+            : this(id, SkillKind.Active, name, description, cooldown, draft, starter)
+        {
+            Execute = execute ?? throw new ArgumentNullException(nameof(execute));
+        }
 
         public SkillDefinition(Skill id, SkillKind kind, string name, string description, float cooldown,
             DraftRule draft, bool starter = true, string chain = null, params WeaponProfile[] strikes)

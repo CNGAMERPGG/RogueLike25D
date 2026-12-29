@@ -359,6 +359,11 @@ namespace RogueLike25D.Moonwell
     [Serializable]
     public struct Cue
     {
+        public const string Area = "spellArea", Thaw = "thaw";
+        public Skill Source;
+        public AreaPulse AsArea() => Kind == Area
+            ? new AreaPulse(Source, Owner, From, Value)
+            : throw new InvalidOperationException("Not an area cue");
         public V From, To;
         public string Kind;
         public int ChainStep;

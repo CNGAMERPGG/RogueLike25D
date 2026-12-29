@@ -48,8 +48,7 @@ namespace RogueLike25D.Moonwell
                 "刀锋外缘削甲，贴身命中则额外积累战意。升级提高削甲。", 0, DraftRule.Standard));
             entries.Add(new SkillDefinition(Skill.MoonDraw, SkillKind.Active, "拔刀斩",
                 "按住蓄力，松开向前放出逐渐展开的斩波。蓄力提高射程、范围和伤害。升级提高伤害。", 5.5f, DraftRule.Standard));
-            entries.Add(new SkillDefinition(Skill.Frost, SkillKind.Active, "凝霜环",
-                "震碎身边飞弹，冻结附近敌人。升级提高伤害和控制时间。", 8, DraftRule.Midgame, starter: false));
+            entries.Add(FrostRing.Definition);
             entries.Add(new SkillDefinition(Skill.Starfall, SkillKind.Active, "落星印",
                 "向前刻下星印，短暂延迟后爆炸。升级提高爆炸伤害。", 6, DraftRule.Midgame, starter: false));
             entries.Add(new SkillDefinition(Skill.Rally, SkillKind.Active, "振军",
