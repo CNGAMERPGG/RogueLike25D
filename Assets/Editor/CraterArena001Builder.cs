@@ -16,17 +16,18 @@ namespace RogueLike25D.CraterArena.Editor
         private const string MaterialRoot = Root + "/Materials";
         private const string TextureRoot = Root + "/Textures";
         private const string PrefabRoot = Root + "/Prefabs";
-        private const string BlenderModelPath = Root + "/Blender/CraterArena001_Map.fbx";
+        private const string BlenderModelPath = Root + "/Blender/CraterArena001_Concept_Map.fbx";
         private const string ScenePath = "Assets/Scenes/CraterArena001.unity";
 
         private static readonly Color Ink = new Color(0.105f, 0.075f, 0.055f, 1f);
         private static readonly Color Ground = new Color(0.58f, 0.55f, 0.47f, 1f);
         private static readonly Color GroundLight = new Color(0.68f, 0.65f, 0.56f, 1f);
-        private static readonly Color GroundDark = new Color(0.39f, 0.34f, 0.27f, 1f);
-        private static readonly Color Rock = new Color(0.28f, 0.30f, 0.28f, 1f);
-        private static readonly Color RockLight = new Color(0.40f, 0.41f, 0.37f, 1f);
+        private static readonly Color GroundDark = new Color(0.50f, 0.45f, 0.36f, 1f);
+        private static readonly Color Rock = new Color(0.34f, 0.36f, 0.34f, 1f);
+        private static readonly Color RockLight = new Color(0.46f, 0.47f, 0.42f, 1f);
         private static readonly Color Bark = new Color(0.25f, 0.20f, 0.15f, 1f);
         private static readonly Color Grass = new Color(0.35f, 0.39f, 0.25f, 1f);
+        private static readonly Color Boundary = new Color(0.22f, 0.27f, 0.19f, 1f);
 
         [MenuItem("RogueLike25D/Build Crater Arena 001")]
         public static void BuildCraterArena001()
@@ -65,6 +66,9 @@ namespace RogueLike25D.CraterArena.Editor
             CreateTexture("CraterBark_HandPainted", Bark, 2203, 256);
             CreateTexture("CraterGrass_HandPainted", Grass, 2204, 128);
             CreateTexture("CraterStain", new Color(0.22f, 0.17f, 0.12f, 1f), 2205, 128);
+            var conceptFloor = TextureRoot + "/CraterArena001_ConceptFloor.png";
+            if (File.Exists(conceptFloor))
+                AssetDatabase.ImportAsset(conceptFloor, ImportAssetOptions.ForceSynchronousImport);
         }
 
         private static void CreateTexture(string name, Color baseColor, int seed, int size)
@@ -107,14 +111,16 @@ namespace RogueLike25D.CraterArena.Editor
 
         private static void BuildMaterials()
         {
-            CreateMaterial("CraterGround", Ground, null);
-            CreateMaterial("CraterGroundLight", GroundLight, null);
-            CreateMaterial("CraterGroundDark", GroundDark, null);
-            CreateMaterial("CraterRock", Rock, null);
-            CreateMaterial("CraterRockLight", RockLight, null);
-            CreateMaterial("CraterBark", Bark, null);
-            CreateMaterial("CraterGrass", Grass, null);
-            CreateMaterial("CraterBush", new Color(0.29f, 0.34f, 0.25f, 1f), null);
+            CreateMaterial("CraterGround", Ground, "CraterGround_HandPainted");
+            CreateMaterial("CraterGroundLight", GroundLight, "CraterGround_HandPainted");
+            CreateMaterial("CraterGroundDark", GroundDark, "CraterGround_HandPainted");
+            CreateMaterial("CraterRock", Rock, "CraterRock_HandPainted");
+            CreateMaterial("CraterRockLight", RockLight, "CraterRock_HandPainted");
+            CreateMaterial("CraterBark", Bark, "CraterBark_HandPainted");
+            CreateMaterial("CraterGrass", Grass, "CraterGrass_HandPainted");
+            CreateMaterial("CraterBush", new Color(0.29f, 0.34f, 0.25f, 1f), "CraterGrass_HandPainted");
+            CreateMaterial("CraterBoundary", Boundary, "CraterGrass_HandPainted");
+            CreateMaterial("CraterConceptFloor", Color.white, "CraterArena001_ConceptFloor");
             CreateMaterial("CraterInk", Ink, null);
             CreateMaterial("CraterStain", new Color(0.24f, 0.18f, 0.12f, 1f), null);
             CreateMaterial("CraterPlayer", new Color(0.67f, 0.43f, 0.30f, 1f), null);
@@ -239,10 +245,14 @@ namespace RogueLike25D.CraterArena.Editor
                 imported.name = "Blender imported CRATER ARENA 001";
                 imported.transform.localPosition = Vector3.zero;
                 imported.transform.localRotation = Quaternion.identity;
-                imported.transform.localScale = Vector3.one;
+                imported.transform.localScale = new Vector3(0.95f, 1f, 1.45f);
                 ApplyBlenderMaterials(imported);
                 AddBlenderColliders(imported);
-                CreateCraterRimAccent(arena.transform);
+                HideConceptModelRenderers(imported);
+                CreateConceptBoundaryAccent(arena.transform);
+                CreateUnityVegetation(arena.transform);
+                CreatePlayableArea(arena.transform);
+                CreateConceptFloorOverlay(arena.transform);
             }
             else
             {
@@ -268,7 +278,7 @@ namespace RogueLike25D.CraterArena.Editor
                 if (!filter.sharedMesh) continue;
                 var size = filter.sharedMesh.bounds.size;
                 var name = filter.name.ToLowerInvariant();
-                bool terrain = name.Contains("ground") || name.Contains("rock") || name.Contains("stump") || name.Contains("rim debris");
+                bool terrain = name.Contains("ground") || name.Contains("rock") || name.Contains("boulder") || name.Contains("cliff") || name.Contains("meteor") || name.Contains("stump") || name.Contains("rim debris");
                 if (!terrain && size.y < 0.45f) continue;
                 if (filter.GetComponent<MeshCollider>()) continue;
                 var collider = filter.gameObject.AddComponent<MeshCollider>();
@@ -283,11 +293,16 @@ namespace RogueLike25D.CraterArena.Editor
             {
                 var name = renderer.gameObject.name.ToLowerInvariant();
                 Material primary;
-                if (name.Contains("ground color block")) primary = LoadMaterial("CraterGroundLight");
+                if (name.Contains("cliff face")) primary = LoadMaterial("CraterGroundDark");
+                else if (name.Contains("cliff top")) primary = LoadMaterial("CraterGroundLight");
+                else if (name.Contains("ground color patch")) primary = LoadMaterial("CraterGround");
+                else if (name.Contains("ground color block")) primary = LoadMaterial("CraterGroundLight");
                 else if (name.Contains("ground")) primary = LoadMaterial("CraterGround");
+                else if (name.Contains("meteor")) primary = LoadMaterial("CraterRock");
                 else if (name.Contains("mud stain") || name.Contains("impact center")) primary = LoadMaterial("CraterStain");
                 else if (name.Contains("crack")) primary = LoadMaterial("CraterInk");
-                else if (name.Contains("rock") || name.Contains("rim debris")) primary = LoadMaterial(name.EndsWith("02") || name.EndsWith("04") || name.EndsWith("06") || name.EndsWith("08") || name.EndsWith("10") || name.EndsWith("12") ? "CraterRockLight" : "CraterRock");
+                else if (name.Contains("rock") || name.Contains("boulder") || name.Contains("rim debris")) primary = LoadMaterial(name.EndsWith("02") || name.EndsWith("04") || name.EndsWith("06") || name.EndsWith("08") || name.EndsWith("10") || name.EndsWith("12") ? "CraterRockLight" : "CraterRock");
+                else if (name.Contains("tree") || name.Contains("bark")) primary = LoadMaterial("CraterBark");
                 else if (name.Contains("stump") || name.Contains("root")) primary = LoadMaterial("CraterBark");
                 else if (name.Contains("grass")) primary = LoadMaterial("CraterGrass");
                 else if (name.Contains("bush")) primary = LoadMaterial("CraterBush");
@@ -341,6 +356,112 @@ namespace RogueLike25D.CraterArena.Editor
             accent.transform.SetParent(parent, false);
             accent.AddComponent<MeshFilter>().sharedMesh = mesh;
             accent.AddComponent<MeshRenderer>().sharedMaterial = LoadMaterial("CraterGroundDark");
+        }
+
+        private static void CreateConceptBoundaryAccent(Transform parent)
+        {
+            if (parent.Find("Unity crater rim color accent"))
+                UnityEngine.Object.DestroyImmediate(parent.Find("Unity crater rim color accent").gameObject);
+        }
+
+        private static void CreateUnityVegetation(Transform parent)
+        {
+            var grass = LoadPrefab("CraterGrassTuft");
+            var bush = LoadPrefab("CraterBush");
+            if (!grass || !bush) return;
+
+            var clusterRoot = new GameObject("Unity vegetation clusters");
+            clusterRoot.transform.SetParent(parent, false);
+            var random = new System.Random(5127);
+            for (var i = 0; i < 30; i++)
+            {
+                var angle = i * 2.399963f + 0.18f;
+                var radius = 8.75f + (float)random.NextDouble() * 1.55f;
+                var item = PrefabUtility.InstantiatePrefab(grass, clusterRoot.transform) as GameObject;
+                item.name = "Unity dry grass cluster " + (i + 1).ToString("00");
+                item.transform.localPosition = new Vector3(Mathf.Cos(angle) * radius, 0.02f, Mathf.Sin(angle) * radius);
+                item.transform.localRotation = Quaternion.Euler(0f, (float)random.NextDouble() * 360f, 0f);
+                var scale = 0.72f + (float)random.NextDouble() * 0.48f;
+                item.transform.localScale = new Vector3(scale, scale * (0.85f + (float)random.NextDouble() * 0.35f), scale);
+            }
+
+            var bushes = new[]
+            {
+                new Vector3(-9.6f, 0.02f, 4.8f), new Vector3(-8.8f, 0.02f, -6.4f),
+                new Vector3(9.4f, 0.02f, 5.8f), new Vector3(8.9f, 0.02f, -6.7f),
+                new Vector3(-3.7f, 0.02f, 10.0f), new Vector3(3.6f, 0.02f, -10.0f)
+            };
+            for (var i = 0; i < bushes.Length; i++)
+            {
+                var item = PrefabUtility.InstantiatePrefab(bush, clusterRoot.transform) as GameObject;
+                item.name = "Unity thorn bush " + (i + 1).ToString("00");
+                item.transform.localPosition = bushes[i];
+                item.transform.localRotation = Quaternion.Euler(0f, i * 47f, 0f);
+                item.transform.localScale = Vector3.one * (0.82f + (i % 3) * 0.14f);
+            }
+            foreach (var renderer in clusterRoot.GetComponentsInChildren<Renderer>(true))
+                renderer.enabled = false;
+        }
+
+        private static void CreatePlayableArea(Transform parent)
+        {
+            if (parent.Find("Playable area boundary")) return;
+            var area = new GameObject("Playable area boundary");
+            area.transform.SetParent(parent, false);
+            var bounds = area.AddComponent<CraterPlayableArea>();
+            bounds.OuterRadius = 10.55f;
+            bounds.Center = Vector3.zero;
+        }
+
+        private static void CreateConceptFloorOverlay(Transform parent)
+        {
+            if (parent.Find("Concept art floor detail")) return;
+            var floor = new GameObject("Concept art floor detail");
+            floor.transform.SetParent(parent, false);
+            floor.transform.localPosition = new Vector3(0f, 0.20f, 0f);
+            var mesh = new Mesh { name = "ConceptFloorOverlayMesh" };
+            mesh.SetVertices(new[]
+            {
+                new Vector3(-12f, 0f, -6.7f), new Vector3(12f, 0f, -6.7f),
+                new Vector3(12f, 0f, 6.7f), new Vector3(-12f, 0f, 6.7f)
+            });
+            mesh.SetUVs(0, new[] { new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(0f, 1f) });
+            mesh.SetTriangles(new[] { 0, 2, 1, 0, 3, 2 }, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            floor.AddComponent<MeshFilter>().sharedMesh = mesh;
+            floor.AddComponent<MeshRenderer>().sharedMaterial = LoadMaterial("CraterConceptFloor");
+        }
+
+        private static void HideConceptModelRenderers(GameObject imported)
+        {
+            foreach (var renderer in imported.GetComponentsInChildren<Renderer>(true))
+                renderer.enabled = false;
+        }
+
+        private static Mesh CreateAnnulusMesh(string name, float innerRadius, float outerRadius, int segments, float height)
+        {
+            var vertices = new List<Vector3>();
+            var triangles = new List<int>();
+            for (var i = 0; i < segments; i++)
+            {
+                var angle = i / (float)segments * Mathf.PI * 2f;
+                var jitter = 1f + ((i % 5) - 2) * 0.012f;
+                vertices.Add(new Vector3(Mathf.Cos(angle) * innerRadius * jitter, height, Mathf.Sin(angle) * innerRadius * jitter));
+                vertices.Add(new Vector3(Mathf.Cos(angle) * outerRadius * jitter, height, Mathf.Sin(angle) * outerRadius * jitter));
+            }
+            for (var i = 0; i < segments; i++)
+            {
+                var next = (i + 1) % segments;
+                triangles.Add(i * 2); triangles.Add(next * 2); triangles.Add(next * 2 + 1);
+                triangles.Add(i * 2); triangles.Add(next * 2 + 1); triangles.Add(i * 2 + 1);
+            }
+            var mesh = new Mesh { name = name };
+            mesh.SetVertices(vertices);
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
         }
 
         private static Material LoadMaterial(string name)
@@ -496,6 +617,8 @@ namespace RogueLike25D.CraterArena.Editor
             controller.stepOffset = 0.25f;
             controller.slopeLimit = 45f;
             player.AddComponent<PlayerMovement>();
+            var movement = player.GetComponent<PlayerMovement>();
+            movement.PlayableRadius = 10.55f;
 
             var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             body.name = "Low poly placeholder body";
@@ -514,18 +637,22 @@ namespace RogueLike25D.CraterArena.Editor
 
             var cameraObject = new GameObject("Crater Arena Camera");
             cameraObject.tag = "MainCamera";
-            cameraObject.transform.position = new Vector3(0f, 15f, -13f);
-            cameraObject.transform.rotation = Quaternion.Euler(52f, 0f, 0f);
+            cameraObject.transform.position = new Vector3(0f, 20f, 0f);
+            cameraObject.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
             var camera = cameraObject.AddComponent<Camera>();
             camera.orthographic = true;
-            camera.orthographicSize = 13.5f;
+            camera.orthographicSize = 6.85f;
             camera.nearClipPlane = 0.1f;
             camera.farClipPlane = 100f;
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color(0.12f, 0.13f, 0.11f, 1f);
+            camera.backgroundColor = new Color(0.16f, 0.18f, 0.15f, 1f);
             cameraObject.AddComponent<AudioListener>();
             var follow = cameraObject.AddComponent<CameraFollow>();
             follow.Target = player.transform;
+            follow.Offset = new Vector3(0f, 20f, 0f);
+            follow.Pitch = 90f;
+            follow.OrthographicSize = 6.85f;
+            follow.ArenaHalfExtents = new Vector2(12f, 6.7f);
         }
 
         private static void CreateLighting(Transform parent)

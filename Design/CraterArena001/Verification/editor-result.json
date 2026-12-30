@@ -4,9 +4,13 @@
     "PASS scene marker is present",
     "PASS Blender FBX root is instantiated",
     "PASS imported map has at least 60 mesh parts",
-    "PASS sculpted crater ground mesh is imported",
-    "PASS imported map spans about 24m",
+    "PASS concept playable floor mesh is imported",
+    "PASS concept arena has usable rectangular bounds",
     "PASS gameplay camera is orthographic",
-    "PASS player placeholder has a controller"
+    "PASS player placeholder has a controller",
+    "PASS playable area boundary is configured",
+    "PASS player movement is clamped to the playable area",
+    "PASS Unity vegetation clusters are present",
+    "PASS concept floor reference detail is present"
   ]
 }

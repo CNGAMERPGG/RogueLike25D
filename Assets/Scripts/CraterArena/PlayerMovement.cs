@@ -9,11 +9,13 @@ namespace RogueLike25D.CraterArena
         [SerializeField] private float moveSpeed = 4.5f;
         [SerializeField] private float gravity = -24f;
         [SerializeField] private float groundedStick = -2f;
+        [SerializeField] private float playableRadius = 10.55f;
 
         private CharacterController controller;
         private float verticalVelocity;
 
         public Vector3 InputDirection { get; private set; }
+        public float PlayableRadius { get => playableRadius; set => playableRadius = Mathf.Max(1f, value); }
 
         private void Awake()
         {
@@ -48,6 +50,13 @@ namespace RogueLike25D.CraterArena
             Vector3 motion = new Vector3(input.x, 0f, input.y) * moveSpeed;
             motion.y = verticalVelocity;
             controller.Move(motion * Time.deltaTime);
+
+            var flat = new Vector3(transform.position.x, 0f, transform.position.z);
+            if (flat.magnitude > playableRadius)
+            {
+                flat = flat.normalized * playableRadius;
+                transform.position = new Vector3(flat.x, transform.position.y, flat.z);
+            }
         }
     }
 }

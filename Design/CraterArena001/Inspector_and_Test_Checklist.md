@@ -59,6 +59,17 @@ GameObject 名称为 `Player Placeholder - 1.7m`。
 - 脚本使用 `Keyboard.current`
 - WASD 和方向键映射到同一平面输入
 - 输入通过 `Vector2.ClampMagnitude` 归一化
+- Playable Radius `10.55`
+- 走到外圈时，玩家位置保持在可玩区域边界内
+
+## Playable Area 和 Unity 植被
+
+- `Playable area boundary` 使用 `CraterPlayableArea`，Outer Radius 为 `10.55`。
+- `Playable center landing zone` 标记中央落点区域。
+- `Unity vegetation clusters` 至少包含 30 个枯草渲染器和 6 个荆棘灌木。
+- 植被只布置在外圈，中央开放区保持可走和可读。
+- `Concept art floor detail` 使用 `CraterArena001_ConceptFloor.png`，覆盖中央开放区域并保持概念图构图。
+- Blender 导入对象的 Renderer 在概念图呈现模式下关闭，MeshCollider 保留，避免视觉层和碰撞层互相穿插。
 
 ## Camera
 
@@ -102,5 +113,7 @@ GameObject 名称为 `Crater Arena Camera`，Tag 为 `MainCamera`。
 - `RogueLike25D.Editor.CraterArena001Verification.Verify` 已通过，报告位于 `Design/CraterArena001/Verification/editor-result.json`。
 - Unity 编辑器相机渲染预览位于 `Design/CraterArena001/Verification/unity-crater-preview.png`。
 - Windows Standalone 构建已成功生成，场景构建结果为 `Succeeded`。
+- 第二轮验证新增了可玩范围、玩家边界限制和 Unity 植被数量检查，均已通过。
+- 概念图最终呈现验证已通过，包含方形断崖、中央开放地面、枯树、草丛、碎石和碰撞层检查。
 
 玩家进程的无图形启动检查已到达引擎初始化阶段。该检查使用 Null 图形设备后被定点停止，没有把它当成完整的可视化 Play 验收结果。

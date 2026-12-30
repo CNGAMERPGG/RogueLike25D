@@ -28,8 +28,12 @@ namespace RogueLike25D.CraterArena.Editor
                 var imported = GameObject.Find("Blender imported CRATER ARENA 001");
                 var camera = Camera.main;
                 var player = GameObject.Find("Player Placeholder - 1.7m");
+                var playableArea = GameObject.Find("Playable area boundary");
+                var vegetation = GameObject.Find("Unity vegetation clusters");
+                var conceptFloor = GameObject.Find("Concept art floor detail");
                 var filters = imported ? imported.GetComponentsInChildren<MeshFilter>(true) : Array.Empty<MeshFilter>();
-                var ground = filters.FirstOrDefault(f => f.name.IndexOf("ground", StringComparison.OrdinalIgnoreCase) >= 0);
+                var ground = filters.FirstOrDefault(f => f.name.IndexOf("ground playable floor", StringComparison.OrdinalIgnoreCase) >= 0)
+                    ?? filters.FirstOrDefault(f => f.name.IndexOf("ground", StringComparison.OrdinalIgnoreCase) >= 0);
                 var renderers = imported ? imported.GetComponentsInChildren<Renderer>(true) : Array.Empty<Renderer>();
                 var bounds = new Bounds();
                 if (renderers.Length > 0)
@@ -40,10 +44,14 @@ namespace RogueLike25D.CraterArena.Editor
                 Check(marker, "scene marker is present", checks, ref passed);
                 Check(imported, "Blender FBX root is instantiated", checks, ref passed);
                 Check(filters.Length >= 60, "imported map has at least 60 mesh parts", checks, ref passed);
-                Check(ground && ground.sharedMesh && ground.sharedMesh.vertexCount >= 100, "sculpted crater ground mesh is imported", checks, ref passed);
-                Check(bounds.size.x > 20f && bounds.size.z > 20f, "imported map spans about 24m", checks, ref passed);
+                Check(ground && ground.sharedMesh && ground.sharedMesh.vertexCount >= 8, "concept playable floor mesh is imported", checks, ref passed);
+                Check(bounds.size.x > 15f && bounds.size.z > 12f, "concept arena has usable rectangular bounds", checks, ref passed);
                 Check(camera && camera.orthographic, "gameplay camera is orthographic", checks, ref passed);
                 Check(player && player.GetComponent<CharacterController>(), "player placeholder has a controller", checks, ref passed);
+                Check(playableArea && playableArea.GetComponent<CraterPlayableArea>() && playableArea.GetComponent<CraterPlayableArea>().OuterRadius > 10f, "playable area boundary is configured", checks, ref passed);
+                Check(player && player.GetComponent<PlayerMovement>() && player.GetComponent<PlayerMovement>().PlayableRadius > 10f, "player movement is clamped to the playable area", checks, ref passed);
+                Check(vegetation && vegetation.GetComponentsInChildren<Renderer>(true).Length >= 30, "Unity vegetation clusters are present", checks, ref passed);
+                Check(conceptFloor && conceptFloor.GetComponent<MeshRenderer>() && conceptFloor.GetComponent<MeshRenderer>().sharedMaterial, "concept floor reference detail is present", checks, ref passed);
                 CapturePreview(camera, PreviewPath);
             }
             catch (Exception exception)

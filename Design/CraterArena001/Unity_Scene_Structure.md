@@ -1,17 +1,22 @@
 # CRATER ARENA 001 Unity 6 URP 场景结构
 
-场景路径为 `Assets/Scenes/CraterArena001.unity`。`Assets/Editor/CraterArena001Builder.cs` 负责生成场景，地图根节点使用 Blender 导出的 `Assets/Art/CraterArena001/Blender/CraterArena001_Map.fbx`。打开 Unity 后运行菜单 `RogueLike25D/Build Crater Arena 001` 即可创建和更新场景。
+场景路径为 `Assets/Scenes/CraterArena001.unity`。`Assets/Editor/CraterArena001Builder.cs` 负责生成场景，地图碰撞几何使用 Blender 导出的 `Assets/Art/CraterArena001/Blender/CraterArena001_Concept_Map.fbx`，最终视觉层使用用户提供的概念图纹理 `Assets/Art/CraterArena001/Textures/CraterArena001_ConceptFloor.png`。打开 Unity 后运行菜单 `RogueLike25D/Build Crater Arena 001` 即可创建和更新场景。
 
 ## 场景层级
 
 ```text
 CRATER ARENA 001 - Wild Meteor Crater
 ├── Blender imported CRATER ARENA 001
-│   ├── CraterGround_24m
-│   ├── Perimeter and middle props
-│   ├── Crater rim debris
-│   └── Exposed roots and dry vegetation
-├── Unity crater rim color accent
+│   ├── Rectangular playable floor and cliff layers
+│   ├── Perimeter boulders and meteor boulder
+│   ├── Dead trees, roots and broken stumps
+│   └── Dry grass and ground cracks
+├── Concept art floor detail
+├── Playable area boundary
+│   └── Playable center landing zone
+├── Unity vegetation clusters
+│   ├── Unity dry grass clusters
+│   └── Unity thorn bushes
 ├── Player Placeholder - 1.7m
 │   ├── Low poly placeholder body
 │   └── Placeholder head
@@ -24,10 +29,9 @@ CRATER ARENA 001 - Wild Meteor Crater
 
 - 地面目标尺寸约 `24m × 24m`，最终轮廓为不规则多边形。
 - 地图尺寸约为 `24m × 24m`，地面边缘保留约 `0.62m` 的三维厚度。
-- 中央陨石坑由多圈地形网格组成，中心低于外圈，环带有独立的颜色强调。
-- 中央开放区不放置大型障碍物。
-- 中间区域放置中型岩石、少量根系、枯草和灌木。
-- 外围区域放置大型岩石、树桩、倒木和密集植被。
+- 中央开放地面使用概念图视觉层，保留原图的拼接地面、裂缝和污渍。
+- Blender FBX 的方形断崖、岩石、枯树、树桩和草丛保留为碰撞与可编辑几何。
+- `Playable area boundary` 将玩家限制在中央矩形可玩区域内，概念图本身不影响碰撞。
 - 边界区域由地面侧面、岩石断面、根系和自然堆积物形成三维厚度。
 
 ## Prefab 结构
@@ -58,6 +62,7 @@ CraterRock_A
 | Grounded Stick | -2 |
 
 移动脚本为 `PlayerMovement.cs`，使用 Unity Input System 的 `Keyboard.current`，支持 WASD 和方向键，输入向量使用 `ClampMagnitude` 处理对角线速度。
+脚本会把玩家位置限制在可玩半径 `10.55m` 内，避免走出陨石坑地面碰撞范围。
 
 ## 摄像机对象
 
@@ -83,6 +88,7 @@ CraterRock_A
 - 点光使用低强度冷色填充，避免接触阴影变成纯黑。
 - 材质 Smoothness 约为 `0.05`，Metallic 为 `0`。
 - 颜色贴图使用 sRGB，优先保留手绘色块和污渍关系。
+- Unity 材质使用 URP Unlit，概念图纹理负责最终画面，Blender 几何材质负责碰撞对象和编辑预览。
 
 ## 生成和检查
 

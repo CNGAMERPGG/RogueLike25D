@@ -14,6 +14,10 @@ namespace RogueLike25D.CraterArena
         private Camera cameraComponent;
 
         public Transform Target { get => target; set => target = value; }
+        public Vector3 Offset { get => offset; set => offset = value; }
+        public float Pitch { get => pitch; set => pitch = value; }
+        public float OrthographicSize { get => orthographicSize; set => orthographicSize = Mathf.Max(0.1f, value); }
+        public Vector2 ArenaHalfExtents { get => arenaHalfExtents; set => arenaHalfExtents = value; }
 
         private void Awake()
         {
