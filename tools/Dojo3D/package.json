@@ -1,0 +1,10 @@
+{
+  "name": "moonwell-dojo-bake",
+  "private": true,
+  "scripts": {
+    "bake": "node Bake.cjs"
+  },
+  "dependencies": {
+    "three": "0.160.0"
+  }
+}

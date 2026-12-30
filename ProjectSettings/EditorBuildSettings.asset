@@ -14,5 +14,8 @@ EditorBuildSettings:
   - enabled: 0
     path: Assets/Scenes/ForestRoomsTest.unity
     guid: 4f07c31d06d3478db0a4689464d5e7f1
+  - enabled: 1
+    path: Assets/Scenes/MoonwellDojo3D.unity
+    guid: 27736797b98a44ba8abfccf08be061ce
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

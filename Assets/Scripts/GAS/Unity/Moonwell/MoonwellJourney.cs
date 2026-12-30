@@ -158,8 +158,9 @@ namespace RogueLike25D.GAS
             Text("生命   " + Blades.Value(3, points[3]).ToString("0.#") + " 颗心", card + 20, y + 391, 344, 44, 23, ivory);
             Text(padMode ? (free > 0 ? "方向键选择    A 调整加点" : "Menu 选择武器") :
                 free > 0 ? "每项最多 10 点，也可选择预设" : "加点完成，选择武器或自由试招", card + 12, y + 434, 360, 42, 18, muted);
-            Button(padMode ? "木桩演武场    ·    自由试招" : "木桩演武场    ·    自由试招    T",
-                card + 26, y + 490, 332, 62, openDojo, false, 21);
+            Button(padMode ? "原版试招" : "原版试招    T", card + 26, y + 490, 155, 62, openDojo, false, 20);
+            Button("3D 演武场", card + 189, y + 490, 169, 62,
+                () => UnityEngine.SceneManagement.SceneManager.LoadSceneAsync("MoonwellDojo3D"), true, 20);
             Box(card + 26, y + 490, 5, 62, gold);
             Button(free > 0 ? "还需分配 " + free + " 点" : "选择武器    →", card + 26, y + 576, 332, 70,
                 free > 0 ? null : (Action)AdvanceSetup, free == 0, 23);

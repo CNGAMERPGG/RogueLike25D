@@ -1,0 +1,329 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+using static UnityEngine.Mathf;
+using Object = UnityEngine.Object;
+
+namespace Moonwell.Dojo3D
+{
+    internal sealed class DojoTargets : IDisposable
+    {
+        static readonly Vector3[] Layout =
+        {
+            new Vector3(0,0,-.5f), new Vector3(-1.64f,0,.08f), new Vector3(1.64f,0,.08f),
+            new Vector3(-4.8f,0,-1.6f), new Vector3(4.8f,0,-1.6f), new Vector3(.5f,0,3.75f),
+            new Vector3(-3.7f,0,4.65f), new Vector3(4.1f,0,4.33f), new Vector3(-7.5f,0,1.9f),
+            new Vector3(7.5f,0,1.9f), new Vector3(-2.8f,0,-5.75f), new Vector3(2.8f,0,-5.75f)
+        };
+
+        sealed class Post
+        {
+            public Transform model;
+            public MeshRenderer renderer;
+            public Vector3 axis;
+            public int chain;
+            public float stagger, age, swing, height, velocity, hold, squash;
+        }
+
+        struct Number
+        {
+            public string text;
+            public Vector3 point;
+            public float time, drift;
+            public bool heavy;
+        }
+
+        const float Life = .81f;
+        const int Segments = 20, Layers = 3;
+        static readonly int Flash = Shader.PropertyToID("_Flash");
+        readonly GameObject root;
+        readonly Post[] posts = new Post[Layout.Length];
+        readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
+        readonly List<Number> numbers = new List<Number>(48);
+        readonly Texture2D digits;
+        readonly Material ink;
+        readonly Mesh shadows;
+        readonly Vector3[] points = new Vector3[(Layout.Length+1)*Layers*Segments];
+        readonly Color32[] colors = new Color32[(Layout.Length+1)*Layers*Segments];
+        readonly Vector3[] circle = new Vector3[Segments];
+        bool disposed;
+
+        public int Count { get; private set; }
+        public int Hits { get; private set; }
+        public int Total { get; private set; }
+
+        public DojoTargets(Transform parent)
+        {
+            root = new GameObject("演武场 · 木人阵");
+            root.transform.SetParent(parent, false);
+            digits = MakeDigits();
+            shadows = new Mesh { name = "Dojo contact shadows" };
+            shadows.MarkDynamic();
+            ink = new Material(Shader.Find("Moonwell/Dojo Ink")) { name = "Dojo shadows", renderQueue = 2980 };
+            root.AddComponent<MeshFilter>().sharedMesh = shadows;
+            var draw = root.AddComponent<MeshRenderer>();
+            draw.sharedMaterial = ink;
+            draw.shadowCastingMode = ShadowCastingMode.Off;
+            draw.receiveShadows = false;
+            for (int i = 0; i < Segments; i++)
+            {
+                float a = i * 2*PI / Segments;
+                circle[i] = new Vector3(Cos(a),0,Sin(a)*.79f);
+            }
+            SetCount(3);
+        }
+
+        public Vector3 Position(int i) => Layout[i];
+
+        public void SetCount(int count)
+        {
+            count = Clamp(count, 1, posts.Length);
+            for (int i = count; i < Count; i++) posts[i].model.gameObject.SetActive(false);
+            for (int i = Count; i < count; i++)
+            {
+                if (posts[i] == null)
+                {
+                    var model = MoonCourt.Dummy(root.transform);
+                    posts[i] = new Post { model = model, renderer = model.GetComponent<MeshRenderer>() };
+                }
+                posts[i].model.gameObject.SetActive(true);
+                Restore(i);
+            }
+            Count = count;
+            // One draw call for the player and all active posts. Only the
+            // centers, radii and opacity change while the formation is fixed.
+            var triangles = new int[(Count+1)*Layers*(Segments-2)*3];
+            int k = 0;
+            for (int n = 0; n < (Count+1)*Layers*Segments; n += Segments)
+                for (int j = 1; j < Segments-1; j++)
+                {
+                    triangles[k++] = n;
+                    triangles[k++] = n+j;
+                    triangles[k++] = n+j+1;
+                }
+            shadows.vertices = points;
+            shadows.colors32 = colors;
+            shadows.triangles = triangles;
+        }
+
+        public void Reset()
+        {
+            Hits = Total = 0;
+            numbers.Clear();
+            for (int i = 0; i < Count; i++) Restore(i);
+        }
+
+        void Restore(int i)
+        {
+            var p = posts[i];
+            p.stagger = 0;
+            p.age = 2;
+            p.chain = 0;
+            p.height = p.velocity = p.hold = p.swing = p.squash = 0;
+            p.model.SetPositionAndRotation(Layout[i], Quaternion.identity);
+            p.model.localScale = Vector3.one;
+            p.renderer.SetPropertyBlock(null);
+        }
+
+        void FlashPost(Post p, float value)
+        {
+            block.SetFloat(Flash, value);
+            p.renderer.SetPropertyBlock(block);
+        }
+
+        public void Deflect(int i, Vector3 dir, float stagger)
+        {
+            var p=posts[i];
+            p.stagger=stagger;
+            p.age=0;
+            p.swing=21;
+            p.axis=Vector3.Cross(Vector3.up,dir);
+            FlashPost(p,1);
+        }
+
+        public void Hit(int i, int damage, Vector3 dir, float lift, float hang, bool slam)
+        {
+            if ((uint)i >= Count || damage <= 0) return;
+            Hits++;
+            Total += damage;
+            var p = posts[i];
+            dir.y = 0;
+            p.axis = Vector3.Cross(Vector3.up, dir.sqrMagnitude < .0001f ? Vector3.forward : dir.normalized);
+            p.stagger=0;
+            p.swing = slam ? 32 : Clamp(16 + damage*.075f, 18, 31);
+            p.chain = p.age < .48f ? (p.chain+1)%3 : 0;
+            p.age = 0;
+            FlashPost(p, 1);
+            if (slam)
+            {
+                p.hold = 0;
+                p.velocity = -Max(12, p.height * 14);
+                if (p.height <= .001f) p.squash = .23f;
+            }
+            else
+            {
+                if (lift > 0) p.velocity = Max(p.velocity, Sqrt(2 * Gravity * lift));
+                if (lift > 0 || p.height > 0 || p.velocity > 0)
+                    p.hold = Max(p.hold, hang);
+            }
+            numbers.Add(new Number
+            {
+                text = damage.ToString(),
+                point = Layout[i] + Vector3.up * (2.23f + p.height),
+                drift = p.chain == 0 ? 0 : p.chain == 1 ? -1 : 1,
+                heavy = slam || lift > 0
+            });
+        }
+
+        const float Gravity = 23f;
+
+        public void Step(float dt, Vector3 hero)
+        {
+            dt = Max(0, dt);
+            var local = root.transform.worldToLocalMatrix;
+            Shade(0, hero, .81f, local);
+            for (int i = 0; i < Count; i++)
+            {
+                var p = posts[i];
+                if (p.age < .105f) FlashPost(p, Clamp01((.105f - p.age - dt)*16));
+                p.age += dt;
+                p.squash *= Exp(-16 * dt);
+                if (p.height > 0 || p.velocity != 0)
+                {
+                    float left = dt;
+                    if (p.velocity > 0)
+                    {
+                        float up = Min(left, p.velocity/Gravity);
+                        p.height += up * (p.velocity - Gravity * up * .5f);
+                        p.velocity = Max(0, p.velocity - Gravity * up);
+                        left -= up;
+                    }
+                    if (left > 0 && p.hold > 0)
+                    {
+                        float held = Min(left, p.hold);
+                        p.hold -= held;
+                        left -= held;
+                        p.velocity = 0;
+                    }
+                    p.height += left * (p.velocity - Gravity * left * .5f);
+                    p.velocity -= left * Gravity;
+                    if (p.height <= 0)
+                    {
+                        p.squash = Clamp(-p.velocity * .016f, .1f, .24f);
+                        p.height = p.velocity = p.hold = 0;
+                    }
+                }
+                Vector3 pos = Layout[i] + Vector3.up*p.height;
+                float recoil = p.age - Clamp(p.age-.06f,0,p.stagger);
+                float tilt = p.swing * Sin(recoil*24) * Exp(-recoil*6.4f);
+                p.model.SetPositionAndRotation(pos, Abs(tilt) < .01f ? Quaternion.identity : Quaternion.AngleAxis(tilt, p.axis));
+                p.model.localScale = new Vector3(1+p.squash*.5f, 1-p.squash, 1+p.squash*.5f);
+                Shade(i+1, pos, .67f, local);
+            }
+            shadows.vertices = points;
+            shadows.colors32 = colors;
+            shadows.RecalculateBounds();
+            for (int i = numbers.Count-1; i >= 0; i--)
+            {
+                Number n = numbers[i];
+                n.time += dt;
+                if (n.time >= Life) numbers.RemoveAt(i);
+                else numbers[i] = n;
+            }
+        }
+
+        void Shade(int slot, Vector3 center, float radius, Matrix4x4 local)
+        {
+            float air = Clamp01(center.y * .43f);
+            center.y = .041f;
+            int k = slot*Segments*Layers;
+            for (int layer = 0; layer < Layers; layer++)
+            {
+                float r = radius * (1-layer*.231f) * (1-air*.22f);
+                var color = new Color32(5, 13, 30, (byte)((51+layer*32)*(1-air*.57f)));
+                for (int i = 0; i < Segments; i++)
+                {
+                    points[k] = local.MultiplyPoint3x4(center + circle[i]*r);
+                    colors[k++] = color;
+                }
+            }
+        }
+
+        // Small 3 x 5 glyphs, with one pixel of outline per side. Point
+        // sampling and whole-pixel scale keep the numbers clear at any zoom.
+        static Texture2D MakeDigits()
+        {
+            string[] masks =
+            {
+                "111101101101111", "010110010010111", "111001111100111",
+                "111001111001111", "101101111001001", "111100111001111",
+                "111100111101111", "111001001010010", "111101111101111",
+                "111101111001111"
+            };
+            var atlas = new Texture2D(50,7,TextureFormat.RGBA32,false)
+            {
+                name = "Dojo numbers", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp
+            };
+            Color32[] pixels = new Color32[50*7];
+            for (int pass = 0; pass <= 1; pass++)
+                for (int n = 0; n < 10; n++)
+                    for (int j = 0; j < 15; j++)
+                    {
+                        if (masks[n][j] != '1') continue;
+                        int p = 50 * (5 - j/3) + 5*n + 1 + j%3;
+                        if (pass == 1) pixels[p] = new Color32(255,255,255,255);
+                        else
+                            for (int y = -1; y <= 1; y++)
+                                for (int x = -1; x <= 1; x++)
+                                    pixels[p+x+y*50] = new Color32(7,13,28,245);
+                    }
+            atlas.SetPixels32(pixels);
+            atlas.Apply(false,true);
+            return atlas;
+        }
+
+        public void Draw(Camera cam)
+        {
+            if (!cam || Event.current.type != EventType.Repaint || numbers.Count == 0) return;
+            Color saved = GUI.color;
+            float scale = Max(1, Screen.height / 800f);
+            foreach (var n in numbers)
+            {
+                Vector3 screen = cam.WorldToViewportPoint(n.point);
+                if (screen.z <= 0) continue;
+                float t = n.time/Life;
+                int unit = RoundToInt(scale * ((n.heavy ? 4f : 3f) + Max(0, 1-t*6)));
+                float x = Round(screen.x*Screen.width + scale*n.drift*(22+20*t) - n.text.Length*2.5f*unit);
+                float y = Round((1-screen.y)*Screen.height - scale*(14 + 59*t*(2-t)) - unit*3.5f);
+                Color tint = n.heavy ? new Color(1,.76f,.33f) : new Color(1,.97f,.83f);
+                tint.a = Clamp01((1-t)*3.7f);
+                GUI.color = tint;
+                foreach (char digit in n.text)
+                {
+                    GUI.DrawTextureWithTexCoords(new Rect(x,y,unit*5,unit*7), digits,
+                        new Rect((digit-'0')*.1f,0,.1f,1));
+                    x += unit*5;
+                }
+            }
+            GUI.color = saved;
+        }
+
+        public void Dispose()
+        {
+            if (disposed) return;
+            disposed = true;
+            Release(root);
+            Release(shadows);
+            Release(ink);
+            Release(digits);
+        }
+
+        static void Release(Object resource)
+        {
+            if (!resource) return;
+            if (Application.isPlaying) Object.Destroy(resource);
+            else Object.DestroyImmediate(resource);
+        }
+    }
+}
