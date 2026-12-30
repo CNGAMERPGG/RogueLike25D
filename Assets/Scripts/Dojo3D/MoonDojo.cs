@@ -62,7 +62,7 @@ namespace Moonwell.Dojo3D
             view.cullingMask=~0;view.allowHDR=view.allowMSAA=false;
             view.clearFlags=CameraClearFlags.SolidColor;
             view.backgroundColor=new Color(.034f,.054f,.102f);
-            view.transform.rotation=Quaternion.Euler(51.3f,0,0);
+            view.transform.rotation=Quaternion.Euler(38f,0,0);
             view.depth=-5;
             // The world is pixelated. IMGUI compositing and menus keep the native resolution.
             var display=new GameObject("Presentation").AddComponent<Camera>();
@@ -83,7 +83,7 @@ namespace Moonwell.Dojo3D
                 {filterMode=FilterMode.Point,antiAliasing=1,name="Moonwell • pixel view"};
             screen.Create();
             view.targetTexture=screen;view.aspect=(float)w/pixelHeight;
-            view.orthographicSize=Mathf.Clamp(11.6f/view.aspect,6.45f,8.25f);
+            view.orthographicSize=6.8f;
         }
 
         void Follow(float k)
