@@ -54,6 +54,7 @@ namespace Moonwell.Dojo3D
             if (captionTime > 0 && (captionTime -= dt) <= 0) Caption = null;
             for (int i = 0; i < targets.Count; i++)
             {
+                if (!targets.CanHit(i)) continue;
                 var s = targets.Status(i);
                 s.sunderTime = Max(0, s.sunderTime-dt);
                 s.locked = Max(0, s.locked-dt);
@@ -70,7 +71,7 @@ namespace Moonwell.Dojo3D
             for (int i = zones.Count-1; i >= 0; i--)
             {
                 Zone z = zones[i];
-                if (z.target >= targets.Count || z.owner != targets.Status(z.target))
+                if (!targets.CanHit(z.target) || z.owner != targets.Status(z.target))
                 {
                     zones.RemoveAt(i);
                     continue;
@@ -115,13 +116,13 @@ namespace Moonwell.Dojo3D
             s.markScale = payload.Scale;
             var center = targets.Position(target);
             fx.ElementHit(e, center, payload.Scale);
-            Single(target, e, rank, damage, direction, repeated);
+            if (targets.CanHit(target)) Single(target, e, rank, damage, direction, repeated);
             // Expansion changes the footprint of the magic, never the melee hit test.
             if (payload.Expansion == 0) return;
             float radius = 1.45f * payload.Scale;
             for (int k = 0; k < targets.Count; k++)
             {
-                if (k == target || (targets.Position(k)-center).sqrMagnitude > radius*radius) continue;
+                if (k == target || !targets.CanHit(k) || (targets.Position(k)-center).sqrMagnitude > radius*radius) continue;
                 Secondary(k, RoundToInt(damage*.25f), e);
                 Single(k, e, rank, damage/2, direction, false);
                 fx.ElementHit(e, targets.Position(k), .5f);
@@ -191,6 +192,7 @@ namespace Moonwell.Dojo3D
                 z.pair == Blizzard || z.pair == Tornado || storm ? .62f : 1;
             for (int i = 0; i < targets.Count; i++)
             {
+                if (!targets.CanHit(i)) continue;
                 Vector3 delta = targets.Position(i) - z.center;
                 if (delta.sqrMagnitude > radius*radius) continue;
                 var s = targets.Status(i);
@@ -223,6 +225,6 @@ namespace Moonwell.Dojo3D
         }
 
         void Secondary(int i, int damage, DojoElement element) =>
-            targets.Hit(i, Max(1, damage), Vector3.forward, 0, 0, false, element);
+            targets.Hit(i, Max(1, damage), Vector3.forward, 0, 0, false, element, secondary:true);
     }
 }

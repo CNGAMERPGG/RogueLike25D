@@ -9,7 +9,7 @@ using UnityEngine.InputSystem.LowLevel;
 namespace Moonwell.Dojo3D
 {
     // Opt-in standalone check. Inputs stay inside this player's Input System.
-    internal sealed class DojoSmoke : MonoBehaviour
+    internal sealed partial class DojoSmoke : MonoBehaviour
     {
         const string Tag = "[DojoSmoke]";
         // The packaged game only exposes this probe in a headless test
@@ -627,6 +627,11 @@ namespace Moonwell.Dojo3D
 #if DEBUG || UNITY_EDITOR
             DojoWeaveCheck.Run();
 #endif
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dojo3dDuelOnly") >= 0)
+            {
+                foreach (var wait in DuelChecks()) yield return wait;
+                yield break;
+            }
             bool onlyAffixes = Array.IndexOf(Environment.GetCommandLineArgs(), "-dojo3dAffixOnly") >= 0;
             if (onlyAffixes)
             {

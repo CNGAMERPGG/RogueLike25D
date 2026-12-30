@@ -98,6 +98,8 @@ namespace Moonwell.Dojo3D
             }
             Sample(moves["idle"],0,1);
         }
+        internal void SetHurt(float value) => ink.SetFloat("_Hurt",value);
+
         public void Capture()
         {
             for (int j=0;j<bones.Length;j++)

@@ -34,7 +34,7 @@ namespace Moonwell.Dojo3D
                 new Card("wave","剑气","随招式变化","横斩飞弧、突刺直射、下劈震地，剑气继承同格元素。"),
                 new Card("expand","扩大","剑气与元素范围","每份扩大 15% 剑气或元素范围，刀身长度不变。"),
                 new Card("poise","强韧","抵抗僵直","任意动作期间，每份抵抗一次受击僵直。按 F 模拟受击。"),
-                new Card("pull","吸附","牵引木桩","把附近木桩拉向攻击落点，按 R 可复位。"),
+                new Card("pull","吸附","牵引目标","把附近目标拉向攻击落点，按 R 可复位。"),
                 new Card("delay","延迟","延后增伤","短暂延迟后在原位置结算，提升本次伤害。"),
                 new Card("sunder","破甲","后续增伤","击中后削弱目标防御，让后续攻击造成更多伤害。"),
                 new Card("multi","多重","追加打击","每份追加一次较弱的打击，追加段不触发剑气和元素。")
@@ -239,11 +239,11 @@ namespace Moonwell.Dojo3D
                 Text(rect.x,rect.y+(group==0?0:3),rect.width,group==0?rect.height:33,card.name,21,Light,true,TextAnchor.MiddleCenter);
                 if (group!=0) Text(rect.x+4,rect.y+34,rect.width-8,26,card.caption,15,Sub,false,TextAnchor.MiddleCenter);
             }
-            Text(38,560,45,36,"木桩",16,Sub);
+            Text(38,560,45,36,TargetName,16,Sub);
             Button(Fewer,"−",false,count>1);
-            Text(120,561,77,34,count+" / 12",16,Light,false,TextAnchor.MiddleCenter);
-            Button(More,"＋",false,count<12);
-            Button(Reset,"复位木桩",false,true,15);
+            Text(120,561,77,34,count+" / "+TargetLimit,16,Light,false,TextAnchor.MiddleCenter);
+            Button(More,"＋",false,count<TargetLimit);
+            Button(Reset,Fighting ? "重置对练" : "复位木桩",false,true,15);
             string note=group switch
             {
                 0=>"同名最多 ×6    ·    同格叠加跳高或闪避距离，分格连续释放",

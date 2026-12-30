@@ -7,7 +7,7 @@ using Object = UnityEngine.Object;
 
 namespace Moonwell.Dojo3D
 {
-    internal sealed class DojoTargets : IDisposable
+    internal sealed partial class DojoTargets : IDisposable
     {
         static readonly Vector3[] Layout =
         {
@@ -59,8 +59,9 @@ namespace Moonwell.Dojo3D
         public int Hits { get; private set; }
         public int Total { get; private set; }
 
-        public DojoTargets(Transform parent)
+        public DojoTargets(Transform parent, Transform stage = null)
         {
+            arena = stage;
             root = new GameObject("演武场 · 木人阵");
             root.transform.SetParent(parent, false);
             digits = MakeDigits();
@@ -80,7 +81,7 @@ namespace Moonwell.Dojo3D
             SetCount(3);
         }
 
-        public Vector3 Position(int i) => Layout[i] + posts[i].offset;
+        public Vector3 Position(int i) => Fighting ? foes[i].Position : Layout[i] + posts[i].offset;
         public Vector3 Center(int i) => Position(i) + Vector3.up * (1.13f + posts[i].height);
         public DojoStatus Status(int i) => posts[i].status;
 
@@ -88,16 +89,24 @@ namespace Moonwell.Dojo3D
         // Collision, shadows, effects and floating numbers all follow the same position.
         public void Displace(int i, Vector3 delta)
         {
+            if (!CanHit(i)) return;
             var p = posts[i];
             delta.y = 0;
+            if (Fighting)
+            {
+                p.goal = Vector3.ClampMagnitude(p.goal + delta, 3.4f);
+                return;
+            }
             p.goal = Vector3.ClampMagnitude(p.offset + delta, 3.4f);
             p.driftTime = .72f;
         }
 
         public void SetCount(int count)
         {
-            count = Clamp(count, 1, posts.Length);
-            for (int i = count; i < Count; i++) posts[i].model.gameObject.SetActive(false);
+            count = Clamp(count, 1, Fighting ? SentinelRules.MaxFoes : posts.Length);
+            if (Fighting) foeCount = count;
+            else dummyCount = count;
+            for (int i = count; i < Count; i++) ShowTarget(i, false);
             for (int i = Count; i < count; i++)
             {
                 if (posts[i] == null)
@@ -105,7 +114,7 @@ namespace Moonwell.Dojo3D
                     var model = MoonCourt.Dummy(root.transform);
                     posts[i] = new Post { model = model, renderer = model.GetComponent<MeshRenderer>() };
                 }
-                posts[i].model.gameObject.SetActive(true);
+                ShowTarget(i, true);
                 Restore(i);
             }
             Count = count;
@@ -127,12 +136,13 @@ namespace Moonwell.Dojo3D
 
         public void Reset()
         {
+            turn = 0;
             Hits = Total = 0;
             numbers.Clear();
             for (int i = 0; i < Count; i++) Restore(i);
         }
 
-        void Restore(int i)
+        void Restore(int i, bool revive = false)
         {
             var p = posts[i];
             p.status = new DojoStatus();
@@ -143,6 +153,12 @@ namespace Moonwell.Dojo3D
             p.age = p.recoilAge = 2;
             p.chain = 0;
             p.height = p.velocity = p.hold = p.swing = p.squash = 0;
+            if (Fighting)
+            {
+                foes[i].Reset(i, revive);
+                PoseFoe(i, null);
+                return;
+            }
             p.model.SetPositionAndRotation(Layout[i], Quaternion.identity);
             p.model.localScale = Vector3.one;
             p.renderer.SetPropertyBlock(null);
@@ -150,12 +166,15 @@ namespace Moonwell.Dojo3D
 
         void FlashPost(Post p, float value)
         {
+            if (Fighting) return;
             block.SetFloat(Flash, value);
             p.renderer.SetPropertyBlock(block);
         }
 
-        public void Deflect(int i, Vector3 dir, float stagger)
+        public void Deflect(int i, Vector3 dir, float stagger, bool perfect = false)
         {
+            if (!CanHit(i)) return;
+            if (Fighting) foes[i].Deflect(perfect, stagger);
             var p=posts[i];
             p.stagger=stagger;
             p.age=p.recoilAge=0;
@@ -164,11 +183,23 @@ namespace Moonwell.Dojo3D
             FlashPost(p,1);
         }
 
-        public void Hit(int i, int damage, Vector3 dir, float lift, float hang, bool slam, DojoElement element = DojoElement.None)
+        public void Hit(int i, int damage, Vector3 dir, float lift, float hang, bool slam, DojoElement element = DojoElement.None, bool secondary = false)
         {
-            if ((uint)i >= Count || damage <= 0) return;
+            if (!CanHit(i) || damage <= 0) return;
             var p = posts[i];
             if (p.status.sunderTime > 0) damage = RoundToInt(damage * (1 + .10f * p.status.sunder));
+            if (Fighting)
+            {
+                damage = foes[i].Receive(damage, secondary, lift > 0, slam || lift > 0);
+                if (!foes[i].Targetable)
+                {
+                    p.height = p.velocity = p.hold = 0;
+                    lift = 0;
+                    slam = false;
+                }
+                else if (!secondary && !foes[i].Attacking)
+                    Displace(i, dir.normalized * (slam ? .32f : .12f));
+            }
             Hits++;
             Total += damage;
             dir.y = 0;
@@ -205,7 +236,7 @@ namespace Moonwell.Dojo3D
             {
                 target = i, amount = damage, element = element,
                 text = damage.ToString(),
-                point = Position(i) + Vector3.up * (2.23f + p.height),
+                point = Position(i) + Vector3.up * ((Fighting ? 3.18f : 2.23f) + p.height),
                 drift = p.chain == 0 ? 0 : p.chain == 1 ? -1 : 1,
                 heavy = slam || lift > 0
             });
@@ -223,16 +254,19 @@ namespace Moonwell.Dojo3D
                 var p = posts[i];
                 if (p.age < .105f) FlashPost(p, Clamp01((.105f - p.age - dt)*16));
                 var state = p.status;
-                float motion = state.locked > 0 ? 0 : state.chill > 0 ? dt * .45f : dt;
+                float motion = Motion(i, dt);
                 if (state.locked > 0) FlashPost(p, .36f);
                 else if (p.wasLocked && p.age >= .105f) FlashPost(p, 0);
                 p.wasLocked = state.locked > 0;
                 p.age += dt;
                 p.recoilAge += motion;
-                p.driftTime -= motion;
-                if (p.driftTime <= 0) p.goal = Vector3.zero;
-                p.offset = Vector3.Lerp(p.offset, p.goal, 1 - Exp(-(p.driftTime > 0 ? 17 : 5)*motion));
-                if (p.driftTime <= 0 && p.offset.sqrMagnitude < .00001f) p.offset = Vector3.zero;
+                if (!Fighting)
+                {
+                    p.driftTime -= motion;
+                    if (p.driftTime <= 0) p.goal = Vector3.zero;
+                    p.offset = Vector3.Lerp(p.offset, p.goal, 1 - Exp(-(p.driftTime > 0 ? 17 : 5)*motion));
+                    if (p.driftTime <= 0 && p.offset.sqrMagnitude < .00001f) p.offset = Vector3.zero;
+                }
                 p.squash *= Exp(-16 * motion);
                 if (p.height > 0 || p.velocity != 0)
                 {
@@ -260,6 +294,11 @@ namespace Moonwell.Dojo3D
                     }
                 }
                 Vector3 pos = Position(i) + Vector3.up*p.height;
+                if (Fighting)
+                {
+                    Shade(i+1, pos, .92f, local);
+                    continue;
+                }
                 float recoil = p.recoilAge - Clamp(p.recoilAge-.06f,0,p.stagger);
                 float tilt = p.swing * Sin(recoil*24) * Exp(-recoil*6.4f);
                 p.model.SetPositionAndRotation(pos, Abs(tilt) < .01f ? Quaternion.identity : Quaternion.AngleAxis(tilt, p.axis));
@@ -336,6 +375,8 @@ namespace Moonwell.Dojo3D
             // A colored timer at the base shows the element available for the next strike.
             for (int i = 0; i < Count; i++)
             {
+                if (!CanHit(i)) continue;
+                if (Fighting) DrawBars(i, cam, scale);
                 var state = posts[i].status;
                 if (state.markTime <= 0 && state.sunderTime <= 0) continue;
                 var uv = cam.WorldToViewportPoint(Position(i));
@@ -380,6 +421,7 @@ namespace Moonwell.Dojo3D
         {
             if (disposed) return;
             disposed = true;
+            foreach (var rig in rigs) rig?.Dispose();
             Release(root);
             Release(shadows);
             Release(ink);

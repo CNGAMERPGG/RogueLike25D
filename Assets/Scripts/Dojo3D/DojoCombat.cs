@@ -119,7 +119,7 @@ namespace Moonwell.Dojo3D
             for (int i = extras.Count-1; i >= 0; i--)
             {
                 var e = extras[i];
-                if (e.target >= targets.Count || targets.Status(e.target) != e.owner)
+                if (!targets.CanHit(e.target) || targets.Status(e.target) != e.owner)
                 {
                     extras.RemoveAt(i);
                     continue;
@@ -129,7 +129,7 @@ namespace Moonwell.Dojo3D
                 {
                     e.remaining--;
                     e.wait += .095f;
-                    targets.Hit(e.target, e.damage, e.direction, 0, 0, false);
+                    targets.Hit(e.target, e.damage, e.direction, 0, 0, false, secondary:true);
                     fx.ModMark("multi", targets.Position(e.target), 1);
                 }
                 if (e.remaining == 0) extras.RemoveAt(i);
@@ -170,7 +170,7 @@ namespace Moonwell.Dojo3D
             int melee = 0;
             for (int i = 0; i < targets.Count; i++)
             {
-                if (!strike.InArc(targets.Position(i))) continue;
+                if (!targets.CanHit(i) || !strike.InArc(targets.Position(i))) continue;
                 melee |= 1 << i;
                 Contact(i, strike, strike.damage, false);
             }
@@ -229,7 +229,7 @@ namespace Moonwell.Dojo3D
             for (int i = 0; i < targets.Count; i++)
             {
                 int bit = 1 << i;
-                if ((w.touched & bit) != 0) continue;
+                if (!targets.CanHit(i) || (w.touched & bit) != 0) continue;
                 Vector3 delta = targets.Position(i) - pos;
                 if (ground)
                 {
@@ -251,7 +251,7 @@ namespace Moonwell.Dojo3D
                 if ((w.melee & bit) == 0)
                     Contact(i, s, damage, true);
                 else
-                    targets.Hit(i, damage, s.facing, 0, 0, false, s.mods.infusion.Mask);
+                    targets.Hit(i, damage, s.facing, 0, 0, false, s.mods.infusion.Mask, secondary:true);
                 Impact = true;
             }
         }
@@ -267,6 +267,12 @@ namespace Moonwell.Dojo3D
                 upper ? Max(move.lift, .45f) : 0, upper ? Max(move.hang, .48f) : 0,
                 move.key == "cleave", payload.Mask);
             if (payload.Count == 0) fx.Impact(targets.Center(i), s.Heavy);
+            if (!targets.CanHit(i))
+            {
+                // The killing blow can still burst or chain onto its neighbours.
+                reactions.Apply(i, s.facing, damage, payload);
+                return;
+            }
             if (mods.sunder > 0)
             {
                 state.sunder = state.sunderTime > 0 ? Max(state.sunder, mods.sunder) : mods.sunder;
@@ -293,7 +299,7 @@ namespace Moonwell.Dojo3D
 
         public void ProjectileHit(int i, Vector3 direction, int damage, DojoInfusion payload)
         {
-            if ((uint)i >= targets.Count || damage <= 0) return;
+            if (!targets.CanHit(i) || damage <= 0) return;
             direction.y = 0;
             direction.Normalize();
             targets.Hit(i, EnchantedDamage(damage, payload), direction, 0, 0, false, payload.Mask);

@@ -7,7 +7,7 @@ using Move = Moonwell.Dojo3D.DojoActor.Move;
 namespace Moonwell.Dojo3D
 {
     [RequireComponent(typeof(Camera))]
-    public sealed class MoonDojo : MonoBehaviour, IDojoProjectileTarget
+    public sealed partial class MoonDojo : MonoBehaviour, IDojoProjectileTarget
     {
         [SerializeField,Range(1,12)] int initialDummies=3;
         [SerializeField,Range(270,720)] int pixelHeight=432;
@@ -33,7 +33,7 @@ namespace Moonwell.Dojo3D
 
         public void ProjectileHit(int targetIndex, Vector3 direction, int damage, DojoInfusion payload)
         {
-            if (combat != null && !Editing && !Paused)
+            if (combat != null && !Editing && !Paused && downTime<=0)
                 combat.ProjectileHit(targetIndex, direction, damage, payload);
         }
         internal DojoLoadout Loadout {get;private set;}
@@ -72,9 +72,9 @@ namespace Moonwell.Dojo3D
             court=new GameObject("月泉 · 演武台").transform;
             stage=MoonCourt.Build(court);
             actor=new DojoActor(court);
-            targets=new DojoTargets(court);
+            targets=new DojoTargets(court,stage);
             targets.SetCount(initialDummies);
-            panel=new DojoPanel();
+            panel=new DojoPanel { SwitchMode=SwitchMode };
             fx=new DojoFX(court,GetComponent<Camera>());
             combat=new DojoCombat(targets, fx);
 #if DEBUG || UNITY_EDITOR || MOONWELL_DOJO_STANDALONE
@@ -139,6 +139,7 @@ namespace Moonwell.Dojo3D
             ClearInputs();
             Begin(actor["idle"],0);
             actor.Sample(move,0,1);
+            ResetDuel();
             targets.Reset();targets.Step(0,ground);
             combat.Reset();
             soundGate=0;
@@ -237,6 +238,7 @@ namespace Moonwell.Dojo3D
                 }
                 return;
             }
+            if(kb!=null && kb.gKey.wasPressedThisFrame){SwitchMode();return;}
             if (Editing)
             {
                 panel.Tick(Loadout,Count,targets.SetCount,ResetCourt);
@@ -486,6 +488,7 @@ namespace Moonwell.Dojo3D
         void Step(float dt,Vector3 walk,int held)
         {
             fx.Step(dt);
+            if (targets.Fighting && RecoverPlayer(dt)) return;
             soundGate-=dt;
             for(int i=0;i<comboTime.Length;i++)comboTime[i]-=dt;
             queueTime-=dt;bonusLife-=dt;
@@ -575,7 +578,13 @@ namespace Moonwell.Dojo3D
                 }
                 if(prev<c.hit && clock>=c.hit)Strike(j,c.damage);
             }
+            if(targets.Fighting)
+            {
+                int contact=targets.AdvanceFoes(dt,Position,duelSound);
+                if(contact>=0 && grace<=0) TestGuard(holdingGuard,contact);
+            }
             targets.Step(dt,Position);
+            if(targets.Fighting) targets.PoseFoes(fx);
             if(move.id=="guard" && !guardImpact)
             {
                 if(!holdingGuard && clock>=move.join) Begin(actor["idle"],.19f);
@@ -594,42 +603,6 @@ namespace Moonwell.Dojo3D
                 if(move.key=="charge" && clock<move.duration+.38f*speed)return;
                 drawRank=0;
                 Begin(actor["idle"],.155f);
-            }
-        }
-
-        void TestGuard(bool holdingGuard)
-        {
-            bool blocked=move.id=="guard" && clock>=.045f && (clock<=.43f || holdingGuard);
-            bool perfect=blocked && clock<=.205f;
-            if(blocked)
-            {
-                bonus=(actionRank==6?40:5+5*actionRank)*.01f;
-                bonusLife=2.5f;
-                if(perfect) Begin(actor["perfect"],.045f);
-                else guardImpact=true;
-                clock=move.contact;
-                label=perfect?"完美格挡":"格挡成功";
-                fx.Hit(perfect?"perfect":"guard",actionRank,origin,Position,facing);
-                Sound(perfect?"parry":"guard");pause=perfect?.065f:.035f;
-                for(int i=0;i<Count;i++)
-                    if((targets.Position(i)-ground).sqrMagnitude<6.25f)
-                    {
-                        targets.Deflect(i,facing,.21f*Stagger[actionRank-1]);
-                        fx.Impact(targets.Position(i)+Vector3.up,perfect);
-                    }
-            }
-            else if(!((move.id=="dash" && clock<=.164f) || (move.id.Length==2 && move.id.Contains("F") && clock<=.09f)))
-            {
-                if (armor>0)
-                {
-                    armor--;
-                    label="强韧 · 抵抗僵直";
-                    fx.ModMark("poise",ground,1);
-                    Sound("guard");
-                    return;
-                }
-                Begin(actor["miss"],.045f);label="受击僵直";Sound("hurt");
-                ClearInputs();
             }
         }
 
@@ -662,6 +635,8 @@ namespace Moonwell.Dojo3D
             string status=guardTap>0?"模拟受击    "+guardTap.ToString("0.00")+" 秒":bonusLife>0?label+"  ·  下一招 +"+Mathf.RoundToInt(100*bonus)+"%":label;
             if (guardTap<=0 && combat.Caption!=null && bonusLife<=0)
                 status="反应    "+combat.Caption;
+            panel.Health=health;
+            if(targets.Fighting) panel.DuelHint=DuelHint();
             panel.Draw(Loadout,Count,status,Hits,targets.Total.ToString());
         }
 

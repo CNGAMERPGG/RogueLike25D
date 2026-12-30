@@ -31,6 +31,13 @@ namespace Moonwell.Dojo3D
         bool Held => DragItem != null;
         bool Whole => Held && source >= 0 && sourceRow < 0;
         internal bool Paused { get; set; }
+        internal bool Fighting { get; set; }
+        internal int Health { get; set; }
+        internal string DuelHint { get; set; }
+        internal Action SwitchMode { get; set; }
+        string TargetName => Fighting ? "月卫" : "木桩";
+        int TargetLimit => Fighting ? SentinelRules.MaxFoes : 12;
+        string ModeLabel => Fighting ? "切换到木桩" : "切换到近战 AI";
         internal enum PauseAction { None, Resume, Edit, Display, Exit }
         static int PauseCount => Application.isEditor ? 2 : 4;
         static float PauseTop => (H-108-PauseCount*61)*.5f;
@@ -111,9 +118,10 @@ namespace Moonwell.Dojo3D
         static Rect Close => new Rect(1044,17,54,51);
         internal static Rect Presets => new Rect(554,630,154,59);
         static Rect UndoButton => new Rect(721,630,116,59);
-        static Rect Fewer => new Rect(85,561,35,34);
-        static Rect More => new Rect(197,561,35,34);
-        static Rect Reset => new Rect(245,561,96,34);
+        internal static Rect ModeRect => new Rect(254,630,287,59);
+        internal static Rect Fewer => new Rect(85,561,35,34);
+        internal static Rect More => new Rect(197,561,35,34);
+        internal static Rect Reset => new Rect(245,561,96,34);
         static int SlotAt(Vector2 point)
         {
             for (int i=0; i<Slots; i++) if (SlotRect(i).Contains(point)) return i;
@@ -347,6 +355,7 @@ namespace Moonwell.Dojo3D
             if (Click(Close) || Click(Finish)) { Open=false; return; }
             if (Click(UndoButton)) { Undo(data); return; }
             if (Click(Presets)) { recipes=!recipes; recipeGroup=2; cursor=-1; return; }
+            if (Click(ModeRect)) { SwitchMode?.Invoke(); return; }
             for (int i=0; i<Groups.Length; i++)
                 if (Click(GroupRect(i)))
                 {
@@ -361,7 +370,7 @@ namespace Moonwell.Dojo3D
             if (!recipes)
             {
                 if (Click(Fewer) && count>1) setCount(count-1);
-                if (Click(More) && count<12) setCount(count+1);
+                if (Click(More) && count<TargetLimit) setCount(count+1);
                 if (Click(Reset)) reset();
                 return;
             }
@@ -522,10 +531,15 @@ namespace Moonwell.Dojo3D
                 Text(Bin.x,Bin.y+3,Bin.width,29,"拖到这里移除",19,Light,true,TextAnchor.MiddleCenter);
                 Text(Bin.x+5,Bin.y+31,Bin.width-10,23,"拖词条删一行 · 拖把手删整格",14,Sub,false,TextAnchor.MiddleCenter);
             }
-            Text(270,633,255,52,"Tab / Esc  返回演武场",16,Sub);
+            var mode = ModeRect;
+            bool hoverMode = !Held && mode.Contains(pointer);
+            Frame(mode,hoverMode ? Light : Rim,hoverMode ? Slate : Panel);
+            Keycap(mode.x+16,mode.y+17,"G");
+            Text(mode.x+52,mode.y+3,mode.width-64,29,ModeLabel,19,Light,true,TextAnchor.MiddleCenter);
+            Text(mode.x+52,mode.y+30,mode.width-64,23,"当前 · "+TargetName+" ×"+count,15,Sub,false,TextAnchor.MiddleCenter);
             Button(Presets,recipes?"返回词条":"连段预设",recipes);
             Button(UndoButton,"撤销",false,history.Count>0);
-            Button(Finish,"完成并试招",true,true,23);
+            Button(Finish,"完成并试招    Tab / Esc",true,true,20);
 
             if (moving && !deleting)
             {
@@ -567,14 +581,38 @@ namespace Moonwell.Dojo3D
             }
         }
 
+        void Keycap(float x,float y,string key)
+        {
+            Fill(x,y,25,25,Light);
+            Text(x,y,25,25,key,16,Ink,true,TextAnchor.MiddleCenter);
+        }
+
+        void HeroHealth(Color glass)
+        {
+            int hp = Mathf.Clamp(Health,0,SentinelRules.HeroMax);
+            float fraction = hp/(float)SentinelRules.HeroMax;
+            Color fill = fraction <= .25f ? C(0xff7966) : C(0x77e6c9);
+            Text(34,53,39,26,"生命",15,Light,true);
+            Fill(77,58,172,16,Slate);
+            if (hp>0) Fill(79,60,Mathf.Max(1,Mathf.Round(168*fraction)),12,fill);
+            for (int i=1; i<6; i++) Fill(79+i*28,60,2,12,Slate);
+            Text(253,53,83,26,hp+" / "+SentinelRules.HeroMax,15,Light,true,TextAnchor.MiddleRight);
+            if (string.IsNullOrEmpty(DuelHint)) return;
+            Fill(18,119,334,34,glass);
+            Text(34,119,302,34,DuelHint,16,Light,true);
+        }
+
         void Hud(DojoLoadout data, float w, float h, int count, string current, int hits, string totalDamage)
         {
             var glass = C(0x06121e,.88f);
-            Fill(18,18,280,68,glass);
-            Text(35,21,248,31,"月泉演武场   ·   木桩 "+count,18,Light,true);
-            Text(35,52,248,26,"命中 "+hits+"    总伤害 "+totalDamage,15,Sub);
+            Fill(18,18,334,Fighting ? 97 : 68,glass);
+            Text(34,21,171,31,(Fighting ? "近战 AI" : "月泉演武场")+" · "+TargetName+" ×"+count,17,Light,true);
+            Keycap(211,24,"G");
+            Text(243,21,101,31,ModeLabel,15,Light);
+            if (Fighting) HeroHealth(glass);
+            Text(34,Fighting ? 81 : 52,302,26,"命中 "+hits+"    总伤害 "+totalDamage,15,Sub);
             Fill(w-416,18,398,42,glass);
-            Text(w-408,18,382,42,"T 加木桩   R 复位   F 模拟受击   Tab 编织   Esc 暂停",17,Light,false,TextAnchor.MiddleCenter);
+            Text(w-408,18,382,42,"T 加"+TargetName+"   R 复位   F 模拟受击   Tab 编织   Esc 暂停",17,Light,false,TextAnchor.MiddleCenter);
             if (!string.IsNullOrEmpty(current))
             {
                 Fill(w-318,64,300,36,glass);
