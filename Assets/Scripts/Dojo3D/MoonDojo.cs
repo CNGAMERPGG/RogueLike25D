@@ -31,9 +31,11 @@ namespace Moonwell.Dojo3D
         Move move,air;
         Vector3 cameraFocus,ground,origin,aim,facing;
         float clock,travel,airTime,airScale,residual,speed,fade,transition,pause,bonus,bonusLife,damageScale;
-        int airJumps,serial,lastBar,slot,nextAction,actionRank,drawRank;
-        float queueTime,comboTime,guardTap;
-        bool closedByMouse,waitForRelease,returning,standing,verifying;
+        int airJumps,serial,nextAction,actionRank,drawRank;
+        float queueTime,guardTap,dashScale,fusedPeak;
+        readonly int[] nextSlot=new int[4];
+        readonly float[] comboTime=new float[4];
+        bool waitForRelease,returning,standing,verifying;
         string label;
         static readonly float[] Stagger={1,1.15f,1.30f,1.50f,1.75f,2};
         static float Mobility(int rank) => 1+(rank-1)*.15f;
@@ -110,8 +112,10 @@ namespace Moonwell.Dojo3D
 
         void ClearInputs()
         {
-            comboTime=queueTime=0;
-            slot=lastBar=nextAction=-1;
+            Array.Clear(comboTime,0,comboTime.Length);
+            Array.Clear(nextSlot,0,nextSlot.Length);
+            queueTime=0;
+            nextAction=-1;
             drawRank=0;
         }
 
@@ -126,13 +130,17 @@ namespace Moonwell.Dojo3D
             }
         }
 
+        void OnApplicationFocus(bool focused)
+        {
+            if (!focused)panel?.CancelDrag();
+        }
+
         void Update()
         {
             if (returning)return;
             Resize();
             var kb=Keyboard.current;
             var mouse=Mouse.current;
-            if (closedByMouse){closedByMouse=false;Toggle(false);return;}
             if (kb!=null)
             {
                 if(kb.tabKey.wasPressedThisFrame || kb.bKey.wasPressedThisFrame || Editing && kb.escapeKey.wasPressedThisFrame)
@@ -140,7 +148,12 @@ namespace Moonwell.Dojo3D
                 if(!Editing && kb.escapeKey.wasPressedThisFrame)
                 {returning=true;RogueLike25D.GAS.MoonwellGame.Open();return;}
             }
-            if (Editing)return;
+            if (Editing)
+            {
+                panel.Tick(Loadout,Count,targets.SetCount,ResetCourt);
+                if (!Editing) Toggle(false);
+                return;
+            }
             Vector3 walk=Vector3.zero;
             if(kb!=null)
             {
@@ -199,45 +212,42 @@ namespace Moonwell.Dojo3D
             move=next;
             standing=next.id=="idle" || next.id=="run";
             label=standing?(next.id=="run"?"移动":"待机"):next.label;
-            clock=travel=fade=0;speed=damageScale=1;
+            clock=travel=fade=0;speed=damageScale=dashScale=1;
             transition=blend;
             origin=ground;
             serial+=8;
         }
 
-        bool CanStart(int input)
+        bool CanStart(DojoSlot next)
         {
             if(standing)return true;
-            if(move.id=="miss" || move.key=="guard")return clock>=move.join;
-            if(input==3)return move.id!="dash" || clock>=move.join;
-            if(input==2 && move.id=="jump")return clock>=.20f;
-            if(move.id=="jump")return clock>=.21f;
+            if(move.key=="guard")return clock>=move.join;
+            // Only a deliberate dash can interrupt. A held combo must finish its previous strike.
+            if(next.id=="dash" && nextAction>=0)return move.id!="dash" || clock>=move.join;
+            if(move.id=="jump")return clock >= (next.First=="jump" ? .20f : .21f);
             return clock>=move.join;
         }
 
-        void Cast(int button,Vector3 walk)
+        void TryCast(int button,Vector3 walk)
         {
+            var chain=Loadout.Bar(button);
+            if(chain.Count==0){nextAction=-1;return;}
+            int index=comboTime[button]>0?nextSlot[button]%chain.Count:0;
+            var s=chain[index];
+            bool jumps=s.First=="jump";
+            if(jumps && airJumps>=2){nextAction=-1;return;}
+            if(!CanStart(s))return;
+
+            // Advance this binding only after its slot can actually play.
+            nextAction=-1;
+            nextSlot[button]=(index+1)%chain.Count;
             Move prior=move;
             bool linked=!standing && clock>=prior.join;
             int oldRank=actionRank;
-            string id;
-            if(button<2)
-            {
-                var chain=button==0?Loadout.left:Loadout.right;
-                slot=lastBar==button && comboTime>0 ? (slot+1)%chain.Count : 0;
-                lastBar=button;
-                var s=chain[slot];
-                actionRank=s.rank;
-                id=s.Clip;
-            }
-            else
-            {
-                id=button==2?"jump":"dash";
-                actionRank=button==2?Loadout.jump:Loadout.dash;
-            }
-            if((id=="jump" || id.StartsWith("J",StringComparison.Ordinal)) && airJumps>=2)return;
-            if(drawRank>0 && (id.StartsWith("reverse",StringComparison.Ordinal) || id.StartsWith("rise",StringComparison.Ordinal)))
-                id=(id.StartsWith("reverse",StringComparison.Ordinal)?"iaiWide":"iaiUp")+actionRank;
+            actionRank=s.rank;
+            string id=s.Clip;
+            if(drawRank>0 && (s.id=="reverse" || s.id=="rise"))
+                id=(s.id=="reverse"?"iaiWide":"iaiUp")+actionRank;
             var clip=actor[id];
             bool draw=clip.key=="iaiWide" || clip.key=="iaiUp";
             bool natural=linked && (prior.key=="slash" && clip.key=="reverse" || prior.key=="reverse" && clip.key=="slash"
@@ -248,21 +258,28 @@ namespace Moonwell.Dojo3D
                 float skip=oldRank>=6?.05f:oldRank>=3?.10f:.17f;
                 clock=Mathf.Min(skip,clip.cuts[0].a*.56f);
             }
-            if (button<2)
-            {
-                comboTime=clip.duration+.46f;
-                if (!Editing)panel.Selected=button;
-            }
-            bool movement=clip.id=="jump"||clip.id=="dash"||clip.id=="JF";
+            comboTime[button]=clip.duration+.46f;
+            panel.Selected=button;
+            label=(draw?"居合 · ":"")+DojoPanel.Summary(s);
+            bool movement=id=="jump" || id=="dash" || id=="JF";
             facing=movement && walk.sqrMagnitude>0?walk:aim;
-            if (id=="jump")
+            dashScale=Mobility(s.DashRank);
+            if (jumps)
             {
-                air=clip;airTime=0;
-                airScale=Mobility(actionRank);airJumps++;
-                if(airJumps==2)label="二段跳";
+                air=clip;
+                airTime=fusedPeak=0;
+                airScale=Mobility(s.JumpRank);
+                airJumps++;
+                if(airJumps==2 && id=="jump")label="二段跳";
                 residual=Mathf.Max(0,Position.y);
             }
-            if (id=="dash" || id=="jump" || id.Length==2)Sound("step");
+            if(s.Fused && clip.cuts.Length>0 && actionRank>1)
+            {
+                // Fusions have one baked move. Scale its damage by the matching grounded
+                // upgrade, including all hits of a multi-hit attack, without replaying it.
+                damageScale=TotalDamage(actor[clip.key+actionRank])/TotalDamage(actor[clip.key+"1"]);
+            }
+            if (id=="dash" || jumps || s.Fused)Sound("step");
             if (clip.key=="charge")
             {
                 float seat=clip.seat;
@@ -290,17 +307,21 @@ namespace Moonwell.Dojo3D
             drawRank=0;
         }
 
+        static float TotalDamage(Move clip)
+        {
+            float total=0;
+            foreach(var cut in clip.cuts)total+=cut.damage;
+            return Mathf.Max(1,total);
+        }
+
         void Step(float dt,Vector3 walk,int held)
         {
             fx.Step(dt);
-            comboTime-=dt;queueTime-=dt;bonusLife-=dt;
+            for(int i=0;i<comboTime.Length;i++)comboTime[i]-=dt;
+            queueTime-=dt;bonusLife-=dt;
             if(queueTime<=0)nextAction=-1;
             int input=nextAction>=0?nextAction:held;
-            if(input>=0 && CanStart(input))
-            {
-                nextAction=-1;
-                Cast(input,walk);
-            }
+            if(input>=0)TryCast(input,walk);
             if(guardTap>0)
             {
                 guardTap-=dt;
@@ -319,26 +340,33 @@ namespace Moonwell.Dojo3D
             var motion=actor.Sample(move,clock,transition>0?Mathf.SmoothStep(0,1,fade/transition):1);
             if(standing || move.id=="jump")
                 ground+=walk*(4.1f*dt);
-            else
-            {
-                float scale=move.id=="dash"?Mobility(actionRank):1;
-                if(move.id.Length==2 && move.id.Contains("F"))scale=Mobility(Loadout.dash);
-                ground+=facing*((motion.x-travel)*scale);
-            }
+            else ground+=facing*((motion.x-travel)*dashScale);
             travel=motion.x;
             ground=MoonCourt.ClampToFloor(stage,ground);
             float y=motion.y;
-            if(air!=null)
+            if(air!=null && air.id=="jump")
             {
                 if(move!=air && move.cuts.Length>0 && clock<.25f)airTime+=dt*.55f;
                 else airTime+=dt;
                 float k=Mathf.Clamp01((airTime-.116f)/.63393f);
                 y=Mathf.Max(y,4.50089f*airScale*k*(1-k)+residual*(1-k*k));
-                if(k>=1){air=null;airJumps=0;residual=0;}
+                if(k>=1)air=null;
             }
-            else if(move.id.Length==2 && move.id[0]=='J')y*=Mobility(Loadout.jump);
+            else if(air!=null)
+            {
+                // Fused jumps use their own shorter arc. Carry the first jump's height
+                // into the second take-off, then shed it on the baked descent.
+                if(move!=air)air=null;
+                else
+                {
+                    fusedPeak=Mathf.Max(fusedPeak,y);
+                    y=y*airScale+residual*(fusedPeak>0?y/fusedPeak:1);
+                    if(fusedPeak>0 && y<=0)air=null;
+                }
+            }
             // Leave an aerial fusion continuously, even when its follow-up begins before landing.
             if (Position.y>y) y=Mathf.Max(y,Position.y-11*dt);
+            if(air==null && y<=0)airJumps=0;
             actor.Body.position=ground+Vector3.up*y;
             var rot=Quaternion.LookRotation(facing);
             actor.Body.rotation=Quaternion.RotateTowards(actor.Body.rotation,rot,dt*(standing?1000:2700));
@@ -448,10 +476,8 @@ namespace Moonwell.Dojo3D
                 GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),screen,ScaleMode.StretchToFill,false);
                 targets.Draw(view);
             }
-            bool before=Editing;
             string status=guardTap>0?"试挡  "+guardTap.ToString("0.00"):bonusLife>0?label+"  ·  下一招 +"+Mathf.RoundToInt(100*bonus)+"%":label;
-            panel.Draw(Loadout,Count,status,Hits,targets.Total.ToString(),targets.SetCount,ResetCourt);
-            if(before && !Editing)closedByMouse=true;
+            panel.Draw(Loadout,Count,status,Hits,targets.Total.ToString());
         }
 
         void OnDestroy()

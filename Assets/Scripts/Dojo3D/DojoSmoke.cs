@@ -1,6 +1,7 @@
 #if DEBUG || UNITY_EDITOR
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
@@ -13,6 +14,9 @@ namespace Moonwell.Dojo3D
         const string Tag = "[DojoSmoke]";
         Keyboard keyboard;
         Mouse mouse;
+#if UNITY_EDITOR
+        InputSettings previousSettings;
+#endif
         MoonDojo dojo;
         DojoLoadout original;
         Vector3 spawn;
@@ -45,7 +49,7 @@ namespace Moonwell.Dojo3D
             {
                 try
                 {
-                    if (Time.realtimeSinceStartupAsDouble - started > 24)
+                    if (Time.realtimeSinceStartupAsDouble - started > 34)
                         throw new TimeoutException("Timeout on clip " + (dojo ? dojo.Active : "<no dojo>"));
                     if (!run.MoveNext()) break;
                 }
@@ -58,6 +62,9 @@ namespace Moonwell.Dojo3D
                 InputSystem.onAfterUpdate -= SelectVirtual;
                 if (keyboard != null && keyboard.added) InputSystem.RemoveDevice(keyboard);
                 if (mouse != null && mouse.added) InputSystem.RemoveDevice(mouse);
+#if UNITY_EDITOR
+                if (previousSettings != null) InputSystem.settings = previousSettings;
+#endif
             }
             catch (Exception ex) { error ??= ex.ToString(); }
             Application.logMessageReceived -= CaptureError;
@@ -102,8 +109,8 @@ namespace Moonwell.Dojo3D
         {
             dojo.Loadout.left = data.left;
             dojo.Loadout.right = data.right;
-            dojo.Loadout.jump = data.jump;
-            dojo.Loadout.dash = data.dash;
+            dojo.Loadout.space = data.space;
+            dojo.Loadout.shift = data.shift;
         }
 
         IEnumerable Tap(Key key)
@@ -111,6 +118,19 @@ namespace Moonwell.Dojo3D
             Press(key);
             yield return null;
             Press();
+            yield return null;
+        }
+
+        IEnumerable Gesture(Vector2 from, Vector2 to)
+        {
+            // Real Input System state transitions, confined to the test's virtual mouse.
+            var state = new MouseState { position = DojoPanel.ToScreen(from) };
+            InputSystem.QueueStateEvent(mouse, state.WithButton(MouseButton.Left));
+            yield return null;
+            state.position = DojoPanel.ToScreen(to);
+            InputSystem.QueueStateEvent(mouse, state.WithButton(MouseButton.Left));
+            yield return null;
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = state.position });
             yield return null;
         }
 
@@ -148,8 +168,7 @@ namespace Moonwell.Dojo3D
             for (int rank = 1; rank <= 6; rank += 5)
             {
                 foreach (var wait in ResetPlayer()) yield return wait;
-                if (key == Key.Space) dojo.Loadout.jump = rank;
-                else dojo.Loadout.dash = rank;
+                dojo.Loadout.Bar(key == Key.Space ? 2 : 3)[0] = new DojoSlot(clip, rank);
                 double deadline = Time.realtimeSinceStartupAsDouble + 2;
                 bool observed = false;
                 float peak = 0;
@@ -167,6 +186,31 @@ namespace Moonwell.Dojo3D
                       && peak > baseline + .1f, $"{key} {clip} rank={rank}, travel={peak:F3}, prior={baseline:F3}");
                 baseline = peak;
             }
+        }
+
+        IEnumerable KeyPair(Key key, string first, string second, float delay)
+        {
+            foreach (var wait in ResetPlayer()) yield return wait;
+            Press(key);
+            yield return null;
+            Press();
+            Check(dojo.Active == first, $"{key} starts {first}");
+            // Count simulation time like MoonDojo.Update so slow frames do not skip the input window.
+            float elapsed = Mathf.Min(.1f, Time.deltaTime);
+            do
+            {
+                yield return null;
+                elapsed += Mathf.Min(.1f, Time.deltaTime);
+            } while (elapsed < delay);
+            Check(dojo.Active == first && (key != Key.Space || dojo.Position.y > .1f),
+                $"{key} second tap during {first}");
+            foreach (var wait in Tap(key)) yield return wait;
+            double deadline = Time.realtimeSinceStartupAsDouble + 3;
+            while (dojo.Active == first && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+            Check(dojo.Active == second, $"{key} advances to {second}");
+            while (dojo.Active == second && Time.realtimeSinceStartupAsDouble < deadline) yield return null;
+            Check(dojo.Active == "idle" && Mathf.Abs(dojo.Position.y - spawn.y) < .08f,
+                $"{key} ends grounded without replaying");
         }
 
         void CheckModel()
@@ -203,7 +247,15 @@ namespace Moonwell.Dojo3D
 #if UNITY_EDITOR
             // A batch editor has no focused Game view. Route virtual events into this
             // temporary play session without writing the project's InputSettings asset.
-            InputSystem.settings = Instantiate(InputSystem.settings);
+            // Replacing the package's own temporary settings destroys them. The editor
+            // restores their values on leaving Play; only clone a persistent settings asset.
+            if (InputSystem.settings.hideFlags != HideFlags.HideAndDontSave)
+            {
+                previousSettings = InputSystem.settings;
+                var temporary = Instantiate(previousSettings);
+                temporary.hideFlags = HideFlags.HideAndDontSave;
+                InputSystem.settings = temporary;
+            }
             InputSystem.settings.editorInputBehaviorInPlayMode =
                 InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
 #endif
@@ -218,6 +270,7 @@ namespace Moonwell.Dojo3D
             Check(dojo && dojo.Loadout != null && dojo.Count > 0, "MoonDojo initialized");
             spawn = dojo.Position;
             CheckModel();
+            DojoWeaveCheck.Run();
             var skin=FindAnyObjectByType<SkinnedMeshRenderer>();
             Debug.Log($"{Tag} camera {dojo.GetComponent<Camera>().WorldToViewportPoint(skin.transform.position)} mesh {skin.bounds} supported={skin.sharedMaterial.shader.isSupported} pipeline={UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline}");
             var first=Pixels();
@@ -238,6 +291,20 @@ namespace Moonwell.Dojo3D
                 foreach (var wait in Tap(Key.Tab)) yield return wait;
             foreach (var wait in Tap(Key.Tab)) yield return wait;
             Check(dojo.Editing, "Tab opens editor");
+            var tab = DojoPanel.TabRect(2).center;
+            Vector2 firstSlot = DojoPanel.SlotRect(0).center, secondSlot = DojoPanel.SlotRect(1).center;
+            foreach (var wait in Gesture(tab,tab)) yield return wait;
+            foreach (var wait in Gesture(DojoPanel.ActionRect(3).center,firstSlot)) yield return wait;
+            foreach (var wait in Gesture(DojoPanel.ActionRect(3).center,firstSlot)) yield return wait;
+            foreach (var wait in Gesture(DojoPanel.ActionRect(7).center,secondSlot)) yield return wait;
+            foreach (var wait in Gesture(firstSlot+Vector2.up*18,secondSlot)) yield return wait;
+            var keys = dojo.Loadout.space;
+            Check(keys.Count==2 && keys[0].id=="jump" && keys[1].id=="JD" && keys[1].rank==2,
+                "mouse selects Space, stacks cleave, swaps entire slot from its lower line");
+            foreach (var wait in Gesture(DojoPanel.Finish.center,DojoPanel.Finish.center)) yield return wait;
+            Check(!dojo.Editing && dojo.Active=="idle","finish button returns without attacking");
+            foreach (var wait in KeyPair(Key.Space,"jump","JD",.29f)) yield return wait;
+            foreach (var wait in Tap(Key.Tab)) yield return wait;
             foreach (var wait in Tap(Key.Tab)) yield return wait;
             Check(!dojo.Editing, "Tab returns to play");
             int targets = dojo.Count;
@@ -247,7 +314,7 @@ namespace Moonwell.Dojo3D
             // Exercise a known set even when a prior session saved a different build.
             // Only swap references after closing the editor and never call Save.
             var d = dojo.Loadout;
-            original = new DojoLoadout { left = d.left, right = d.right, jump = d.jump, dash = d.dash };
+            original = new DojoLoadout { left = d.left, right = d.right, space = d.space, shift = d.shift };
             Use(new DojoLoadout());
             Press(Key.W);
             double stop = Time.realtimeSinceStartupAsDouble + .28;
@@ -262,15 +329,26 @@ namespace Moonwell.Dojo3D
             foreach (var wait in Combo(MouseButton.Left, "slash1", "reverse1", "rise3", "cleave3")) yield return wait;
             foreach (var wait in ResetPlayer()) yield return wait;
             foreach (var wait in Combo(MouseButton.Right, "charge", "iaiWide6")) yield return wait;
-            d.left=new System.Collections.Generic.List<DojoSlot>{ new DojoSlot("FP"),new DojoSlot("JD") };
-            d.right=new System.Collections.Generic.List<DojoSlot>{ new DojoSlot("charge"), new DojoSlot("rise",6) };
+            d.left = new List<DojoSlot> { new DojoSlot("JD", 2, 3), new DojoSlot("FP", 3, 2) };
+            Check(DojoEdit.Swap(d.left, 0, 1) &&
+                  d.left[0].id == "FP" && d.left[0].rank == 3 && d.left[0].DashRank == 2 &&
+                  d.left[1].id == "JD" && d.left[1].rank == 2 && d.left[1].JumpRank == 3,
+                "swap moves both stacks of each fusion before the left-button combo");
+            d.right = new List<DojoSlot> { new DojoSlot("charge"), new DojoSlot("rise",6) };
             foreach (var wait in ResetPlayer()) yield return wait;
             foreach (var wait in Combo(MouseButton.Left,"FP","JD")) yield return wait;
             foreach (var wait in ResetPlayer()) yield return wait;
             foreach (var wait in Combo(MouseButton.Right,"charge","iaiUp6")) yield return wait;
             foreach (var wait in Travel(Key.Space, "jump")) yield return wait;
             foreach (var wait in Travel(Key.LeftShift, "dash")) yield return wait;
+
+            d.shift = new List<DojoSlot> { new DojoSlot("cleave", 2), new DojoSlot("slash") };
+            foreach (var wait in KeyPair(Key.LeftShift, "cleave2", "slash1", .55f)) yield return wait;
             foreach (var wait in ResetPlayer()) yield return wait;
+            d.shift.Clear();
+            foreach (var wait in Tap(Key.LeftShift)) yield return wait;
+            Check(dojo.Active == "idle" && (dojo.Position - spawn).sqrMagnitude < .01f,
+                "empty Shift bar does not fall back to dash");
         }
     }
 }
