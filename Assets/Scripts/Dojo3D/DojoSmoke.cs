@@ -1,4 +1,4 @@
-#if DEBUG || UNITY_EDITOR
+#if DEBUG || UNITY_EDITOR || MOONWELL_DOJO_STANDALONE
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -12,6 +12,10 @@ namespace Moonwell.Dojo3D
     internal sealed class DojoSmoke : MonoBehaviour
     {
         const string Tag = "[DojoSmoke]";
+        // The packaged game only exposes this probe in a headless test
+        // session with an explicit flag. It uses a temporary loadout.
+        internal static bool Requested => Application.isBatchMode &&
+            Array.IndexOf(Environment.GetCommandLineArgs(), "-dojo3dVerify") >= 0;
         Keyboard keyboard;
         Mouse mouse;
 #if UNITY_EDITOR
@@ -27,7 +31,7 @@ namespace Moonwell.Dojo3D
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Init()
         {
-            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dojo3dVerify") < 0) return;
+            if (!Requested) return;
             if (FindAnyObjectByType<DojoSmoke>() != null) return;
             new GameObject("Dojo input probe").AddComponent<DojoSmoke>();
         }
@@ -389,6 +393,79 @@ namespace Moonwell.Dojo3D
             return result;
         }
 
+        IEnumerable GuardControls()
+        {
+            dojo.Loadout.right = new List<DojoSlot>{new DojoSlot("guard",3)};
+            foreach(var wait in ResetPlayer()) yield return wait;
+            Press(button:MouseButton.Right);
+            yield return null;
+            while (dojo.Active=="guard" && dojo.ActionTime<.22f) yield return null;
+            var tip=dojo.BladeTip;
+            float drift=0, last=dojo.ActionTime;
+            while (last<1.16f)
+            {
+                yield return null;
+                if (dojo.Active!="guard" || dojo.ActionTime<last || dojo.GuardImpact)
+                    throw new InvalidOperationException("Held guard restarted or recoiled without an attack");
+                last=dojo.ActionTime;
+                drift=Mathf.Max(drift,Vector3.Distance(tip,dojo.BladeTip));
+            }
+            Check(drift<.01f,$"guard held past two old loops, blade tip drift={drift:F4}m");
+            Press(Key.F,MouseButton.Right);
+            yield return null;
+            Press(button:MouseButton.Right);
+            while (dojo.Incoming>0) yield return null;
+            Check(dojo.Active=="guard" && dojo.GuardImpact, "F against held guard blocks normally without renewing parry");
+            while (dojo.GuardImpact) yield return null;
+            Check(dojo.Active=="guard", "one impact returns to a steady raised guard");
+            Press();
+            yield return null;
+            while (dojo.Active=="guard") yield return null;
+            Check(dojo.Active=="idle","release lowers the sword");
+
+            foreach(var wait in Tap(Key.F)) yield return wait;
+            while (dojo.Incoming>.155f) yield return null;
+            Press(button:MouseButton.Right);
+            yield return null;
+            while (dojo.Incoming>0) yield return null;
+            Check(dojo.Active=="perfect", "timed F response triggers perfect guard");
+            while (dojo.Active=="perfect") yield return null;
+            Check(dojo.Active=="guard" && dojo.ActionTime>.205f,"held parry settles outside perfect window");
+            Press();
+            yield return null;
+            foreach(var wait in Tap(Key.F)) yield return wait;
+            while (dojo.Incoming>0) yield return null;
+            Check(dojo.Active=="miss", "F with no guard plays hit reaction");
+        }
+
+        IEnumerable PauseControls()
+        {
+            var scene=UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            Check(scene.name=="MoonwellDojo3D" && (Application.isEditor ||
+                UnityEngine.SceneManagement.SceneManager.sceneCountInBuildSettings==1),
+                $"starts in {scene.name}, build scenes={UnityEngine.SceneManagement.SceneManager.sceneCountInBuildSettings}");
+            foreach(var wait in Tap(Key.Escape)) yield return wait;
+            float t=dojo.ActionTime;
+            foreach(var wait in Tap(Key.W)) yield return wait;
+            Check(dojo.Paused && !dojo.Editing && dojo.ActionTime==t && dojo.Position==spawn,
+                "Esc pauses locally and blocks movement");
+            foreach(var wait in Tap(Key.Escape)) yield return wait;
+            Check(!dojo.Paused && !dojo.Editing && dojo.ActionTime!=t, "Esc resumes the same drill");
+            foreach(var wait in Tap(Key.Escape)) yield return wait;
+            var edit=DojoPanel.PauseButton(1).center;
+            foreach(var wait in Gesture(edit,edit)) yield return wait;
+            Check(dojo.Editing && !dojo.Paused,"pause menu opens the weave editor");
+            foreach(var wait in Tap(Key.Escape)) yield return wait;
+            Check(!dojo.Editing && !dojo.Paused, "Esc closes weaving directly to training");
+            foreach(var wait in Tap(Key.Escape)) yield return wait;
+            var resume=DojoPanel.PauseButton(0).center;
+            foreach(var wait in Gesture(resume,resume)) yield return wait;
+            yield return null;
+            Check(!dojo.Paused && dojo.Active=="idle" && dojo.gameObject.scene==scene &&
+                scene==UnityEngine.SceneManagement.SceneManager.GetActiveScene(),
+                "resume click stays in 3D with no stray attack or scene change");
+        }
+
         IEnumerator Verify()
         {
             Application.runInBackground = true;
@@ -418,7 +495,10 @@ namespace Moonwell.Dojo3D
             Check(dojo && dojo.Loadout != null && dojo.Count > 0, "MoonDojo initialized");
             spawn = dojo.Position;
             CheckModel();
+#if DEBUG || UNITY_EDITOR
             DojoWeaveCheck.Run();
+#endif
+            foreach (var wait in PauseControls()) yield return wait;
             var skin=FindAnyObjectByType<SkinnedMeshRenderer>();
             Debug.Log($"{Tag} camera {dojo.GetComponent<Camera>().WorldToViewportPoint(skin.transform.position)} mesh {skin.bounds} supported={skin.sharedMaterial.shader.isSupported} pipeline={UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline}");
             var first=Pixels();
@@ -515,6 +595,7 @@ namespace Moonwell.Dojo3D
                 "empty Shift bar does not fall back to dash");
             foreach(var wait in JumpSlots()) yield return wait;
             foreach(var wait in AirAndDash()) yield return wait;
+            foreach(var wait in GuardControls()) yield return wait;
         }
     }
 }

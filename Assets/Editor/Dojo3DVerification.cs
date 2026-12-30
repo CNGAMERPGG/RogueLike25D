@@ -1,6 +1,4 @@
 #if UNITY_EDITOR
-using System;
-using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEditor.Build;
@@ -40,22 +38,30 @@ namespace Moonwell.Dojo3D.Editor
         // -batchmode -quit -executeMethod Moonwell.Dojo3D.Editor.Dojo3DVerification.Build
         public static void Build()
         {
-            string dojo = ScenePath();
-            var scenes = new List<string> { dojo };
-            foreach (var entry in EditorBuildSettings.scenes)
-                if (entry.enabled && !string.Equals(entry.path, dojo, StringComparison.OrdinalIgnoreCase))
-                    scenes.Add(entry.path);
+            BuildWindows("DojoCheck", BuildOptions.Development);
+        }
 
-            string directory = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Build", "DojoCheck"));
+        // Build only this scene. Never change the main game's global scene list.
+        [MenuItem("RogueLike25D/Build Moonwell Dojo 3D (Windows x64)")]
+        public static void BuildStandalone()
+        {
+            BuildWindows("Moonwell-Dojo3D", BuildOptions.None);
+        }
+
+        static void BuildWindows(string name, BuildOptions options)
+        {
+            string dojo = ScenePath();
+            string directory = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Build", name));
             Directory.CreateDirectory(directory);
-            string exe = Path.Combine(directory, "DojoCheck.exe");
-            Debug.Log($"[DojoCheck] Windows x64 Development -> {exe}\n{string.Join("\n", scenes)}");
+            string exe = Path.Combine(directory, name + ".exe");
+            Debug.Log($"[DojoCheck] Windows x64 ({options}) -> {exe}\n{dojo}");
             BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
-                scenes = scenes.ToArray(),
+                scenes = new[] { dojo },
                 locationPathName = exe,
                 target = BuildTarget.StandaloneWindows64,
-                options = BuildOptions.Development
+                extraScriptingDefines = new[] { "MOONWELL_DOJO_STANDALONE" },
+                options = options
             });
             var result = report.summary;
             if (result.result != BuildResult.Succeeded || !File.Exists(exe))

@@ -26,9 +26,13 @@ namespace Moonwell.Dojo3D
         internal int Count => targets.Count;
         internal Vector3 FirstTarget => targets.Position(0);
         internal bool Editing => panel.Open;
+        internal bool Paused => panel.Paused;
         internal string Active => pose.id;
         internal int AirJumps => airJumps;
         internal float ActionTime => clock;
+        internal Vector3 BladeTip => actor.Tip;
+        internal float Incoming => guardTap;
+        internal bool GuardImpact => guardImpact;
 
         Move move,pose,air;
         Vector3 cameraFocus,ground,origin,aim,facing;
@@ -39,7 +43,7 @@ namespace Moonwell.Dojo3D
         float queueTime,guardTap,dashScale,fusedPeak;
         readonly int[] nextSlot=new int[4];
         readonly float[] comboTime=new float[4];
-        bool waitForRelease,returning,standing,verifying;
+        bool waitForRelease,standing,verifying,guardImpact;
         string label;
         static readonly float[] Stagger={1,1.15f,1.30f,1.50f,1.75f,2};
         // One copy retains the existing base. Every copy adds one full base.
@@ -56,8 +60,8 @@ namespace Moonwell.Dojo3D
             targets.SetCount(initialDummies);
             panel=new DojoPanel();
             fx=new DojoFX(court);
-#if DEBUG || UNITY_EDITOR
-            verifying=Array.IndexOf(Environment.GetCommandLineArgs(),"-dojo3dVerify")>=0;
+#if DEBUG || UNITY_EDITOR || MOONWELL_DOJO_STANDALONE
+            verifying=DojoSmoke.Requested;
 #endif
             Loadout=verifying?new DojoLoadout():DojoLoadout.Load(actor);
             audioOut=gameObject.AddComponent<AudioSource>();
@@ -148,18 +152,62 @@ namespace Moonwell.Dojo3D
             if (!focused)panel?.CancelDrag();
         }
 
+        void SetPaused(bool value)
+        {
+            panel.CancelDrag();
+            panel.Paused=value;
+            // Keep the pose and combo cursor. Drop only unconsumed presses so
+            // clicking Resume cannot also swing the weapon.
+            nextAction=-1;
+            bufferedSteps=0;
+            queueTime=0;
+            waitForRelease=true;
+        }
+
+        void SwitchDisplay()
+        {
+            if (Application.isEditor || Application.isBatchMode) return;
+            panel.CancelDrag();
+            var desktop=Screen.currentResolution;
+            if (Screen.fullScreen)
+            {
+                float size=Mathf.Min(1f,desktop.width*.94f/1280f,desktop.height*.88f/720f);
+                Screen.SetResolution(Mathf.RoundToInt(1280*size),Mathf.RoundToInt(720*size),FullScreenMode.Windowed);
+            }
+            else Screen.SetResolution(desktop.width,desktop.height,FullScreenMode.FullScreenWindow);
+        }
+
         void Update()
         {
-            if (returning)return;
             Resize();
             var kb=Keyboard.current;
             var mouse=Mouse.current;
             if (kb!=null)
             {
-                if(kb.tabKey.wasPressedThisFrame || kb.bKey.wasPressedThisFrame || Editing && kb.escapeKey.wasPressedThisFrame)
-                {Toggle(!Editing);return;}
-                if(!Editing && kb.escapeKey.wasPressedThisFrame)
-                {returning=true;RogueLike25D.GAS.MoonwellGame.Open();return;}
+                if(kb.escapeKey.wasPressedThisFrame)
+                {
+                    if(Editing) Toggle(false);
+                    else SetPaused(!Paused);
+                    return;
+                }
+                if(kb.f11Key.wasPressedThisFrame) { SwitchDisplay(); return; }
+                if(kb.tabKey.wasPressedThisFrame || kb.bKey.wasPressedThisFrame)
+                {
+                    if(Paused) SetPaused(false);
+                    Toggle(!Editing);
+                    return;
+                }
+            }
+            if(Paused)
+            {
+                switch(panel.TickPause(mouse))
+                {
+                    case DojoPanel.PauseAction.Resume: SetPaused(false); break;
+                    case DojoPanel.PauseAction.Edit: SetPaused(false); Toggle(true); break;
+                    case DojoPanel.PauseAction.Display: SwitchDisplay(); break;
+                    case DojoPanel.PauseAction.Exit: Application.Quit(); break;
+                }
+                return;
             }
             if (Editing)
             {
@@ -235,6 +283,7 @@ namespace Moonwell.Dojo3D
         {
             actor.Capture();
             move=pose=next;
+            guardImpact=false;
             standing=next.id=="idle" || next.id=="run";
             label=standing?(next.id=="run"?"移动":"待机"):next.label;
             clock=travel=fade=0;speed=damageScale=dashScale=1;
@@ -275,6 +324,10 @@ namespace Moonwell.Dojo3D
             if(chain.Count==0){nextAction=-1;return;}
             int index=comboTime[button]>0?nextSlot[button]%chain.Count:0;
             var s=chain[index];
+            // A held mouse may advance to a different follow-up, but may not
+            // replay guard and grant a fresh perfect window every cycle.
+            if(nextAction<0 && button==lastButton && s.id=="guard" &&
+                (move.id=="guard" || move.id=="perfect")) return;
             bool dashLink=s.id=="dash" && move.id=="dash" && lastButton==button &&
                 index>0 && chain[index-1].id=="dash";
             if(!CanStart(s,dashLink))return;
@@ -403,10 +456,17 @@ namespace Moonwell.Dojo3D
             if(queueTime<=0){nextAction=-1;bufferedSteps=0;}
             int input=nextAction>=0?nextAction:held;
             if(input>=0)TryCast(input,walk);
+            bool holdingGuard = (move.id=="guard" || move.id=="perfect") && (lastButton switch
+            {
+                0 or 1 => held==lastButton,
+                2 => Keyboard.current?.spaceKey.isPressed == true,
+                3 => Keyboard.current?.leftShiftKey.isPressed == true,
+                _ => false
+            });
             if(guardTap>0)
             {
                 guardTap-=dt;
-                if(guardTap<=0)TestGuard();
+                if(guardTap<=0)TestGuard(holdingGuard);
             }
             if (standing)
             {
@@ -418,7 +478,12 @@ namespace Moonwell.Dojo3D
             clock+=dt*speed;fade+=dt;
             if(standing)clock%=move.duration;
             if(move.key=="charge" && clock>=move.join)drawRank=actionRank;
-            var motion=actor.Sample(pose,clock,transition>0?Mathf.SmoothStep(0,1,fade/transition):1);
+            // The baked block includes recoil at contact even when no one
+            // attacks. Sample only the raised sword until a real impact.
+            // Keep the actual input clock independent of this pose time.
+            if(holdingGuard && guardImpact && clock>=move.join) guardImpact=false;
+            float poseTime=move.id=="guard" && !guardImpact ? Mathf.Min(clock,.18f) : clock;
+            var motion=actor.Sample(pose,poseTime,transition>0?Mathf.SmoothStep(0,1,fade/transition):1);
             if(standing || move.id=="jump")
                 ground+=walk*(4.1f*dt);
             else ground+=facing*((motion.x-travel)*dashScale);
@@ -456,7 +521,7 @@ namespace Moonwell.Dojo3D
             actor.Body.position=ground+Vector3.up*y;
             var rot=Quaternion.LookRotation(facing);
             actor.Body.rotation=Quaternion.RotateTowards(actor.Body.rotation,rot,dt*(standing?1000:2700));
-            if(move.id=="jump" || move.id=="dash" || move.key=="charge" || move.key=="guard" || move.id=="thrust6")
+            if(move.id=="jump" || move.id=="dash" || move.key=="charge" || move.id=="guard" || move.id=="perfect" || move.id=="thrust6")
                 fx.Move(move.id=="thrust6"?"flight":move.key,Mathf.Clamp01(clock/move.duration),Position,facing);
             else if(move.id.Length==2)
                 fx.Move(move.id[0]=='J'?"jump":"dash",Mathf.Clamp01(clock/move.duration),Position,facing);
@@ -472,6 +537,17 @@ namespace Moonwell.Dojo3D
                 if(prev<c.hit && clock>=c.hit)Strike(j,c.damage);
             }
             targets.Step(dt,Position);
+            if(move.id=="guard" && !guardImpact)
+            {
+                if(!holdingGuard && clock>=move.join) Begin(actor["idle"],.19f);
+                return;
+            }
+            if(move.id=="perfect" && holdingGuard && clock>=move.join+.07f)
+            {
+                Begin(actor["guard"],.12f);
+                clock=move.join; // back to the brace, outside the perfect window
+                return;
+            }
             if(!standing && clock>=move.duration)
             {
                 // Keep the sheathed pose briefly to allow a second click. Only an explicit
@@ -482,15 +558,17 @@ namespace Moonwell.Dojo3D
             }
         }
 
-        void TestGuard()
+        void TestGuard(bool holdingGuard)
         {
-            bool blocked=move.id=="guard" && clock>=.045f && clock<=.43f;
+            bool blocked=move.id=="guard" && clock>=.045f && (clock<=.43f || holdingGuard);
             bool perfect=blocked && clock<=.205f;
             if(blocked)
             {
                 bonus=(actionRank==6?40:5+5*actionRank)*.01f;
                 bonusLife=2.5f;
-                if(perfect){ Begin(actor["perfect"],.045f);clock=.145f; }
+                if(perfect) Begin(actor["perfect"],.045f);
+                else guardImpact=true;
+                clock=move.contact;
                 label=perfect?"完美格挡":"格挡成功";
                 fx.Hit(perfect?"perfect":"guard",actionRank,origin,Position,facing);
                 Sound(perfect?"parry":"guard");pause=perfect?.065f:.035f;
@@ -565,7 +643,7 @@ namespace Moonwell.Dojo3D
                 GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),screen,ScaleMode.StretchToFill,false);
                 targets.Draw(view);
             }
-            string status=guardTap>0?"试挡  "+guardTap.ToString("0.00"):bonusLife>0?label+"  ·  下一招 +"+Mathf.RoundToInt(100*bonus)+"%":label;
+            string status=guardTap>0?"模拟受击    "+guardTap.ToString("0.00")+" 秒":bonusLife>0?label+"  ·  下一招 +"+Mathf.RoundToInt(100*bonus)+"%":label;
             panel.Draw(Loadout,Count,status,Hits,targets.Total.ToString());
         }
 

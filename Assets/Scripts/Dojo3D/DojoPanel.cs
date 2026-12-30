@@ -40,6 +40,11 @@ namespace Moonwell.Dojo3D
         internal DojoSlot DragItem { get; private set; }
         bool Held => DragItem != null;
         bool Whole => Held && source >= 0 && sourceRow < 0;
+        internal bool Paused { get; set; }
+        internal enum PauseAction { None, Resume, Edit, Display, Exit }
+        static int PauseCount => Application.isEditor ? 2 : 4;
+        static float PauseTop => (H-108-PauseCount*61)*.5f;
+        internal static Rect PauseButton(int i) => new Rect(W*.5f-154,PauseTop+85+i*61,308,49);
         public bool Open
         {
             get => open;
@@ -270,6 +275,23 @@ namespace Moonwell.Dojo3D
             return new Vector2(screen.x,Screen.height-screen.y);
         }
 
+        internal PauseAction TickPause(Mouse mouse)
+        {
+            if (mouse == null || Scale <= 0) { CancelDrag(); return PauseAction.None; }
+            Vector2 pos = mouse.position.ReadValue();
+            pointer = (new Vector2(pos.x,Screen.height-pos.y)-Offset)/Scale;
+            if (mouse.leftButton.wasPressedThisFrame) { down=pointer; pressed=true; }
+            if (!pressed || mouse.leftButton.isPressed) return PauseAction.None;
+            pressed=false;
+            if (!mouse.leftButton.wasReleasedThisFrame) return PauseAction.None;
+            for (int i=0; i<PauseCount; i++)
+            {
+                var button=PauseButton(i);
+                if (button.Contains(down) && button.Contains(pointer)) return (PauseAction)(i+1);
+            }
+            return PauseAction.None;
+        }
+
         // Read the same Input System devices as combat, once per Update. OnGUI only paints.
         public void Tick(DojoLoadout data, int count, Action<int> setCount, Action reset)
         {
@@ -336,19 +358,31 @@ namespace Moonwell.Dojo3D
             {
                 GUI.depth = -100;
                 GUI.color = Color.white;
-                float scale = Open ? Scale : Mathf.Min(Screen.width/1312f,Screen.height/738f);
+                float scale = Open || Paused ? Scale : Mathf.Min(Screen.width/1312f,Screen.height/738f);
                 if (scale <= 0) return;
                 var pos = Vector3.zero;
-                if (Open)
+                if (Open || Paused)
                 {
                     Fill(0,0,Screen.width,Screen.height,C(0x020712,.73f));
                     pos = Offset;
                 }
                 GUI.matrix = Matrix4x4.TRS(pos, Quaternion.identity, new Vector3(scale,scale,1));
-                if (Open) Editor(data,count);
+                if (Paused) PauseMenu();
+                else if (Open) Editor(data,count);
                 else Hud(data,Screen.width/scale,Screen.height/scale,count,current,hits,totalDamage);
             }
             finally { GUI.matrix = saved; GUI.color = tint; GUI.depth = depth; }
+        }
+
+        void PauseMenu()
+        {
+            Frame(new Rect(W*.5f-180,PauseTop,360,H-2*PauseTop),Rim,Panel);
+            Text(W*.5f-154,PauseTop+14,308,57,"演武暂停",29,Light,true,TextAnchor.MiddleCenter);
+            Button(PauseButton(0),"继续演武    Esc",true);
+            Button(PauseButton(1),"武技编织    Tab");
+            if (Application.isEditor) return;
+            Button(PauseButton(2),Screen.fullScreen ? "切到窗口    F11" : "切到全屏    F11");
+            Button(PauseButton(3),"退出游戏");
         }
 
         void Editor(DojoLoadout data, int count)
@@ -520,7 +554,7 @@ namespace Moonwell.Dojo3D
             Text(35,21,248,31,"月泉演武场   ·   木桩 "+count,18,Light,true);
             Text(35,52,248,26,"命中 "+hits+"    总伤害 "+totalDamage,15,Sub);
             Fill(w-416,18,398,42,glass);
-            Text(w-408,18,382,42,"T 加木桩   R 复位   F 试挡   Tab 编织   Esc 返回",17,Light,false,TextAnchor.MiddleCenter);
+            Text(w-408,18,382,42,"T 加木桩   R 复位   F 模拟受击   Tab 编织   Esc 暂停",17,Light,false,TextAnchor.MiddleCenter);
             if (!string.IsNullOrEmpty(current))
             {
                 Fill(w-318,64,300,36,glass);

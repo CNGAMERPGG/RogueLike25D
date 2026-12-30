@@ -1,6 +1,6 @@
 # 月泉演武场 3D
 
-直接打开 `Assets/Scenes/MoonwellDojo3D.unity`，或者在 Unity 顶部选择 `RogueLike25D → Open Moonwell Dojo 3D`，然后 Play。原版月泉的初始加点界面也提供入口。场景不依赖战役、刷怪或存档进度。
+独立版解压后运行 `Moonwell-Dojo3D.exe`，直接进入 3D 木桩演武场。独立包仅加载这一张场景。编辑器中可打开 `Assets/Scenes/MoonwellDojo3D.unity`，或选择 `RogueLike25D → Open Moonwell Dojo 3D` 再 Play。原版月泉的初始加点界面仍提供入口。
 
 | 操作 | 效果 |
 |---|---|
@@ -11,7 +11,19 @@
 | Tab 或 B | 暂停，打开或关闭武技编织。关闭时保存在本机 |
 | T / R | 添加木桩（最多 12 个）/ 复位角色、木桩和统计 |
 | F | 0.65 秒后模拟一次来袭，倒计时快结束时使用格挡可练习完美格挡 |
-| Esc | 关闭配招，或回到月泉开局 |
+| Esc | 在演武场暂停或继续。编织页中保存配招并回到场内 |
+| F11 | 独立版切换窗口与无边框全屏，也可以在暂停菜单切换 |
+
+暂停时可以直接进入武技编织，或在独立版中选择「退出游戏」。恢复时保留场内姿势和连段进度，点击菜单不会触发攻击。
+
+## 模拟受击与格挡
+
+回到场内，按 F 后看右上方的 0.65 秒倒计时。木桩不会主动攻击，试挡无需靠近木桩。要练持续防御，按 Tab，在右键栏单独放一格「格挡」，然后回场。
+
+- 不防御时按 F，倒计时结束后播放受击僵直。
+- 按住格挡后按 F，受击时产生一次普通格挡反馈，继续按住会恢复架刀。
+- 先按 F，在倒计时剩约 0.15 秒时开始格挡，可练习完美格挡。判定窗口为起手后 0.045 到 0.205 秒，持续按住不会重开窗口。
+- 如果格挡后面还编有攻击，长按鼠标依然会按编排衔接下一格。
 
 ## 武技编织
 
@@ -52,4 +64,6 @@
 
 修改模型或动作后，在本目录运行 `npm install --ignore-scripts --no-package-lock`、`npm run bake`。离线生成脚本读取本地 source 下的原型源文件。二进制采用小端，版本号 305，由 Bake.cjs 与 DojoActor.cs 共同维护。改动格式时需同时升级两侧。保留原 .meta 文件。
 
-独立验证使用一份隔离工程。Unity 命令行参数为 `-batchmode -quit -projectPath <工程路径> -executeMethod Moonwell.Dojo3D.Editor.Dojo3DVerification.Build`。运行生成的 `Build/DojoCheck/DojoCheck.exe -batchmode -dojo3dVerify -logFile <路径>`。测试需要图形设备，在进程内创建虚拟输入，检查渲染、试招、位移与统计。它不保存配招。测试构建将演武场临时排在首位，不修改正常启动顺序。
+使用 `RogueLike25D → Build Moonwell Dojo 3D (Windows x64)` 构建独立版，或使用 Unity 参数 `-batchmode -quit -projectPath <工程路径> -executeMethod Moonwell.Dojo3D.Editor.Dojo3DVerification.BuildStandalone`。输出位于 `Build/Moonwell-Dojo3D/`。开发版仍可用 `Dojo3DVerification.Build` 输出到 `Build/DojoCheck/`。两个构建都只包含演武场，不改主工程的场景清单。
+
+在隔离工程或解压后的独立版中运行 `Moonwell-Dojo3D.exe -batchmode -dojo3dVerify -logFile <路径>`。仅同时传入这两个测试参数时才会启动自检。测试需要图形设备，在进程内使用临时配置和虚拟输入，核对唯一场景、暂停与继续、关闭编织、渲染、试招、位移与统计。自检不会保存配招。
