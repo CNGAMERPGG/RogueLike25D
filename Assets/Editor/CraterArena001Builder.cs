@@ -411,6 +411,7 @@ namespace RogueLike25D.CraterArena.Editor
             var bounds = area.AddComponent<CraterPlayableArea>();
             bounds.OuterRadius = 10.55f;
             bounds.Center = Vector3.zero;
+            bounds.HalfExtents = new Vector2(11.3f, 6.15f);
         }
 
         private static void CreateConceptFloorOverlay(Transform parent)
@@ -619,6 +620,7 @@ namespace RogueLike25D.CraterArena.Editor
             player.AddComponent<PlayerMovement>();
             var movement = player.GetComponent<PlayerMovement>();
             movement.PlayableRadius = 10.55f;
+            movement.PlayableHalfExtents = new Vector2(11.3f, 6.15f);
 
             var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             body.name = "Low poly placeholder body";

@@ -9,7 +9,7 @@
     "PASS gameplay camera is orthographic",
     "PASS player placeholder has a controller",
     "PASS playable area boundary is configured",
-    "PASS player movement is clamped to the playable area",
+    "PASS player movement is clamped to the rectangular playable area",
     "PASS Unity vegetation clusters are present",
     "PASS concept floor reference detail is present"
   ]

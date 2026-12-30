@@ -59,7 +59,7 @@ GameObject 名称为 `Player Placeholder - 1.7m`。
 - 脚本使用 `Keyboard.current`
 - WASD 和方向键映射到同一平面输入
 - 输入通过 `Vector2.ClampMagnitude` 归一化
-- Playable Radius `10.55`
+- Playable Half Extents `11.3 × 6.15`
 - 走到外圈时，玩家位置保持在可玩区域边界内
 
 ## Playable Area 和 Unity 植被

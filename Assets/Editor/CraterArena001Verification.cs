@@ -49,7 +49,7 @@ namespace RogueLike25D.CraterArena.Editor
                 Check(camera && camera.orthographic, "gameplay camera is orthographic", checks, ref passed);
                 Check(player && player.GetComponent<CharacterController>(), "player placeholder has a controller", checks, ref passed);
                 Check(playableArea && playableArea.GetComponent<CraterPlayableArea>() && playableArea.GetComponent<CraterPlayableArea>().OuterRadius > 10f, "playable area boundary is configured", checks, ref passed);
-                Check(player && player.GetComponent<PlayerMovement>() && player.GetComponent<PlayerMovement>().PlayableRadius > 10f, "player movement is clamped to the playable area", checks, ref passed);
+                Check(player && player.GetComponent<PlayerMovement>() && player.GetComponent<PlayerMovement>().PlayableHalfExtents.x > 10f && player.GetComponent<PlayerMovement>().PlayableHalfExtents.y > 5f, "player movement is clamped to the rectangular playable area", checks, ref passed);
                 Check(vegetation && vegetation.GetComponentsInChildren<Renderer>(true).Length >= 30, "Unity vegetation clusters are present", checks, ref passed);
                 Check(conceptFloor && conceptFloor.GetComponent<MeshRenderer>() && conceptFloor.GetComponent<MeshRenderer>().sharedMaterial, "concept floor reference detail is present", checks, ref passed);
                 CapturePreview(camera, PreviewPath);
