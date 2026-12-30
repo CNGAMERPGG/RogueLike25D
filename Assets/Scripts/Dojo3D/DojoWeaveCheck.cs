@@ -33,6 +33,7 @@ namespace Moonwell.Dojo3D
             using (var panel = new DojoPanel { Open = true, Selected = 2 })
             {
                 Vector2 Slot(int i) => DojoPanel.SlotRect(i).center;
+                Vector2 Handle(int i) => DojoPanel.HandleRect(i).center;
                 Vector2 Row(int i, int row) => DojoPanel.RowRect(i, row, d.space[i].RowCount).center;
                 Vector2 Gap(int i) => DojoPanel.GapRect(i).center;
                 Vector2 ActionAt(int i) => DojoPanel.ActionRect(i).center;
@@ -61,15 +62,45 @@ namespace Moonwell.Dojo3D
                 Drag(lower, bin);
                 Check(d.space.Count == 2 && Is(d.space[0], "jump", 2), "remove all cleave stacks only");
                 panel.Undo(d);
+                panel.BeginDrag(d, Handle(0));
+                Check(panel.DragItem?.RowCount == 2 && Is(panel.DragItem, "JD", 3, 2), "handle carries the whole slot");
+                panel.EndDrag(d, bin);
+                Check(d.space.Count == 1 && Is(d.space[0], "slash"), "remove the entire group by its handle");
+                panel.Undo(d);
                 var rect = DojoPanel.SlotRect(0);
-                foreach (float y in new[] { rect.y + 12, rect.yMax - 2 }) // top handle and bottom padding
+                foreach (var padding in new[] { new Vector2(rect.x + 10, Handle(0).y), new Vector2(rect.center.x, rect.yMax - 2) })
                 {
-                    Drag(new Vector2(rect.center.x, y), bin);
-                    Check(d.space.Count == 1 && Is(d.space[0], "slash"), "remove the entire group");
-                    panel.Undo(d);
+                    panel.BeginDrag(d, padding);
+                    Check(panel.DragItem == null, "blank area has no drag item");
+                    panel.EndDrag(d, padding.y < rect.center.y ? Slot(1) : bin);
+                    Check(JsonUtility.ToJson(d) == beforeSwap, "padding cannot remove or swap a slot");
                 }
-                Check(JsonUtility.ToJson(d) == beforeSwap, "undo removal restores every stack");
-                Drag(lower, Slot(1));
+
+                panel.BeginDrag(d, lower);
+                Check(panel.DragItem?.RowCount == 1 && Is(panel.DragItem, "cleave", 3), "row carries only its full stack");
+                panel.EndDrag(d, Gap(1));
+                Check(d.space.Count == 3 && Is(d.space[0], "jump", 2) && Is(d.space[1], "cleave", 3) &&
+                    Is(d.space[2], "slash"), "split one row at the arrow");
+                panel.Undo(d);
+                Check(JsonUtility.ToJson(d) == beforeSwap, "undo split restores the original row order and ranks");
+                Drag(lower, Slot(2));
+                Check(d.space.Count == 3 && Is(d.space[0], "jump", 2) && Is(d.space[2], "cleave", 3),
+                    "drop on empty space splits the row into its own slot");
+                Drag(Row(2, 0), Slot(0));
+                Check(JsonUtility.ToJson(d) == beforeSwap, "merge last row back without leaving a gap");
+
+                for (int i = 0; i < 3; i++) Drag(ActionAt(cleave), Slot(1));
+                Drag(lower, Row(1, 1));
+                Check(d.space.Count == 2 && Is(d.space[0], "jump", 2) && d.space[0].RowCount == 1 &&
+                    Is(d.space[1], "slash") && d.space[1].RowCount == 2 && d.space[1].Row(1).id == "cleave" &&
+                    d.space[1].Row(1).rank == 6, "merge one stack across slots without moving either sibling");
+                Drag(ActionAt(cleave), Slot(0));
+                string capped = JsonUtility.ToJson(d);
+                Drag(Row(0, 1), Row(1, 1));
+                Check(JsonUtility.ToJson(d) == capped, "a capped destination must not consume the source row");
+                for (int i = 0; i < 5; i++) panel.Undo(d); // one addition, one merge, three setup additions
+                Check(JsonUtility.ToJson(d) == beforeSwap, "undo merge is atomic and rejected drops do not add history");
+                Drag(Handle(0), Slot(1));
                 Check(d.space.Count == 2 && Is(d.space[0], "slash") && Is(d.space[1], "JD", 3, 2),
                     "whole-slot swap lost a component or rank");
                 Drag(Slot(0), Slot(0)); // click to select, then click an action
@@ -101,11 +132,13 @@ namespace Moonwell.Dojo3D
                 string full = JsonUtility.ToJson(d);
                 Drag(ActionAt(jump), Gap(1));
                 Check(JsonUtility.ToJson(d) == full, "new insertion displaced a full bar");
-                Drag(upper, Gap(5));
+                Drag(lower, Gap(2));
+                Check(JsonUtility.ToJson(d) == full, "a full bar cannot lose a row to a rejected split");
+                Drag(Handle(0), Gap(5));
                 Check(d.space.Count == 6 && Is(d.space[0], "thrust") && Is(d.space[1], "slash")
                     && Is(d.space[2], "reverse") && Is(d.space[3], "rise")
                     && Is(d.space[4], "JD", 2, 2) && Is(d.space[5], "charge"), "move within full bar");
-                Drag(Slot(4), Gap(1));
+                Drag(Handle(4), Gap(1));
                 Check(Is(d.space[0], "thrust") && Is(d.space[1], "JD", 2, 2)
                     && Is(d.space[2], "slash") && Is(d.space[5], "charge"), "move group toward start");
 
@@ -150,7 +183,7 @@ namespace Moonwell.Dojo3D
             var restored = DojoLoadout.Read(saved, false, null);
             Check(restored != null && JsonUtility.ToJson(restored) == saved && restored.space[5].RowCount == 9 &&
                 Is(restored.space[5], "FH", 2), "multi-row save preserves order, ranks and active fusion");
-            Debug.Log("[DojoWeave] OK nine rows, first attack, click, drag, stack, swap, insert, remove row/group, undo, reduce, capacity, saves");
+            Debug.Log("[DojoWeave] OK nine rows, first attack, click, handle, row split/merge, stack, swap, insert, remove row/group, undo, reduce, capacity, saves");
         }
     }
 }

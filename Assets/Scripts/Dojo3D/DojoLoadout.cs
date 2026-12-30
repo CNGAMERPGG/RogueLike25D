@@ -123,15 +123,28 @@ namespace Moonwell.Dojo3D
             return slot;
         }
 
-        public DojoSlot Add(string move)
+        public DojoSlot Add(string move, int copies = 1)
         {
-            if (!Basic(move)) return null;
+            if (!Basic(move) || copies < 1 || copies > MaxRank) return null;
             int at = 0;
             while (at < RowCount && Row(at).id != move) at++;
-            if (at < RowCount && Row(at).rank == MaxRank) return null;
+            if (at < RowCount && Row(at).rank + copies > MaxRank) return null;
             var edited = new DojoRow[at == RowCount ? RowCount+1 : RowCount];
             for (int i = 0; i < RowCount; i++) edited[i] = Row(i);
-            edited[at] = new DojoRow(move, edited[at].rank + 1);
+            edited[at] = new DojoRow(move, edited[at].rank + copies);
+            return WithRows(edited);
+        }
+
+        public DojoSlot MoveRow(int from, int to)
+        {
+            var edited = new DojoRow[RowCount];
+            for (int i = 0, dst = 0; i < RowCount; i++)
+            {
+                if (i == from) continue;
+                if (dst == to) dst++;
+                edited[dst++] = Row(i);
+            }
+            edited[to] = Row(from);
             return WithRows(edited);
         }
 
