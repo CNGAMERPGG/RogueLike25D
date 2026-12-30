@@ -4,6 +4,13 @@ using UnityEngine;
 
 namespace Moonwell.Dojo3D
 {
+    [Serializable] internal struct DojoRow
+    {
+        public string id;
+        public int rank;
+        public DojoRow(string id, int rank) { this.id = id; this.rank = rank; }
+    }
+
     // Fusion clip IDs mirror the existing skeleton bake. The prefix moves the
     // character, the suffix plays the strike, sheathe, or (for JF) dash.
     [Serializable] internal sealed class DojoSlot
@@ -12,6 +19,9 @@ namespace Moonwell.Dojo3D
         public string id;
         public int rank;
         public int motionRank;
+        // The old save fields above are also the playable projection. Editable
+        // rows retain the precise drop order, including inactive alternatives.
+        [SerializeField] DojoRow[] rows;
 
         public DojoSlot(string id, int rank = 1, int motionRank = 1)
         {
@@ -27,6 +37,13 @@ namespace Moonwell.Dojo3D
         public int JumpRank => First == "jump" ? FirstRank : 1;
         public int DashRank => First == "dash" ? FirstRank : Second == "dash" ? rank : 1;
         public string Clip => !Fused && Code(id) != null && id != "charge" && id != "dash" ? id + rank : id;
+        public int RowCount => rows != null && rows.Length > 0 ? rows.Length : Fused ? 2 : 1;
+        public DojoRow Row(int i)
+        {
+            if (rows != null && rows.Length > 0) return rows[i];
+            // Presets and v1/v2 saves contain a single action or a baked pair.
+            return i == 0 ? new DojoRow(First, FirstRank) : new DojoRow(Second, rank);
+        }
 
         static string Code(string move) => move switch
         {
@@ -40,39 +57,97 @@ namespace Moonwell.Dojo3D
         };
         public static bool Basic(string move) => move == "jump" || move == "guard" || Code(move) != null;
 
+        // Resolve once on edit/load, not in the per-frame combat loop. Movement
+        // may modify the first strike. A later strike never replaces it.
+        void Resolve()
+        {
+            int movement = -1, strike = -1, charge = -1, leap = -1;
+            for (int i = 0; i < rows.Length; i++)
+            {
+                string move = rows[i].id;
+                if (move == "jump" || move == "dash")
+                {
+                    if (movement < 0) movement = i;
+                    else leap = i;
+                }
+                else if (move == "charge") charge = i;
+                else if (move != "guard" && strike < 0) strike = i;
+            }
+            // Without a strike, take the first available movement pair. An
+            // unrelated guard row must not prevent a leap or a moving charge.
+            if (strike < 0 && leap >= 0 && (charge < 0 || leap < charge))
+            {
+                id = "JF";
+                bool jumpFirst = rows[movement].id == "jump";
+                motionRank = rows[jumpFirst ? movement : leap].rank;
+                rank = rows[jumpFirst ? leap : movement].rank;
+                return;
+            }
+            int main = strike >= 0 ? strike : charge;
+            bool paired = main >= 0 && movement >= 0;
+            var active = rows[paired ? main : Math.Max(0,strike)];
+            id = active.id;
+            rank = active.rank;
+            motionRank = 1;
+            if (paired)
+            {
+                id = (rows[movement].id == "jump" ? "J" : "F") + Code(id);
+                motionRank = rows[movement].rank;
+            }
+        }
+
         public bool Valid()
         {
+            if (rows != null && rows.Length > 0)
+            {
+                if (rows.Length > 9) return false;
+                for (int i = 0; i < rows.Length; i++)
+                {
+                    var r = rows[i];
+                    if (!Basic(r.id) || r.rank < 1 || r.rank > MaxRank) return false;
+                    for (int j = 0; j < i; j++) if (rows[j].id == r.id) return false;
+                }
+                Resolve();
+            }
             if (string.IsNullOrEmpty(id) || rank < 1 || rank > MaxRank) return false;
             if (!Fused) return Basic(id);
             return motionRank >= 1 && motionRank <= MaxRank && (id[0] == 'J' || id[0] == 'F')
                 && Second != null && id != "FF";
         }
 
-        // Return a new value on each edit. Undo snapshots can then safely share untouched slots.
+        // A history entry can share old slots and rows, never mutate them in place.
+        DojoSlot WithRows(DojoRow[] edited)
+        {
+            var slot = new DojoSlot(id) { rows = edited };
+            slot.Resolve();
+            return slot;
+        }
+
         public DojoSlot Add(string move)
         {
             if (!Basic(move)) return null;
-            if (Fused && First == move)
-                return motionRank < MaxRank ? new DojoSlot(id, rank, motionRank + 1) : null;
-            if (move == id || move == Second)
-                return rank < MaxRank ? new DojoSlot(id, rank + 1, motionRank) : null;
-            if (Fused) return null;
-
-            bool addingMovement = move == "jump" || move == "dash" && id != "jump";
-            string lead = addingMovement ? move : id;
-            string follow = addingMovement ? id : move;
-            string code = Code(follow);
-            if (code == null || (lead != "jump" && lead != "dash")) return null;
-            return new DojoSlot((lead == "jump" ? "J" : "F") + code,
-                addingMovement ? rank : 1, addingMovement ? 1 : rank);
+            int at = 0;
+            while (at < RowCount && Row(at).id != move) at++;
+            if (at < RowCount && Row(at).rank == MaxRank) return null;
+            var edited = new DojoRow[at == RowCount ? RowCount+1 : RowCount];
+            for (int i = 0; i < RowCount; i++) edited[i] = Row(i);
+            edited[at] = new DojoRow(move, edited[at].rank + 1);
+            return WithRows(edited);
         }
 
-        public DojoSlot Reduce(bool lowerLine)
+        public DojoSlot Reduce(int at, bool wholeRow = false)
         {
-            if (!Fused) return rank > 1 ? new DojoSlot(id, rank - 1) : null;
-            if (lowerLine)
-                return rank > 1 ? new DojoSlot(id, rank - 1, motionRank) : new DojoSlot(First, motionRank);
-            return motionRank > 1 ? new DojoSlot(id, rank, motionRank - 1) : new DojoSlot(Second, rank);
+            bool remove = wholeRow || Row(at).rank == 1;
+            if (remove && RowCount == 1) return null;
+            var edited = new DojoRow[RowCount - (remove ? 1 : 0)];
+            for (int i = 0, dst = 0; i < RowCount; i++)
+            {
+                if (i == at && remove) continue;
+                var r = Row(i);
+                if (i == at) r.rank--;
+                edited[dst++] = r;
+            }
+            return WithRows(edited);
         }
     }
 

@@ -84,15 +84,15 @@ namespace Moonwell.Dojo3D
             if (Mouse.current != mouse) mouse.MakeCurrent();
         }
 
-        void Press(Key key = Key.None, MouseButton? button = null)
+        void Press(Key key = Key.None, MouseButton? button = null, Vector3? aimAt = null)
         {
             var state = new MouseState { position = new Vector2(Screen.width * .5f, Screen.height * .72f) };
-            if (button.HasValue)
+            if (button.HasValue || aimAt.HasValue)
             {
                 // Project the actual target, accounting for the lower-resolution world texture.
-                var uv = dojo.GetComponent<Camera>().WorldToViewportPoint(dojo.FirstTarget);
+                var uv = dojo.GetComponent<Camera>().WorldToViewportPoint(aimAt ?? dojo.FirstTarget);
                 state.position = new Vector2(uv.x*Screen.width,uv.y*Screen.height);
-                state = state.WithButton(button.Value);
+                if (button.HasValue) state = state.WithButton(button.Value);
             }
             InputSystem.QueueStateEvent(mouse, state);
             InputSystem.QueueStateEvent(keyboard, key == Key.None ? default : new KeyboardState(key));
@@ -166,7 +166,9 @@ namespace Moonwell.Dojo3D
         {
             bool jump = key == Key.Space;
             var bar = dojo.Loadout.Bar(jump ? 2 : 3);
-            foreach(int rank in new[] { 1, 2, 6 })
+            // The north edge is closer than a full x6 dash from spawn.
+            var lane = new Vector3(2,0,6);
+            for (int rank=1; rank<=6; rank++)
             {
                 foreach (var wait in ResetPlayer()) yield return wait;
                 bar.Clear();
@@ -174,7 +176,7 @@ namespace Moonwell.Dojo3D
                 double deadline = Time.realtimeSinceStartupAsDouble + 2;
                 bool observed = false, tappedAgain = false;
                 float peak = 0;
-                Press(key);
+                Press(key,aimAt:spawn+lane);
                 while (Time.realtimeSinceStartupAsDouble < deadline)
                 {
                     yield return null;
@@ -191,11 +193,56 @@ namespace Moonwell.Dojo3D
                     if (dojo.Active == clip) observed = true;
                     if (observed && dojo.Active == "idle") break;
                 }
-                float expected=(jump ? 1.35027f : 3.312f)*(1f+.30f*(rank-1));
+                float expected=(jump ? 1.35027f : 3.312f)*rank;
                 Check(observed && dojo.Active=="idle" && (!jump || tappedAgain && dojo.AirJumps==0)
                       && Mathf.Abs(dojo.Position.y-spawn.y)<.08f && Mathf.Abs(peak-expected)<expected*.04f,
                       $"{key} single {clip} x{rank}, travel={peak:F3}, expected={expected:F3}");
             }
+            if (jump) yield break;
+            var start=dojo.Position;
+            Press(key,aimAt:start+lane);
+            yield return null;
+            Press();
+            bool dashed=dojo.Active=="dash";
+            while(dojo.Active=="dash") yield return null;
+            // Check the intersection of the two rotated boundaries in world space.
+            var corner=Quaternion.Euler(0,-45,0)*new Vector3(13,0,9)*1.33f;
+            Check(dashed && (dojo.Position-corner).magnitude<.06f && (dojo.Position-start).magnitude<3.312f*6,
+                $"repeat x6 dash stops at the court boundary {dojo.Position:F2}");
+        }
+
+        IEnumerable Leap()
+        {
+            // Both drop orders must play the same jump slam, with identical ranks.
+            foreach (var slam in new[] { new DojoSlot("jump",2).Add("cleave").Add("cleave").Add("cleave"),
+                                         new DojoSlot("cleave",3).Add("jump").Add("jump") })
+            {
+                foreach (var wait in ResetPlayer()) yield return wait;
+                dojo.Loadout.shift=new List<DojoSlot>{slam};
+                foreach (var wait in Tap(Key.LeftShift)) yield return wait;
+                float peak=0;
+                while (dojo.Active=="JD")
+                {
+                    peak=Mathf.Max(peak,dojo.Position.y);
+                    yield return null;
+                }
+                Check(slam.rank==3 && slam.JumpRank==2 && Mathf.Abs(peak-.619f*1.2f*2)<.06f &&
+                    dojo.Hits>0 && dojo.AirJumps==0, $"{slam.Row(0).id} first plays JD, height={peak:F3}, hits={dojo.Hits}");
+            }
+            foreach (var wait in ResetPlayer()) yield return wait;
+            var slot=new DojoSlot("dash",3).Add("jump").Add("jump");
+            dojo.Loadout.shift=new List<DojoSlot>{slot};
+            foreach (var wait in Tap(Key.LeftShift)) yield return wait;
+            float height=0, distance=0;
+            while (dojo.Active=="JF")
+            {
+                var offset=dojo.Position-spawn;
+                height=Mathf.Max(height,offset.y);
+                distance=Mathf.Max(distance,new Vector2(offset.x,offset.z).magnitude);
+                yield return null;
+            }
+            Check(Mathf.Abs(height-.788f*1.2f*2)<.06f && Mathf.Abs(distance-1.932f*1.2f*3)<.06f,
+                $"fused jump x2 and dash x3, height={height:F3}, distance={distance:F3}");
         }
 
         IEnumerable JumpSlots()
@@ -228,15 +275,17 @@ namespace Moonwell.Dojo3D
             while(dojo.ActionTime<.415f) yield return null;
             foreach(var wait in Tap(Key.Space)) yield return wait;
             while(dojo.ActionTime<.35f) yield return null;
-            float start=dojo.Position.y, peak=start;
+            float start=dojo.Position.y, peak=start, top=0;
+            var camera=dojo.GetComponent<Camera>();
             foreach(var wait in Tap(Key.Space)) yield return wait;
             while(dojo.AirJumps==3)
             {
                 peak=Mathf.Max(peak,dojo.Position.y);
+                top=Mathf.Max(top,camera.WorldToViewportPoint(dojo.Position+Vector3.up*2.5f).y);
                 yield return null;
             }
-            Check(start>5.4f && peak>start+.1f && dojo.AirJumps==0,
-                $"jump x6 -> x6 -> x1 still lifts {start:F3} to {peak:F3} and lands");
+            Check(start>14.5f && peak>start+1.2f && top<.95f && dojo.AirJumps==0,
+                $"jump x6 -> x6 -> x1 lifts {start:F3} to {peak:F3}, head at {top:F3}, then lands");
         }
 
         IEnumerable KeyPair(Key key, string first, string second, float delay)
@@ -396,14 +445,17 @@ namespace Moonwell.Dojo3D
             foreach (var wait in Gesture(DojoPanel.ActionRect(3).center,firstSlot)) yield return wait;
             foreach (var wait in Gesture(DojoPanel.ActionRect(3).center,firstSlot)) yield return wait;
             foreach (var wait in Gesture(DojoPanel.ActionRect(7).center,secondSlot)) yield return wait;
-            foreach (var wait in Gesture(firstSlot+Vector2.up*18,secondSlot)) yield return wait;
+            foreach (var wait in Gesture(DojoPanel.RowRect(0,1,2).center,secondSlot)) yield return wait;
             var keys = dojo.Loadout.space;
             Check(keys.Count==2 && keys[0].id=="jump" && keys[1].id=="JD" && keys[1].rank==2,
                 "mouse selects Space, stacks cleave, swaps entire slot from its lower line");
-            foreach (var wait in Gesture(secondSlot+Vector2.down*12,DojoPanel.Bin.center)) yield return wait;
+            foreach (var wait in Gesture(DojoPanel.RowRect(1,0,2).center,DojoPanel.Bin.center)) yield return wait;
             Check(keys.Count==2 && keys[1].id=="cleave" && keys[1].rank==2,
                 "dragging the upper line to the bin keeps the ranked attack");
             foreach (var wait in Gesture(DojoPanel.ActionRect(7).center,secondSlot)) yield return wait;
+            foreach (var wait in Gesture(DojoPanel.ActionRect(4).center,secondSlot)) yield return wait;
+            Check(keys[1].RowCount==3 && keys[1].Row(0).id=="cleave" && keys[1].Row(1).id=="jump" &&
+                keys[1].Row(2).id=="thrust" && keys[1].id=="JD", "three rows retain order, first strike selected");
             foreach (var wait in Gesture(DojoPanel.Finish.center,DojoPanel.Finish.center)) yield return wait;
             Check(!dojo.Editing && dojo.Active=="idle","finish button returns without attacking");
             foreach (var wait in KeyPair(Key.Space,"jump","cleave2",.29f)) yield return wait;
@@ -444,6 +496,7 @@ namespace Moonwell.Dojo3D
             foreach (var wait in Combo(MouseButton.Right,"charge","iaiUp6")) yield return wait;
             foreach (var wait in Travel(Key.Space, "jump")) yield return wait;
             foreach (var wait in Travel(Key.LeftShift, "dash")) yield return wait;
+            foreach (var wait in Leap()) yield return wait;
 
             d.shift = new List<DojoSlot> { new DojoSlot("cleave", 2), new DojoSlot("slash") };
             foreach (var wait in KeyPair(Key.LeftShift, "cleave2", "slash1", .55f)) yield return wait;

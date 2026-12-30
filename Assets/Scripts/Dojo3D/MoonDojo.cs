@@ -42,8 +42,8 @@ namespace Moonwell.Dojo3D
         bool waitForRelease,returning,standing,verifying;
         string label;
         static readonly float[] Stagger={1,1.15f,1.30f,1.50f,1.75f,2};
-        // Relative to the baked height / distance. Each extra copy is additive.
-        static float Mobility(int rank) => 1.20f*(1f+(rank-1)*.30f);
+        // One copy retains the existing base. Every copy adds one full base.
+        static float Mobility(int rank) => 1.20f*rank;
 
         void Awake()
         {
@@ -99,6 +99,13 @@ namespace Moonwell.Dojo3D
             var focus=MoonCourt.ClampToFloor(stage,ground+Vector3.forward*.8f,4);
             focus.y=.85f;
             cameraFocus=Vector3.Lerp(cameraFocus,focus,k);
+            // Keep the usual framing until an extended dash or stacked jump
+            // outruns the camera. Reserve headroom for the ears and the HUD.
+            var offset=Position-cameraFocus;
+            float x=Vector3.Dot(offset,view.transform.right), y=Vector3.Dot(offset,view.transform.up);
+            float limitY=view.orthographicSize*.62f, limitX=limitY*view.aspect;
+            cameraFocus.x+=x-Mathf.Clamp(x,-limitX,limitX);
+            cameraFocus.y+=(y-Mathf.Clamp(y,-limitY,limitY))/view.transform.up.y;
             view.transform.position=cameraFocus-view.transform.forward*24;
         }
 
@@ -419,15 +426,16 @@ namespace Moonwell.Dojo3D
             ground=MoonCourt.ClampToFloor(stage,ground);
             float y=motion.y;
             bool freeJump=air!=null && air.id=="jump";
+            bool followingArc=air!=null && (freeJump || move==air);
             if(freeJump)
             {
                 if(move!=air && move.cuts.Length>0 && clock<.25f)airTime+=dt*.55f;
                 else airTime+=dt;
                 float k=Mathf.Clamp01((airTime-.116f)/.63393f);
-                // Above the highest single jump, taper the new impulse, never
-                // subtract from it. Even a low rank after two high jumps rises.
-                float lift=4.50089f*airScale/(1f+.35f*Mathf.Max(0,residual-3.4f));
-                y=Mathf.Max(y,lift*k*(1-k)+residual*(1-k*k));
+                // Each take-off rises its full distance from the current height.
+                // Blend the carried height out only on the way back down.
+                float carry=1-Mathf.SmoothStep(0,1,2*k-1);
+                y=Mathf.Max(y,4.50089f*airScale*k*(1-k)+residual*carry);
                 if(k>=1)air=null;
             }
             else if(air!=null)
@@ -443,7 +451,7 @@ namespace Moonwell.Dojo3D
                 }
             }
             // Leave an aerial fusion continuously, even when its follow-up begins before landing.
-            if(!freeJump && Position.y>y) y=Mathf.Max(y,Position.y-11*dt);
+            if(!followingArc && Position.y>y) y=Mathf.Max(y,Position.y-11*dt);
             if(airJumps>0 && air==null && y<=0)Land();
             actor.Body.position=ground+Vector3.up*y;
             var rot=Quaternion.LookRotation(facing);
@@ -515,7 +523,10 @@ namespace Moonwell.Dojo3D
                 case "iaiWide":reach=1.2f*move.radius+.44f;angle=move.angle;break;
                 case "thrust":
                     float z=Vector3.Dot(delta,facing);
-                    return z>=-.64f && z<=reach+.25f && (delta-z*facing).sqrMagnitude<.82f;
+                    // A long dash-thrust can pass a post before its hit frame.
+                    // Cover the swept lane once, keeping the usual forward reach.
+                    float swept=move.id=="FP" ? Mathf.Max(0,Vector3.Dot(ground-origin,facing)) : 0;
+                    return z>=-swept-.64f && z<=reach+.25f && (delta-z*facing).sqrMagnitude<.82f;
                 case "slash":angle=actionRank==6 && index>0?360:actionRank>=4?282:actionRank>=3?270:actionRank==2?132:120;break;
                 case "reverse":angle=index==3?165:index==2?147:actionRank>=3?139:actionRank==2?128:120;break;
                 case "rise":angle=82;break;
