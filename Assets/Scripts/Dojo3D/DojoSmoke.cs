@@ -164,28 +164,79 @@ namespace Moonwell.Dojo3D
 
         IEnumerable Travel(Key key, string clip)
         {
-            float baseline = 0;
-            for (int rank = 1; rank <= 6; rank += 5)
+            bool jump = key == Key.Space;
+            var bar = dojo.Loadout.Bar(jump ? 2 : 3);
+            foreach(int rank in new[] { 1, 2, 6 })
             {
                 foreach (var wait in ResetPlayer()) yield return wait;
-                dojo.Loadout.Bar(key == Key.Space ? 2 : 3)[0] = new DojoSlot(clip, rank);
+                bar.Clear();
+                bar.Add(new DojoSlot(clip, rank));
                 double deadline = Time.realtimeSinceStartupAsDouble + 2;
-                bool observed = false;
+                bool observed = false, tappedAgain = false;
                 float peak = 0;
                 Press(key);
                 while (Time.realtimeSinceStartupAsDouble < deadline)
                 {
                     yield return null;
-                    Press();
+                    if(jump && !tappedAgain && dojo.ActionTime>.24f)
+                    {
+                        Press(key);
+                        tappedAgain=true;
+                    }
+                    else Press();
+                    if (jump && dojo.AirJumps>1)
+                        throw new InvalidOperationException($"Single jump slot x{rank} granted another take-off");
                     Vector3 offset = dojo.Position - spawn;
-                    peak = Mathf.Max(peak, key == Key.Space ? offset.y : new Vector2(offset.x, offset.z).magnitude);
+                    peak = Mathf.Max(peak, jump ? offset.y : new Vector2(offset.x, offset.z).magnitude);
                     if (dojo.Active == clip) observed = true;
                     if (observed && dojo.Active == "idle") break;
                 }
-                Check(observed && dojo.Active == "idle" && Mathf.Abs(dojo.Position.y - spawn.y) < .08f
-                      && peak > baseline + .1f, $"{key} {clip} rank={rank}, travel={peak:F3}, prior={baseline:F3}");
-                baseline = peak;
+                float expected=(jump ? 1.35027f : 3.312f)*(1f+.30f*(rank-1));
+                Check(observed && dojo.Active=="idle" && (!jump || tappedAgain && dojo.AirJumps==0)
+                      && Mathf.Abs(dojo.Position.y-spawn.y)<.08f && Mathf.Abs(peak-expected)<expected*.04f,
+                      $"{key} single {clip} x{rank}, travel={peak:F3}, expected={expected:F3}");
             }
+        }
+
+        IEnumerable JumpSlots()
+        {
+            var d=dojo.Loadout;
+            d.space=new List<DojoSlot>{new DojoSlot("jump",2),new DojoSlot("jump")};
+            d.shift=new List<DojoSlot>{new DojoSlot("jump"),new DojoSlot("jump")};
+            foreach(var wait in ResetPlayer()) yield return wait;
+            foreach(var wait in Tap(Key.Space)) yield return wait;
+            foreach(var wait in Tap(Key.LeftShift)) yield return wait;
+            while(dojo.Active=="jump" && dojo.ActionTime<.26f) yield return null;
+            Check(dojo.AirJumps==1 && dojo.Active=="jump","changing keys cannot borrow another jump");
+            foreach(var wait in Tap(Key.Space)) yield return wait;
+            Check(dojo.AirJumps==2 && dojo.Active=="airJump","two consecutive slots give a double jump");
+            foreach(var wait in Tap(Key.Space)) yield return wait;
+            while(dojo.Active=="airJump" && dojo.ActionTime<.26f) yield return null;
+            Check(dojo.AirJumps==2,"two slots cannot wrap for a third jump");
+            while(dojo.AirJumps>0) yield return null;
+            foreach(var wait in Tap(Key.Space)) yield return wait;
+            while(dojo.AirJumps>0) yield return null;
+            // Land after using only the first step. Both steps must be available right away.
+            foreach(var wait in Tap(Key.Space)) yield return wait;
+            foreach(var wait in Tap(Key.Space)) yield return wait;
+            while(dojo.Active=="jump" && dojo.ActionTime<.35f) yield return null;
+            Check(dojo.AirJumps==2,"landing mid-chain restores the entire double jump");
+
+            foreach(var wait in ResetPlayer()) yield return wait;
+            d.space=new List<DojoSlot>{new DojoSlot("jump",6),new DojoSlot("jump",6),new DojoSlot("jump")};
+            foreach(var wait in Tap(Key.Space)) yield return wait;
+            while(dojo.ActionTime<.415f) yield return null;
+            foreach(var wait in Tap(Key.Space)) yield return wait;
+            while(dojo.ActionTime<.35f) yield return null;
+            float start=dojo.Position.y, peak=start;
+            foreach(var wait in Tap(Key.Space)) yield return wait;
+            while(dojo.AirJumps==3)
+            {
+                peak=Mathf.Max(peak,dojo.Position.y);
+                yield return null;
+            }
+            Check(start>5.4f && peak>start+.1f && dojo.AirJumps==0,
+                $"jump x6 -> x6 -> x1 still lifts {start:F3} to {peak:F3} and lands");
         }
 
         IEnumerable KeyPair(Key key, string first, string second, float delay)
@@ -401,6 +452,7 @@ namespace Moonwell.Dojo3D
             foreach (var wait in Tap(Key.LeftShift)) yield return wait;
             Check(dojo.Active == "idle" && (dojo.Position - spawn).sqrMagnitude < .01f,
                 "empty Shift bar does not fall back to dash");
+            foreach(var wait in JumpSlots()) yield return wait;
             foreach(var wait in AirAndDash()) yield return wait;
         }
     }

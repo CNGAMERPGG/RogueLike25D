@@ -34,7 +34,7 @@ namespace Moonwell.Dojo3D
         Vector3 cameraFocus,ground,origin,aim,facing;
         float clock,travel,airTime,airScale,residual,speed,fade,transition,pause,bonus,bonusLife,damageScale;
         int airJumps,serial,nextAction,actionRank,drawRank;
-        int lastButton=-1, dashStep, bufferedSteps;
+        int lastButton=-1, lastJumpSlot=-1, dashStep, bufferedSteps;
         const float DashCut=.17f;
         float queueTime,guardTap,dashScale,fusedPeak;
         readonly int[] nextSlot=new int[4];
@@ -42,7 +42,8 @@ namespace Moonwell.Dojo3D
         bool waitForRelease,returning,standing,verifying;
         string label;
         static readonly float[] Stagger={1,1.15f,1.30f,1.50f,1.75f,2};
-        static float Mobility(int rank) => 1+(rank-1)*.15f;
+        // Relative to the baked height / distance. Each extra copy is additive.
+        static float Mobility(int rank) => 1.20f*(1f+(rank-1)*.30f);
 
         void Awake()
         {
@@ -119,7 +120,7 @@ namespace Moonwell.Dojo3D
             Array.Clear(comboTime,0,comboTime.Length);
             Array.Clear(nextSlot,0,nextSlot.Length);
             queueTime=0;
-            lastButton=nextAction=-1;
+            lastButton=lastJumpSlot=nextAction=-1;
             bufferedSteps=dashStep=0;
             drawRank=0;
         }
@@ -246,14 +247,19 @@ namespace Moonwell.Dojo3D
             return clock>=move.join;
         }
 
-        static int JumpLimit(List<DojoSlot> chain)
+        void Land()
         {
-            // One normal double jump remains available. Extra jumps must be
-            // separate steps, never copies stacked on one slot.
-            int count=0;
-            foreach(var slot in chain)
-                if(slot.First=="jump")count++;
-            return Mathf.Max(2,count);
+            // Landing partway through a run restores its first take-off. Do not
+            // rewind an attack that the player placed after the jump.
+            if(lastJumpSlot>=0)
+            {
+                var chain=Loadout.Bar(lastButton);
+                int next=lastJumpSlot+1;
+                if(next<chain.Count && chain[next].id=="jump")
+                    nextSlot[lastButton]=next-airJumps;
+            }
+            airJumps=0;
+            lastJumpSlot=-1;
         }
 
         void TryCast(int button,Vector3 walk)
@@ -269,11 +275,14 @@ namespace Moonwell.Dojo3D
             // Resolve against the actor at execution time, not when the press was
             // queued. A jump attack in midair consumes just the strike, even when
             // all jumps are spent. The next grounded use still gets the fusion.
-            bool airborne=air!=null || Position.y>.01f;
+            bool airborne=airJumps>0 || air!=null || Position.y>.01f;
             if(airborne && s.Fused && s.First=="jump" && s.Second!="dash" && s.Second!="charge")
                 s=new DojoSlot(s.Second,s.rank);
             bool jumps=s.First=="jump";
-            if(jumps && airJumps>=JumpLimit(chain))
+            // Only the next distinct slot in the same jump sequence can take
+            // off again. Repeating a slot, wrapping or changing keys cannot.
+            bool continuesJump=button==lastButton && lastJumpSlot>=0 && index==lastJumpSlot+1;
+            if(jumps && airborne && !continuesJump)
             {
                 nextAction=-1;
                 bufferedSteps=0;
@@ -289,6 +298,7 @@ namespace Moonwell.Dojo3D
             else nextAction=-1;
             nextSlot[button]=(index+1)%chain.Count;
             lastButton=button;
+            lastJumpSlot=jumps?index:-1;
             Move prior=move;
             bool linked=!standing && clock>=prior.join;
             int oldRank=actionRank;
@@ -312,7 +322,7 @@ namespace Moonwell.Dojo3D
             bool movement=id=="jump" || id=="dash" || id=="JF";
             Vector3 priorFacing=facing;
             facing=movement && walk.sqrMagnitude>0?walk:aim;
-            dashScale=Mobility(s.DashRank);
+            dashScale=s.First=="dash" || s.Second=="dash" ? Mobility(s.DashRank) : 1f;
             dashStep=dashLink?dashStep+1:1;
             if(dashLink)
             {
@@ -408,12 +418,16 @@ namespace Moonwell.Dojo3D
             travel=motion.x;
             ground=MoonCourt.ClampToFloor(stage,ground);
             float y=motion.y;
-            if(air!=null && air.id=="jump")
+            bool freeJump=air!=null && air.id=="jump";
+            if(freeJump)
             {
                 if(move!=air && move.cuts.Length>0 && clock<.25f)airTime+=dt*.55f;
                 else airTime+=dt;
                 float k=Mathf.Clamp01((airTime-.116f)/.63393f);
-                y=Mathf.Max(y,4.50089f*airScale*k*(1-k)+residual*(1-k*k));
+                // Above the highest single jump, taper the new impulse, never
+                // subtract from it. Even a low rank after two high jumps rises.
+                float lift=4.50089f*airScale/(1f+.35f*Mathf.Max(0,residual-3.4f));
+                y=Mathf.Max(y,lift*k*(1-k)+residual*(1-k*k));
                 if(k>=1)air=null;
             }
             else if(air!=null)
@@ -429,8 +443,8 @@ namespace Moonwell.Dojo3D
                 }
             }
             // Leave an aerial fusion continuously, even when its follow-up begins before landing.
-            if (Position.y>y) y=Mathf.Max(y,Position.y-11*dt);
-            if(air==null && y<=0)airJumps=0;
+            if(!freeJump && Position.y>y) y=Mathf.Max(y,Position.y-11*dt);
+            if(airJumps>0 && air==null && y<=0)Land();
             actor.Body.position=ground+Vector3.up*y;
             var rot=Quaternion.LookRotation(facing);
             actor.Body.rotation=Quaternion.RotateTowards(actor.Body.rotation,rot,dt*(standing?1000:2700));
