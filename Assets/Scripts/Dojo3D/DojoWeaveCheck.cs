@@ -39,7 +39,22 @@ namespace Moonwell.Dojo3D
 
                 Drag(ActionAt(slash), Slot(1));
                 string beforeSwap = JsonUtility.ToJson(d);
-                Drag(Slot(0), Slot(1));
+                Vector2 upper = Slot(0) + Vector2.down * 12, lower = Slot(0) + Vector2.up * 18;
+                Vector2 bin = DojoPanel.Bin.center;
+                Drag(upper, bin);
+                Check(d.space.Count == 2 && Is(d.space[0], "cleave", 3), "remove all jump stacks only");
+                panel.Undo(d);
+                Drag(lower, bin);
+                Check(d.space.Count == 2 && Is(d.space[0], "jump", 2), "remove all cleave stacks only");
+                panel.Undo(d);
+                foreach (float offset in new[] { -57f, 57f }) // top handle and bottom padding
+                {
+                    Drag(Slot(0) + Vector2.up * offset, bin);
+                    Check(d.space.Count == 1 && Is(d.space[0], "slash"), "remove the entire group");
+                    panel.Undo(d);
+                }
+                Check(JsonUtility.ToJson(d) == beforeSwap, "undo removal restores every stack");
+                Drag(lower, Slot(1));
                 Check(d.space.Count == 2 && Is(d.space[0], "slash") && Is(d.space[1], "JD", 3, 2),
                     "whole-slot swap lost a component or rank");
                 Drag(ActionAt(reverse), Slot(0));
@@ -47,7 +62,7 @@ namespace Moonwell.Dojo3D
                 panel.Undo(d);
                 Check(JsonUtility.ToJson(d) == beforeSwap, "undo swap after rejected edit");
 
-                panel.ReduceAt(d, Slot(0) + Vector2.up * 18);
+                panel.ReduceAt(d, lower);
                 Check(Is(d.space[0], "JD", 2, 2), "lower-line reduction affected jump");
                 Drag(ActionAt(thrust), Gap(1));
                 Check(d.space.Count == 3 && Is(d.space[0], "JD", 2, 2) && Is(d.space[1], "thrust")
@@ -60,7 +75,7 @@ namespace Moonwell.Dojo3D
                 string full = JsonUtility.ToJson(d);
                 Drag(ActionAt(jump), Gap(1));
                 Check(JsonUtility.ToJson(d) == full, "new insertion displaced a full bar");
-                Drag(Slot(0), Gap(5));
+                Drag(upper, Gap(5));
                 Check(d.space.Count == 6 && Is(d.space[0], "thrust") && Is(d.space[1], "slash")
                     && Is(d.space[2], "reverse") && Is(d.space[3], "rise")
                     && Is(d.space[4], "JD", 2, 2) && Is(d.space[5], "charge"), "move within full bar");
@@ -78,7 +93,7 @@ namespace Moonwell.Dojo3D
             string v2 = JsonUtility.ToJson(d);
             var restored = DojoLoadout.Read(v2, false, null);
             Check(restored != null && JsonUtility.ToJson(restored) == v2, "v2 round trip");
-            Debug.Log("[DojoWeave] OK drag, stack, swap, insert, undo, reduce, capacity, saves");
+            Debug.Log("[DojoWeave] OK drag, stack, swap, insert, remove row/group, undo, reduce, capacity, saves");
         }
     }
 }

@@ -73,7 +73,24 @@ namespace Moonwell.Dojo3D
         internal static Rect SlotRect(int index) => new Rect(38 + 180*index,147,144,145);
         internal static Rect GapRect(int boundary) => new Rect(38 + 180*boundary - 36,147,36,145);
         internal static Rect ActionRect(int index) => new Rect(38 + 117*index,399,108,66);
-        static Rect Bin => new Rect(22,542,219,59);
+        internal static Rect Bin => new Rect(22,542,219,59);
+        // Use the label's actual bounds for both drawing and picking. The handle
+        // and padding belong to the whole group. Only the bin splits a group.
+        static Rect LineRect(Rect rect, bool fused, bool lower, bool ghost = false)
+        {
+            float y = rect.center.y + (ghost ? 0 : 7);
+            if (fused) y += lower ? 19 : -19;
+            return new Rect(rect.x + 6, y - 18, rect.width - 12, 36);
+        }
+        enum Removal { Group, Upper, Lower }
+        Removal RemovalAt(int index, DojoSlot slot)
+        {
+            if (!slot.Fused) return Removal.Group;
+            var rect = SlotRect(index);
+            if (LineRect(rect, true, false).Contains(down)) return Removal.Upper;
+            if (LineRect(rect, true, true).Contains(down)) return Removal.Lower;
+            return Removal.Group;
+        }
         internal static Rect TabRect(int index) => new Rect(249+index*187,17,175,51);
         internal static Rect Finish => new Rect(850,542,248,59);
         static Rect Close => new Rect(1044,17,54,51);
@@ -167,7 +184,16 @@ namespace Moonwell.Dojo3D
             var edited = new List<DojoSlot>(bar);
             if (from >= 0)
             {
-                if (Bin.Contains(point)) edited.RemoveAt(from);
+                if (Bin.Contains(point))
+                {
+                    var slot = bar[from];
+                    switch (RemovalAt(from, slot))
+                    {
+                        case Removal.Upper: edited[from] = new DojoSlot(slot.Second, slot.rank); break;
+                        case Removal.Lower: edited[from] = new DojoSlot(slot.First, slot.FirstRank); break;
+                        default: edited.RemoveAt(from); break;
+                    }
+                }
                 else if (boundary >= 0 || target >= bar.Count)
                 {
                     if (!DojoEdit.Insert(edited,from,boundary >= 0 ? Math.Min(boundary,bar.Count) : bar.Count)) return;
@@ -298,13 +324,28 @@ namespace Moonwell.Dojo3D
             var bar = data.Bar(side);
             var mouse = pointer;
             bool moving = Held && (mouse-down).sqrMagnitude >= 25;
+            bool deleting = moving && source >= 0 && Bin.Contains(mouse);
             int over = SlotAt(mouse), gap = BoundaryAt(mouse);
             Frame(new Rect(20,89,1080,233),Rim,Ink);
             Text(39,94,255,49,"→  连段顺序",24,Light,true);
             string hint = "拖动整格换位    /    拖到箭头插入";
+            string binLabel = "移除整格";
             if (moving)
             {
-                if (source >= 0 && Bin.Contains(mouse)) hint = "移除第 " + (source+1) + " 格";
+                if (deleting)
+                {
+                    var slot = bar[source];
+                    var removal = RemovalAt(source, slot);
+                    if (removal == Removal.Group)
+                        hint = "移除第 " + (source+1) + " 格    " + Summary(slot);
+                    else
+                    {
+                        bool upper = removal == Removal.Upper;
+                        string first = Part(slot.First, slot.FirstRank), second = Part(slot.Second, slot.rank);
+                        binLabel = "移除 " + (upper ? first : second);
+                        hint = "第 " + (source+1) + " 格    " + binLabel + "    /    保留 " + (upper ? second : first);
+                    }
+                }
                 else if (gap >= 0) hint = action >= 0 && bar.Count == Slots ? "六格已满" : "插入此处";
                 else if (over >= bar.Count) hint = "移至末尾";
                 else if (over < 0 || over == source) hint = "松开取消";
@@ -375,15 +416,23 @@ namespace Moonwell.Dojo3D
                 Button(Reset,"复位木桩",false,true,15);
                 Text(357,472,722,36,"同一动作最多 ×6     ·     蓄力 → 逆横斩 / 上挑 可接居合",16,Sub,false,TextAnchor.MiddleRight);
             }
-            bool deleting = source >= 0 && Bin.Contains(mouse);
-            if (deleting) Frame(Bin,Light,Slate); else DashBox(Bin,Rim);
-            Text(Bin.x,Bin.y,Bin.width,Bin.height,"拖到这里移除",20,Light,true,TextAnchor.MiddleCenter);
+            if (deleting)
+            {
+                Frame(Bin,Light,Slate);
+                Text(Bin.x,Bin.y,Bin.width,Bin.height,binLabel,20,Light,true,TextAnchor.MiddleCenter);
+            }
+            else
+            {
+                DashBox(Bin,Rim);
+                Text(Bin.x,Bin.y+3,Bin.width,29,"拖到这里移除",19,Light,true,TextAnchor.MiddleCenter);
+                Text(Bin.x+5,Bin.y+31,Bin.width-10,23,"拖动作删一行 · 拖把手删整格",14,Sub,false,TextAnchor.MiddleCenter);
+            }
             Text(270,545,255,52,"Tab / Esc  返回演武场",16,Sub);
             Button(Presets,recipes?"基础动作":"连段预设",recipes);
             Button(UndoButton,"撤销",false,history.Count>0);
             Button(Finish,"完成并试招",true,true,23);
 
-            if (moving && Held && Event.current.type == EventType.Repaint)
+            if (moving && !deleting)
             {
                 var item = source >= 0 ? bar[source] : new DojoSlot(Actions[action]);
                 float height = item.Fused ? 89 : 53;
@@ -395,9 +444,13 @@ namespace Moonwell.Dojo3D
 
         void Lines(Rect rect, DojoSlot s, Color color, bool ghost=false)
         {
-            float y = rect.center.y + (ghost ? 0 : 7);
-            Text(rect.x+6,y-18-(s.Fused?19:0),rect.width-12,36,Part(s.First,s.FirstRank),21,color,true,TextAnchor.MiddleCenter);
-            if (s.Fused) Text(rect.x+6,y+1,rect.width-12,36,Part(s.Second,s.rank),21,color,true,TextAnchor.MiddleCenter);
+            void DrawLine(bool lower, string value)
+            {
+                var line = LineRect(rect, s.Fused, lower, ghost);
+                Text(line.x,line.y,line.width,line.height,value,21,color,true,TextAnchor.MiddleCenter);
+            }
+            DrawLine(false, Part(s.First,s.FirstRank));
+            if (s.Fused) DrawLine(true, Part(s.Second,s.rank));
         }
 
         void Hud(DojoLoadout data, float w, float h, int count, string current, int hits, string totalDamage)

@@ -41,6 +41,8 @@ function save(meta,sample){
 for(const id of ['idle','run'])save({id,duration:id==='run'?cat.durations.run:3.6,cuts:[]}, t=>{cat.pose(id,t);return [0,0]});
 function bake(id,list,r=1,opt={},index=0){
  const plan=poser.set(list,{ranks:list.map((_,j)=>j===index?r:1),...opt}),n=plan.moves[index],s=n.stats||{};
+ // Take the airborne kick from the staged jump without baking the previous jump's altitude.
+ if(id==='airJump')n.boost=true;
  let key=n.release?(n.key==='reverse'?'iaiWide':'iaiUp'):n.key;
  const cuts=plan.cuts.filter(c=>c.n===n).map(c=>({a:c.a-n.start,b:c.b-n.start,hit:(c.hit??(key==='cleave'?Math.max(c.a,c.b-.060):c.a+(c.b-c.a)*(key==='rise'?.43:.54)))-n.start,damage:c.damage||n.damage||100}));
  const meta={id,key,label:n.name,rank:r,duration:n.duration,join:n.join,seat:n.seat||0,contact:n.contact||0,reach:s.reach||0,radius:s.radius||0,angle:s.angle||0,width:s.width||0,lift:s.lift||0,hang:s.hang||0,cuts};
@@ -55,5 +57,7 @@ for(const id of ['jump','dash','guard'])bake(id,[[id]]);
 for(const guard of ['miss','perfect'])bake(guard,[['guard']],1,{guard});
 bake('charge',[['charge'],['reverse']]);
 for(const {id,one,two} of new Set(book.recipes.values()))bake(id,[[one,two],...([one,two].includes('charge')?[['reverse']]:[])]);
+bake('dashLink',[['dash'],['dash']],1,{},1);
+bake('airJump',[['jump']]);
 out.writeInt32LE(count,ad);
 fs.writeFileSync(path.join(__dirname,'../../Assets/Resources/Dojo3D/Soot.bytes'),out.subarray(0,p));console.log(count,p);

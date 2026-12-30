@@ -218,6 +218,13 @@ namespace Moonwell.Dojo3D
             Queue(key, rank, origin, pos, Facing(dir), key == "thrust" ? .134f : .26f);
         }
 
+        public void DashLink(Vector3 pos, Vector3 from, Vector3 to)
+        {
+            // Keep the heel mark on the incoming path and at the actual take-off height.
+            var pivot = pos + Y * .075f;
+            Queue("dashLink", 1, pivot - Facing(from) * .16f, pivot, Facing(to), .23f);
+        }
+
         void Queue(string key, int rank, Vector3 origin, Vector3 pos, Vector3 dir, float life)
         {
             if (cues.Count >= 96) cues.RemoveAt(0);
@@ -233,6 +240,9 @@ namespace Moonwell.Dojo3D
             var fire = high ? Violet : Sea;
             switch (c.key)
             {
+                case "dashLink":
+                    KickOff(c, right, t, f);
+                    break;
                 case "impact":
                     Star(c.pos, (high ? .72f : .43f) * f * f, Lemon);
                     Burst(c.pos, t, high ? 1.12f : .69f, high ? 13 : 8, Gold);
@@ -299,6 +309,36 @@ namespace Moonwell.Dojo3D
                     Star(guard, (parry ? .91f : .46f) * f, parry ? Gold : Mint);
                     Burst(guard, t, parry ? 1.22f : .64f, 13, parry ? Gold : Sea);
                     break;
+            }
+        }
+
+        void KickOff(Cue c, Vector3 right, float t, float f)
+        {
+            var back = Facing(c.origin - c.pos);
+            float spread = 1f - f * f * f;
+            Arc(c.origin, back, .33f + .91f * spread, .092f * f, -1.04f, 2.08f, Sea, Mint, .77f * f);
+            Arc(c.pos, -c.dir, .27f + .62f * spread, .14f * f, -1.32f, 2.64f, Teal, Mint, .94f * f);
+
+            // The spray carries incoming momentum across a turn. Bias it backwards
+            // even for a straight double dash, where subtracting equal vectors gives zero.
+            var kick = Facing(-back - c.dir * 1.5f);
+            var side = Vector3.Cross(Y, kick);
+            for (int i = -3; i <= 3; ++i)
+            {
+                float angle = i * .35f;
+                var ray = kick * Cos(angle) + side * Sin(angle);
+                float length = i % 2 == 0 ? 1.35f : .93f;
+                var tip = c.pos + ray * (.3f + spread * length) + Y * (.15f * Sin(t * PI));
+                Shard(tip - ray * (.42f * f), tip, .056f * f, Tint(Teal, .32f * f), Tint(Mint, f));
+            }
+
+            // The second push leaves two short, low rails along the outgoing path.
+            for (int sign = -1; sign <= 1; sign += 2)
+            {
+                var edge = c.pos + right * (sign * .61f) + Y * .12f;
+                var tail = edge + c.dir * (1.84f * t * t - .35f);
+                var nose = edge + c.dir * (.13f + 2.44f * t);
+                Shard(tail, nose, .074f * f, Tint(Sea, .42f * f), Tint(Lemon, f));
             }
         }
 

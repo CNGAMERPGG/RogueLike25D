@@ -49,7 +49,7 @@ namespace Moonwell.Dojo3D
             {
                 try
                 {
-                    if (Time.realtimeSinceStartupAsDouble - started > 34)
+                    if (Time.realtimeSinceStartupAsDouble - started > 45)
                         throw new TimeoutException("Timeout on clip " + (dojo ? dojo.Active : "<no dojo>"));
                     if (!run.MoveNext()) break;
                 }
@@ -213,6 +213,54 @@ namespace Moonwell.Dojo3D
                 $"{key} ends grounded without replaying");
         }
 
+        IEnumerable AirAndDash()
+        {
+            var d=dojo.Loadout;
+            d.space=new List<DojoSlot> { new DojoSlot("jump"), new DojoSlot("jump"), new DojoSlot("jump") };
+            d.shift=new List<DojoSlot> { new DojoSlot("JD",2,3) };
+            foreach(var wait in ResetPlayer()) yield return wait;
+            // A third tap inside the first jump's buffer must survive the second one.
+            for(int i=0;i<3;i++)
+                foreach(var wait in Tap(Key.Space)) yield return wait;
+            double end=Time.realtimeSinceStartupAsDouble+1;
+            while(dojo.AirJumps<3 && Time.realtimeSinceStartupAsDouble<end)yield return null;
+            Check(dojo.AirJumps==3 && dojo.Active=="airJump" && dojo.Position.y>.1f,
+                "three separate jump slots take off three times without landing");
+            foreach(var wait in Tap(Key.Space)) yield return wait;
+            while(dojo.ActionTime<.23f && Time.realtimeSinceStartupAsDouble<end) yield return null;
+            Check(dojo.AirJumps==3,"no fourth jump from wrapping to slot one");
+            foreach(var wait in Tap(Key.LeftShift)) yield return wait;
+            Check(dojo.Active=="cleave2" && dojo.AirJumps==3 && dojo.Position.y>.1f,
+                "a different binding uses the ranked cleave at the jump limit");
+            end=Time.realtimeSinceStartupAsDouble+2;
+            while(dojo.Active!="idle" && Time.realtimeSinceStartupAsDouble<end) yield return null;
+            foreach(var wait in Tap(Key.LeftShift)) yield return wait;
+            Check(dojo.Active=="JD" && dojo.AirJumps==1 && d.shift[0].JumpRank==3 && d.shift[0].rank==2,
+                "landing restores the untouched jump + cleave fusion");
+
+            // Compare two identical taps, once on one slot and once on adjacent slots.
+            d.shift=new List<DojoSlot>();
+            for(int count=1;count<=2;count++)
+            {
+                d.shift.Add(new DojoSlot("dash"));
+                foreach(var wait in ResetPlayer()) yield return wait;
+                foreach(var wait in Tap(Key.LeftShift)) yield return wait;
+                float elapsed=dojo.ActionTime;
+                Press(Key.LeftShift);
+                end=Time.realtimeSinceStartupAsDouble+1;
+                do
+                {
+                    yield return null;
+                    elapsed+=Mathf.Min(.1f,Time.deltaTime);
+                    Press();
+                } while(elapsed-dojo.ActionTime<.12f && Time.realtimeSinceStartupAsDouble<end);
+                float cut=elapsed-dojo.ActionTime;
+                Check(count==1 ? dojo.Active=="dash" && cut>=.31f && cut<.34f :
+                    dojo.Active=="dashLink" && cut>=.169f && cut<.24f,
+                    $"dash slots={count}, previous motion cut at {cut:F3}s, pose={dojo.Active}");
+            }
+        }
+
         void CheckModel()
         {
             var skin=FindAnyObjectByType<SkinnedMeshRenderer>();
@@ -301,9 +349,13 @@ namespace Moonwell.Dojo3D
             var keys = dojo.Loadout.space;
             Check(keys.Count==2 && keys[0].id=="jump" && keys[1].id=="JD" && keys[1].rank==2,
                 "mouse selects Space, stacks cleave, swaps entire slot from its lower line");
+            foreach (var wait in Gesture(secondSlot+Vector2.down*12,DojoPanel.Bin.center)) yield return wait;
+            Check(keys.Count==2 && keys[1].id=="cleave" && keys[1].rank==2,
+                "dragging the upper line to the bin keeps the ranked attack");
+            foreach (var wait in Gesture(DojoPanel.ActionRect(7).center,secondSlot)) yield return wait;
             foreach (var wait in Gesture(DojoPanel.Finish.center,DojoPanel.Finish.center)) yield return wait;
             Check(!dojo.Editing && dojo.Active=="idle","finish button returns without attacking");
-            foreach (var wait in KeyPair(Key.Space,"jump","JD",.29f)) yield return wait;
+            foreach (var wait in KeyPair(Key.Space,"jump","cleave2",.29f)) yield return wait;
             foreach (var wait in Tap(Key.Tab)) yield return wait;
             foreach (var wait in Tap(Key.Tab)) yield return wait;
             Check(!dojo.Editing, "Tab returns to play");
@@ -349,6 +401,7 @@ namespace Moonwell.Dojo3D
             foreach (var wait in Tap(Key.LeftShift)) yield return wait;
             Check(dojo.Active == "idle" && (dojo.Position - spawn).sqrMagnitude < .01f,
                 "empty Shift bar does not fall back to dash");
+            foreach(var wait in AirAndDash()) yield return wait;
         }
     }
 }

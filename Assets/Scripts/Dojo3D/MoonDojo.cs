@@ -26,12 +26,16 @@ namespace Moonwell.Dojo3D
         internal int Count => targets.Count;
         internal Vector3 FirstTarget => targets.Position(0);
         internal bool Editing => panel.Open;
-        internal string Active => move.id;
+        internal string Active => pose.id;
+        internal int AirJumps => airJumps;
+        internal float ActionTime => clock;
 
-        Move move,air;
+        Move move,pose,air;
         Vector3 cameraFocus,ground,origin,aim,facing;
         float clock,travel,airTime,airScale,residual,speed,fade,transition,pause,bonus,bonusLife,damageScale;
         int airJumps,serial,nextAction,actionRank,drawRank;
+        int lastButton=-1, dashStep, bufferedSteps;
+        const float DashCut=.17f;
         float queueTime,guardTap,dashScale,fusedPeak;
         readonly int[] nextSlot=new int[4];
         readonly float[] comboTime=new float[4];
@@ -115,7 +119,8 @@ namespace Moonwell.Dojo3D
             Array.Clear(comboTime,0,comboTime.Length);
             Array.Clear(nextSlot,0,nextSlot.Length);
             queueTime=0;
-            nextAction=-1;
+            lastButton=nextAction=-1;
+            bufferedSteps=dashStep=0;
             drawRank=0;
         }
 
@@ -203,13 +208,25 @@ namespace Moonwell.Dojo3D
 
         void Queue(int action)
         {
+            // Preserve rapid taps only within the authored run. Never carry a tap
+            // around to slot zero or into a different attack.
+            var bar=Loadout.Bar(action);
+            if(nextAction==action && bar.Count>1)
+            {
+                int at=comboTime[action]>0?nextSlot[action]%bar.Count:0;
+                int following=at+bufferedSteps+1;
+                string id=bar[at].id;
+                if(following<bar.Count && (id=="jump" || id=="dash") && bar[following].id==id)
+                    bufferedSteps++;
+            }
+            else bufferedSteps=0;
             nextAction=action;queueTime=.32f;
         }
 
         void Begin(Move next,float blend)
         {
             actor.Capture();
-            move=next;
+            move=pose=next;
             standing=next.id=="idle" || next.id=="run";
             label=standing?(next.id=="run"?"移动":"待机"):next.label;
             clock=travel=fade=0;speed=damageScale=dashScale=1;
@@ -218,14 +235,25 @@ namespace Moonwell.Dojo3D
             serial+=8;
         }
 
-        bool CanStart(DojoSlot next)
+        bool CanStart(DojoSlot next, bool dashLink)
         {
             if(standing)return true;
             if(move.key=="guard")return clock>=move.join;
+            if(dashLink)return clock>=DashCut;
             // Only a deliberate dash can interrupt. A held combo must finish its previous strike.
             if(next.id=="dash" && nextAction>=0)return move.id!="dash" || clock>=move.join;
             if(move.id=="jump")return clock >= (next.First=="jump" ? .20f : .21f);
             return clock>=move.join;
+        }
+
+        static int JumpLimit(List<DojoSlot> chain)
+        {
+            // One normal double jump remains available. Extra jumps must be
+            // separate steps, never copies stacked on one slot.
+            int count=0;
+            foreach(var slot in chain)
+                if(slot.First=="jump")count++;
+            return Mathf.Max(2,count);
         }
 
         void TryCast(int button,Vector3 walk)
@@ -234,13 +262,33 @@ namespace Moonwell.Dojo3D
             if(chain.Count==0){nextAction=-1;return;}
             int index=comboTime[button]>0?nextSlot[button]%chain.Count:0;
             var s=chain[index];
+            bool dashLink=s.id=="dash" && move.id=="dash" && lastButton==button &&
+                index>0 && chain[index-1].id=="dash";
+            if(!CanStart(s,dashLink))return;
+
+            // Resolve against the actor at execution time, not when the press was
+            // queued. A jump attack in midair consumes just the strike, even when
+            // all jumps are spent. The next grounded use still gets the fusion.
+            bool airborne=air!=null || Position.y>.01f;
+            if(airborne && s.Fused && s.First=="jump" && s.Second!="dash" && s.Second!="charge")
+                s=new DojoSlot(s.Second,s.rank);
             bool jumps=s.First=="jump";
-            if(jumps && airJumps>=2){nextAction=-1;return;}
-            if(!CanStart(s))return;
+            if(jumps && airJumps>=JumpLimit(chain))
+            {
+                nextAction=-1;
+                bufferedSteps=0;
+                return;
+            }
 
             // Advance this binding only after its slot can actually play.
-            nextAction=-1;
+            if(nextAction==button && bufferedSteps>0)
+            {
+                bufferedSteps--;
+                queueTime=.32f;
+            }
+            else nextAction=-1;
             nextSlot[button]=(index+1)%chain.Count;
+            lastButton=button;
             Move prior=move;
             bool linked=!standing && clock>=prior.join;
             int oldRank=actionRank;
@@ -252,7 +300,7 @@ namespace Moonwell.Dojo3D
             bool draw=clip.key=="iaiWide" || clip.key=="iaiUp";
             bool natural=linked && (prior.key=="slash" && clip.key=="reverse" || prior.key=="reverse" && clip.key=="slash"
                 || prior.key=="rise" && clip.key=="cleave" || prior.key=="cleave" && clip.key=="rise");
-            Begin(clip,draw?.035f:natural?.095f:.075f);
+            Begin(clip,draw?.035f:dashLink?.045f:natural?.095f:.075f);
             if (natural)
             {
                 float skip=oldRank>=6?.05f:oldRank>=3?.10f:.17f;
@@ -262,15 +310,31 @@ namespace Moonwell.Dojo3D
             panel.Selected=button;
             label=(draw?"居合 · ":"")+DojoPanel.Summary(s);
             bool movement=id=="jump" || id=="dash" || id=="JF";
+            Vector3 priorFacing=facing;
             facing=movement && walk.sqrMagnitude>0?walk:aim;
             dashScale=Mobility(s.DashRank);
+            dashStep=dashLink?dashStep+1:1;
+            if(dashLink)
+            {
+                // Alternate the planted foot, pivot to the new input and push
+                // back off without carrying any displacement from the old step.
+                if(dashStep%2==0)pose=actor["dashLink"];
+                fx.DashLink(Position,priorFacing,facing);
+                label=dashStep+" 段闪避";
+            }
             if (jumps)
             {
                 air=clip;
                 airTime=fusedPeak=0;
                 airScale=Mobility(s.JumpRank);
                 airJumps++;
-                if(airJumps==2 && id=="jump")label="二段跳";
+                if(airJumps>1 && id=="jump")
+                {
+                    pose=actor["airJump"];
+                    label=airJumps+" 段跳";
+                    // Skip the grounded crouch, keeping the actual height at take-off.
+                    clock=airTime=.061f;
+                }
                 residual=Mathf.Max(0,Position.y);
             }
             if(s.Fused && clip.cuts.Length>0 && actionRank>1)
@@ -319,7 +383,7 @@ namespace Moonwell.Dojo3D
             fx.Step(dt);
             for(int i=0;i<comboTime.Length;i++)comboTime[i]-=dt;
             queueTime-=dt;bonusLife-=dt;
-            if(queueTime<=0)nextAction=-1;
+            if(queueTime<=0){nextAction=-1;bufferedSteps=0;}
             int input=nextAction>=0?nextAction:held;
             if(input>=0)TryCast(input,walk);
             if(guardTap>0)
@@ -337,7 +401,7 @@ namespace Moonwell.Dojo3D
             clock+=dt*speed;fade+=dt;
             if(standing)clock%=move.duration;
             if(move.key=="charge" && clock>=move.join)drawRank=actionRank;
-            var motion=actor.Sample(move,clock,transition>0?Mathf.SmoothStep(0,1,fade/transition):1);
+            var motion=actor.Sample(pose,clock,transition>0?Mathf.SmoothStep(0,1,fade/transition):1);
             if(standing || move.id=="jump")
                 ground+=walk*(4.1f*dt);
             else ground+=facing*((motion.x-travel)*dashScale);
