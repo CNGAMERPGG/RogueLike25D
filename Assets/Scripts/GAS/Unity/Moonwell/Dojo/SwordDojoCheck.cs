@@ -7,6 +7,12 @@ namespace RogueLike25D.GAS
 {
     internal sealed partial class MoonwellView
     {
+        internal static bool AtSwordContact(SwordPractice practice)
+        {
+            SwordTrack(practice,out _,out int frame);
+            return frame==6;
+        }
+
         internal void CheckDojoLayout()
         {
             layoutOnly=true;
@@ -48,10 +54,27 @@ namespace RogueLike25D.GAS
             void Step(Press press=0, V aim=default, V move=default, Press held=0) =>
                 s.Advance(new Command { Aim=aim.Length>0?aim:right, Move=move, Buttons=press },held);
             void Wait(int ticks) { for(int n=0;n<ticks;n++) Step(); }
+            // Compare authored frames at 1x. Simulation ticks deliberately
+            // exclude the extra hit stop on ordinary and critical strikes.
+            void CheckCadence(string label,params int[] expected)
+            {
+                s.Reset();
+                for (int tick=0;tick<160 && s.Hits<expected.Length;tick++)
+                {
+                    int before=s.Hits;
+                    Step(tick==0?Press.Attack:0,right,default,Press.Attack);
+                    if (s.Hits==before) continue;
+                    Require(s.Hits==before+1 && s.Ticks==expected[before],
+                        label+" hit "+(before+1)+" at "+s.Ticks+", expected "+expected[before]);
+                    Require(s.ContactDelta==0 && MoonwellView.AtSwordContact(s),label+" pose missed contact");
+                }
+                Require(s.Hits==expected.Length && s.Whiffs==0,label+" missed hit "+s.Hits);
+                Debug.Log("[DOJO] "+label+" hit ticks "+string.Join(",",expected));
+            }
             yield return null;
             Step(Press.Attack);
             yield return null;
-            Wait(32);
+            Wait(42);
             Require(!s.Playing && s.Next==1 && s.Hits==1 && s.Damage>0,"one tap must not autoplay");
             Step(Press.Attack,up);
             Wait(37);
@@ -60,13 +83,17 @@ namespace RogueLike25D.GAS
             Step(Press.Attack,new V(-1,0));
             Wait(60);
             Require(s.Whiffs==1 && s.Hits==0 && s.Damage==0,"auto-turned toward post");
-            s.Reset();
-            Step(Press.Attack);
-            for(int i=0;i<110 && s.Hits<4;i++) Step(0,right,default,Press.Attack);
-            Require(s.Hits==4 && s.Whiffs==0,"held chain "+s.Hits);
+            CheckCadence("flow",14,32,54,74);
+            deck.LoadExample(10); CheckCadence("reset",14,52,90);
+            deck.LoadExample(6); CheckCadence("sheathe",14,42);
+            deck.Clear(); deck.Place(SwordMove.Slash);
+            CheckCadence("slash",14);
+            deck.Stack(1); CheckCadence("step slash",22);
+            deck.Stack(4); CheckCadence("turn slash",36);
+            deck.LoadExample(0);
             s.Reset();
             for(int n=0;n<8;n++) Step(Press.Attack,right,default,Press.Attack);
-            Wait(24);
+            Wait(36);
             Require(s.Hits==1 && !s.Playing,"release queued an unwanted attack");
             s.Reset();
             Step(Press.Weapon,right);
@@ -81,7 +108,7 @@ namespace RogueLike25D.GAS
             Wait(33);
             Require(s.Hero.Pos.Y<Court.Shrine.Y-60 && !s.Playing,"dodge travel");
             for(int n=0;n<6;n++) Step(Press.Attack,right,default,Press.Attack);
-            Wait(26);
+            Wait(38);
             Require(!s.Playing && s.Next==1,"bar change created a phantom second attack");
             for (int i=0;i<175;i++) Step(0,right,up);
             Require(Court.Open(s.Hero.Pos) && s.Hero.Pos.Y>0,"court boundary");
@@ -122,15 +149,15 @@ namespace RogueLike25D.GAS
             Require(!s.Editing && (s.Hero.Pos-pos).Length==0,"editor teleported player");
             deck.LoadExample(6);
             s.Reset();
-            Step(Press.Attack); Wait(23);
+            Step(Press.Attack); Wait(48);
             Step(Press.Attack);
             Require(!s.DrawCut && s.Active==0,"idle draw after missing the window");
             s.Reset();
             Step(Press.Attack);
             for(int n=0;n<12;n++) Step(0,right,default,Press.Attack);
             Step(Press.Attack);
-            for(int n=0;n<10 && !s.DrawCut;n++) Step();
-            Require(s.DrawCut,"missed a buffered draw");
+            for(int n=0;n<32 && !s.DrawCut;n++) Step();
+            Require(s.DrawCut && s.Ticks==36,"missed a buffered draw");
             for (int i=0;i<SwordDeck.Examples.Length;i++)
             {
                 deck.LoadExample(i); s.Reset();

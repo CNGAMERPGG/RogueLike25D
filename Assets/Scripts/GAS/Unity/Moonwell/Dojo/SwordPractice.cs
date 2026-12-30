@@ -40,7 +40,12 @@ namespace RogueLike25D.GAS
         internal bool Flying => boltTime > 0;
         internal bool Charging => Playing && Posture == SwordMove.Charge && charged && holdTicks < 60;
         internal bool Armed => Playing && Posture == SwordMove.Guard && Hero.Guard > 0;
-        int age, contact, length, queued, buffer, wind, holdTicks, boltTime, freeze;
+        int age, contact, length, handoff, queued, buffer, wind, holdTicks, boltTime, freeze;
+        internal int ContactDelta => age-contact;
+        internal int WindupTicks => contact;
+        internal int RecoveryTicks => length-contact;
+        internal int LinkTicks => handoff-contact;
+        internal bool FlowingIn { get; private set; }
         bool charged, struck, deflected;
         V origin;
         float carryHeight, travel;
@@ -51,6 +56,8 @@ namespace RogueLike25D.GAS
             Atlas = new SwordAtlas();
             Hero = new Fighter { Id = 1, Points = (int[])Blades.Balanced.Clone(), Forge = new ForgeBuild { Weapon = 0 } };
             Hero.Slots[0] = Skill.Magic;
+            // The rehearsal blade uses the original cadence, without allocation bonuses.
+            Hero.Points[(int)Stat.Haste]=0;
             CombatAttributes.Initialize(Hero);
             Posts = new Enemy[3];
             for (int i=0;i<Posts.Length;i++)
@@ -133,7 +140,10 @@ namespace RogueLike25D.GAS
             if (press >= 0)
             {
                 queued = press;
-                buffer = 14;
+                // A second deliberate tap can queue the next cut during anticipation.
+                // A held button is sampled at the link and never becomes a queued tap.
+                buffer = Playing && press==Deck.Bar && Posture<=SwordMove.Thrust && Active+1<Plan.Length
+                    ? Mathf.Max(14,handoff-age+1) : 14;
             }
             if (freeze>0) { freeze--; return; }
             Ticks++;
@@ -190,9 +200,10 @@ namespace RogueLike25D.GAS
             }
             Hero.Pos=p;
         }
-        void Start(int bar,V aim,V move)
+        void Start(int bar,V aim,V move,bool linked=false)
         {
             Deck.Switch(bar);
+            FlowingIn=linked;
             queued=-1; buffer=0;
             if (Plan.Length==0) { Note="该栏为空，按 B 编排"; return; }
             Active = Next;
@@ -214,21 +225,7 @@ namespace RogueLike25D.GAS
             Frame=Beat.From;
             Progress=0;
             Note=Beat.Title;
-            // Source frame markers determine anticipation and follow through. Gameplay
-            // timing uses the same sword stats as the campaign, never a playback timer.
-            float ratio=(Beat.Hit-Beat.From+1f)/(Beat.To-Beat.From+1f);
-            length = Mathf.RoundToInt(baseHit.Period*60*100/Hero.StatValue(Stat.Haste)) + 2*tier;
-            if (kind==SwordMove.Rise) length+=4;
-            if (kind==SwordMove.Down) length+=8;
-            if (DrawCut) length=17;
-            if (Beat.Link=="同向复位" || Beat.Link=="复位") length+=7;
-            if (kind==SwordMove.Charge) length=25+9*tier;
-            if (kind==SwordMove.Dodge) length=15+3*tier;
-            if (kind==SwordMove.Jump) length=30+6*tier;
-            if (kind==SwordMove.Guard) length=28+5*tier;
-            contact=DrawCut?5:Mathf.Clamp(Mathf.RoundToInt(length*ratio),4,length-4);
-            if(kind==SwordMove.Charge) contact=length-4;
-            if(kind==SwordMove.Jump) contact=length/2;
+            SetTiming(kind,tier);
             travel=kind==SwordMove.Dodge?66+tier*29 : kind==SwordMove.Jump?(move.Length>.01f?45:0) :
                 kind==SwordMove.Thrust?(tier==2?99:14+tier*15) :
                 kind==SwordMove.Guard || kind==SwordMove.Charge ? 0 : (DrawCut?25:4+tier*3);
@@ -239,6 +236,48 @@ namespace RogueLike25D.GAS
                 Hero.PerfectGuardTicks=WeavePlan.PerfectTicks;
             }
             if (kind==SwordMove.Dodge || kind==SwordMove.Jump) play?.Invoke("step");
+        }
+
+        void SetTiming(SwordMove kind,int tier)
+        {
+            // The sequence is authored at 30 fps, simulation runs at 60 Hz.
+            // From..To is inclusive and ALREADY shortened at natural links.
+            const int ticksPerFrame=2;
+            // The first few frames of an exhibition take are idle, before input.
+            int start=Mathf.Max(Beat.From,Beat.Clip.parts[0].start);
+            if(kind<=SwordMove.Thrust)
+            {
+                contact=Mathf.Max(4,(Beat.Hit-start)*ticksPerFrame);
+                // A late input after the blade returned to rest needs a fresh
+                // windup. Only a live link can borrow the previous pose.
+                if(!FlowingIn && Active>0 && !DrawCut && Beat.Link!="同向复位" && Beat.Link!="复位")
+                    contact=Mathf.Max(contact,14);
+                int tail=(Beat.To+1-Beat.Hit)*ticksPerFrame;
+                int settle=(kind==SwordMove.Down ? 26 : 24)+tier*2;
+                int recovery=Mathf.Clamp(tail,18,settle);
+                // Do not lock input for the idle hold at the end of a preview.
+                // Preserve the extra time for actually returning the sword to its sheath.
+                if(Slot.Sheathe && Active+1<Plan.Length && Plan[Active+1].Link=="后摇收刀")
+                    recovery=Mathf.Max(recovery,tail);
+                // Carry the launch into the follow-up instead of landing at the seam.
+                if(kind==SwordMove.Rise && tier==2 && Active+1<Plan.Length && Plan[Active+1].Link=="浮空追击")
+                    recovery=Mathf.Max(recovery,tail+10);
+                length=contact+recovery;
+                handoff=contact+Mathf.Clamp(tail,6,recovery);
+                return;
+            }
+            if(kind==SwordMove.Charge)
+            {
+                contact=Mathf.Max(4,(Beat.Hit-start)*ticksPerFrame);
+                length=contact+4;
+                handoff=contact+1;
+                return;
+            }
+            // Defensive actions keep their existing gameplay windows.
+            length=kind==SwordMove.Dodge ? 15+3*tier : kind==SwordMove.Jump ? 30+6*tier : 28+5*tier;
+            float ratio=(Beat.Hit-Beat.From+1f)/(Beat.To-Beat.From+1f);
+            contact=kind==SwordMove.Jump ? length/2 : Mathf.Clamp(Mathf.RoundToInt(length*ratio),4,length-4);
+            handoff=kind==SwordMove.Dodge ? length-2 : kind==SwordMove.Jump ? length*2/3 : length-4;
         }
 
         void Act(V aim,V move,Press held)
@@ -253,8 +292,9 @@ namespace RogueLike25D.GAS
             }
             ++age;
             Progress=age/(float)length;
-            Frame=age<=contact ?
-                Mathf.RoundToInt(Mathf.Lerp(Beat.From,Beat.Hit,age/(float)contact)) :
+            // Never round up to a contact pose before damage is actually applied.
+            Frame=age<contact ?
+                Mathf.FloorToInt(Mathf.Lerp(Beat.From,Beat.Hit,age/(float)contact)) :
                 Mathf.RoundToInt(Mathf.Lerp(Beat.Hit,Beat.To,(age-contact)/(float)(length-contact)));
             if (kind==SwordMove.Guard)
             {
@@ -273,7 +313,7 @@ namespace RogueLike25D.GAS
                 float distance=At(age)-At(age-1);
                 if(distance>0) Move(Direction*distance,Hero.Dash>0 || AirHeight>12 || kind==SwordMove.Thrust && tier==2);
             }
-            if (age==contact-2 && kind<=SwordMove.Thrust)
+            if (age==contact-3 && kind<=SwordMove.Thrust)
                 play?.Invoke(DrawCut?"draw":kind==SwordMove.Thrust?"stab":kind==SwordMove.Down?"spin":"slash");
             if (age==contact)
             {
@@ -291,9 +331,7 @@ namespace RogueLike25D.GAS
             bool release=kind==SwordMove.Charge && hasNext;
             bool connect=hasNext && (queued==Deck.Bar || Requested(held)==Deck.Bar || release || deflected);
             bool join=hasNext && Plan[next].Link!="复位" && Plan[next].Link!="同向复位";
-            int seam = kind==SwordMove.Jump || (kind==SwordMove.Rise && tier==2) ? Mathf.Max(contact+3,length*2/3) :
-                kind==SwordMove.Dodge ? length-2 : kind==SwordMove.Guard ? (deflected?age:length-4) :
-                kind==SwordMove.Charge ? contact+1 : Mathf.Max(contact+5,length-5);
+            int seam = deflected && kind==SwordMove.Guard ? age : handoff;
             if (age<length && !(connect && join && age>=seam)) return;
             bool stanceOnly=hasNext && (Plan[next].Link=="后摇收刀" || Plan[next].Link=="空中借力" ||
                 Plan[next].Link=="空中接招" || Plan[next].Link=="浮空追击" || Plan[next].Link=="空中下劈" ||
@@ -307,7 +345,7 @@ namespace RogueLike25D.GAS
             if (!hasNext) wind=0;
             if (connect)
             {
-                Start(Deck.Bar,aim,move);
+                Start(Deck.Bar,aim,move,join);
             }
         }
 

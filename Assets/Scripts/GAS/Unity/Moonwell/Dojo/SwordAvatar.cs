@@ -71,17 +71,31 @@ namespace RogueLike25D.GAS
             int age=s.Frame-beat.Hit;
             int tier=SwordSequence.Tier(s.Slot);
             track=s.DrawCut?(s.Posture==SwordMove.Rise?30:29):2+(int)s.Posture*3+tier;
-            // Anchor the cut to the real contact frame, even for shortened
-            // recovery links. Keep the last four poses for the follow-through.
+            // Spend extra windup on loading the blade. The last three poses
+            // before contact and the initial follow-through stay fast.
+            if (s.Posture<=SwordMove.Thrust)
+            {
+                int offset=s.ContactDelta;
+                int drive=Mathf.Min(6,s.WindupTicks);
+                if (offset < -drive)
+                {
+                    float t=Mathf.InverseLerp(-s.WindupTicks,-drive,offset);
+                    frame=Mathf.RoundToInt(Mathf.Lerp(s.FlowingIn?2:0,3,t));
+                }
+                else if (offset<0) frame=3+(offset+drive)*3/drive;
+                else if (s.Slot.Sheathe && offset>=4)
+                {
+                    track=31;
+                    frame=Mathf.RoundToInt(12*Mathf.InverseLerp(4,s.LinkTicks,offset));
+                }
+                else if (offset<=6) frame=6+offset/2;
+                else frame=9+Mathf.RoundToInt(3*Mathf.InverseLerp(6,s.RecoveryTicks,offset));
+                return;
+            }
             if (age<=0)
             {
                 float t=Mathf.InverseLerp(beat.From,beat.Hit,s.Frame);
                 frame=age==0?6:Mathf.Min(5,(int)(t*6));
-            }
-            else if (s.Slot.Sheathe && age>=3)
-            {
-                track=31;
-                frame=Mathf.RoundToInt(12*Mathf.InverseLerp(beat.Hit+2,beat.To,s.Frame));
             }
             else
             {
@@ -142,7 +156,7 @@ namespace RogueLike25D.GAS
 
         void SwordTrail(SwordPractice s,Vector2 foot,Vector2 facing,Vector2 grip,Vector2 tip)
         {
-            int age=s.Frame-s.Beat.Hit;
+            float age=s.ContactDelta*.5f;
             var move=s.Posture;
             int tier=SwordSequence.Tier(s.Slot);
             Color accent=s.DrawCut?gold:tier==2?new Color(.52f,.83f,1):mint;
