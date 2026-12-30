@@ -87,7 +87,7 @@ namespace RogueLike25D.GAS
 
             if (padMissing && InRoom && !rulesOpen && !shopOpen)
                 Text("手柄已断开    ·    重新连接后按 Menu，或按 Esc 继续", 0, 0, w, 46, 20, gold);
-            if (!padMode) return;
+            if (!padMode || Practice != null && !Practice.Editing) return;
             padItems.AddRange(buttons);
             Vector2 point = padRequest?.center ?? (padScreen != screen ? DefaultPadPoint() : pointer);
             if (screen != padScreen) heldDirection = 0;

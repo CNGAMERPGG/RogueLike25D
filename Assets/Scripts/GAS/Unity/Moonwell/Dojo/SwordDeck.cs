@@ -47,6 +47,8 @@ namespace RogueLike25D.GAS
         internal bool CanUndo => past[Bar].Count != 0;
         internal IReadOnlyList<SwordSlot> Slots => bars[Bar];
         internal SwordSlot Current => Slots[Cursor];
+        internal SwordMove? FirstMove(int bar) => bars[bar].Count == 0 ? (SwordMove?)null : bars[bar][0].Move;
+        internal IReadOnlyList<SwordSlot> Row(int bar) => bars[bar];
         internal bool Dirty { get; private set; }
         internal Action Changed;
 

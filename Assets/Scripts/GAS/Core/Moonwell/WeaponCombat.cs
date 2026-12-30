@@ -39,13 +39,13 @@ namespace RogueLike25D.Moonwell
         public void SkillStrike(Fighter f, float radius, float multiplier, bool circle = false) =>
             Swing(f, radius, multiplier, Source.Skill, circle ? WeaponShape.Circle : WeaponShape.Cone);
 
-        internal static bool InCone(Fighter f, Enemy e, float radius, float cosine)
+        public static bool InCone(Fighter f, Enemy e, float radius, float cosine)
         {
             var delta = e.Pos - f.Pos;
             return e.Hp > 0 && delta.Length <= radius + e.Radius && (delta.Length <= e.Radius || delta.Unit.Dot(f.Aim) >= cosine) && Court.Clear(f.Pos, e.Pos);
         }
 
-        static bool InLane(Fighter f, Enemy e, float radius, float width)
+        public static bool InLane(Fighter f, Enemy e, float radius, float width)
         {
             var delta = e.Pos - f.Pos;
             float along = delta.Dot(f.Aim);

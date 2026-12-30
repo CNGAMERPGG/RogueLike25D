@@ -1,202 +1,391 @@
 using System;
+using System.Collections.Generic;
+using RogueLike25D.Moonwell;
 using UnityEngine;
 
 namespace RogueLike25D.GAS
 {
-    // A separate fixed clock. No MatchHost, rewards, global time scale or combat state.
+    // Local training has its own combatants. It never starts a room or a reward roll.
     internal sealed class SwordPractice : IDisposable
     {
+        const float Dt = 1f / 60;
         internal readonly SwordDeck Deck;
         internal readonly SwordAtlas Atlas;
+        internal readonly Fighter Hero;
+        internal readonly Enemy[] Posts;
+        internal readonly List<Cue> Events = new List<Cue>();
+        readonly CombatRules combat;
+        readonly Action<string> play;
+        readonly System.Random rng = new System.Random(7919);
         internal SwordBeat[] Plan { get; private set; }
-        internal SwordFrame Pose { get; private set; }
-        internal readonly Vector2 Target = new Vector2(227,158);
-        internal Vector2 Feet { get; private set; }
-        internal int Facing { get; private set; } = 1;
-        internal int Active { get; private set; }
-        internal int Frame { get; private set; }
-        internal int Hits, Damage, LastHit, Whiffs, Rebound, LiftTicks;
-        internal float Lift, Recoil, Speed = 1;
-        internal bool Loop, Paused, Effects = true, Examples;
+        internal int Active { get; private set; } = -1;
+        internal int Ticks, Hits, Whiffs, Damage, Parries, Received;
+        internal int Next, Frame, ChainTicks;
+        internal bool Editing, Examples, Effects = true, Paused;
+        internal bool Counter { get; private set; }
+        internal float Speed = 1;
         internal string Note;
         internal bool Playing => Active >= 0;
-        internal bool ShowSpark => Playing && (Rebound > 0 || Beat.Kind == "guard" || Beat.Kind == "store");
         internal SwordBeat Beat => Plan[Active];
-        internal int Elapsed { get; private set; }
-        internal int Duration { get; private set; }
-        internal int WindUp;
-        readonly Action<string> sound;
-        readonly SwordClip idle, walk;
-        float clock, walkIndex, liftPeak;
-        int liftDuration, impulse, repeat;
-        internal SwordPractice(Action<string> play, bool persist)
+        internal SwordSlot Slot => Deck.Slots[Active];
+        internal SwordMove Posture => Slot.Move;
+        internal bool DrawCut => Playing && Beat.Title.Contains("居合");
+        internal bool Moving => Hero.Moving;
+        internal V Direction { get; private set; }
+        internal V AimPreview { get; private set; }
+        Press previousHold;
+        internal float Radius, HalfAngle, AirHeight, Progress;
+        internal int Threat;
+        internal V BoltFrom, BoltDir, BoltPos;
+        internal bool Flying => boltTime > 0;
+        internal bool Charging => Playing && Posture == SwordMove.Charge && charged && holdTicks < 60;
+        internal bool Armed => Playing && Posture == SwordMove.Guard && Hero.Guard > 0;
+        int age, contact, length, queued, buffer, wind, holdTicks, boltTime, freeze;
+        bool charged, struck, deflected;
+        V origin;
+        float carryHeight, travel;
+
+        internal SwordPractice(Action<string> sound, bool persist)
         {
-            sound = play;
+            play = sound;
             Atlas = new SwordAtlas();
-            idle = Atlas.Get("H0");
-            walk = Atlas.Get("Walk");
+            Hero = new Fighter { Id = 1, Points = (int[])Blades.Balanced.Clone(), Forge = new ForgeBuild { Weapon = 0 } };
+            Hero.Slots[0] = Skill.Magic;
+            CombatAttributes.Initialize(Hero);
+            Posts = new Enemy[3];
+            for (int i=0;i<Posts.Length;i++)
+                Posts[i] = new Enemy { Id = i+2, Hp = 10000, HpMax = 10000 };
+            combat = new CombatRules(new[] { Hero }, Posts, rng.Next, (a,b)=>Court.Clear(a,b), Emit);
             Deck = new SwordDeck(persist);
             Deck.Changed = Compile;
             Compile();
-        }
-        public void Dispose() { Deck.Save(); Atlas.Dispose(); }
-        void Compile()
-        {
-            Plan = SwordSequence.Compile(Atlas,Deck.Slots);
-            Duration = 0;
-            foreach (var beat in Plan) Duration += beat.To - beat.From + 1;
             Reset();
+        }
+
+        public void Dispose() { Deck.Save(); Atlas.Dispose(); }
+        internal void Compile()
+        {
+            Plan = SwordSequence.Compile(Atlas, Deck.Slots);
+            StopChain();
+        }
+        void StopChain()
+        {
+            previousHold=0;
+            Active = queued = -1;
+            Next = ChainTicks = buffer = wind = freeze = 0;
+            Hero.Guard = Hero.Dash = AirHeight = 0;
+            Hero.PerfectGuardTicks = 0;
+            charged = deflected = false;
+        }
+        internal void Edit(bool open)
+        {
+            Editing = open;
+            Examples = Paused = false;
+            StopChain();
+            Hero.Moving = false;
+            Note = "自由练习";
         }
         internal void Reset()
         {
-            Feet = new Vector2(138,158);
-            Facing = 1;
-            Pose = idle.frames[0];
-            Active = -1;
-            Hits = Damage = LastHit = Whiffs = Elapsed = repeat = WindUp = 0;
-            Rebound = LiftTicks = 0;
-            Lift = Recoil = clock = walkIndex = 0;
-            Paused = false;
-            Note = Plan.Length == 0 ? "点击动作，添加第一招" : "准备就绪";
+            StopChain();
+            Ticks = Hits = Whiffs = Damage = Parries = Received = boltTime = 0;
+            Threat = 105;
+            Events.Clear();
+            Hero.Pos = Court.Shrine;
+            Hero.Aim = Hero.Facing = Direction = AimPreview = new V(1,0);
+            Hero.Recoil = default;
+            Hero.Hp = Hero.HpMax;
+            Hero.Stagger = Hero.HitFlash = Hero.Immunity = Hero.Stride = Hero.ArmorCharge = 0;
+            Hero.Moving = Paused = false;
+            Posts[0].Pos = Hero.Pos + new V(59,0);
+            Posts[1].Pos = Hero.Pos + new V(-38,-104);
+            Posts[2].Pos = Hero.Pos + new V(-69,78);
+            foreach(var p in Posts)
+            {
+                p.Flash = p.Air = p.Stun = 0;
+                p.Hp = p.HpMax;
+            }
+            Note = "自由练习";
         }
-        internal bool Start(int bar, bool center)
+        internal void ToggleCounter()
         {
-            if (Playing && !center) return false;
-            Vector2 last = Feet;
+            Counter = !Counter;
+            Threat = 90;
+            boltTime = 0;
+        }
+        internal void CycleSpeed() => Speed = Speed == 1 ? .5f : Speed == .5f ? .25f : 1;
+
+        static int Requested(Press p) => (p & Press.Dodge)!=0 ? 2 : (p & Press.Weapon)!=0 ? 1 :
+            (p & Press.Attack)!=0 ? 0 : -1;
+
+        // Each accepted command is one real 60 Hz game tick. A tap commits only one
+        // move. Later attacks need another press, a held input or the release of a draw.
+        internal void Advance(Command command, Press held)
+        {
+            if (Editing) return;
+            var move = command.Move.Unit;
+            var aim = command.Aim.Length > .01f ? command.Aim.Unit : Hero.Aim;
+            AimPreview=aim;
+            // A held pointer is sampled every tick. Queue actual presses, not
+            // the last 14 samples of a hold after the player lets go.
+            int press = Requested(Playing ? command.Buttons & ~(previousHold & held) : command.Buttons);
+            previousHold=held;
+            if (press >= 0)
+            {
+                queued = press;
+                buffer = 14;
+            }
+            if (freeze>0) { freeze--; return; }
+            Ticks++;
+            while (Events.Count>0 && Ticks-Events[0].Tick>35) Events.RemoveAt(0);
+            foreach (var p in Posts) combat.Effects.Tick(p);
+            combat.Vitals.Tick(Hero);
+            Hero.HitFlash = Mathf.Max(0,Hero.HitFlash-Dt);
+            Hero.Stagger = Mathf.Max(0,Hero.Stagger-Dt);
+            Hero.Moving = false;
+            if (Hero.Stagger<=0)
+            {
+                if (Playing && queued==2 && Deck.Bar!=2 && Deck.FirstMove(2)==SwordMove.Dodge)
+                {
+                    StopChain();
+                    Start(2,aim,move);
+                }
+                if (!Playing)
+                {
+                    Hero.Aim = Direction = aim;
+                    if (ChainTicks > 0 && --ChainTicks==0) { Next=0; wind=0; Note="自由练习"; }
+                    if (queued>=0) Start(queued,aim,move);
+                }
+                if (Playing) Act(aim,move,held);
+                else Walk(move,1);
+            }
+            if (buffer > 0 && --buffer == 0) queued = -1;
+            // Switching to another bar also recompiles it and clears the buffer.
+            // Keep the physical hold so it can't become a second press.
+            previousHold=held;
+            if (Counter) UpdateCounter();
+        }
+        void Walk(V move, float factor)
+        {
+            if (move.Length < .01f) return;
+            var prev = Hero.Pos;
+            Move(move * (Hero.StatValue(Stat.Speed) * factor * Dt), false);
+            Hero.Moving = (Hero.Pos-prev).Length > .01f;
+            Hero.Facing = move;
+            Hero.Stride += (Hero.Pos-prev).Length;
+        }
+        void Move(V offset,bool pass)
+        {
+            V p = Court.Move(Hero.Pos,offset);
+            if (!pass)
+            {
+                foreach (var e in Posts)
+                {
+                    V d = p-e.Pos;
+                    float gap = e.Radius+10;
+                    if (d.Length >= gap) continue;
+                    var away = d.Length < .01f ? Direction * -1 : d.Unit;
+                    p = Court.Move(p,away*(gap-d.Length));
+                }
+            }
+            Hero.Pos=p;
+        }
+        void Start(int bar,V aim,V move)
+        {
             Deck.Switch(bar);
-            Reset();
-            if (!center) Feet = last;
-            if (Plan.Length == 0) return false;
-            Examples = false;
-            Begin(0);
-            return true;
+            queued=-1; buffer=0;
+            if (Plan.Length==0) { Note="该栏为空，按 B 编排"; return; }
+            Active = Next;
+            ChainTicks=0;
+            age=holdTicks=0;
+            charged=struck=deflected=false;
+            var kind = Posture;
+            var tier = SwordSequence.Tier(Slot);
+            bool motion = kind==SwordMove.Dodge || kind==SwordMove.Jump;
+            Direction = motion && move.Length>.01f ? move : aim;
+            if (Beat.Turn) Direction = Hero.Aim * -1;
+            Hero.Aim=Hero.Facing=Direction;
+            origin=Hero.Pos;
+            carryHeight=AirHeight;
+            var baseHit=WeaponProfile.Of(Skill.Magic,kind==SwordMove.Thrust?2:kind==SwordMove.Reverse?1:0);
+            HalfAngle=kind==SwordMove.Thrust?0 : kind==SwordMove.Rise?.68f : kind==SwordMove.Down?.72f :
+                baseHit.HalfAngle + .16f*tier + (DrawCut?.23f:0);
+            Radius = baseHit.Reach + tier*7 + (DrawCut?15:0);
+            Frame=Beat.From;
+            Progress=0;
+            Note=Beat.Title;
+            // Source frame markers determine anticipation and follow through. Gameplay
+            // timing uses the same sword stats as the campaign, never a playback timer.
+            float ratio=(Beat.Hit-Beat.From+1f)/(Beat.To-Beat.From+1f);
+            length = Mathf.RoundToInt(baseHit.Period*60*100/Hero.StatValue(Stat.Haste)) + 2*tier;
+            if (kind==SwordMove.Rise) length+=4;
+            if (kind==SwordMove.Down) length+=8;
+            if (DrawCut) length=17;
+            if (Beat.Link=="同向复位" || Beat.Link=="复位") length+=7;
+            if (kind==SwordMove.Charge) length=25+9*tier;
+            if (kind==SwordMove.Dodge) length=15+3*tier;
+            if (kind==SwordMove.Jump) length=30+6*tier;
+            if (kind==SwordMove.Guard) length=28+5*tier;
+            contact=DrawCut?5:Mathf.Clamp(Mathf.RoundToInt(length*ratio),4,length-4);
+            if(kind==SwordMove.Charge) contact=length-4;
+            if(kind==SwordMove.Jump) contact=length/2;
+            travel=kind==SwordMove.Dodge?66+tier*29 : kind==SwordMove.Jump?(move.Length>.01f?45:0) :
+                kind==SwordMove.Thrust?(tier==2?99:14+tier*15) :
+                kind==SwordMove.Guard || kind==SwordMove.Charge ? 0 : (DrawCut?25:4+tier*3);
+            if(kind==SwordMove.Guard)
+            {
+                Hero.GuardFacing=Direction;
+                Hero.Guard=(length-5)*Dt;
+                Hero.PerfectGuardTicks=WeavePlan.PerfectTicks;
+            }
+            if (kind==SwordMove.Dodge || kind==SwordMove.Jump) play?.Invoke("step");
         }
 
-        void Begin(int i)
+        void Act(V aim,V move,Press held)
         {
-            bool same = Playing && Beat.Clip == Plan[i].Clip && Beat.To+1 == Plan[i].From;
-            Active = i;
-            if (!same) Facing = Feet.x <= Target.x ? 1 : -1;
-            Frame = Beat.From;
-            Note = Beat.Title;
-            Place(same);
-        }
-        void Place(bool contiguous)
-        {
-            var next = Beat.Clip.frames[Frame];
-            if (contiguous) Feet = Bound(Feet + new Vector2((next.x-Pose.x)*Facing, next.y-Pose.y));
-            Pose = next;
-            ++Elapsed;
-            if (Frame == Beat.Hit) Resolve();
-            if (Frame == Beat.Hit-2 && Beat.Kind != "guard" && Beat.Kind != "store")
+            var kind=Posture;
+            int tier=SwordSequence.Tier(Slot);
+            if (kind==SwordMove.Charge)
             {
-                sound?.Invoke(Beat.Kind == "stab" ? "stab" : Beat.Kind == "jump" || Beat.Kind == "dash" ? "step" :
-                    Beat.Title.Contains("居合") ? "draw" : Beat.Kind == "slam" ? "spin" : "slash");
+                Hero.Aim=Direction=aim;
+                Walk(move,.36f);
+                if (charged && Requested(held)==Deck.Bar && holdTicks++<60) return;
+            }
+            ++age;
+            Progress=age/(float)length;
+            Frame=age<=contact ?
+                Mathf.RoundToInt(Mathf.Lerp(Beat.From,Beat.Hit,age/(float)contact)) :
+                Mathf.RoundToInt(Mathf.Lerp(Beat.Hit,Beat.To,(age-contact)/(float)(length-contact)));
+            if (kind==SwordMove.Guard)
+            {
+                Hero.Guard=Mathf.Max(0,Hero.Guard-Dt);
+                Hero.PerfectGuardTicks=Mathf.Max(0,WeavePlan.PerfectTicks+1-age);
+            }
+            if (kind==SwordMove.Dodge) Hero.Dash=age<length-3 ? Dt : 0;
+            float height=kind==SwordMove.Jump ? 26+13*tier : kind==SwordMove.Rise && tier==2?32 : 0;
+            AirHeight=carryHeight*(1-Progress)+height*4*Progress*(1-Progress);
+            if (travel>0)
+            {
+                int start = kind==SwordMove.Dodge || kind==SwordMove.Jump ? 0 : Mathf.Max(0,contact-5);
+                int end = kind==SwordMove.Dodge || kind==SwordMove.Jump ? length :
+                    kind==SwordMove.Thrust && tier==2 ? contact+5 : contact;
+                float At(int tick)=>Mathf.SmoothStep(0,travel,Mathf.InverseLerp(start,end,tick));
+                float distance=At(age)-At(age-1);
+                if(distance>0) Move(Direction*distance,Hero.Dash>0 || AirHeight>12 || kind==SwordMove.Thrust && tier==2);
+            }
+            if (age==contact-2 && kind<=SwordMove.Thrust)
+                play?.Invoke(DrawCut?"draw":kind==SwordMove.Thrust?"stab":kind==SwordMove.Down?"spin":"slash");
+            if (age==contact)
+            {
+                if (kind==SwordMove.Charge)
+                {
+                    charged=true;
+                    wind=Slot.Count;
+                    Note="已蓄满";
+                    play?.Invoke("mark");
+                }
+                else if (kind<=SwordMove.Thrust) Strike(tier);
+            }
+            int next=Active+1;
+            bool hasNext=next<Plan.Length;
+            bool release=kind==SwordMove.Charge && hasNext;
+            bool connect=hasNext && (queued==Deck.Bar || Requested(held)==Deck.Bar || release || deflected);
+            bool join=hasNext && Plan[next].Link!="复位" && Plan[next].Link!="同向复位";
+            int seam = kind==SwordMove.Jump || (kind==SwordMove.Rise && tier==2) ? Mathf.Max(contact+3,length*2/3) :
+                kind==SwordMove.Dodge ? length-2 : kind==SwordMove.Guard ? (deflected?age:length-4) :
+                kind==SwordMove.Charge ? contact+1 : Mathf.Max(contact+5,length-5);
+            if (age<length && !(connect && join && age>=seam)) return;
+            bool stanceOnly=hasNext && (Plan[next].Link=="后摇收刀" || Plan[next].Link=="空中借力" ||
+                Plan[next].Link=="空中接招" || Plan[next].Link=="浮空追击" || Plan[next].Link=="空中下劈" ||
+                Plan[next].Turn);
+            Hero.Dash=Hero.Guard=0;
+            Hero.PerfectGuardTicks=0;
+            Active=-1;
+            Next=hasNext && (connect || !stanceOnly) ? next : 0;
+            ChainTicks=Next>0?28:0;
+            if (!connect) AirHeight=0;
+            if (!hasNext) wind=0;
+            if (connect)
+            {
+                Start(Deck.Bar,aim,move);
             }
         }
 
-        static Vector2 Bound(Vector2 p) => new Vector2(Mathf.Clamp(p.x,49,335),Mathf.Clamp(p.y,144,191));
-        internal void Walk(Vector2 input,float dt)
+        void Strike(int tier)
         {
-            if (Playing || Paused) return;
-            if (input.sqrMagnitude < .02f)
+            var kind=Posture;
+            var profile=WeaponProfile.Of(Skill.Magic, kind==SwordMove.Thrust?2:kind==SwordMove.Reverse?1:0);
+            float power=profile.Damage * (1+.10f*(Slot.Count-1)+.23f*tier)*(1+.17f*wind) *
+                (DrawCut?1.55f:kind==SwordMove.Down?1.28f:1);
+            wind=0;
+            foreach (var target in Posts)
             {
-                Pose = idle.frames[(int)(Time.unscaledTime*7) % 5];
-                return;
+                bool hit=kind==SwordMove.Thrust ? WeaponCombat.InLane(Hero,target,Radius,9+tier*2) :
+                    WeaponCombat.InCone(Hero,target,Radius,Mathf.Cos(HalfAngle));
+                if (!hit && kind==SwordMove.Thrust && tier==2)
+                    hit=(Court.Nearest(target.Pos,origin,Hero.Pos)-target.Pos).Length<=target.Radius+9 &&
+                        Court.Clear(origin,target.Pos);
+                if(!hit) continue;
+                struck=true;
+                bool critical=rng.Next(100)<Hero.StatValue(Stat.Crit);
+                // The base sword borrows Magic's body atlas, not the rare weapon's lightning affix.
+                combat.Damage.Apply(Hero,target,Hero.StatValue(Stat.Attack)*power*
+                    (critical?Hero.StatValue(Stat.Multiplier)*.01f:1),critical);
+                combat.Effects.Interrupt(target,kind==SwordMove.Rise?.42f:.14f,kind==SwordMove.Rise);
+                if(kind==SwordMove.Down) target.Air=0;
+                target.Hp=target.HpMax;
+                freeze=Mathf.Max(freeze,critical?4:2);
             }
-            repeat = 0;
-            Feet = Bound(Feet + Vector2.ClampMagnitude(input,1) * (112*dt));
-            if (Mathf.Abs(input.x) > .05f) Facing = input.x>0 ? 1 : -1;
-            walkIndex = (walkIndex+dt*30) % walk.frames.Length;
-            Pose = walk.frames[(int)walkIndex];
+            if (!struck) { Whiffs++; Note="空挥"; }
         }
-        internal void Tick(float seconds)
-        {
-            if (Paused) return;
-            clock += Mathf.Clamp(seconds,0,.2f)*Speed*30;
-            while (clock >= 1) { clock -= 1; Step(); }
-        }
-        internal void SingleStep()
-        {
-            if (!Playing) Start(Deck.Bar,true);
-            else Step();
-            Paused = Playing;
-            clock = 0;
-        }
-        internal void Step()
-        {
-            if (Rebound > 0) Rebound--;
-            Recoil = impulse * Mathf.Sin((9-Rebound)*Mathf.PI/9)*Rebound*1.1f;
-            if (LiftTicks > 0)
-            {
-                LiftTicks--;
-                float t = 1-LiftTicks/(float)liftDuration;
-                Lift = liftPeak*4*t*(1-t);
-            }
-            if (!Playing)
-            {
-                if (repeat>0 && --repeat==0 && Loop) Start(Deck.Bar,true);
-                return;
-            }
-            if (Frame < Beat.To) { ++Frame; Place(true); return; }
-            if (Active+1 < Plan.Length) { Begin(Active+1); return; }
-            Active = -1;
-            Pose = idle.frames[0];
-            Facing = Feet.x<=Target.x ? 1 : -1;
-            Note = Whiffs>0 ? "空挥 " + Whiffs + " 次" : "连段结束";
-            repeat = Loop ? 14 : 0;
-        }
-        void Resolve()
-        {
-            var beat = Beat;
-            var slot = Deck.Slots[Active];
-            switch (beat.Kind)
-            {
-                case "guard": sound?.Invoke("parry"); Note = "格挡成功"; return;
-                case "store": sound?.Invoke("mark"); WindUp = slot.Count; Note = "蓄力完成"; return;
-                case "jump": case "dash": return;
-            }
 
-            // The dummy stands on the same ground in every take. Sweep the real blade span
-            // at contact. A reverse cut after a through-stab reaches behind the fighter.
-            var strike = beat.Clip.Strike(Frame);
-            float reach = strike.tipX-Pose.x;
-            float dx = (Target.x-Feet.x)*Facing * (reach<0 ? -1 : 1);
-            float tipY = Feet.y + strike.tipY;
-            float dummyBase = Target.y + 12 - Lift;
-            bool meets = dx >= -12 && dx <= Mathf.Abs(reach)+18 && Mathf.Abs(Feet.y-Target.y)<=22 &&
-                         tipY >= dummyBase-80 && tipY <= dummyBase+7;
-            int charge = WindUp;
-            WindUp = 0;
-            if (!meets)
+        // Optional drill. Lock the shot before release and sweep its segment each tick.
+        void UpdateCounter()
+        {
+            var p=Posts[0].Pos;
+            if (--Threat==30)
             {
-                Whiffs++; Note = "空挥"; Rebound = 0; Recoil = 0;
-                return;
+                BoltFrom=p;
+                BoltDir=(Hero.Pos-p).Unit;
+                play?.Invoke("warn");
             }
-            int tier = SwordSequence.Tier(slot);
-            float power = slot.Move == SwordMove.Down ? 1.25f : slot.Move == SwordMove.Thrust ? 1.1f : 1;
-            if (beat.Title.Contains("居合")) power *= 1.6f;
-            LastHit = Mathf.RoundToInt((100 + 12*(slot.Count-1) + (tier==1 ? 45 : tier==2 ? 170 : 0)) * power * (1+.18f*charge));
-            Damage += LastHit;
-            Hits++;
-            Rebound = 9;
-            impulse = (reach<0 ? -1 : 1)*Facing;
-            if (beat.Kind == "rise")
+            if (Threat<=0)
             {
-                liftPeak = tier==2 && Pose.j>0 ? 46 : 29;
-                LiftTicks = liftDuration = liftPeak>35 ? 22 : 16;
+                Threat=126;
+                BoltPos=BoltFrom;
+                boltTime=94;
+                play?.Invoke("stab");
             }
-            else if (beat.Kind == "air" && Lift>0)
+            if (boltTime<=0) return;
+            --boltTime;
+            var next=BoltPos+BoltDir*5;
+            if (!Court.Clear(BoltPos,next)) { boltTime=0; return; }
+            if ((Court.Nearest(Hero.Pos,BoltPos,next)-Hero.Pos).Length<13 && AirHeight<14)
             {
-                liftPeak = Lift+3;
-                liftDuration=20; LiftTicks=10;
+                boltTime=0;
+                if (Hero.Dash>0) Emit("evade",Hero.Pos,BoltPos,0,Hero.Id,0);
+                else combat.Vitals.Hurt(Hero,.5f,BoltDir);
+                if(Hero.Hp<=0) Hero.Hp=Hero.HpMax;
             }
-            else if (beat.Kind == "airdown" || beat.Kind=="slam")
+            BoltPos=next;
+        }
+        void Emit(string kind,V from,V to,float value,int owner,int step)
+        {
+            switch(kind)
             {
-                LiftTicks=0; Lift=0;
+                case "hit": case "crit": Hits++; Damage+=Mathf.CeilToInt(value); break;
+                case "parry":
+                    deflected=true;
+                    Parries++;
+                    freeze=3;
+                    Note=value>0?"完美弹反":"格挡";
+                    break;
+                case "evade": Note="闪避成功"; break;
+                case "hurt": Received++; StopChain(); Note="受击"; break;
+                default: return;
             }
-            Note = beat.Title;
-            sound?.Invoke("hit");
+            Events.Add(new Cue{Kind=kind,From=from,To=to,Tick=Ticks,Owner=owner,Value=value});
+            play?.Invoke(kind=="evade"?"step":kind);
         }
     }
 }

@@ -60,9 +60,10 @@ namespace RogueLike25D.GAS
             w = Screen.width / scale; h = Screen.height / scale;
             zoom = wide ? Mathf.Min(w / Court.Width, h / Court.Height) : Mathf.Max(1440f / 760, w / Court.Width, h / Court.Height);
         }
-        internal void Follow(float blend)
+        internal void Follow(float blend) => FollowPoint(Self.Pos, blend);
+        void FollowPoint(V p, float blend)
         {
-            var p = Self.Pos; float x = w / (2 * zoom), y = h / (2 * zoom);
+            float x = w / (2 * zoom), y = h / (2 * zoom);
             var next = new Vector2(Mathf.Clamp(p.X, x, Court.Width - x), Mathf.Clamp(p.Y - 19, y, Court.Height - y));
             focus = Vector2.Lerp(focus, next, blend);
         }

@@ -50,6 +50,7 @@ namespace RogueLike25D.GAS
         {
             if (activePad != null && !ManualClock) Cursor.visible = true;
             view?.Practice?.Dispose();
+            view?.ReleaseSwordAvatar();
             view?.Dispose();
         }
 

@@ -1,4 +1,5 @@
 using System;
+using RogueLike25D.Moonwell;
 using UnityEngine;
 
 namespace RogueLike25D.GAS
@@ -7,115 +8,208 @@ namespace RogueLike25D.GAS
     {
         float ArenaX => (w-1440)*.5f;
         float ArenaY => (h-810)*.5f;
-        internal Rect DojoStage => new Rect(ArenaX+24,ArenaY+68,896,504);
         Rect PracticeMove(int i) => new Rect(ArenaX+953+(i%3)*151,ArenaY+133+(i/3)*68,142,61);
         Rect PracticeSlot(int i) => new Rect(ArenaX+40+i*114,ArenaY+649,106,106);
-        Vector2 PracticeDefault => new Vector2(ArenaX+822,ArenaY+34);
+        Vector2 PracticeDefault => new Vector2(ArenaX+1313,ArenaY+34);
 
-        void PaintLayer(SwordFrame pose,int layer,Vector2 feet,int facing,float size)
+        void ActionIcon(SwordMove move,Rect cell)
         {
-            var cells=pose.cells;
-            int i=layer*7;
-            if (cells[i]<0) return;
-            var tex=Practice.Atlas.Sheet(cells[i]);
-            float sw=cells[i+3], sh=cells[i+4];
-            float dx=cells[i+5]-138-pose.x, dy=cells[i+6]-158-pose.y;
-            float sx=cells[i+1],sy=cells[i+2];
-            if (facing<0) { dx=-dx-sw; sx+=sw; }
-            var area=new Rect(Mathf.Round(feet.x+dx*size),Mathf.Round(feet.y+dy*size),sw*size,sh*size);
-            var uv=new Rect(sx/tex.width,1-(sy+sh)/tex.height,facing*sw/tex.width,sh/tex.height);
-            GUI.DrawTextureWithTexCoords(area,tex,uv);
+            swordPoses ??= SwordPoses.Load();
+            int pose=2+(int)move*3;
+            int k=(pose*swordPoses.stride+2*SwordPoses.Frames+6)*SwordPoses.Cell;
+            int[] c=swordPoses.cells;
+            var tex=swordPoses.Page(c[k]);
+            int width=c[k+3],height=c[k+4];
+            float ratio=Mathf.Min(66f/width,51f/height);
+            var box=new Rect(cell.x+38-width*ratio*.5f,cell.center.y-height*ratio*.5f,width*ratio,height*ratio);
+            var uv=new Rect((float)c[k+1]/tex.width,1-(float)(c[k+2]+height)/tex.height,
+                (float)width/tex.width,(float)height/tex.height);
+            GUI.DrawTextureWithTexCoords(box,tex,uv);
         }
 
-        void DrawPost(Vector2 point,float size)
+        Vector2 focusBeforePractice;
+        bool wideBeforePractice;
+        internal void EnterSwordField()
+        {
+            focusBeforePractice=focus;
+            wideBeforePractice=wide;
+            wide=false;
+            Resize();
+            FollowSword(1);
+        }
+        internal void LeaveSwordField()
+        {
+            wide=wideBeforePractice;
+            focus=focusBeforePractice;
+            Resize();
+        }
+        internal void FollowSword(float blend) => FollowPoint(Practice.Hero.Pos,blend);
+
+        void DrawPost(Enemy e,bool shooter)
         {
             var s=Practice;
-            var center=point+new Vector2(s.Recoil,12-s.Lift)*size;
+            var p=ScreenPoint(e.Pos);
+            float height=HeightAt(e.Pos,45);
+            float lift=Mathf.Sin(e.Air/.42f*Mathf.PI)*zoom*24;
+            Ring(p,zoom*e.Radius*.8f,zoom*6,Fade(ink,.62f),.42f);
+            if(shooter && s.Counter) Ring(p,zoom*(e.Radius+5),3,red,.54f);
             var tex=s.Atlas.Dummy;
-            Rect box=new Rect(center.x-24*size,center.y-70*size,tex.width*size,tex.height*size);
-            if (s.Lift>1)
-            {
-                Box(point.x-16*size,point.y+10*size,32*size,3*size,Fade(ink,.45f));
-                Box(point.x-10*size,point.y+9*size,20*size,5*size,Fade(ink,.3f));
-            }
-            var saved=GUI.matrix;
-            GUIUtility.RotateAroundPivot(s.Recoil*1.5f,center);
+            float px=height/70;
+            var away=(e.Pos-s.Hero.Pos).Unit;
+            float recoil=Mathf.Clamp01(e.Flash*9.6f);
+            var top=p+new Vector2(away.X,away.Y)*recoil*zoom*4;
+            top.y-=lift;
+            Rect box=new Rect(top.x-24*px,top.y-70*px,tex.width*px,tex.height*px);
             GUI.DrawTexture(box,tex);
-            if (s.Rebound>6)
+            if (recoil>0)
             {
-                GUI.color=Fade(ivory,(s.Rebound-6)*.29f);
+                GUI.color=Fade(Color.white,recoil);
                 GUI.DrawTexture(box,s.Atlas.Flash);
                 GUI.color=Color.white;
-            }
-            GUI.matrix=saved;
-        }
-
-        void DrawFloor()
-        {
-            if (layoutOnly) return;
-            var s=Practice;
-            var rect=DojoStage;
-            float z=rect.width/384;
-            GUI.BeginGroup(rect);
-            try
-            {
-                GUI.DrawTexture(new Rect(0,0,rect.width,rect.height),s.Atlas.Background);
-                var p=s.Feet*z;
-                var target=s.Target*z;
-                PaintLayer(s.Pose,0,p,s.Facing,z);
-                bool front=s.Playing || s.Feet.y>=s.Target.y-5;
-                if (front) DrawPost(target,z);
-                if (s.Effects) PaintLayer(s.Pose,2,p,s.Facing,z);
-                PaintLayer(s.Pose,3,p,s.Facing,z);
-                if (!front) DrawPost(target,z);
-                if (s.Effects && s.ShowSpark) PaintLayer(s.Pose,4,p,s.Facing,z);
-                if (s.Rebound>0)
-                    FloatText(s.LastHit.ToString(),target.x+40,target.y-(70+s.Lift)*z-(9-s.Rebound)*4,gold,31);
-                Box(0,0,rect.width,49,Fade(ink,.85f));
-                Text("命中   "+s.Hits,19,0,119,49,20,mint,true);
-                Text("演练伤害   "+s.Damage,146,0,193,49,19,ivory,true);
-                Text("空挥   "+s.Whiffs,345,0,145,49,19,s.Whiffs>0 ? gold:muted,true);
-                Text(s.Playing ? (s.Active+1)+" / "+s.Plan.Length+"     "+s.Note : s.Note,
-                    524,0,363,49,20,s.Note=="空挥" ? gold : ivory);
-                Box(0,rect.height-49,rect.width,49,Fade(ink,.85f));
-                Text(padMode ? "右摇杆移动    X 试打    LB / RB 切栏    Y 复位" :
-                    "WASD 移动    场内左 / 右键、空格出招    R 复位",16,rect.height-49,610,43,18,ivory,true);
-                Text((s.Paused?"已暂停   ":"")+s.Elapsed+" / "+s.Duration+" 帧",662,rect.height-49,218,43,18,mint);
-                Box(0,rect.height-6,rect.width,6,teal);
-                if (s.Duration>0)
+                if (s.Effects)
                 {
-                    float unit=rect.width/s.Duration;
-                    Box(0,rect.height-6,unit*s.Elapsed,6,mint);
-                    int elapsed=0;
-                    foreach (var b in s.Plan)
+                    var spark=top-Vector2.up*height*.5f;
+                    for(int i=0;i<8;i++)
                     {
-                        Box(unit*(elapsed+b.Hit-b.From),rect.height-11,3,11,gold);
-                        elapsed+=b.To-b.From+1;
+                        var d=Rotate(Vector2.right,i*.785f);
+                        Line(spark+d*zoom*8*(1-recoil),spark+d*zoom*(10+(i%3)*3),3,Fade(i%2==0?gold:ivory,recoil));
                     }
                 }
             }
-            finally { GUI.EndGroup(); }
         }
-
+        void DrawField()
+        {
+            if(layoutOnly) return;
+            var s=Practice;
+            var top=ScreenPoint(default);
+            GUI.DrawTexture(new Rect(top.x,top.y,Court.Width*zoom,Court.Height*zoom),FloorLayer());
+            Pillars();
+            if(s.Counter && s.Threat<=30)
+            {
+                var origin=s.BoltFrom;
+                var dest=Court.Move(origin,s.BoltDir*600,3,false);
+                var start=ScreenPoint(origin);
+                var end=ScreenPoint(dest);
+                Line(start,end,11,Fade(red,.28f));
+                Line(start,end,3,Fade(red,1-s.Threat/55f));
+                Ring(start,zoom*(9+s.Threat*.6f),3,gold);
+            }
+            // Post positions are fixed. Draw from the back edge towards the camera.
+            for (int i=0;i<2;i++)
+            {
+                bool Behind(int n) => (s.Posts[n].Pos.Y<=s.Hero.Pos.Y)==(i==0);
+                if(Behind(1)) DrawPost(s.Posts[1],false);
+                if(Behind(0)) DrawPost(s.Posts[0],true);
+                if(Behind(2)) DrawPost(s.Posts[2],false);
+                if(i==0) DrawSwordAvatar(s);
+            }
+            if (s.Flying)
+            {
+                var p=ScreenPoint(s.BoltPos);
+                Line(ScreenPoint(s.BoltPos-s.BoltDir*21),p,10,red);
+                Ring(p,8,6,gold);
+                Box(p.x-4,p.y-4,8,8,ivory);
+            }
+            if (s.Hero.HitFlash>0)
+            {
+                Ring(ScreenPoint(s.Hero.Pos),zoom*(27-45*s.Hero.HitFlash),6,Fade(red,s.Hero.HitFlash*5));
+                Box(0,0,w,h,Fade(red,s.Hero.HitFlash*.52f));
+            }
+            foreach(var evt in s.Events)
+            {
+                var p=ScreenPoint(evt.From);
+                float t=(s.Ticks-evt.Tick)/36f;
+                if(evt.Kind=="parry") ParryFlash(p,(ScreenPoint(evt.To)-p).normalized,t,evt.Value>0);
+                else if(evt.Kind=="evade") FloatText("闪避",p.x,p.y-92-t*50,Fade(mint,1-t),21);
+                else DamageNumber(evt,p,t);
+            }
+        }
+        string Binding(int bar) => padMode ? bar==0?"RT":bar==1?"LT":"LB" : PracticeBindings[bar];
+        void PracticeHud()
+        {
+            var s=Practice;
+            Panel(18,16,357,66,teal);
+            Text("木桩演武场",33,20,135,33,22,ivory,true);
+            Text("单手剑",173,20,86,33,17,mint,true);
+            Text("命中 "+s.Hits+"    伤害 "+s.Damage+"    空挥 "+s.Whiffs,33,49,327,28,17,gold,true);
+            Text(s.Paused?"暂停":s.Speed.ToString("0.##")+"×",269,21,90,31,18,muted);
+            if (s.Counter)
+            {
+                Panel(18,87,357,44,teal);
+                Text("弹反 "+s.Parries+"    受击 "+s.Received+"    生命 "+s.Hero.Hp.ToString("0.#")+" / "+s.Hero.HpMax,34,88,328,40,18,ivory,true);
+            }
+            if (!padMode)
+            {
+                Button(s.Counter?"F  停止反击":"F  木桩反击",w-515,17,146,46,s.ToggleCounter,s.Counter,18);
+                Button("R  复位",w-361,17,92,46,resetDojo,false,18);
+                Button("B  编排连段",w-261,17,144,46,toggleDojo,true,19);
+                Button("Esc 返回",w-109,17,92,46,exitDojo,false,17);
+            }
+            else Text("Y  编排    A  反击    X  复位    B  返回",w-478,16,456,45,20,ivory);
+            if (s.Charging || (s.Playing && s.Posture==SwordMove.Charge))
+            {
+                var p=ScreenPoint(s.Hero.Pos);
+                Bar(p.x-51,p.y+18,102,9,s.Charging?1:s.Progress,s.Charging?gold:mint);
+            }
+            float start=w*.5f-341;
+            for(int bar=0;bar<3;bar++)
+            {
+                float left=start+bar*230;
+                bool current=s.Deck.Bar==bar;
+                var row=s.Deck.Row(bar);
+                int at=current?(s.Playing?s.Active:s.Next):0;
+                string name=row.Count==0?"未编排":current && s.Playing?s.Beat.Title:SwordSequence.Title(row[at]);
+                Panel(left,h-100,222,62,current?mint:teal);
+                Text(Binding(bar),left+11,h-96,56,33,17,current?mint:muted,true);
+                Text(name,left+61,h-96,154,33,18,ivory);
+                for(int j=0;j<row.Count;j++)
+                {
+                    float width=198f/row.Count;
+                    Box(left+12+j*width,h-55,width-3,5,at==j?(current && s.Playing?gold:mint):teal);
+                }
+            }
+            if(s.Playing || s.ChainTicks>0 || s.Paused)
+            {
+                string status=s.Paused?"暂停   ·   句点键逐帧":s.Note;
+                FloatText(status,w*.5f,h-128,s.Note=="空挥"?gold:ivory,20);
+            }
+            Box(w*.5f-367,h-33,734,30,Fade(ink,.85f));
+            Text(padMode?"左摇杆移动   右摇杆瞄准   长按续招   Menu 暂停   View 变速":
+                "WASD 移动    鼠标瞄准    点按单招 / 长按续招    V 变速    P 暂停    . 逐帧",w*.5f-362,h-33,724,29,16,ivory);
+        }
         void DrawDojo()
         {
             var s=Practice;
             var deck=s.Deck;
+            DrawField();
+            if(!s.Editing) { PracticeHud(); return; }
             float x=ArenaX,y=ArenaY;
-            Box(0,0,w,h,ink);
-            Text("木 桩 演 武 场",x+25,y+6,240,54,31,ivory,true);
-            Text("单手剑",x+263,y+10,99,48,21,gold,true);
-            Button("剑迹",x+369,y+12,84,42,()=>s.Effects=!s.Effects,s.Effects,18);
-            Button("循环",x+461,y+12,84,42,()=>s.Loop=!s.Loop,s.Loop,18);
-            Button("复位",x+553,y+12,85,42,s.Reset,false,18);
-            Button("试打    "+(padMode ? "X" : "Enter"),x+743,y+9,177,48,
-                deck.Count==0 ? null : (Action)(()=>s.Start(deck.Bar,true)),true,22);
-            Button(s.Speed==1?"原速 1×":s.Speed==.5f?"慢放 0.5×":"慢放 0.25×",x+939,y+12,115,42,
-                ()=>s.Speed=s.Speed==1 ? .5f : s.Speed==.5f ? .25f : 1,false,18);
-            Button(s.Paused?"继续":"暂停",x+1062,y+12,80,42,s.Playing ? (Action)(()=>s.Paused=!s.Paused):null,false,18);
-            Button("逐帧",x+1150,y+12,78,42,deck.Count>0 ? (Action)s.SingleStep:null,false,18);
-            Button(padMode?"返回加点   B":"返回加点   Esc",x+1240,y+12,176,42,exitDojo,false,18);
-            DrawFloor();
+            Box(0,0,w,h,Fade(ink,.86f));
+            Text("演武场   /   连段编排",x+25,y+6,425,54,28,ivory,true);
+            Button("剑迹",x+933,y+12,91,42,()=>s.Effects=!s.Effects,s.Effects,18);
+            Button("复位",x+1034,y+12,94,42,resetDojo,false,18);
+            Button(padMode?"X   返回试招":"返回试招    B",x+1138,y+9,278,48,toggleDojo,true,22);
+            Panel(x+24,y+68,896,504,teal);
+            Text("按键连段",x+48,y+80,230,43,23,ivory,true);
+            Text("点按出一招，长按继续。不同方向可以分次瞄准。",x+305,y+81,584,40,18,muted);
+            for(int bar=0;bar<3;bar++)
+            {
+                int b=bar;
+                float top=y+137+bar*111;
+                var row=deck.Row(bar);
+                Button(Binding(bar),x+51,top,110,86,()=>{deck.Switch(b);s.Examples=false;},bar==deck.Bar);
+                for(int j=0;j<row.Count;j++)
+                {
+                    var slot=row[j];
+                    float xx=x+181+j%6*119,yy=top+(j/6)*43;
+                    Text(SwordSequence.Name(slot.Move)+" ×"+slot.Count,xx,yy,106,41,17,bar==deck.Bar?ivory:muted);
+                    if (j+1<row.Count && j%6!=5) Text("›",xx+103,yy,16,41,23,mint);
+                }
+                if(row.Count==0) Text("选择下方空格，添加第一招",x+188,top+20,527,46,19,muted,true);
+                Box(x+51,top+98,838,2,teal);
+            }
+            Text("同格叠加可进化，分格排列可连招。蓄力后接横斩或上挑可打出居合。",x+52,y+477,810,39,18,mint,true);
+            Text("按 B 返回原地，移动和攻击由你控制。开启木桩反击后，可练习面向格挡。",x+52,y+516,838,37,17,ivory,true);
             Panel(x+936,y+68,480,504,teal);
             Text(s.Examples?"连段示例":deck.AtEnd?"追加动作":"编辑第 "+(deck.Cursor+1)+" 格",
                 x+957,y+77,243,46,24,ivory,true);
@@ -132,13 +226,11 @@ namespace RogueLike25D.GAS
                 Button(SwordDeck.Examples[i],x+954+i%2*226,y+133+i/2*60,217,51,()=>{
                     Practice.Examples=false;
                     Practice.Deck.LoadExample(item);
-                    Practice.Start(Practice.Deck.Bar,true);
                 },false,21);
             }
-            Text("只替换当前栏，载入后自动试打，可撤销。",x+954,y+497,444,52,18,muted);
+            Text("只替换当前栏。返回场内按对应键出招。",x+954,y+497,444,52,18,muted);
         }
 
-        static readonly string[] Minis={"H0","R0","U0","D0","P0","Fw0s","Fj0s","GD0s","DR0s"};
         void DrawMoves(float x,float y)
         {
             var deck=Practice.Deck;
@@ -150,11 +242,7 @@ namespace RogueLike25D.GAS
                 Button("",rect.x,rect.y,rect.width,rect.height,()=>deck.Place(move),here);
                 if (!layoutOnly)
                 {
-                    var clip=Practice.Atlas.Get(Minis[i]);
-                    int t=clip.parts[0].hit;
-                    if (i==2||i==3) t+=i==2 ? 3:-2;
-                    var pose=clip.frames[t];
-                    PaintLayer(pose,3,new Vector2(rect.x+33,rect.y+48+pose.j*.38f),1,.414f);
+                    ActionIcon(move,rect);
                 }
                 Text(SwordSequence.Name(move),rect.x+72,rect.y,68,60,19,here ? ink:ivory);
             }
@@ -189,9 +277,9 @@ namespace RogueLike25D.GAS
             }
             else
             {
-                string hint = slot.Move==SwordMove.Charge ? "接横斩或上挑，蓄满后拔刀。" :
+                string hint = slot.Move==SwordMove.Charge ? "按住蓄力，松开接横斩或上挑拔刀。" :
                     slot.Move==SwordMove.Jump ? "再接跳跃可二段跳，也可在空中接刀。" :
-                    slot.Move==SwordMove.Guard ? "模拟来袭并自动格挡。接突刺或下劈反击。" :
+                    slot.Move==SwordMove.Guard ? "开启木桩反击，迎着红线格挡。成功可反击。" :
                     slot.Move==SwordMove.Dodge ? "同格叠加改变步法，分格连续放可连闪。" :
                     slot.Move==SwordMove.Rise ? "叠到 6 份后接横斩或下劈，空中追击。" :
                     slot.Move==SwordMove.Down ? "落地后接上挑，借力反挑。" : "贯穿后接逆横斩，回身追击。";
@@ -238,7 +326,7 @@ namespace RogueLike25D.GAS
                 Text(SwordSequence.Name(slot.Move),r.x,r.y+27,106,42,22,playing?gold:ivory);
                 Text(slot.Sheathe?"收刀":i==0?"起手":s.Plan[i].Link,r.x+1,r.y+69,104,30,16,playing?gold:mint);
             }
-            Text(padMode?"方向键选择    A 确定    X 试打    B 返回":"点击格子后选动作替换   /   拖动排序   /   滚轮叠加   /   Ctrl + Z 撤销   /   1 2 3 切栏",
+            Text(padMode?"方向键选择    A 确定    LB / RB 切栏    X 返回场内":"点击格子后选动作替换   /   拖动排序   /   滚轮叠加   /   Ctrl + Z 撤销   /   1 2 3 切栏",
                 x+42,y+756,1010,36,17,muted,true);
             Text("仅保存在演武场",x+1170,y+756,220,36,17,muted);
             if (DraggingPractice && (pointer-dragStart).sqrMagnitude>=49)
