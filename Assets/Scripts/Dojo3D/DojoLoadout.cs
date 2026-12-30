@@ -28,8 +28,15 @@ namespace Moonwell.Dojo3D
             this.id = id;
             this.rank = rank;
             this.motionRank = motionRank;
+            if (Modifier(id) || Element(id))
+            {
+                rows = new[] { new DojoRow(id, rank) };
+                Resolve();
+            }
         }
 
+        public bool Playable => id != "empty";
+        public bool HasStrike => IsStrike(Second ?? First);
         public bool Fused => id.Length == 2;
         public string First => Fused ? (id[0] == 'J' ? "jump" : "dash") : id;
         public string Second => Fused ? Decode(id[1]) : null;
@@ -57,14 +64,27 @@ namespace Moonwell.Dojo3D
         };
         public static bool Basic(string move) => move == "jump" || move == "guard" || Code(move) != null;
 
+        static bool IsStrike(string move) => move is "slash" or "reverse" or "rise" or "cleave" or "thrust";
+        public static bool Modifier(string move) =>
+            move is "wave" or "expand" or "poise" or "pull" or "delay" or "sunder" or "multi";
+        public static DojoElement ElementOf(string move) => move switch
+        {
+            "thunder" => DojoElement.Thunder, "frost" => DojoElement.Frost,
+            "fire" => DojoElement.Fire, "wind" => DojoElement.Wind, _ => DojoElement.None
+        };
+        public static bool Element(string move) => ElementOf(move) != DojoElement.None;
+        static bool Known(string move) => Basic(move) || Modifier(move) || Element(move);
+
         // Resolve once on edit/load, not in the per-frame combat loop. Movement
         // may modify the first strike. A later strike never replaces it.
         void Resolve()
         {
-            int movement = -1, strike = -1, charge = -1, leap = -1;
+            int first = -1, movement = -1, strike = -1, charge = -1, leap = -1;
             for (int i = 0; i < rows.Length; i++)
             {
                 string move = rows[i].id;
+                if (!Basic(move)) continue;
+                if (first < 0) first = i;
                 if (move == "jump" || move == "dash")
                 {
                     if (movement < 0) movement = i;
@@ -72,6 +92,13 @@ namespace Moonwell.Dojo3D
                 }
                 else if (move == "charge") charge = i;
                 else if (move != "guard" && strike < 0) strike = i;
+            }
+            // Standalone modifiers are editable even before an action is added.
+            if (first < 0)
+            {
+                id = "empty";
+                motionRank = rank = 1;
+                return;
             }
             // Without a strike, take the first available movement pair. An
             // unrelated guard row must not prevent a leap or a moving charge.
@@ -85,7 +112,7 @@ namespace Moonwell.Dojo3D
             }
             int main = strike >= 0 ? strike : charge;
             bool paired = main >= 0 && movement >= 0;
-            var active = rows[paired ? main : Math.Max(0,strike)];
+            var active = rows[paired ? main : strike >= 0 ? strike : first];
             id = active.id;
             rank = active.rank;
             motionRank = 1;
@@ -100,14 +127,15 @@ namespace Moonwell.Dojo3D
         {
             if (rows != null && rows.Length > 0)
             {
-                if (rows.Length > 9) return false;
+                if (rows.Length > 20) return false;
                 for (int i = 0; i < rows.Length; i++)
                 {
                     var r = rows[i];
-                    if (!Basic(r.id) || r.rank < 1 || r.rank > MaxRank) return false;
+                    if (!Known(r.id) || r.rank < 1 || r.rank > MaxRank) return false;
                     for (int j = 0; j < i; j++) if (rows[j].id == r.id) return false;
                 }
                 Resolve();
+                if (!Playable) return true;
             }
             if (string.IsNullOrEmpty(id) || rank < 1 || rank > MaxRank) return false;
             if (!Fused) return Basic(id);
@@ -125,7 +153,7 @@ namespace Moonwell.Dojo3D
 
         public DojoSlot Add(string move, int copies = 1)
         {
-            if (!Basic(move) || copies < 1 || copies > MaxRank) return null;
+            if (!Known(move) || copies < 1 || copies > MaxRank) return null;
             int at = 0;
             while (at < RowCount && Row(at).id != move) at++;
             if (at < RowCount && Row(at).rank + copies > MaxRank) return null;
@@ -190,7 +218,8 @@ namespace Moonwell.Dojo3D
 
     [Serializable] internal sealed class DojoLoadout
     {
-        const string OldKey = "Moonwell.Dojo3D.Combo.1", Key = "Moonwell.Dojo3D.Combo.2";
+        const string OldKey = "Moonwell.Dojo3D.Combo.1", RowsKey = "Moonwell.Dojo3D.Combo.2";
+        const string Key = "Moonwell.Dojo3D.Combo.3";
         public List<DojoSlot> left = new List<DojoSlot> { new DojoSlot("slash"), new DojoSlot("reverse"),
             new DojoSlot("rise", 3), new DojoSlot("cleave", 3) };
         public List<DojoSlot> right = new List<DojoSlot> { new DojoSlot("charge", 3), new DojoSlot("reverse", 6) };
@@ -201,6 +230,19 @@ namespace Moonwell.Dojo3D
         {
             0 => left, 1 => right, 2 => space, 3 => shift, _ => throw new ArgumentOutOfRangeException(nameof(input))
         };
+
+        // Combat reads a compact view. Staging a modifier on its own must
+        // not consume a button press or split a pair of consecutive jumps.
+        [NonSerialized] List<DojoSlot>[] playable;
+        public List<DojoSlot> Sequence(int input)
+        {
+            playable ??= new List<DojoSlot>[4];
+            var sequence = playable[input] ??= new List<DojoSlot>(DojoEdit.Capacity);
+            sequence.Clear();
+            foreach (var slot in Bar(input))
+                if (slot.Playable) sequence.Add(slot);
+            return sequence;
+        }
 
         [Serializable] sealed class Legacy
         {
@@ -237,7 +279,7 @@ namespace Moonwell.Dojo3D
                     var bar = data.Bar(i);
                     if (bar == null || bar.Count > DojoEdit.Capacity) return null;
                     foreach (var s in bar)
-                        if (s == null || !s.Valid() || actor != null && !actor.Contains(s.Clip)) return null;
+                        if (s == null || !s.Valid() || s.Playable && actor != null && !actor.Contains(s.Clip)) return null;
                 }
                 return data;
             }
@@ -246,6 +288,7 @@ namespace Moonwell.Dojo3D
 
         public static DojoLoadout Load(DojoActor actor) =>
             Read(PlayerPrefs.GetString(Key), false, actor) ??
+            Read(PlayerPrefs.GetString(RowsKey), false, actor) ??
             Read(PlayerPrefs.GetString(OldKey), true, actor) ?? new DojoLoadout();
 
         public void Save()

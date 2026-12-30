@@ -8,7 +8,7 @@ namespace Moonwell.Dojo3D
 {
     // All points are sampled in world space. A dash or camera turn cannot drag a
     // previous blade stroke along with the actor. Crossed cards are visible edge-on.
-    internal sealed class DojoFX : IDisposable
+    internal sealed partial class DojoFX : IDisposable
     {
         const float Tau = PI * 2;
         static readonly Vector3 Y = Vector3.up;
@@ -20,6 +20,7 @@ namespace Moonwell.Dojo3D
         struct Stroke
         {
             public int serial, strike, rank;
+            public DojoElement elements;
             public string key;
             public float time, phase, life;
             public Vector3 basePoint, axis;
@@ -29,6 +30,7 @@ namespace Moonwell.Dojo3D
         {
             public string key;
             public int rank;
+            public DojoElement elements;
             public float start, life;
             public Vector3 origin, pos, dir;
         }
@@ -46,8 +48,9 @@ namespace Moonwell.Dojo3D
         bool dirty, disposed;
         Matrix4x4 local;
 
-        public DojoFX(Transform parent)
+        public DojoFX(Transform parent, Camera view = null)
         {
+            pixelView = view;
             root = new GameObject("剑痕与火花");
             root.transform.SetParent(parent, false);
             mesh = new Mesh { name = "Dojo strokes" };
@@ -85,6 +88,9 @@ namespace Moonwell.Dojo3D
         {
             strokes.Clear();
             cues.Clear();
+            effects.Clear();
+            waves.Clear();
+            blade = DojoElement.None;
             points.Clear();
             indices.Clear();
             colors.Clear();
@@ -97,6 +103,7 @@ namespace Moonwell.Dojo3D
         public void Step(float dt)
         {
             time += Max(0f, dt);
+            BeginElementStep();
             for (int i = strokes.Count - 1; i >= 0; i--)
                 if (time - strokes[i].time > strokes[i].life) strokes.RemoveAt(i);
             for (int i = cues.Count - 1; i >= 0; i--)
@@ -123,6 +130,7 @@ namespace Moonwell.Dojo3D
                     b.phase >= a.phase && b.time - a.time < .12f) Ribbon(a, b);
             }
             foreach (var c in cues) Pulse(c, Clamp01((time - c.start) / c.life));
+            DrawElements();
             renderer.enabled = points.Count > 0;
             if (!renderer.enabled) return;
             mesh.Clear(false);
@@ -136,28 +144,29 @@ namespace Moonwell.Dojo3D
         {
             dirty = true;
             float p = Clamp01(phase);
+            var hue = Pigment(blade);
             if (key == "thrust")
             {
                 if (rank >= 6) return; // Travel is continuous through all five hit windows.
                 float charge = Sin(p * PI);
-                Shard(hilt, tip + dir * (.38f * charge), .09f * charge, Sea, White);
-                Star(tip, charge * (strike == 5 ? .37f : .23f), Mint);
+                Shard(hilt, tip + dir * (.38f * charge), .09f * charge, hue.mid, hue.hot);
+                Star(tip, charge * (strike == 5 ? .37f : .23f), hue.light);
             }
             if (key == "iaiWide" && rank >= 6)
             {
                 float width = .043f + .032f * p;
-                Arc(pos + Y, dir, 3.84f, width, 2.15f, -p * Tau, Lilac, White, .90f);
+                Arc(pos + Y, dir, 3.84f, width, 2.15f, -p * Tau, blade == DojoElement.None ? Lilac : hue.light, White, .90f);
             }
             if (key == "iaiUp" && rank >= 3)
             {
-                Shard(origin + Y * .06f, pos + Y * .06f + dir * .46f, .105f, rank >= 6 ? Violet : Sea, White);
+                Shard(origin + Y * .06f, pos + Y * .06f + dir * .46f, .105f, blade == DojoElement.None && rank >= 6 ? Violet : hue.mid, White);
             }
             var axis = tip - hilt;
             if (axis.sqrMagnitude < .001f) return;
             if (strokes.Count >= 160) strokes.RemoveAt(0);
             strokes.Add(new Stroke
             {
-                serial = serial, strike = strike, rank = rank, key = key, time = time, phase = p,
+                serial = serial, strike = strike, rank = rank, key = key, time = time, phase = p, elements = blade,
                 basePoint = hilt, axis = axis, life = key == "thrust" ? .095f : rank >= 6 ? .195f : .148f
             });
         }
@@ -176,6 +185,14 @@ namespace Moonwell.Dojo3D
             int steps = Clamp(CeilToInt(Vector3.Angle(a.axis, b.axis) / 12f), 1, 10);
             Vector3 prev = default, band = default;
             float prevFade = 0;
+            bool enchanted = b.elements != DojoElement.None;
+            if (enchanted)
+            {
+                var hue = Pigment(Pick(b.elements, FloorToInt(b.phase * 5)));
+                shade = hue.dark;
+                mid = hue.mid;
+                edge = hue.light;
+            }
             for (int i = 0; i <= steps; ++i)
             {
                 float t = (float)i / steps;
@@ -189,12 +206,26 @@ namespace Moonwell.Dojo3D
                 if (i > 0)
                 {
                     float opacity = Min(1f, (prevFade + f) * 1.18f);
-                    Strip(prev, rim, band, span, -.78f, -.35f, shade, mid, opacity * .46f);
-                    Strip(prev, rim, band, span, -.35f, -.13f, mid, edge, opacity * .88f);
-                    Strip(prev, rim, band, span, -.13f, -.055f, edge, edge, opacity);
-                    Strip(prev, rim, band, span, -.055f, .022f, White, White, opacity);
-                    if (draw || b.rank >= 6)
-                        Strip(prev, rim, band, span, .088f, .122f, Gold, Lemon, opacity);
+                    if (enchanted)
+                    {
+                        // Quantise the two ends of each band, retaining the exact swept arc.
+                        InkBand(prev, rim, band, span, -.56f, -.28f, shade, opacity);
+                        InkBand(prev, rim, band, span, -.28f, -.12f, mid, opacity);
+                        InkBand(prev, rim, band, span, -.12f, -.04f, edge, opacity);
+                        InkBand(prev, rim, band, span, -.04f, .03f, White, opacity);
+                        if (i == steps && width > .36f && points.Count < 36000)
+                            Detail(Pick(b.elements, b.strike + FloorToInt(b.phase * 10)), rim,
+                                -axis.normalized, width, RoundToInt(b.time * 90));
+                    }
+                    else
+                    {
+                        Strip(prev, rim, band, span, -.78f, -.35f, shade, mid, opacity * .46f);
+                        Strip(prev, rim, band, span, -.35f, -.13f, mid, edge, opacity * .88f);
+                        Strip(prev, rim, band, span, -.13f, -.055f, edge, edge, opacity);
+                        Strip(prev, rim, band, span, -.055f, .022f, White, White, opacity);
+                        if (draw || b.rank >= 6)
+                            Strip(prev, rim, band, span, .088f, .122f, Gold, Lemon, opacity);
+                    }
                 }
                 prev = rim; band = span; prevFade = f;
             }
@@ -228,7 +259,8 @@ namespace Moonwell.Dojo3D
         void Queue(string key, int rank, Vector3 origin, Vector3 pos, Vector3 dir, float life)
         {
             if (cues.Count >= 96) cues.RemoveAt(0);
-            cues.Add(new Cue { key = key, rank = rank, origin = origin, pos = pos, dir = dir, start = time, life = life });
+            cues.Add(new Cue { key = key, rank = rank, elements = key == "impact" ? DojoElement.None : blade,
+                origin = origin, pos = pos, dir = dir, start = time, life = life });
             dirty = true;
         }
 
@@ -237,7 +269,12 @@ namespace Moonwell.Dojo3D
             float f = 1f - t;
             bool high = c.rank >= 6, mid = c.rank >= 3;
             var right = Vector3.Cross(Y, c.dir);
-            var fire = high ? Violet : Sea;
+            bool infused = c.elements != DojoElement.None;
+            var hue = Pigment(c.elements);
+            var fire = infused ? hue.mid : high ? Violet : Sea;
+            var deep = infused ? hue.dark : high ? Indigo : Teal;
+            var bright = infused ? hue.light : high ? Lilac : Mint;
+            var spark = infused ? hue.light : Gold;
             switch (c.key)
             {
                 case "dashLink":
@@ -251,9 +288,9 @@ namespace Moonwell.Dojo3D
                 case "JD":
                     var ground = c.pos + c.dir * (c.key == "JD" ? .15f : 1.54f);
                     ground.y = .057f;
-                    Burst(ground, t, mid ? 1.03f : .66f, mid ? 17 : 9, Red);
+                    Burst(ground, t, mid ? 1.03f : .66f, mid ? 17 : 9, infused ? fire : Red);
                     if (c.key == "JD")
-                        Arc(ground, c.dir, 1.84f * (1f - f * f * f), .145f * f, 0, Tau, Red, Gold, f, 9);
+                        Arc(ground, c.dir, 1.84f * (1f - f * f * f), .145f * f, 0, Tau, infused ? fire : Red, spark, f, 9);
                     break;
                 case "thrust":
                     var center = c.pos + Y * 1.23f;
@@ -261,7 +298,7 @@ namespace Moonwell.Dojo3D
                     {
                         float angle = i * Tau / 6f;
                         var offset = (right * Cos(angle) + Y * Sin(angle)) * .16f;
-                        Shard(center + offset + c.dir * (.42f + t), center + offset * .37f + c.dir * 2.53f, .037f * f, Sea, Mint);
+                        Shard(center + offset + c.dir * (.42f + t), center + offset * .37f + c.dir * 2.53f, .037f * f, hue.mid, hue.light);
                     }
                     break;
                 case "iaiWide":
@@ -269,22 +306,22 @@ namespace Moonwell.Dojo3D
                     float width = high ? Tau : (mid ? 270f : 160f) * Deg2Rad;
                     float power = f * (.46f + .54f * Sin(PI * Min(t * 2.6f, 1f)));
                     var pivot = c.pos + Y;
-                    Arc(pivot, c.dir, radius, .39f * power, -width / 2f, width, high ? Indigo : Teal, fire, power);
-                    Arc(pivot, c.dir, radius, .108f * power, -width / 2f, width, high ? Lilac : Mint, White, f);
-                    Arc(pivot, c.dir, radius + .16f, .052f * f, -width / 2f, width, Gold, White, f, 6);
+                    Arc(pivot, c.dir, radius, .39f * power, -width / 2f, width, deep, fire, power);
+                    Arc(pivot, c.dir, radius, .108f * power, -width / 2f, width, bright, White, f);
+                    Arc(pivot, c.dir, radius + .16f, .052f * f, -width / 2f, width, spark, White, f, 6);
                     for (int i = 0; i <= (high ? 21 : 9); i++)
                     {
                         float angle = width * ((float)i / (high ? 21 : 9) - .5f);
                         var ray = c.dir * Cos(angle) + right * Sin(angle);
                         var p = pivot + ray * radius;
-                        Shard(p, p + (ray + right * .37f + Y * Sin(i * 2.4f)) * (.19f + t), .042f * f, Gold, White);
+                        Shard(p, p + (ray + right * .37f + Y * Sin(i * 2.4f)) * (.19f + t), .042f * f, spark, White);
                     }
                     break;
                 case "iaiUp":
                     var a = c.origin + Y * .075f;
                     var b = c.pos + c.dir * .5f + Y * .075f;
-                    Shard(a, b, .24f * f, high ? Indigo : Teal, fire);
-                    Shard(a + Y * .021f, b + Y * .021f, .068f * f, Mint, White);
+                    Shard(a, b, .24f * f, deep, fire);
+                    Shard(a + Y * .021f, b + Y * .021f, .068f * f, hue.light, White);
                     if (!mid) break;
                     int count = high ? 21 : 13;
                     float extent = (high ? 1.8f : 1.2f) * .6f;
@@ -297,9 +334,9 @@ namespace Moonwell.Dojo3D
                         float side = (i % 2 == 0 ? -1f : 1f) * extent;
                         var start = Vector3.Lerp(a, b, q) + right * (side * .12f);
                         var end = start + Y * h + right * (side * .37f * size) + c.dir * (.3f * size);
-                        Shard(start, end, .149f * size, high ? Indigo : Teal, fire);
-                        Shard(start, end, .049f * size, high ? Lilac : Mint, White);
-                        Shard(end, end + (Y + right * side) * (.43f * size), .037f * size, i % 3 == 0 ? Gold : Mint, White);
+                        Shard(start, end, .149f * size, deep, fire);
+                        Shard(start, end, .049f * size, bright, White);
+                        Shard(end, end + (Y + right * side) * (.43f * size), .037f * size, i % 3 == 0 ? spark : hue.light, White);
                     }
                     break;
                 case "guard":
@@ -357,6 +394,7 @@ namespace Moonwell.Dojo3D
                 case "thrust":
                 case "dash":
                     bool ride = key != "dash";
+                    var hue = Pigment(ride ? blade : DojoElement.None);
                     int n = ride ? 13 : 8;
                     var anchor = pos + Y * (ride ? .24f : .77f);
                     for (int i = 0; i < n; i++)
@@ -367,14 +405,14 @@ namespace Moonwell.Dojo3D
                         var tail = anchor + offset * 1.24f - dir * (length * strength);
                         var front = anchor + offset * (ride ? .48f : 1f) + dir * (ride ? .71f : .05f);
                         Shard(tail, front, (ride ? .061f : .041f) * strength,
-                            Tint(Teal, .21f), Tint(ride && i % 4 == 1 ? Lemon : Mint, strength * .89f));
+                            Tint(hue.dark, .21f), Tint(ride && i % 4 == 1 ? hue.hot : hue.light, strength * .89f));
                     }
                     if (ride)
                     {
                         var nose = anchor + dir * 1.52f;
-                        Shard(anchor - dir * 2.8f, nose, .24f * strength, Tint(Indigo, .2f), Mint);
-                        Shard(anchor - dir * 1.8f, nose, .079f * strength, Sea, White);
-                        Star(nose, .34f * strength, Lemon);
+                        Shard(anchor - dir * 2.8f, nose, .24f * strength, Tint(blade == DojoElement.None ? Indigo : hue.dark, .2f), hue.light);
+                        Shard(anchor - dir * 1.8f, nose, .079f * strength, hue.mid, White);
+                        Star(nose, .34f * strength, blade == DojoElement.None ? Lemon : hue.light);
                     }
                     break;
                 case "jump":

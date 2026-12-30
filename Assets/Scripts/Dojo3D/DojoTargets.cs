@@ -22,7 +22,10 @@ namespace Moonwell.Dojo3D
         {
             public Transform model;
             public MeshRenderer renderer;
-            public Vector3 axis;
+            public Vector3 axis, offset, goal;
+            public float driftTime, recoilAge;
+            public bool wasLocked;
+            public DojoStatus status;
             public int chain;
             public float stagger, age, swing, height, velocity, hold, squash;
         }
@@ -30,9 +33,11 @@ namespace Moonwell.Dojo3D
         struct Number
         {
             public string text;
+            public int target, amount;
             public Vector3 point;
             public float time, drift;
             public bool heavy;
+            public DojoElement element;
         }
 
         const float Life = .81f;
@@ -75,7 +80,19 @@ namespace Moonwell.Dojo3D
             SetCount(3);
         }
 
-        public Vector3 Position(int i) => Layout[i];
+        public Vector3 Position(int i) => Layout[i] + posts[i].offset;
+        public Vector3 Center(int i) => Position(i) + Vector3.up * (1.13f + posts[i].height);
+        public DojoStatus Status(int i) => posts[i].status;
+
+        // Feedback dummies move briefly, then return to their home marks.
+        // Collision, shadows, effects and floating numbers all follow the same position.
+        public void Displace(int i, Vector3 delta)
+        {
+            var p = posts[i];
+            delta.y = 0;
+            p.goal = Vector3.ClampMagnitude(p.offset + delta, 3.4f);
+            p.driftTime = .72f;
+        }
 
         public void SetCount(int count)
         {
@@ -118,8 +135,12 @@ namespace Moonwell.Dojo3D
         void Restore(int i)
         {
             var p = posts[i];
+            p.status = new DojoStatus();
+            p.offset = p.goal = Vector3.zero;
+            p.driftTime = 0;
+            p.wasLocked = false;
             p.stagger = 0;
-            p.age = 2;
+            p.age = p.recoilAge = 2;
             p.chain = 0;
             p.height = p.velocity = p.hold = p.swing = p.squash = 0;
             p.model.SetPositionAndRotation(Layout[i], Quaternion.identity);
@@ -137,24 +158,25 @@ namespace Moonwell.Dojo3D
         {
             var p=posts[i];
             p.stagger=stagger;
-            p.age=0;
+            p.age=p.recoilAge=0;
             p.swing=21;
             p.axis=Vector3.Cross(Vector3.up,dir);
             FlashPost(p,1);
         }
 
-        public void Hit(int i, int damage, Vector3 dir, float lift, float hang, bool slam)
+        public void Hit(int i, int damage, Vector3 dir, float lift, float hang, bool slam, DojoElement element = DojoElement.None)
         {
             if ((uint)i >= Count || damage <= 0) return;
+            var p = posts[i];
+            if (p.status.sunderTime > 0) damage = RoundToInt(damage * (1 + .10f * p.status.sunder));
             Hits++;
             Total += damage;
-            var p = posts[i];
             dir.y = 0;
             p.axis = Vector3.Cross(Vector3.up, dir.sqrMagnitude < .0001f ? Vector3.forward : dir.normalized);
             p.stagger=0;
             p.swing = slam ? 32 : Clamp(16 + damage*.075f, 18, 31);
             p.chain = p.age < .48f ? (p.chain+1)%3 : 0;
-            p.age = 0;
+            p.age = p.recoilAge = 0;
             FlashPost(p, 1);
             if (slam)
             {
@@ -168,10 +190,22 @@ namespace Moonwell.Dojo3D
                 if (lift > 0 || p.height > 0 || p.velocity > 0)
                     p.hold = Max(p.hold, hang);
             }
+            // Merge same-frame secondary impacts instead of overprinting digits.
+            for (int k = numbers.Count-1; k >= 0 && numbers[k].time < .045f; k--)
+            {
+                var prior = numbers[k];
+                if (prior.target != i) continue;
+                prior.amount += damage;
+                prior.text = prior.amount.ToString();
+                if (element != DojoElement.None) prior.element = element;
+                numbers[k] = prior;
+                return;
+            }
             numbers.Add(new Number
             {
+                target = i, amount = damage, element = element,
                 text = damage.ToString(),
-                point = Layout[i] + Vector3.up * (2.23f + p.height),
+                point = Position(i) + Vector3.up * (2.23f + p.height),
                 drift = p.chain == 0 ? 0 : p.chain == 1 ? -1 : 1,
                 heavy = slam || lift > 0
             });
@@ -188,11 +222,21 @@ namespace Moonwell.Dojo3D
             {
                 var p = posts[i];
                 if (p.age < .105f) FlashPost(p, Clamp01((.105f - p.age - dt)*16));
+                var state = p.status;
+                float motion = state.locked > 0 ? 0 : state.chill > 0 ? dt * .45f : dt;
+                if (state.locked > 0) FlashPost(p, .36f);
+                else if (p.wasLocked && p.age >= .105f) FlashPost(p, 0);
+                p.wasLocked = state.locked > 0;
                 p.age += dt;
-                p.squash *= Exp(-16 * dt);
+                p.recoilAge += motion;
+                p.driftTime -= motion;
+                if (p.driftTime <= 0) p.goal = Vector3.zero;
+                p.offset = Vector3.Lerp(p.offset, p.goal, 1 - Exp(-(p.driftTime > 0 ? 17 : 5)*motion));
+                if (p.driftTime <= 0 && p.offset.sqrMagnitude < .00001f) p.offset = Vector3.zero;
+                p.squash *= Exp(-16 * motion);
                 if (p.height > 0 || p.velocity != 0)
                 {
-                    float left = dt;
+                    float left = motion;
                     if (p.velocity > 0)
                     {
                         float up = Min(left, p.velocity/Gravity);
@@ -215,8 +259,8 @@ namespace Moonwell.Dojo3D
                         p.height = p.velocity = p.hold = 0;
                     }
                 }
-                Vector3 pos = Layout[i] + Vector3.up*p.height;
-                float recoil = p.age - Clamp(p.age-.06f,0,p.stagger);
+                Vector3 pos = Position(i) + Vector3.up*p.height;
+                float recoil = p.recoilAge - Clamp(p.recoilAge-.06f,0,p.stagger);
                 float tilt = p.swing * Sin(recoil*24) * Exp(-recoil*6.4f);
                 p.model.SetPositionAndRotation(pos, Abs(tilt) < .01f ? Quaternion.identity : Quaternion.AngleAxis(tilt, p.axis));
                 p.model.localScale = new Vector3(1+p.squash*.5f, 1-p.squash, 1+p.squash*.5f);
@@ -286,9 +330,22 @@ namespace Moonwell.Dojo3D
 
         public void Draw(Camera cam)
         {
-            if (!cam || Event.current.type != EventType.Repaint || numbers.Count == 0) return;
+            if (!cam || Event.current.type != EventType.Repaint) return;
             Color saved = GUI.color;
             float scale = Max(1, Screen.height / 800f);
+            // A colored timer at the base shows the element available for the next strike.
+            for (int i = 0; i < Count; i++)
+            {
+                var state = posts[i].status;
+                if (state.markTime <= 0 && state.sunderTime <= 0) continue;
+                var uv = cam.WorldToViewportPoint(Position(i));
+                float x = Round(uv.x * Screen.width - 15*scale);
+                float y = Round((1-uv.y) * Screen.height + 9*scale);
+                if (state.markTime > 0)
+                    Gauge(x, y, scale, state.markTime/DojoStatus.MarkLife, DojoFX.ElementColor(state.mark));
+                if (state.sunderTime > 0)
+                    Gauge(x, y+5*scale, scale, state.sunderTime/DojoStatus.SunderLife, new Color32(248,170,72,255));
+            }
             foreach (var n in numbers)
             {
                 Vector3 screen = cam.WorldToViewportPoint(n.point);
@@ -298,6 +355,7 @@ namespace Moonwell.Dojo3D
                 float x = Round(screen.x*Screen.width + scale*n.drift*(22+20*t) - n.text.Length*2.5f*unit);
                 float y = Round((1-screen.y)*Screen.height - scale*(14 + 59*t*(2-t)) - unit*3.5f);
                 Color tint = n.heavy ? new Color(1,.76f,.33f) : new Color(1,.97f,.83f);
+                if (n.element != DojoElement.None) tint = DojoFX.ElementColor(n.element);
                 tint.a = Clamp01((1-t)*3.7f);
                 GUI.color = tint;
                 foreach (char digit in n.text)
@@ -308,6 +366,14 @@ namespace Moonwell.Dojo3D
                 }
             }
             GUI.color = saved;
+        }
+
+        static void Gauge(float x, float y, float scale, float value, Color color)
+        {
+            GUI.color = new Color32(8,16,32,225);
+            GUI.DrawTexture(new Rect(x-1,y-1,30*scale+2,3*scale+2),Texture2D.whiteTexture);
+            GUI.color = color;
+            GUI.DrawTexture(new Rect(x,y,Ceil(30*scale*Clamp01(value)),3*scale),Texture2D.whiteTexture);
         }
 
         public void Dispose()

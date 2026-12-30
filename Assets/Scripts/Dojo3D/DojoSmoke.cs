@@ -53,7 +53,9 @@ namespace Moonwell.Dojo3D
             {
                 try
                 {
-                    if (Time.realtimeSinceStartupAsDouble - started > 45)
+                    // Allow the four projectiles and six reaction trials to play in real time.
+                    // Leave headroom for editor startup and teardown inside the 65 s outer gate.
+                    if (Time.realtimeSinceStartupAsDouble - started > 55)
                         throw new TimeoutException("Timeout on clip " + (dojo ? dojo.Active : "<no dojo>"));
                     if (!run.MoveNext()) break;
                 }
@@ -377,7 +379,7 @@ namespace Moonwell.Dojo3D
             Check(b.size.y>1.1f && b.size.y<4 && b.size.x<6 && b.size.z<6, $"idle pose bounds {b.size:F2}");
         }
 
-        Color32[] Pixels()
+        Color32[] Pixels(string frame = null)
         {
             var saved=RenderTexture.active;
             var camera=dojo.GetComponent<Camera>();
@@ -389,8 +391,135 @@ namespace Moonwell.Dojo3D
             sample.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
             var result=sample.GetPixels32();
             RenderTexture.active=saved;
+            if (frame != null && Array.IndexOf(Environment.GetCommandLineArgs(), "-dojo3dAffixFrames") >= 0)
+            {
+                var folder = System.IO.Path.Combine(Application.dataPath, "..", "Build", "DojoAffixFrames");
+                System.IO.Directory.CreateDirectory(folder);
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder,frame+".png"),sample.EncodeToPNG());
+            }
             Destroy(sample);
             return result;
+        }
+
+        // Compare two renders of the same game state. Only the stroke renderer
+        // changes, so the floor, character and UI cannot produce a false pass.
+        void CheckEffect(string frame)
+        {
+            var fx = GameObject.Find("剑痕与火花").GetComponent<MeshRenderer>();
+            var shown = Pixels(frame);
+            bool enabled = fx.enabled;
+            Color32[] hidden;
+            try { fx.enabled = false; hidden = Pixels(); }
+            finally { fx.enabled = enabled; }
+            int changed = 0;
+            for (int i = 0; i < shown.Length; ++i)
+            {
+                var a = shown[i]; var b = hidden[i];
+                if (Mathf.Abs(a.r-b.r)+Mathf.Abs(a.g-b.g)+Mathf.Abs(a.b-b.b)>45) changed++;
+            }
+            Check(changed > 32, $"{frame} rendered {changed} effect pixels");
+        }
+
+        IEnumerable TestAffixes()
+        {
+            var d = dojo.Loadout;
+            foreach (var wait in ResetPlayer()) yield return wait;
+            var home = dojo.FirstTarget;
+            d.left = new List<DojoSlot> { new DojoSlot("slash") };
+            foreach (var wait in Tap(Key.Tab)) yield return wait;
+            var tab = DojoPanel.TabRect(0).center;
+            foreach (var wait in Gesture(tab,tab)) yield return wait;
+            Vector2 first = DojoPanel.SlotRect(0).center, spare = DojoPanel.SlotRect(1).center;
+            var mods = DojoPanel.GroupRect(1).center;
+            foreach (var wait in Gesture(mods,mods)) yield return wait;
+            foreach (var wait in Gesture(DojoPanel.ActionRect(0,1).center,first)) yield return wait;
+            var elements = DojoPanel.GroupRect(2).center;
+            foreach (var wait in Gesture(elements,elements)) yield return wait;
+            for (int i = 0; i < 2; i++)
+                foreach (var wait in Gesture(DojoPanel.ActionRect(2,2).center,spare)) yield return wait;
+            Check(d.left.Count == 2 && !d.left[1].Playable && d.left[1].Row(0).id == "fire" &&
+                d.left[1].Row(0).rank == 2, "element palette stacks fire x2 without creating a move");
+            foreach (var wait in Gesture(DojoPanel.RowRect(1,0,1).center,first)) yield return wait;
+            Check(d.left.Count == 1 && d.left[0].RowCount == 3 && d.left[0].id == "slash" &&
+                d.left[0].Row(1).id == "wave" && d.left[0].Row(2).id == "fire" && d.left[0].Row(2).rank == 2,
+                "moving an element into the attack keeps its stack and the modifier");
+            foreach (var wait in Tap(Key.Tab)) yield return wait;
+
+            // Back off beyond sword reach: the first impact must come from the projectile.
+            foreach (var id in new[] { "fire", "frost", "wind", "thunder" })
+            {
+                foreach (var wait in ResetPlayer()) yield return wait;
+                if (id != "fire") d.left[0] = new DojoSlot("slash").Add(id).Add("expand").Add("wave");
+                Press(Key.S);
+                do { yield return null; } while (dojo.Position.z > spawn.z-2.4f);
+                Press(button:MouseButton.Left);
+                yield return null;
+                Press();
+                while (dojo.Active == "slash1" && dojo.ActionTime < .46f) yield return null;
+                Check(dojo.WavesCast == 1 && dojo.Reactions == 0, $"{id} launches one wave");
+                CheckEffect("wave-" + id);
+                while (dojo.Active == "slash1" && dojo.Hits == 0) yield return null;
+                Check(dojo.Hits > 0 && dojo.TotalDamageDealt > 0 && (dojo.Position-home).magnitude > 2.55f,
+                    $"{id} wave hits outside sword reach");
+            }
+
+            // Load every sample through the real buttons. Order is also the
+            // documented layout in the reaction picker.
+            const DojoElement t = DojoElement.Thunder, f = DojoElement.Frost,
+                h = DojoElement.Fire, w = DojoElement.Wind;
+            var pairs = new[] { t|f, t|h, f|h, t|w, f|w, h|w };
+            for (int i = 0; i < pairs.Length; ++i)
+            {
+                foreach (var wait in ResetPlayer()) yield return wait;
+                Check(dojo.Reactions == 0 && dojo.LastReaction == DojoElement.None && dojo.WavesCast == 0,
+                    "reset clears element state");
+                foreach (var wait in Tap(Key.Tab)) yield return wait;
+                var presets = DojoPanel.Presets.center;
+                foreach (var wait in Gesture(presets,presets)) yield return wait;
+                var choice = DojoPanel.RecipeRect(i).center;
+                foreach (var wait in Gesture(choice,choice)) yield return wait;
+                foreach (var wait in Tap(Key.Tab)) yield return wait;
+                Press(button:MouseButton.Left);
+                yield return null;
+                Press();
+                while (dojo.Active == "slash1" && dojo.ActionTime < .51f) yield return null;
+                Check(dojo.LastReaction == pairs[i] && dojo.Reactions > 0 && dojo.TotalDamageDealt > 100,
+                    $"preset {i+1} triggers {pairs[i]} damage={dojo.TotalDamageDealt}");
+                CheckEffect("reaction-" + (i+1));
+            }
+
+            foreach (var wait in ResetPlayer()) yield return wait;
+            d.left = new List<DojoSlot> { new DojoSlot("expand"), new DojoSlot("slash").Add("thunder"),
+                new DojoSlot("reverse").Add("frost") };
+            foreach (var wait in Combo(MouseButton.Left,"slash1","reverse1")) yield return wait;
+            Check(dojo.LastReaction == (t|f) && dojo.Reactions == 1 && dojo.WavesCast == 0,
+                "skip unattached modifier and combine two separate elemental strikes");
+
+            // Forced contact during the wind-up must not cancel this move.
+            foreach (var wait in ResetPlayer()) yield return wait;
+            d.left = new List<DojoSlot> { new DojoSlot("slash").Add("delay").Add("poise")
+                .Add("multi",2).Add("sunder").Add("pull") };
+            foreach (var wait in Tap(Key.F)) yield return wait;
+            while (dojo.Incoming > .24f) yield return null;
+            Press(button:MouseButton.Left);
+            yield return null;
+            Press();
+            while (dojo.Active == "slash1" && dojo.ActionTime < .41f) yield return null;
+            Check(dojo.Active == "slash1" && dojo.Incoming <= 0 && dojo.Hits == 0,
+                "poise resists F and delayed slash retains its original hit until later");
+            while (dojo.Active == "slash1") yield return null;
+            Check(dojo.Hits == 3 && dojo.TotalDamageDealt > 100 && (home-dojo.FirstTarget).sqrMagnitude > .0001f,
+                $"delayed slash, two secondary hits and pull, hits={dojo.Hits} damage={dojo.TotalDamageDealt}");
+            foreach (var wait in ResetPlayer()) yield return wait;
+            Check(dojo.FirstTarget == home, "reset restores dummy layout");
+
+            // Ranged weapons supply a launch-time snapshot, not the current melee stack.
+            IDojoProjectileTarget receiver = dojo;
+            var payload = new DojoInfusion(1).With(t).With(f).With(h,2).With(w);
+            receiver.ProjectileHit(0, Vector3.forward, 100, payload);
+            yield return null;
+            Check(dojo.Reactions == 2 && dojo.LastReaction == (h|w) && dojo.TotalDamageDealt > 100 &&
+                dojo.WavesCast == 0, "projectile applies both ordered pairs without spawning a sword wave");
         }
 
         IEnumerable GuardControls()
@@ -498,6 +627,12 @@ namespace Moonwell.Dojo3D
 #if DEBUG || UNITY_EDITOR
             DojoWeaveCheck.Run();
 #endif
+            bool onlyAffixes = Array.IndexOf(Environment.GetCommandLineArgs(), "-dojo3dAffixOnly") >= 0;
+            if (onlyAffixes)
+            {
+                foreach (var wait in TestAffixes()) yield return wait;
+                yield break;
+            }
             foreach (var wait in PauseControls()) yield return wait;
             var skin=FindAnyObjectByType<SkinnedMeshRenderer>();
             Debug.Log($"{Tag} camera {dojo.GetComponent<Camera>().WorldToViewportPoint(skin.transform.position)} mesh {skin.bounds} supported={skin.sharedMaterial.shader.isSupported} pipeline={UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline}");
@@ -596,6 +731,7 @@ namespace Moonwell.Dojo3D
             foreach(var wait in JumpSlots()) yield return wait;
             foreach(var wait in AirAndDash()) yield return wait;
             foreach(var wait in GuardControls()) yield return wait;
+            foreach(var wait in TestAffixes()) yield return wait;
         }
     }
 }

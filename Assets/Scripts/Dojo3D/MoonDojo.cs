@@ -7,7 +7,7 @@ using Move = Moonwell.Dojo3D.DojoActor.Move;
 namespace Moonwell.Dojo3D
 {
     [RequireComponent(typeof(Camera))]
-    public sealed class MoonDojo : MonoBehaviour
+    public sealed class MoonDojo : MonoBehaviour, IDojoProjectileTarget
     {
         [SerializeField,Range(1,12)] int initialDummies=3;
         [SerializeField,Range(270,720)] int pixelHeight=432;
@@ -20,6 +20,22 @@ namespace Moonwell.Dojo3D
         DojoPanel panel;
         DojoTargets targets;
         DojoFX fx;
+        DojoCombat combat;
+        DojoAffixes active;
+        DojoElement readyBlade;
+        int armor;
+        float soundGate;
+
+        internal int TotalDamageDealt => targets.Total;
+        internal DojoElement LastReaction => combat.LastReaction;
+        internal int Reactions => combat.Reactions;
+        internal int WavesCast => combat.WavesCast;
+
+        public void ProjectileHit(int targetIndex, Vector3 direction, int damage, DojoInfusion payload)
+        {
+            if (combat != null && !Editing && !Paused)
+                combat.ProjectileHit(targetIndex, direction, damage, payload);
+        }
         internal DojoLoadout Loadout {get;private set;}
         internal Vector3 Position => actor.Body.position;
         internal int Hits => targets.Hits;
@@ -59,7 +75,8 @@ namespace Moonwell.Dojo3D
             targets=new DojoTargets(court);
             targets.SetCount(initialDummies);
             panel=new DojoPanel();
-            fx=new DojoFX(court);
+            fx=new DojoFX(court,GetComponent<Camera>());
+            combat=new DojoCombat(targets, fx);
 #if DEBUG || UNITY_EDITOR || MOONWELL_DOJO_STANDALONE
             verifying=DojoSmoke.Requested;
 #endif
@@ -123,6 +140,8 @@ namespace Moonwell.Dojo3D
             Begin(actor["idle"],0);
             actor.Sample(move,0,1);
             targets.Reset();targets.Step(0,ground);
+            combat.Reset();
+            soundGate=0;
             fx.Clear();Follow(1);
         }
 
@@ -134,6 +153,15 @@ namespace Moonwell.Dojo3D
             lastButton=lastJumpSlot=nextAction=-1;
             bufferedSteps=dashStep=0;
             drawRank=0;
+            readyBlade=ReadyElement();
+        }
+
+        DojoElement ReadyElement()
+        {
+            // Show the next left-hand strike while idle, even after a fresh edit.
+            foreach (var slot in Loadout.Bar(0))
+                if (slot.Playable) return DojoAffixes.Read(slot).infusion.Mask;
+            return DojoElement.None;
         }
 
         void Toggle(bool open)
@@ -266,7 +294,7 @@ namespace Moonwell.Dojo3D
         {
             // Preserve rapid taps only within the authored run. Never carry a tap
             // around to slot zero or into a different attack.
-            var bar=Loadout.Bar(action);
+            var bar=Loadout.Sequence(action);
             if(nextAction==action && bar.Count>1)
             {
                 int at=comboTime[action]>0?nextSlot[action]%bar.Count:0;
@@ -284,6 +312,8 @@ namespace Moonwell.Dojo3D
             actor.Capture();
             move=pose=next;
             guardImpact=false;
+            active=default;
+            armor=0;
             standing=next.id=="idle" || next.id=="run";
             label=standing?(next.id=="run"?"移动":"待机"):next.label;
             clock=travel=fade=0;speed=damageScale=dashScale=1;
@@ -309,7 +339,7 @@ namespace Moonwell.Dojo3D
             // rewind an attack that the player placed after the jump.
             if(lastJumpSlot>=0)
             {
-                var chain=Loadout.Bar(lastButton);
+                var chain=Loadout.Sequence(lastButton);
                 int next=lastJumpSlot+1;
                 if(next<chain.Count && chain[next].id=="jump")
                     nextSlot[lastButton]=next-airJumps;
@@ -320,10 +350,11 @@ namespace Moonwell.Dojo3D
 
         void TryCast(int button,Vector3 walk)
         {
-            var chain=Loadout.Bar(button);
+            var chain=Loadout.Sequence(button);
             if(chain.Count==0){nextAction=-1;return;}
             int index=comboTime[button]>0?nextSlot[button]%chain.Count:0;
             var s=chain[index];
+            var authored=s;
             // A held mouse may advance to a different follow-up, but may not
             // replay guard and grant a fresh perfect window every cycle.
             if(nextAction<0 && button==lastButton && s.id=="guard" &&
@@ -371,6 +402,10 @@ namespace Moonwell.Dojo3D
             bool natural=linked && (prior.key=="slash" && clip.key=="reverse" || prior.key=="reverse" && clip.key=="slash"
                 || prior.key=="rise" && clip.key=="cleave" || prior.key=="cleave" && clip.key=="rise");
             Begin(clip,draw?.035f:dashLink?.045f:natural?.095f:.075f);
+            active=DojoAffixes.Read(authored);
+            armor=active.poise;
+            if (authored.HasStrike)
+                readyBlade=active.infusion.Mask;
             if (natural)
             {
                 float skip=oldRank>=6?.05f:oldRank>=3?.10f:.17f;
@@ -451,6 +486,7 @@ namespace Moonwell.Dojo3D
         void Step(float dt,Vector3 walk,int held)
         {
             fx.Step(dt);
+            soundGate-=dt;
             for(int i=0;i<comboTime.Length;i++)comboTime[i]-=dt;
             queueTime-=dt;bonusLife-=dt;
             if(queueTime<=0){nextAction=-1;bufferedSteps=0;}
@@ -521,6 +557,9 @@ namespace Moonwell.Dojo3D
             actor.Body.position=ground+Vector3.up*y;
             var rot=Quaternion.LookRotation(facing);
             actor.Body.rotation=Quaternion.RotateTowards(actor.Body.rotation,rot,dt*(standing?1000:2700));
+            fx.Blade(standing ? readyBlade : active.infusion.Mask, actor.Hilt, actor.Tip);
+            combat.Step(dt);
+            if (combat.Impact && soundGate <= 0) { Sound("hit"); soundGate=.09f; }
             if(move.id=="jump" || move.id=="dash" || move.key=="charge" || move.id=="guard" || move.id=="perfect" || move.id=="thrust6")
                 fx.Move(move.id=="thrust6"?"flight":move.key,Mathf.Clamp01(clock/move.duration),Position,facing);
             else if(move.id.Length==2)
@@ -581,53 +620,30 @@ namespace Moonwell.Dojo3D
             }
             else if(!((move.id=="dash" && clock<=.164f) || (move.id.Length==2 && move.id.Contains("F") && clock<=.09f)))
             {
+                if (armor>0)
+                {
+                    armor--;
+                    label="强韧 · 抵抗僵直";
+                    fx.ModMark("poise",ground,1);
+                    Sound("guard");
+                    return;
+                }
                 Begin(actor["miss"],.045f);label="受击僵直";Sound("hurt");
                 ClearInputs();
             }
         }
 
-        bool InArc(Vector3 target,int index)
-        {
-            Vector3 delta=target-ground;
-            float reach=2.05f*Mathf.Max(1,move.reach)+.44f;
-            float angle=110;
-            switch(move.key)
-            {
-                case "iaiUp":
-                    Vector3 path=target-origin;
-                    float along=Vector3.Dot(path,facing);
-                    return along>=-.4f && along<=(ground-origin).magnitude+.75f &&
-                        (path-facing*along).magnitude<=move.width*.6f+.45f;
-                case "iaiWide":reach=1.2f*move.radius+.44f;angle=move.angle;break;
-                case "thrust":
-                    float z=Vector3.Dot(delta,facing);
-                    // A long dash-thrust can pass a post before its hit frame.
-                    // Cover the swept lane once, keeping the usual forward reach.
-                    float swept=move.id=="FP" ? Mathf.Max(0,Vector3.Dot(ground-origin,facing)) : 0;
-                    return z>=-swept-.64f && z<=reach+.25f && (delta-z*facing).sqrMagnitude<.82f;
-                case "slash":angle=actionRank==6 && index>0?360:actionRank>=4?282:actionRank>=3?270:actionRank==2?132:120;break;
-                case "reverse":angle=index==3?165:index==2?147:actionRank>=3?139:actionRank==2?128:120;break;
-                case "rise":angle=82;break;
-                case "cleave":angle=move.id=="JD"?360:actionRank>=3?142:96;break;
-            }
-            return delta.magnitude<=reach && (delta.sqrMagnitude<.5f || Vector3.Angle(facing,delta)<=angle*.5f+7);
-        }
-
         void Strike(int index,int damage)
         {
-            bool heavy=actionRank>=3 || move.key=="iaiUp" || move.key=="iaiWide" || move.id=="JD";
+            var strike=new DojoStrike(move,actionRank,index,Mathf.RoundToInt(damage*damageScale),
+                origin,ground,facing,active);
             fx.Hit(move.id=="JD"?"JD":move.key,actionRank,origin,Position,facing);
-            bool hit=false;
-            for(int i=0;i<Count;i++)
+            if (combat.Strike(strike))
             {
-                if(!InArc(targets.Position(i),index))continue;
-                hit=true;
-                bool upper=move.key=="rise" || move.key=="iaiUp";
-                targets.Hit(i,Mathf.RoundToInt(damage*damageScale),facing,
-                    upper?Mathf.Max(move.lift,.45f):0,upper?Mathf.Max(move.hang,.48f):0,move.key=="cleave");
-                fx.Impact(targets.Position(i)+Vector3.up*1.22f,heavy);
+                pause=strike.Heavy?.032f:.017f;
+                Sound("hit");
+                soundGate=.09f;
             }
-            if(hit){pause=heavy?.032f:.017f;Sound("hit");}
         }
 
         void Sound(string id)
@@ -644,6 +660,8 @@ namespace Moonwell.Dojo3D
                 targets.Draw(view);
             }
             string status=guardTap>0?"模拟受击    "+guardTap.ToString("0.00")+" 秒":bonusLife>0?label+"  ·  下一招 +"+Mathf.RoundToInt(100*bonus)+"%":label;
+            if (guardTap<=0 && combat.Caption!=null && bonusLife<=0)
+                status="反应    "+combat.Caption;
             panel.Draw(Loadout,Count,status,Hits,targets.Total.ToString());
         }
 

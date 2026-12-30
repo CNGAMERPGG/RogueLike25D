@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 namespace Moonwell.Dojo3D
 {
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
-    internal sealed class DojoPanel : IDisposable
+    internal sealed partial class DojoPanel : IDisposable
     {
         const int Slots = DojoEdit.Capacity;
         const float W = 1120, H = 716;
@@ -15,16 +15,6 @@ namespace Moonwell.Dojo3D
         static Color C(int rgb, float alpha = 1f) => new Color((rgb >> 16) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, alpha);
         static readonly string[] Tabs = { "鼠标左键", "鼠标右键", "空格", "左 Shift" };
         static readonly string[] Keys = { "左键", "右键", "空格", "左 Shift" };
-        static readonly string[] Actions = { "slash","reverse","rise","cleave","thrust","charge","guard","jump","dash" };
-        static readonly string[] Names = { "横斩","逆横斩","上挑","下劈","突刺","蓄力","格挡","跳跃","闪避" };
-        static readonly DojoSlot[][] Recipes = {
-            new[] { new DojoSlot("slash"), new DojoSlot("reverse"), new DojoSlot("rise",3), new DojoSlot("cleave",3) },
-            new[] { new DojoSlot("slash"), new DojoSlot("charge",3), new DojoSlot("reverse",6) },
-            new[] { new DojoSlot("charge",3), new DojoSlot("rise",6), new DojoSlot("cleave",6) },
-            new[] { new DojoSlot("thrust",6), new DojoSlot("slash",3) },
-            new[] { new DojoSlot("FC",3), new DojoSlot("reverse",3) },
-            new[] { new DojoSlot("JU"), new DojoSlot("cleave",3) }
-        };
 
         readonly GUIContent content = new GUIContent();
         readonly List<(int tab, List<DojoSlot> slots)> history = new List<(int, List<DojoSlot>)>();
@@ -53,6 +43,8 @@ namespace Moonwell.Dojo3D
                 if (open == value) return;
                 CancelDrag();
                 open = value;
+                Array.Clear(firstRows,0,Slots);
+                Group = 0;
                 recipes = false;
                 cursor = -1;
                 notice = null;
@@ -67,17 +59,13 @@ namespace Moonwell.Dojo3D
                 if (side == value) return;
                 CancelDrag();
                 side = Mathf.Clamp(value,0,3);
+                Array.Clear(firstRows,0,Slots);
                 cursor = -1;
                 notice = null;
                 recipes = false;
             }
         }
 
-        static string Name(string id) => Names[Array.IndexOf(Actions, id)];
-        static string Part(string id, int rank) => Name(id) + " ×" + rank;
-        static string Part(DojoRow row) => Part(row.id, row.rank);
-        public static string Summary(DojoSlot s) => Part(s.First,s.FirstRank) +
-            (s.Fused ? "＋" + Part(s.Second,s.rank) : "");
         internal static Rect SlotRect(int index) => new Rect(38 + 180*index,140,144,252);
         internal static Rect HandleRect(int index)
         {
@@ -85,10 +73,10 @@ namespace Moonwell.Dojo3D
             return new Rect(slot.center.x-26,slot.y+5,52,24);
         }
         internal static Rect GapRect(int boundary) => new Rect(SlotRect(boundary).x-36,140,36,252);
-        internal static Rect ActionRect(int index) => new Rect(38 + 117*index,487,108,66);
         internal static Rect Bin => new Rect(22,630,219,59);
-        // All nine distinct actions fit. Keep the handle outside the row hit areas.
-        internal static Rect RowRect(int slot, int row, int count) => RowRect(SlotRect(slot),row,count);
+        const int MaxVisible = 9;
+        readonly int[] firstRows = new int[Slots];
+        internal static Rect RowRect(int slot, int row, int count) => RowRect(SlotRect(slot),row,Math.Min(count,MaxVisible));
         static Rect RowRect(Rect rect, int row, int count)
         {
             const float top = 32;
@@ -96,18 +84,33 @@ namespace Moonwell.Dojo3D
             float gap = step >= 36 ? 6 : 3;
             return new Rect(rect.x+8,rect.y+top+row*step,rect.width-16,step-gap);
         }
-        static int RowAt(int index, DojoSlot slot, Vector2 point)
+        int RowAt(int index, DojoSlot slot, Vector2 point)
         {
-            for (int i=0; i<slot.RowCount; i++)
-                if (RowRect(index,i,slot.RowCount).Contains(point)) return i;
+            for (int i=0; i<Math.Min(slot.RowCount,MaxVisible); i++)
+                if (RowRect(index,i,slot.RowCount).Contains(point)) return firstRows[index]+i;
             return -1;
+        }
+        static Rect ScrollRect(int index,bool down)
+        {
+            Rect r=SlotRect(index);
+            return new Rect(r.xMax-(down?23:43),r.y+5,19,24);
+        }
+        bool ScrollRows(Mouse mouse,List<DojoSlot> bar)
+        {
+            int index=SlotAt(pointer);
+            if (index<0 || index>=bar.Count || bar[index].RowCount<=MaxVisible) return false;
+            bool click=mouse.leftButton.wasPressedThisFrame;
+            int delta=click ? (ScrollRect(index,false).Contains(pointer) ? -1 :
+                ScrollRect(index,true).Contains(pointer) ? 1 : 0) : -Math.Sign(mouse.scroll.ReadValue().y);
+            if (delta==0) return false;
+            firstRows[index]=Mathf.Clamp(firstRows[index]+delta,0,bar[index].RowCount-MaxVisible);
+            return click;
         }
         internal static Rect TabRect(int index) => new Rect(249+index*187,17,175,51);
         internal static Rect Finish => new Rect(850,630,248,59);
         static Rect Close => new Rect(1044,17,54,51);
-        static Rect Presets => new Rect(554,630,154,59);
+        internal static Rect Presets => new Rect(554,630,154,59);
         static Rect UndoButton => new Rect(721,630,116,59);
-        static Rect RecipeRect(int i) => new Rect(38+351*(i%3),485+52*(i/3),342,44);
         static Rect Fewer => new Rect(85,561,35,34);
         static Rect More => new Rect(197,561,35,34);
         static Rect Reset => new Rect(245,561,96,34);
@@ -133,6 +136,8 @@ namespace Moonwell.Dojo3D
             history.Add((side, new List<DojoSlot>(bar)));
             bar.Clear();
             bar.AddRange(edited);
+            for (int i=0; i<Slots; i++)
+                firstRows[i]=i<bar.Count ? Mathf.Clamp(firstRows[i],0,Math.Max(0,bar[i].RowCount-MaxVisible)) : 0;
             cursor = -1;
             notice = null;
         }
@@ -146,6 +151,7 @@ namespace Moonwell.Dojo3D
             var bar = data.Bar(side);
             bar.Clear();
             bar.AddRange(last.slots);
+            Array.Clear(firstRows,0,Slots);
             cursor = -1;
             Say("已撤销");
         }
@@ -178,11 +184,11 @@ namespace Moonwell.Dojo3D
                 return;
             }
             if (recipes) return;
-            for (int i=0; i<Actions.Length; i++)
-                if (ActionRect(i).Contains(point))
+            for (int i=0; i<Cards[group].Length; i++)
+                if (ActionRect(i,group).Contains(point))
                 {
                     action=i;
-                    DragItem=new DojoSlot(Actions[i]);
+                    DragItem=new DojoSlot(Cards[group][i].id);
                     return;
                 }
         }
@@ -219,12 +225,20 @@ namespace Moonwell.Dojo3D
             bool whole = Whole;
             CancelDrag();
             int target = SlotAt(point), boundary = BoundaryAt(point);
-            if ((point-down).sqrMagnitude < 25)
+            bool clicked=(point-down).sqrMagnitude < 25;
+            if (clicked)
             {
                 if (from >= 0) { cursor = cursor == from ? -1 : from; return; }
+                if (cursor<0 && group!=0)
+                {
+                    Say("先点选目标格再点击词条，或直接拖入格子");
+                    return;
+                }
                 target = cursor < 0 ? bar.Count : cursor;
             }
             if (item == null) return;
+            var entry=item.Row(0);
+            int focus=-1;
             var edited = new List<DojoSlot>(bar);
             if (from >= 0 && Bin.Contains(point))
                 RemoveSource(edited,from,row);
@@ -255,16 +269,24 @@ namespace Moonwell.Dojo3D
             }
             else
             {
-                var joined = bar[target].Add(item.id,item.rank);
+                var joined = bar[target].Add(entry.id,entry.rank);
                 if (joined == null)
                 {
-                    Say(Name(item.id) + " 最多 ×" + DojoSlot.MaxRank + "，已保留原配置");
+                    Say(Name(entry.id) + " 最多 ×" + DojoSlot.MaxRank + "，已保留原配置");
                     return;
                 }
                 edited[target] = joined;
                 if (from >= 0) RemoveSource(edited,from,row);
+                focus=target-(from>=0 && from<target && bar[from].RowCount==1 ? 1 : 0);
             }
             Commit(bar,edited);
+            if (focus<0) return;
+            if (clicked) cursor=focus;
+            var slot=bar[focus];
+            for (int i=0; i<slot.RowCount; i++)
+                if (slot.Row(i).id==entry.id)
+                    firstRows[focus]=Mathf.Clamp(firstRows[focus],i-MaxVisible+1,i);
+            if (!Enabled(slot,entry.id)) Say(RowHelp(slot,entry.id));
         }
 
         static float Scale => Mathf.Min(Screen.width/(W+24),Screen.height/(H+24));
@@ -311,6 +333,7 @@ namespace Moonwell.Dojo3D
                 else ReduceAt(data,pointer);
                 return;
             }
+            if (ScrollRows(mouse,data.Bar(side))) return;
             if (mouse.leftButton.wasPressedThisFrame)
             {
                 BeginDrag(data,pointer);
@@ -323,7 +346,15 @@ namespace Moonwell.Dojo3D
             bool Click(Rect r) => r.Contains(down) && r.Contains(pointer);
             if (Click(Close) || Click(Finish)) { Open=false; return; }
             if (Click(UndoButton)) { Undo(data); return; }
-            if (Click(Presets)) { recipes=!recipes; cursor=-1; return; }
+            if (Click(Presets)) { recipes=!recipes; recipeGroup=2; cursor=-1; return; }
+            for (int i=0; i<Groups.Length; i++)
+                if (Click(GroupRect(i)))
+                {
+                    if (recipes) recipeGroup=i;
+                    else Group=i;
+                    notice=null;
+                    return;
+                }
             for (int i=0; i<Tabs.Length; i++)
                 if (Click(TabRect(i))) { Selected=i; return; }
             if (SlotAt(pointer) >= 0) cursor=-1;
@@ -334,11 +365,12 @@ namespace Moonwell.Dojo3D
                 if (Click(Reset)) reset();
                 return;
             }
-            for (int i=0; i<Recipes.Length; i++)
+            for (int i=0; i<ActiveRecipes.Length; i++)
                 if (Click(RecipeRect(i)))
                 {
-                    Commit(data.Bar(side),new List<DojoSlot>(Recipes[i]));
+                    Commit(data.Bar(side),new List<DojoSlot>(ActiveRecipes[i]));
                     recipes=false;
+                    Say("已替换"+Tabs[side]+"，可撤销或完成并试招");
                     return;
                 }
         }
@@ -400,7 +432,7 @@ namespace Moonwell.Dojo3D
             int over = SlotAt(mouse), gap = BoundaryAt(mouse);
             Frame(new Rect(20,86,1080,323),Rim,Ink);
             Text(39,88,255,49,"→  连段顺序",24,Light,true);
-            string hint = "拖顶部 === 移动整格    /    拖动作只移动这一行    /    拖到箭头插入";
+            string hint = "拖顶部 === 移动整格    /    拖词条移动一行    /    拖到箭头插入";
             string binLabel = "移除整格";
             int reorder = -1;
             if (moving)
@@ -426,15 +458,18 @@ namespace Moonwell.Dojo3D
                 else if (Whole) hint = "第 " + (source+1) + " 格  ⇄  第 " + (over+1) + " 格";
                 else
                 {
-                    var joined = bar[over].Add(DragItem.id,DragItem.rank);
-                    hint = joined == null ? Name(DragItem.id) + " 最多 ×" + DojoSlot.MaxRank + "，无法放入"
-                        : Part(DragItem.Row(0)) + " 放入第 " + (over+1) + " 格    /    出招    " + Summary(joined);
+                    var entry=DragItem.Row(0);
+                    var joined=bar[over].Add(entry.id,entry.rank);
+                    hint = joined == null ? Name(entry.id) + " 最多 ×" + DojoSlot.MaxRank + "，无法放入"
+                        : !Enabled(joined,entry.id) ? RowHelp(joined,entry.id)
+                        : Part(entry) + " 放入第 " + (over+1) + " 格    /    出招    " + Summary(joined);
                 }
             }
             else if (notice != null && Time.unscaledTime < noticeUntil) hint = notice;
-            else if (cursor >= 0) hint = "已选第 " + (cursor+1) + " 格    /    出招    " + Summary(bar[cursor]) + "    /    点下方动作加入";
+            else if (cursor >= 0) hint = "已选第 " + (cursor+1) + " 格    /    出招    " + Summary(bar[cursor]) + "    /    点下方词条加入";
             else if (over >= 0 && over < bar.Count)
-                hint = (HandleRect(over).Contains(mouse) ? "拖动整格" :
+                hint = (bar[over].RowCount>MaxVisible ? "滚轮查看全部 " + bar[over].RowCount + " 行" :
+                    HandleRect(over).Contains(mouse) ? "拖动整格" :
                     RowAt(over,bar[over],mouse) >= 0 ? "拖动这一行    /    右键减一份" : "点击选中格子")
                     + "    /    出招    " + Summary(bar[over]);
             Text(314,90,766,45,hint,17,moving ? Light : Sub,false,TextAnchor.MiddleRight);
@@ -459,8 +494,13 @@ namespace Moonwell.Dojo3D
                     bool hoverHandle = !Held && handle.Contains(mouse);
                     if (hoverHandle) Frame(handle,Light,Slate);
                     DrawGrip(handle, lifted ? Faint : hoverHandle ? Light : Sub);
-                    Lines(rect,bar[i],lifted ? Faint : Light, moving && source == i ? sourceRow : -1,
-                        over == i ? reorder : -1);
+                    if (bar[i].RowCount>MaxVisible)
+                    {
+                        Button(ScrollRect(i,false),"↑",false,firstRows[i]>0,15);
+                        Button(ScrollRect(i,true),"↓",false,firstRows[i]+MaxVisible<bar[i].RowCount,15);
+                    }
+                    Lines(rect,bar[i],lifted ? Faint : Light,moving && source==i ? sourceRow : -1,
+                        over==i ? reorder : -1,firstRows[i]);
                 }
                 if (i == 0) continue;
                 Rect between = GapRect(i);
@@ -470,33 +510,7 @@ namespace Moonwell.Dojo3D
                 Text(between.x,between.y,between.width,between.height,insert?"＋":"→",24,Light,true,TextAnchor.MiddleCenter);
             }
 
-            Frame(new Rect(20,427,1080,179),Rim,Ink);
-            Text(39,432,212,49,recipes?"连段预设":"基础动作",24,Light,true);
-            Text(250,434,827,45,recipes?"点选整套替换当前按键，可撤销":"拖入格子向下追加    /    同名叠加    /    右键点动作减少一份",17,Sub,false,TextAnchor.MiddleRight);
-            if (recipes)
-            {
-                for (int i=0; i<Recipes.Length; i++)
-                {
-                    var row = Recipes[i];
-                    Button(RecipeRect(i),string.Join(" → ",Array.ConvertAll(row,Summary)),false,true,15);
-                }
-            }
-            else
-            {
-                for (int i=0; i<Actions.Length; i++)
-                {
-                    Rect rect = ActionRect(i);
-                    bool active = i == action || (!Held && rect.Contains(mouse));
-                    Frame(rect,active ? Light : Rim,active ? Slate : Panel);
-                    Text(rect.x,rect.y,rect.width,rect.height,Names[i],21,Light,true,TextAnchor.MiddleCenter);
-                }
-                Text(38,560,420,36,"木桩",16,Sub);
-                Button(Fewer,"−",false,count>1);
-                Text(120,561,77,34,count+" / 12",16,Light,false,TextAnchor.MiddleCenter);
-                Button(More,"＋",false,count<12);
-                Button(Reset,"复位木桩",false,true,15);
-                Text(357,560,722,36,"同名最多 ×6    ·    同格叠加跳高或闪避距离，分格连续释放",16,Sub,false,TextAnchor.MiddleRight);
-            }
+            Palette(bar,count);
             if (deleting)
             {
                 Frame(Bin,Light,Slate);
@@ -506,16 +520,16 @@ namespace Moonwell.Dojo3D
             {
                 DashBox(Bin,Rim);
                 Text(Bin.x,Bin.y+3,Bin.width,29,"拖到这里移除",19,Light,true,TextAnchor.MiddleCenter);
-                Text(Bin.x+5,Bin.y+31,Bin.width-10,23,"拖动作删一行 · 拖把手删整格",14,Sub,false,TextAnchor.MiddleCenter);
+                Text(Bin.x+5,Bin.y+31,Bin.width-10,23,"拖词条删一行 · 拖把手删整格",14,Sub,false,TextAnchor.MiddleCenter);
             }
             Text(270,633,255,52,"Tab / Esc  返回演武场",16,Sub);
-            Button(Presets,recipes?"基础动作":"连段预设",recipes);
+            Button(Presets,recipes?"返回词条":"连段预设",recipes);
             Button(UndoButton,"撤销",false,history.Count>0);
             Button(Finish,"完成并试招",true,true,23);
 
             if (moving && !deleting)
             {
-                float height = Whole ? DragItem.RowCount*33+37 : 40;
+                float height = Whole ? Mathf.Min(636,DragItem.RowCount*33+37) : 40;
                 float width = Whole ? 144 : 128;
                 var ghost = new Rect(Mathf.Clamp(mouse.x+14,5,W-width-5),Mathf.Clamp(mouse.y+13,5,H-height-4),width,height);
                 Frame(ghost,Light,Panel);
@@ -535,15 +549,21 @@ namespace Moonwell.Dojo3D
                     Fill(handle.center.x+g*10-4,handle.center.y-4+j*6,8,2,color);
         }
 
-        void Lines(Rect rect, DojoSlot s, Color color, int liftedRow=-1, int targetRow=-1)
+        void Lines(Rect rect, DojoSlot s, Color color, int liftedRow=-1, int targetRow=-1, int start=-1)
         {
-            for (int i=0; i<s.RowCount; i++)
+            // The floating grip preview can be taller and show every row.
+            int length=start<0 ? s.RowCount : Math.Min(s.RowCount,MaxVisible);
+            for (int j=0; j<length; j++)
             {
-                var line = RowRect(rect,i,s.RowCount);
+                int i=Math.Max(0,start)+j;
+                var row=s.Row(i);
+                var line=RowRect(rect,j,length);
                 bool hover = targetRow==i || !Held && line.Contains(pointer);
+                bool active=Enabled(s,row.id);
                 Frame(line,hover ? Light : Faint,hover ? Slate : Ink);
-                Text(line.x,line.y,line.width,line.height,Part(s.Row(i)),
-                    Mathf.Min(20,(int)line.height-4),i==liftedRow ? Faint : color,true,TextAnchor.MiddleCenter);
+                if (!active) Text(line.x+5,line.y,15,line.height,"备",12,Sub);
+                Text(line.x,line.y,line.width,line.height,Part(row),
+                    Mathf.Min(20,(int)line.height-4),i==liftedRow ? Faint : !active ? Sub : color,active,TextAnchor.MiddleCenter);
             }
         }
 
@@ -572,8 +592,7 @@ namespace Moonwell.Dojo3D
                     float at=x+75+i*92;
                     var s=bar[i];
                     Fill(at,y,89,43,glass);
-                    Text(at+1,y,87,s.Fused?22:43,Part(s.First,s.FirstRank),15,Light,false,TextAnchor.MiddleCenter);
-                    if (s.Fused) Text(at+1,y+21,87,22,Part(s.Second,s.rank),15,Light,false,TextAnchor.MiddleCenter);
+                    DrawBinding(j,i,at,y,s);
                 }
             }
         }

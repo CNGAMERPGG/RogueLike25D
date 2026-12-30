@@ -183,7 +183,126 @@ namespace Moonwell.Dojo3D
             var restored = DojoLoadout.Read(saved, false, null);
             Check(restored != null && JsonUtility.ToJson(restored) == saved && restored.space[5].RowCount == 9 &&
                 Is(restored.space[5], "FH", 2), "multi-row save preserves order, ranks and active fusion");
-            Debug.Log("[DojoWeave] OK nine rows, first attack, click, handle, row split/merge, stack, swap, insert, remove row/group, undo, reduce, capacity, saves");
+            // Modifiers are editable rows, never baked action ids. They may
+            // precede the host, remain by themselves, and survive reloading.
+            var draft = new DojoSlot("wave", 3).Add("fire", 2);
+            Check(!draft.Playable && draft.id == "empty" && draft.Row(0).rank == 3, "unattached rows are inert");
+            var mixed = draft.Add("cleave", 4).Add("jump", 3).Add("thunder").Add("slash");
+            Check(mixed.Playable && Is(mixed, "JD", 4, 3) && mixed.Add("fire", 5) == null &&
+                Is(mixed.Reduce(2, true), "JH", 1, 3), "affixes preserve fusion priority and stack caps");
+            var extended = restored.space[5];
+            foreach (string key in new[] { "wave", "expand", "poise", "pull", "delay", "sunder", "multi",
+                                            "thunder", "frost", "fire", "wind" })
+                extended = extended.Add(key);
+            restored.left.Clear();
+            restored.left.AddRange(new[] { draft, mixed, extended });
+            string withMods = JsonUtility.ToJson(restored);
+            var reopened = DojoLoadout.Read(withMods, false, null);
+            Check(reopened != null && JsonUtility.ToJson(reopened) == withMods && !reopened.left[0].Playable &&
+                reopened.left[2].RowCount == 20 && Is(reopened.left[2], "FH", 2),
+                "twenty distinct actions and affixes round-trip including temporary slots");
+            using (var panel = new DojoPanel { Open=true, Selected=0, Group=2 })
+            {
+                panel.BeginDrag(reopened, DojoPanel.ActionRect(2,2).center);
+                panel.EndDrag(reopened, DojoPanel.SlotRect(2).center);
+                // The newly stacked 19th row should be visible at the bottom of the slot.
+                panel.BeginDrag(reopened, DojoPanel.RowRect(2,8,20).center);
+                Check(panel.DragItem?.Row(0).id == "fire" && panel.DragItem.Row(0).rank == 2,
+                    "auto-scrolled row points to the actual element stack");
+                panel.EndDrag(reopened, DojoPanel.Bin.center);
+                Check(reopened.left[2].RowCount == 19 && reopened.left[2].Row(18).id == "wind",
+                    "removing scrolled fire stack leaves the final wind row");
+            }
+            var payload = DojoAffixes.Read(mixed.Add("expand", 3)).infusion;
+            var reordered = DojoAffixes.Read(mixed.MoveRow(4, 0)).infusion;
+            Check(payload.Count == 2 && payload.At(0) == DojoElement.Fire && payload.RankAt(0) == 2 &&
+                payload.At(1) == DojoElement.Thunder && payload.Scale > 1f && reordered.Expansion == 0 &&
+                reordered.Mask == payload.Mask && reordered.At(0) == DojoElement.Thunder &&
+                DojoAffixes.Read(draft).infusion.Count == 0, "immutable projectile payload retains independent order and ranks");
+            VerifyCombat();
+            Debug.Log("[DojoWeave] OK twenty rows, first attack, click, handle, row split/merge, stack, swap, insert, remove row/group, undo, reduce, capacity, saves");
+        }
+
+        static void VerifyCombat()
+        {
+            // Fixed-time checks run on a separate set of posts, without editing the
+            // live loadout or waiting out mark/burn timers in real time.
+            var fixture = new GameObject("Dojo rules fixture");
+            fixture.SetActive(false);
+            try
+            {
+                using var targets = new DojoTargets(fixture.transform);
+                using var fx = new DojoFX(fixture.transform);
+                targets.SetCount(1);
+                var sim = new DojoCombat(targets,fx);
+                var target = targets.Position(0);
+                void Advance(int steps)
+                {
+                    for (int i=0; i<steps; i++) sim.Step(.01f);
+                }
+                void Clear()
+                {
+                    sim.Reset();
+                    fx.Clear();
+                    targets.Reset();
+                }
+                void Cast(string id, Vector3 offset, DojoSlot slot)
+                {
+                    var clip = new DojoActor.Move { key=id, id=id+"1", reach=1 };
+                    var pos = target + offset;
+                    var hit = new DojoStrike(clip,1,0,100,pos,pos,Vector3.forward,DojoAffixes.Read(slot));
+                    sim.Strike(hit);
+                }
+
+                var slash = new DojoSlot("slash");
+                var side = new Vector3(-2.5f,0,-4);
+                Cast("slash", side, slash.Add("wave"));
+                Advance(80);
+                Check(targets.Hits==0, "narrow arc misses off-axis dummy");
+                Cast("slash", side, slash.Add("wave").Add("expand",6));
+                Advance(80);
+                Check(targets.Hits==1,"expanded arc reaches off-axis dummy once");
+                Clear();
+                var outside = Vector3.back*3.6f;
+                Cast("slash",outside,slash.Add("expand",6));
+                Check(targets.Hits==0, "expansion cannot increase physical reach");
+                foreach (string id in new[] {"thrust","rise","cleave"})
+                {
+                    Clear();
+                    Cast(id,outside,new DojoSlot(id).Add("wave"));
+                    Advance(80);
+                    Check(targets.Hits==1, "one wave impact for "+id);
+                }
+
+                Clear();
+                var fire = new DojoInfusion().With(DojoElement.Fire);
+                sim.ProjectileHit(0,Vector3.forward,100,fire);
+                Advance(305);
+                Check(targets.Hits==5 && targets.Status(0).mark==DojoElement.None, "four burn ticks and mark expiry");
+                var frost = new DojoInfusion().With(DojoElement.Frost);
+                sim.ProjectileHit(0,Vector3.forward,100,frost);
+                Check(sim.Reactions==0 && targets.Status(0).chill>0, "expired fire cannot trigger steam");
+                sim.ProjectileHit(0,Vector3.forward,100,frost);
+                Check(targets.Status(0).locked>0, "second frost freezes");
+                Clear();
+                Cast("slash",Vector3.back,slash.Add("sunder",3));
+                Cast("slash",Vector3.back,slash);
+                Check(targets.Total==230, "sunder boosts subsequent damage only");
+                Advance(405);
+                Cast("slash",Vector3.back,slash);
+                Check(targets.Total==330, "sunder expires after four seconds");
+                Clear();
+                Cast("slash",Vector3.back,slash.Add("wave").Add("multi",6).Add("fire").Add("wind"));
+                Advance(180);
+                Check(sim.Reactions==1 && sim.WavesCast==1 && targets.Hits==12,
+                    "one direct, one wave, six extra strikes and four finite tornado pulses");
+                Cast("slash",Vector3.back,slash.Add("delay",6).Add("wave"));
+                Clear();
+                Advance(150);
+                Check(targets.Hits==0 && sim.WavesCast==0,"reset cancels delayed resolution");
+                Debug.Log("[DojoWeave] OK width, strike reach, wave shapes, burn, expiry, freeze, sunder, no recursive procs, reset");
+            }
+            finally { UnityEngine.Object.Destroy(fixture); }
         }
     }
 }
