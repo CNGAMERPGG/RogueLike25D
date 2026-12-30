@@ -1,0 +1,23 @@
+fileFormatVersion: 2
+guid: 8322995663954daab0f6b2d7d47e3991
+ModelImporter:
+  serializedVersion: 22200
+  internalIDToNameTable: []
+  externalObjects: {}
+  materials:
+    materialImportMode: 0
+    materialLocation: 1
+    materialName: 0
+    materialSearch: 1
+  meshes:
+    meshCompression: 0
+    isReadable: 1
+    optimizeMeshForGPU: 1
+    keepQuads: 0
+    weldVertices: 1
+    indexFormat: 0
+  importAnimation: 0
+  animationType: 0
+  optimizeGameObjects: 0
+
+

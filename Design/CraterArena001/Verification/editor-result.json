@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "checks": [
+    "PASS scene marker is present",
+    "PASS Blender FBX root is instantiated",
+    "PASS imported map has at least 60 mesh parts",
+    "PASS sculpted crater ground mesh is imported",
+    "PASS imported map spans about 24m",
+    "PASS gameplay camera is orthographic",
+    "PASS player placeholder has a controller"
+  ]
+}
