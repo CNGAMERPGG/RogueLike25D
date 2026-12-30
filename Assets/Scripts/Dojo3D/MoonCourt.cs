@@ -26,7 +26,10 @@ namespace Moonwell.Dojo3D
             court=wood=null;
         }
 
-        public static void Build(Transform parent)
+        const float StageScale = 1.33f;
+        const float HalfWidth = 13, HalfDepth = 9;
+
+        public static Transform Build(Transform parent)
         {
             if (!court)
             {
@@ -37,7 +40,22 @@ namespace Moonwell.Dojo3D
                 Pond(model);
                 court = model.Bake("Moonwell / court");
             }
-            Place(parent, court, "Moonwell · 月泉台");
+            // Only the architecture rotates. Player movement, aim and target positions stay in world space.
+            var stage = Place(parent, court, "Moonwell · 月泉台");
+            stage.localRotation = Quaternion.Euler(0,-45,0);
+            stage.localScale = new Vector3(StageScale,Sqrt(StageScale),StageScale);
+            return stage;
+        }
+
+        // The camera follows a smaller rectangle inside the same walkable floor.
+        internal static Vector3 ClampToFloor(Transform stage, Vector3 point, float inset = 0)
+        {
+            var local = stage.InverseTransformPoint(point);
+            float x = HalfWidth - inset, z = HalfDepth - inset;
+            if (Abs(local.x) <= x && Abs(local.z) <= z) return point;
+            local.x = Clamp(local.x,-x,x);
+            local.z = Clamp(local.z,-z,z);
+            return stage.TransformPoint(local);
         }
 
         public static Transform Dummy(Transform parent)

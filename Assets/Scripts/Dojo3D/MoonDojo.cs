@@ -13,7 +13,7 @@ namespace Moonwell.Dojo3D
         [SerializeField,Range(270,720)] int pixelHeight=432;
         Camera view;
         RenderTexture screen;
-        Transform court;
+        Transform court,stage;
         AudioSource audioOut;
         readonly Dictionary<string,AudioClip> sounds=new Dictionary<string,AudioClip>();
         DojoActor actor;
@@ -24,6 +24,7 @@ namespace Moonwell.Dojo3D
         internal Vector3 Position => actor.Body.position;
         internal int Hits => targets.Hits;
         internal int Count => targets.Count;
+        internal Vector3 FirstTarget => targets.Position(0);
         internal bool Editing => panel.Open;
         internal string Active => move.id;
 
@@ -42,7 +43,7 @@ namespace Moonwell.Dojo3D
             Time.timeScale=1;
             Cursor.visible=true;Cursor.lockState=CursorLockMode.None;
             court=new GameObject("月泉 · 演武台").transform;
-            MoonCourt.Build(court);
+            stage=MoonCourt.Build(court);
             actor=new DojoActor(court);
             targets=new DojoTargets(court);
             targets.SetCount(initialDummies);
@@ -83,12 +84,13 @@ namespace Moonwell.Dojo3D
                 {filterMode=FilterMode.Point,antiAliasing=1,name="Moonwell • pixel view"};
             screen.Create();
             view.targetTexture=screen;view.aspect=(float)w/pixelHeight;
-            view.orthographicSize=6.8f;
+            view.orthographicSize=9.2f;
         }
 
         void Follow(float k)
         {
-            var focus=new Vector3(Mathf.Clamp(ground.x,-9,9),.85f,Mathf.Clamp(ground.z+.8f,-5,5));
+            var focus=MoonCourt.ClampToFloor(stage,ground+Vector3.forward*.8f,4);
+            focus.y=.85f;
             cameraFocus=Vector3.Lerp(cameraFocus,focus,k);
             view.transform.position=cameraFocus-view.transform.forward*24;
         }
@@ -324,7 +326,7 @@ namespace Moonwell.Dojo3D
                 ground+=facing*((motion.x-travel)*scale);
             }
             travel=motion.x;
-            ground.x=Mathf.Clamp(ground.x,-13,13);ground.z=Mathf.Clamp(ground.z,-9,9);
+            ground=MoonCourt.ClampToFloor(stage,ground);
             float y=motion.y;
             if(air!=null)
             {

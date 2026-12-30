@@ -11,10 +11,11 @@ namespace Moonwell.Dojo3D
     {
         static readonly Vector3[] Layout =
         {
-            new Vector3(0,0,-.5f), new Vector3(-1.64f,0,.08f), new Vector3(1.64f,0,.08f),
-            new Vector3(-4.8f,0,-1.6f), new Vector3(4.8f,0,-1.6f), new Vector3(.5f,0,3.75f),
-            new Vector3(-3.7f,0,4.65f), new Vector3(4.1f,0,4.33f), new Vector3(-7.5f,0,1.9f),
-            new Vector3(7.5f,0,1.9f), new Vector3(-2.8f,0,-5.75f), new Vector3(2.8f,0,-5.75f)
+            // World-space positions, staggered so the first target clears the player's silhouette.
+            new Vector3(1.42f,0,-1.04f), new Vector3(-3.82f,0,.82f), new Vector3(2.74f,0,3.8f),
+            new Vector3(-6.9f,0,-3.25f), new Vector3(6.1f,0,-.22f), new Vector3(-1.04f,0,6.55f),
+            new Vector3(-7.05f,0,5.28f), new Vector3(8.3f,0,4.24f), new Vector3(-10.65f,0,-.1f),
+            new Vector3(10.75f,0,-2.75f), new Vector3(-3.18f,0,-7.38f), new Vector3(3.85f,0,-6.2f)
         };
 
         sealed class Post

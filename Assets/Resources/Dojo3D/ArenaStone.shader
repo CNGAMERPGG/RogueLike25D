@@ -89,7 +89,9 @@ Shader "Moonwell/Dojo3D/ArenaStone"
                     float2 q = floor(p*19)/19;
                     float shine = sin(q.x*4+q.y*7+t)+.66*sin(q.y*10-q.x*2-t*.8);
                     float stripe = Hash(float2(floor(q.x*2 + t*.52),floor(q.y*15)));
-                    float shore = max(abs(p.x)-13.65,abs(p.y)-9.65);
+                    // Water detail stays world-aligned, but the shoreline belongs to the rotated platform.
+                    float2 bank = TransformWorldToObject(i.world).xz;
+                    float shore = max(abs(bank.x)-13.65,abs(bank.y)-9.65);
                     c *= .88 + .09*floor(shine*1.25);
                     c += float3(.08,.27,.26)*step(.86,stripe)*step(.09,shine);
                     c += float3(.08,.16,.15)*(1-smoothstep(.05,1.3,abs(shore)));

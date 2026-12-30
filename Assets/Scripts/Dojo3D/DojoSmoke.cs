@@ -80,7 +80,13 @@ namespace Moonwell.Dojo3D
         void Press(Key key = Key.None, MouseButton? button = null)
         {
             var state = new MouseState { position = new Vector2(Screen.width * .5f, Screen.height * .72f) };
-            if (button.HasValue) state = state.WithButton(button.Value);
+            if (button.HasValue)
+            {
+                // Project the actual target, accounting for the lower-resolution world texture.
+                var uv = dojo.GetComponent<Camera>().WorldToViewportPoint(dojo.FirstTarget);
+                state.position = new Vector2(uv.x*Screen.width,uv.y*Screen.height);
+                state = state.WithButton(button.Value);
+            }
             InputSystem.QueueStateEvent(mouse, state);
             InputSystem.QueueStateEvent(keyboard, key == Key.None ? default : new KeyboardState(key));
         }
