@@ -17,7 +17,7 @@ namespace RogueLike25D.GAS
         Rect? padRequest;
         internal Rect SelectedPadArea => padIndex >= 0 && padIndex < padItems.Count ? padItems[padIndex].area : default;
 
-        int MenuId => shopOpen ? 4 : Mode == Phase.Setup ? (choosingWeapon ? 2 : 1) :
+        int MenuId => Practice != null ? 35 : shopOpen ? 4 : Mode == Phase.Setup ? (choosingWeapon ? 2 : 1) :
             rulesOpen ? 3 : InRoom ? (paused ? 5 : 0) : Mode != Phase.Reward ? 6 :
             replacing >= 0 ? 20 + replacing : 10 + (int)Self.Page;
 
@@ -41,6 +41,7 @@ namespace RogueLike25D.GAS
 
         Vector2 DefaultPadPoint()
         {
+            if (Practice != null) return PracticeDefault;
             float x = (w - 1110) * .5f, y = (h - 690) * .5f;
             if (shopOpen) return BuyArea(0).center;
             if (Mode == Phase.Setup) return choosingWeapon
@@ -68,7 +69,8 @@ namespace RogueLike25D.GAS
             int screen = MenuId;
             if (screen == 0) { padScreen = 0; return; }
             padItems.Clear();
-            if (shopOpen) DrawTraitShop();
+            if (Practice != null) DrawDojo();
+            else if (shopOpen) DrawTraitShop();
             else if (Mode == Phase.Setup)
             {
                 if (journey && forgeMode) JourneySetup();

@@ -40,6 +40,7 @@ namespace RogueLike25D.GAS
             view = new MoonwellView(this, impact, timeline.Active);
             view.RestoreDisplay();
             audioBus = new MoonwellAudio(gameObject);
+            view.openDojo = OpenDojo;
             Time.timeScale = 1;
             // Setup owns no running host. Start the room only after allocation and weapon choice.
             Array.Clear(view.points, 0, view.points.Length);
@@ -48,6 +49,7 @@ namespace RogueLike25D.GAS
         void OnDestroy()
         {
             if (activePad != null && !ManualClock) Cursor.visible = true;
+            view?.Practice?.Dispose();
             view?.Dispose();
         }
 
@@ -305,6 +307,7 @@ namespace RogueLike25D.GAS
             {
                 rumble.Stop();
                 view.CancelWeaveDrag();
+                view.CancelPracticeDrag();
                 if (view.padMode) PauseLocal(true);
             }
         }
@@ -318,6 +321,9 @@ namespace RogueLike25D.GAS
             var key = Keyboard.current;
             if (key?.f11Key.wasPressedThisFrame == true) { view.ToggleDisplay(); return; }
             DetectDevice(key, mouse);
+            if (view.Practice != null) { UpdateDojo(key, mouse); return; }
+            if (Mode == Phase.Setup && !view.choosingWeapon && view.journey && !view.remote &&
+                key?.tKey.wasPressedThisFrame == true) { OpenDojo(); return; }
             if (activePad != null && HandlePad(activePad)) return;
             if (mouse != null && !view.padMode)
             {

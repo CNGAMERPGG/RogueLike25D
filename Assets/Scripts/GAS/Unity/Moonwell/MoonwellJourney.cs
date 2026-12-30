@@ -156,7 +156,11 @@ namespace RogueLike25D.GAS
             Box(card + 39, y + 366, 306, 3, teal);
             if (!layoutOnly) SpriteAt(0, 3, new Vector2(card + 192, y + 366), 186);
             Text("生命   " + Blades.Value(3, points[3]).ToString("0.#") + " 颗心", card + 20, y + 391, 344, 44, 23, ivory);
-            Text(padMode ? (free > 0 ? "方向键选择    A 增减或选预设\n每项最多 10 点" : "A 调整加点    Menu 选择武器") : free > 0 ? "每项最多 10 点\n也可以直接选一套加点方案" : "属性已分配完毕\n选择一把趁手的武器出发", card + 18, y + 459, 348, 76, 20, muted);
+            Text(padMode ? (free > 0 ? "方向键选择    A 调整加点" : "Menu 选择武器") :
+                free > 0 ? "每项最多 10 点，也可选择预设" : "加点完成，选择武器或自由试招", card + 12, y + 434, 360, 42, 18, muted);
+            Button(padMode ? "木桩演武场    ·    自由试招" : "木桩演武场    ·    自由试招    T",
+                card + 26, y + 490, 332, 62, openDojo, false, 21);
+            Box(card + 26, y + 490, 5, 62, gold);
             Button(free > 0 ? "还需分配 " + free + " 点" : "选择武器    →", card + 26, y + 576, 332, 70,
                 free > 0 ? null : (Action)AdvanceSetup, free == 0, 23);
         }

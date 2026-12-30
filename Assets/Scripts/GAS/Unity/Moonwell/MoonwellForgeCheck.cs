@@ -33,6 +33,8 @@ namespace RogueLike25D.GAS
         {
             ManualClock = true;
             yield return null;
+            var dojo = CheckDojo();
+            while (dojo.MoveNext()) yield return dojo.Current;
             var full = MoonwellView.DisplaySize(true, 1280, 720, 2560, 1440);
             var window = MoonwellView.DisplaySize(false, 1440, 810, 1920, 1080);
             var small = MoonwellView.DisplaySize(false, 1920, 1080, 1366, 768);
