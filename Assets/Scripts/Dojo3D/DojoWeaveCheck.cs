@@ -92,7 +92,7 @@ namespace Moonwell.Dojo3D
                 for (int i = 0; i < 3; i++) Drag(ActionAt(cleave), Slot(1));
                 Drag(lower, Row(1, 1));
                 Check(d.space.Count == 2 && Is(d.space[0], "jump", 2) && d.space[0].RowCount == 1 &&
-                    Is(d.space[1], "slash") && d.space[1].RowCount == 2 && d.space[1].Row(1).id == "cleave" &&
+                    Is(d.space[1], "b1", 6) && d.space[1].Row(0).id == "slash" && d.space[1].RowCount == 2 && d.space[1].Row(1).id == "cleave" &&
                     d.space[1].Row(1).rank == 6, "merge one stack across slots without moving either sibling");
                 Drag(ActionAt(cleave), Slot(0));
                 string capped = JsonUtility.ToJson(d);

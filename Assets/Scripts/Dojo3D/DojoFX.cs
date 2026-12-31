@@ -145,6 +145,12 @@ namespace Moonwell.Dojo3D
             dirty = true;
             float p = Clamp01(phase);
             var hue = Pigment(blade);
+            if (key is "b4" or "b5")
+            {
+                float glint = Sin(p*PI);
+                Shard(hilt,tip+(tip-hilt).normalized*(.21f*glint),.055f*glint,hue.mid,hue.hot);
+                Star(tip,.16f*glint,hue.light);
+            }
             if (key == "thrust")
             {
                 if (rank >= 6) return; // Travel is continuous through all five hit windows.
@@ -152,12 +158,12 @@ namespace Moonwell.Dojo3D
                 Shard(hilt, tip + dir * (.38f * charge), .09f * charge, hue.mid, hue.hot);
                 Star(tip, charge * (strike == 5 ? .37f : .23f), hue.light);
             }
-            if (key == "iaiWide" && rank >= 6)
+            if ((key is "iaiWide" or "iaiReturn" or "iaiAir") && rank >= 6)
             {
                 float width = .043f + .032f * p;
                 Arc(pos + Y, dir, 3.84f, width, 2.15f, -p * Tau, blade == DojoElement.None ? Lilac : hue.light, White, .90f);
             }
-            if (key == "iaiUp" && rank >= 3)
+            if ((key is "iaiUp" or "iaiTurn" or "iaiDive") && rank >= 3)
             {
                 Shard(origin + Y * .06f, pos + Y * .06f + dir * .46f, .105f, blade == DojoElement.None && rank >= 6 ? Violet : hue.mid, White);
             }
@@ -173,13 +179,14 @@ namespace Moonwell.Dojo3D
 
         void Ribbon(Stroke a, Stroke b)
         {
-            bool draw = b.key == "iaiWide" || b.key == "iaiUp";
-            bool warm = b.key == "reverse" || b.key == "cleave";
+            bool wide = b.key is "iaiWide" or "iaiReturn" or "iaiAir";
+            bool draw = wide || b.key is "iaiUp" or "iaiTurn" or "iaiDive";
+            bool warm = b.key is "reverse" or "cleave" or "b1" or "b2" or "b5";
             bool purple = draw && b.rank >= 6;
             var shade = purple ? Indigo : warm ? Ember : Teal;
             var mid = purple ? Violet : warm ? Red : Sea;
             var edge = purple ? Lilac : warm ? Lemon : Mint;
-            float reach = b.key == "iaiWide" ? (b.rank >= 6 ? .68f : b.rank >= 3 ? .49f : .12f)
+            float reach = wide ? (b.rank >= 6 ? .68f : b.rank >= 3 ? .49f : .12f)
                 : draw ? .32f : .08f + .034f * (b.rank - 1);
             // Fill wide angular intervals at low frame rates without slowing the swing.
             int steps = Clamp(CeilToInt(Vector3.Angle(a.axis, b.axis) / 12f), 1, 10);
@@ -245,7 +252,8 @@ namespace Moonwell.Dojo3D
 
         public void Hit(string key, int rank, Vector3 origin, Vector3 pos, Vector3 dir)
         {
-            if (key == "slash" || key == "reverse" || key == "rise" || key == "thrust" && rank >= 6) return;
+            if (key is "slash" or "reverse" or "rise" or "b1" or "b2" or "b3" or "b4" ||
+                key == "thrust" && rank >= 6) return;
             Queue(key, rank, origin, pos, Facing(dir), key == "thrust" ? .134f : .26f);
         }
 
@@ -284,6 +292,11 @@ namespace Moonwell.Dojo3D
                     Star(c.pos, (high ? .72f : .43f) * f * f, Lemon);
                     Burst(c.pos, t, high ? 1.12f : .69f, high ? 13 : 8, Gold);
                     break;
+                case "b5":
+                    var point = c.pos+c.dir*1.76f;
+                    point.y = .05f;
+                    Burst(point,t,mid?.76f:.43f,mid?12:6,spark);
+                    break;
                 case "cleave":
                 case "JD":
                     var ground = c.pos + c.dir * (c.key == "JD" ? .15f : 1.54f);
@@ -301,6 +314,8 @@ namespace Moonwell.Dojo3D
                         Shard(center + offset + c.dir * (.42f + t), center + offset * .37f + c.dir * 2.53f, .037f * f, hue.mid, hue.light);
                     }
                     break;
+                case "iaiReturn":
+                case "iaiAir":
                 case "iaiWide":
                     float radius = high ? 3.84f : mid ? 3f : 2.16f;
                     float width = high ? Tau : (mid ? 270f : 160f) * Deg2Rad;
@@ -317,6 +332,8 @@ namespace Moonwell.Dojo3D
                         Shard(p, p + (ray + right * .37f + Y * Sin(i * 2.4f)) * (.19f + t), .042f * f, spark, White);
                     }
                     break;
+                case "iaiDive":
+                case "iaiTurn":
                 case "iaiUp":
                     var a = c.origin + Y * .075f;
                     var b = c.pos + c.dir * .5f + Y * .075f;

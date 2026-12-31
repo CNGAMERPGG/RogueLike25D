@@ -23,6 +23,8 @@ namespace Moonwell.Dojo3D
         internal string Id { get; }
         internal string Clip { get; }
         internal string RecipeId { get; }
+        internal DojoWeaponRules.Pair Pair { get; }
+        internal string Dominant { get; }
         internal int Rank { get; }
         internal int MotionRank { get; }
         internal DojoElement Primary { get; }
@@ -52,16 +54,24 @@ namespace Moonwell.Dojo3D
                 if (DojoTerms.Basic(row.id)) first ??= row.id;
                 if (DojoTerms.Strike(row.id)) strike ??= row.id;
             }
-            var recipe = rules.Match(rows, strike);
-            RecipeId = recipe?.id;
-            Id = recipe?.result ?? strike ?? first ?? "empty";
-            var main = DojoMotion.Main(Id);
+            var pair = rules.MatchPair(rows, strike);
+            if (pair != null)
+                strike = Copies(rows, pair.left) >= Copies(rows, pair.right) ? pair.left : pair.right;
+
+            // Until moving pair clips are available, movement uses the
+            // dominant attack alone. The source rows survive this projection.
+            var recipe = rules.Match(rows, strike, movementOnly: pair != null);
+            Pair = recipe == null ? pair : null;
+            RecipeId = Pair?.id ?? recipe?.id;
+            Id = Pair?.id ?? recipe?.result ?? strike ?? first ?? "empty";
+            var main = Pair != null ? strike : DojoMotion.Main(Id);
             var motion = DojoMotion.Motion(Id);
             Rank = recipe?.fixedRank > 0 ? recipe.fixedRank : first == null ? 1 : Copies(rows, main);
             MotionRank = motion == null ? 1 : Copies(rows, motion);
-            Clip = rules.Clip(Id, Rank, recipe);
+            Clip = Pair?.Clip(main, Rank) ?? rules.Clip(Id, Rank, recipe);
 
             bool attack = DojoTerms.Strike(main);
+            Dominant = attack ? main : null;
             if (attack)
             {
                 // An equal amount never displaces the earlier configured element.
@@ -84,6 +94,9 @@ namespace Moonwell.Dojo3D
             int Cost(DojoRow row)
             {
                 if (row.id == motion || row.id == main && !(recipe?.fixedRank > 0)) return row.rank;
+                // The partner contributes one copy for the path. Keep its
+                // remaining copies available if the player changes dominance.
+                if (Pair != null && (row.id == Pair.left || row.id == Pair.right)) return 1;
                 return recipe != null && recipe.counts.TryGetValue(row.id, out int cost) ? cost : 0;
             }
 

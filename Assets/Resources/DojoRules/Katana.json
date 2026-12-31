@@ -6,13 +6,29 @@
     "elementOrder": ["fire","frost","thunder","wind"],
     "powerPerSpare": 0,
     "ranked": ["slash","reverse","rise","cleave","thrust"],
+    "pairs": [
+        {"id":"b1","left":"slash","right":"cleave"},
+        {"id":"b2","left":"reverse","right":"cleave"},
+        {"id":"b3","left":"slash","right":"rise"},
+        {"id":"b4","left":"reverse","right":"thrust"},
+        {"id":"b5","left":"thrust","right":"cleave"}
+    ],
     "waves": [
         {"action":"default","shape":"Arc","size":1.48},
         {"action":"thrust","shape":"Thrust","size":0.5},
         {"action":"cleave","shape":"Ground","size":2.55},
         {"action":"rise","shape":"Rise","size":1.15},
         {"action":"iaiWide","shape":"Arc","size":2.55},
-        {"action":"iaiUp","shape":"Rise","size":1.15}
+        {"action":"iaiUp","shape":"Rise","size":1.15},
+        {"action":"iaiReturn","shape":"Arc","size":2.55},
+        {"action":"iaiAir","shape":"Arc","size":2.55},
+        {"action":"iaiTurn","shape":"Rise","size":1.15},
+        {"action":"iaiDive","shape":"Rise","size":1.15},
+        {"action":"b1","shape":"Arc","size":1.48},
+        {"action":"b2","shape":"Arc","size":1.48},
+        {"action":"b3","shape":"Rise","size":1.15},
+        {"action":"b4","shape":"Thrust","size":0.5},
+        {"action":"b5","shape":"Ground","size":2.55}
     ],
     "recipes": [
         {"id":"jump-slash","needs":["jump","slash"],"result":"JH"},

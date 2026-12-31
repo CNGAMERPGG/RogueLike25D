@@ -17,6 +17,28 @@
     { "from": "reverse", "to": "thrust",  "lead": [0] },
     { "from": "cleave",  "to": "thrust",  "lead": [0] },
     { "from": "thrust",  "to": "reverse", "lead": [0] },
+    { "from": "slash", "to": "b2", "lead": [0.2, 0.13, 0.1] },
+    { "from": "slash", "to": "b4", "lead": [0.11] },
+    { "from": "reverse", "to": "b1", "lead": [0.16] },
+    { "from": "reverse", "to": "b3", "lead": [0.13] },
+    { "from": "rise", "to": "b1", "lead": [0.18] },
+    { "from": "rise", "to": "b5", "lead": [0.12] },
+    { "from": "cleave", "to": "b3", "lead": [0.12] },
+    { "from": "thrust", "to": "b1", "lead": [0.09] },
+    { "from": "b1", "to": "reverse", "lead": [0.26, 0.14, 0.12] },
+    { "from": "b1", "to": "b2", "lead": [0.11] },
+    { "from": "b1", "to": "b4", "lead": [0.1] },
+    { "from": "b2", "to": "slash", "lead": [0.14] },
+    { "from": "b2", "to": "b1", "lead": [0.1] },
+    { "from": "b3", "to": "cleave", "lead": [0.34, 0.27, 0.25] },
+    { "from": "b3", "to": "b5", "lead": [0.1] },
+    { "from": "b4", "to": "slash", "lead": [0.1] },
+    { "from": "b4", "to": "b1", "lead": [0.08] },
+    { "from": "b5", "to": "rise", "lead": [0] },
+    { "from": "iaiReturn", "to": "slash", "lead": [0] },
+    { "from": "iaiTurn", "to": "cleave", "lead": [0] },
+    { "from": "iaiAir", "to": "cleave", "lead": [0], "mobile": true },
+    { "from": "iaiDive", "to": "cleave", "lead": [0] },
     { "from": "iaiWide", "to": "slash",   "lead": [0] },
     { "from": "iaiUp",   "to": "cleave",  "lead": [0] }
   ],
@@ -24,7 +46,9 @@
   "chargeReduction": 0.10,
   "chargeTail": 0.072,
   "chargeHold": 0.38,
+  "finishBeforeCharge": ["b5"],
   "seats": [
+    { "from": "b1",     "seconds": [0.18, 0.24, 0.32] },
     { "from": "slash",  "seconds": [0.18, 0.24, 0.32] },
     { "from": "cleave", "seconds": [0.20, 0.26, 0.34] },
     { "from": "thrust", "seconds": [0.32, 0.38, 0.55] }
@@ -32,7 +56,7 @@
   "drawBlend": 0.035,
   "drawDamage": [1, 1.1, 1.2, 1.3, 1.4, 1.6],
   "draws": [
-    { "action": "reverse", "clip": "iaiWide" },
-    { "action": "rise",    "clip": "iaiUp" }
+    { "action": "reverse", "clip": "iaiWide", "slide": "iaiReturn", "air": "iaiAir" },
+    { "action": "rise",    "clip": "iaiUp",   "slide": "iaiTurn",   "air": "iaiDive" }
   ]
 }

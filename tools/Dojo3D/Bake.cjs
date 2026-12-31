@@ -3,10 +3,10 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const T=require('three');
 const source=['agility','rig','face','costume','locomotion','iai-choreo','weave-ranks','weave-book',
- 'weave-ranked-motion','weave-timeline','weave-pose'].map(k=>fs.readFileSync(path.join(__dirname,"source",k+'.js'),'utf8')).join('\n');
-const {cat,poser,ranks,book}=Function('THREE',source+';const cat=swordCat(THREE);return {cat,poser:makeWeavePoser(cat),ranks:weaveRanks,book:weaveBook}')(T);
+ 'weave-ranked-motion','weave-timeline','weave-pose','katana-pairs','katana-draws'].map(k=>fs.readFileSync(path.join(__dirname,"source",k+'.js'),'utf8')).join('\n');
+const {cat,poser,ranks,book,bakeKatanaPairs,bakeKatanaDraws}=Function('THREE',source+';const cat=swordCat(THREE);return {cat,poser:makeWeavePoser(cat),ranks:weaveRanks,book:weaveBook,bakeKatanaPairs,bakeKatanaDraws}')(T);
 
-const out=Buffer.alloc(32*1024*1024);let p=0;
+const out=Buffer.alloc(64*1024*1024);let p=0;
 function i(n){out.writeInt32LE(n,p);p+=4}
 function f(n){assert(Number.isFinite(n));out.writeFloatLE(n,p);p+=4}
 function str(s){i(Buffer.byteLength(s));p+=out.write(s,p)}
@@ -25,7 +25,20 @@ for(let j=0;j<a.position.count;j++){
 let ind=g.index?.array||Array.from({length:a.position.count},(_,j)=>j);i(ind.length);
 for(let j=0;j<ind.length;j+=3){i(ind[j]);i(ind[j+2]);i(ind[j+1])}
 let count=0,ad=p;i(0);
+const ids=new Set();
 function save(meta,sample){
+ assert(meta.id && !ids.has(meta.id), 'Duplicate motion '+meta.id);
+ ids.add(meta.id);
+ assert(meta.duration>0 && Number.isFinite(meta.duration),meta.id);
+ if(meta.dominant || /^iai(Return|Air|Turn|Dive)/.test(meta.id)){
+  assert(meta.cuts.length && meta.join<=meta.duration,meta.id);
+  let prev=-1;
+  for(const {a,b,hit,damage} of meta.cuts){
+   assert(a>=0 && a<=hit && hit<=b && b<=meta.duration && hit<=meta.join &&
+     hit>prev && Number.isInteger(damage) && damage>0,meta.id+' strike '+hit);
+   prev=hit;
+  }
+ }
  const num=Math.ceil(meta.duration*60)+1;str(JSON.stringify(meta));i(num);count++;
  let last,max=0;
  for(let j=0;j<num;j++){
@@ -59,5 +72,11 @@ bake('charge',[['charge'],['reverse']]);
 for(const {id,one,two} of new Set(book.recipes.values()))bake(id,[[one,two],...([one,two].includes('charge')?[['reverse']]:[])]);
 bake('dashLink',[['dash'],['dash']],1,{},1);
 bake('airJump',[['jump']]);
+const baseCount=count;
+const context={cat,poser,save,THREE:T};
+bakeKatanaPairs(context);
+assert.equal(count-baseCount,60);
+bakeKatanaDraws(context);
+assert.equal(count-baseCount,84);
 out.writeInt32LE(count,ad);
-fs.writeFileSync(path.join(__dirname,'../../Assets/Resources/Dojo3D/Soot.bytes'),out.subarray(0,p));console.log(count,p);
+fs.writeFileSync(process.argv[2] || path.join(__dirname,'../../Assets/Resources/Dojo3D/Soot.bytes'),out.subarray(0,p));console.log(count,p);

@@ -23,7 +23,7 @@ namespace Moonwell.Dojo3D
 
         [Serializable] sealed class Draw
         {
-            public string action = null, clip = null;
+            public string action = null, clip = null, slide = null, air = null;
         }
 
         [Serializable] sealed class Data
@@ -34,13 +34,14 @@ namespace Moonwell.Dojo3D
             public float chargeMinimum = 0, chargeReduction = 0, chargeTail = 0, chargeHold = 0;
             public Link[] links = null;
             public Seat[] seats = null;
+            public string[] finishBeforeCharge = null;
             public Draw[] draws = null;
         }
 
         readonly Data data;
         readonly Dictionary<(string, string), Link> links = new();
         readonly Dictionary<string, float[]> seats = new();
-        readonly Dictionary<string, string> draws = new();
+        readonly Dictionary<(string, string), string> draws = new();
 
         internal float FadeDelay => data.fadeDelay;
         internal float Blend => data.blend;
@@ -89,7 +90,9 @@ namespace Moonwell.Dojo3D
             {
                 Require(!string.IsNullOrWhiteSpace(draw?.action) && !string.IsNullOrWhiteSpace(draw.clip), "missing draw key");
                 Require(DojoTerms.Strike(draw.action), $"unknown draw action {draw.action}");
-                Require(draws.TryAdd(draw.action, draw.clip), $"duplicate draw {draw.action}");
+                Require(draws.TryAdd(("charge", draw.action), draw.clip), $"duplicate draw {draw.action}");
+                if (!string.IsNullOrWhiteSpace(draw.slide)) draws.Add(("FC", draw.action), draw.slide);
+                if (!string.IsNullOrWhiteSpace(draw.air)) draws.Add(("JC", draw.action), draw.air);
             }
             if (draws.Count > 0)
                 Require(data.drawDamage?.Length == DojoSlot.MaxRank &&
@@ -122,6 +125,9 @@ namespace Moonwell.Dojo3D
             links.TryGetValue((from, to), out var link) && link.mobile
                 ? Mathf.Min(Value(data.mobileLead, fromRank), windup * data.mobileLimit) : 0;
 
+        internal bool FinishBeforeCharge(string from) =>
+            data.finishBeforeCharge != null && Array.IndexOf(data.finishBeforeCharge, from) >= 0;
+
         // Null predecessor means a standalone or moving charge. Keep the
         // animation's own seat time unless a linked predecessor has an override.
         internal float ChargeDuration(string from, int fromRank, int rank, float bakedSeat)
@@ -132,8 +138,15 @@ namespace Moonwell.Dojo3D
 
         internal bool IsDrawKey(string key) => draws.ContainsValue(key);
 
-        internal string DrawClip(string action, int rank) =>
-            draws.TryGetValue(action, out string key) ? key + rank : null;
+        internal string DrawClip(string action, int rank, string preparation = "charge") =>
+            draws.TryGetValue((preparation, action), out string key) ? key + rank : null;
+
+        internal void ValidateDrawClips(Func<string, bool> contains)
+        {
+            foreach (string key in draws.Values)
+                for (int rank = 1; rank <= DojoSlot.MaxRank; rank++)
+                    Require(contains(key + rank), $"missing draw clip {key}{rank}");
+        }
 
         internal float DrawDamage(int chargeRank) => data.drawDamage[chargeRank-1];
     }

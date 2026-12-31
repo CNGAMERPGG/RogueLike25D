@@ -524,6 +524,7 @@ namespace Moonwell.Dojo3D
                 foreach (var wait in Tap(Key.Tab)) yield return wait;
                 var presets = DojoPanel.Presets.center;
                 foreach (var wait in Gesture(presets,presets)) yield return wait;
+                foreach (var wait in Gesture(elements,elements)) yield return wait;
                 var choice = DojoPanel.RecipeRect(i).center;
                 foreach (var wait in Gesture(choice,choice)) yield return wait;
                 foreach (var wait in Tap(Key.Tab)) yield return wait;
@@ -689,6 +690,11 @@ namespace Moonwell.Dojo3D
                 foreach (var wait in DuelChecks()) yield return wait;
                 yield break;
             }
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dojo3dFusionOnly") >= 0)
+            {
+                foreach (var wait in CheckFusions()) yield return wait;
+                yield break;
+            }
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dojo3dTempoOnly") >= 0)
             {
                 foreach (var wait in CheckChains()) yield return wait;
@@ -739,13 +745,13 @@ namespace Moonwell.Dojo3D
             Check(keys.Count==2 && keys[1].id=="cleave" && keys[1].rank==2,
                 "dragging the upper line to the bin keeps the ranked attack");
             foreach (var wait in Gesture(DojoPanel.ActionRect(7).center,secondSlot)) yield return wait;
-            foreach (var wait in Gesture(DojoPanel.ActionRect(4).center,secondSlot)) yield return wait;
+            foreach (var wait in Gesture(DojoPanel.ActionRect(2).center,secondSlot)) yield return wait;
             foreach (var wait in Gesture(DojoPanel.RowRect(1,2,3).center,DojoPanel.RowRect(1,0,3).center)) yield return wait;
-            Check(keys[1].Row(0).id=="thrust" && keys[1].Row(1).rank==2 && keys[1].id=="JP",
+            Check(keys[1].Row(0).id=="rise" && keys[1].Row(1).rank==2 && keys[1].id=="JU",
                 "moving a single row within its slot changes the priority strike");
             foreach (var wait in Gesture(DojoPanel.RowRect(1,0,3).center,DojoPanel.RowRect(1,2,3).center)) yield return wait;
             Check(keys[1].RowCount==3 && keys[1].Row(0).id=="cleave" && keys[1].Row(1).id=="jump" &&
-                keys[1].Row(2).id=="thrust" && keys[1].id=="JD", "three rows retain order, first strike selected");
+                keys[1].Row(2).id=="rise" && keys[1].id=="JD", "three rows retain order, first strike selected");
             foreach (var wait in Gesture(DojoPanel.Finish.center,DojoPanel.Finish.center)) yield return wait;
             Check(!dojo.Editing && dojo.Active=="idle","finish button returns without attacking");
             foreach (var wait in KeyPair(Key.Space,"jump","cleave2",.29f)) yield return wait;

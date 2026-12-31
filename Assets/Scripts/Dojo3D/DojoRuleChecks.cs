@@ -14,7 +14,7 @@ namespace Moonwell.Dojo3D
             ""ranked"":[""cleave"",""slash"",""rise"",""reverse"",""thrust""], ""powerPerSpare"":0.1,
             ""waves"":[{""action"":""default"",""shape"":""Rise"",""size"":1.25}],
             ""recipes"":[
-                {""id"":""few"",""needs"":[""slash"",""cleave""],""result"":""slash"",""priority"":99},
+                {""id"":""few"",""needs"":[""rise"",""cleave""],""result"":""rise"",""priority"":99},
                 {""id"":""inferior"",""needs"":[""cleave"",""cleave"",""thunder"",""thunder""],""result"":""cleave"",""priority"":2},
                 {""id"":""burst"",""needs"":[""cleave"",""cleave"",""thunder"",""thunder""],""result"":""cleave"",
                  ""fixedRank"":2,""priority"":3,""grantWave"":1,""damageBonus"":0.25,""clip"":""cleave{rank}""},
@@ -34,6 +34,58 @@ namespace Moonwell.Dojo3D
             throw new InvalidOperationException("[DojoRules] accepted " + message);
         }
 
+        static void CheckPairs(DojoWeaponRules katana)
+        {
+            var expected = new[]
+            {
+                ("b1", "slash", "cleave", DojoWave.Arc),
+                ("b2", "reverse", "cleave", DojoWave.Arc),
+                ("b3", "slash", "rise", DojoWave.Rise),
+                ("b4", "reverse", "thrust", DojoWave.Thrust),
+                ("b5", "thrust", "cleave", DojoWave.Ground)
+            };
+            foreach (var (id, left, right, shape) in expected)
+            {
+                Check(katana.WaveFor(id).shape == shape && DojoMotion.Main(id) == id, id + " wave and action key");
+                for (int a = 1; a <= DojoSlot.MaxRank; a++)
+                for (int b = 1; b <= DojoSlot.MaxRank; b++)
+                {
+                    var slot = new DojoSlot(left, a).Add(right, b);
+                    var flipped = slot.MoveRow(1, 0);
+                    string main = a >= b ? left : right;
+                    int rank = Math.Max(a, b);
+                    string clip = id + char.ToUpperInvariant(main[0]) + main.Substring(1) + rank;
+                    Check(slot.IsPair && slot.HasStrike && !slot.Fused && slot.Plan.RecipeId == id &&
+                        slot.id == id && slot.rank == rank && slot.Dominant == main && slot.Clip == clip &&
+                        flipped.id == id && flipped.Dominant == main && flipped.Clip == clip,
+                        clip + " ranked pair in either input order");
+                }
+            }
+
+            // A later valid combination cannot steal the first strike.
+            var conflict = new DojoSlot("slash").Add("reverse", 6).Add("thrust", 6);
+            Check(!conflict.IsPair && conflict.Clip == "slash1" && conflict.Plan.Use("reverse").Reserve == 6 &&
+                conflict.MoveRow(1, 0).Clip == "b4Reverse6", "conflicting rows are retained until reordered");
+            var mixed = new DojoSlot("slash", 3).Add("reverse").Add("cleave", 2).Add("rise", 6)
+                .Add("wave").Add("fire", 2);
+            Check(mixed.Clip == "b1Slash3" && mixed.MoveRow(3, 1).Clip == "b3Rise6" &&
+                mixed.Plan.Use("slash").Skill == 3 && mixed.Plan.Use("cleave").Skill == 1 &&
+                mixed.Plan.Use("cleave").Reserve == 1 && mixed.Plan.Use("rise").Reserve == 6 &&
+                mixed.Plan.Use("reverse").Reserve == 1 && mixed.Plan.Affixes.wave == 1 &&
+                mixed.Plan.Primary == DojoElement.Fire && mixed.Plan.Affixes.PowerScale == 1,
+                "first compatible partner, unused copies, element and wave");
+
+            var jump = new DojoSlot("cleave", 2).Add("slash", 3).Add("jump", 2).Add("fire");
+            var air = jump.AirborneStrike();
+            Check(!jump.IsPair && jump.Clip == "JH" && jump.rank == 3 && jump.JumpRank == 2 &&
+                jump.Plan.Use("cleave").Reserve == 2 && air.Clip == "b1Slash3" &&
+                air.Plan.Affixes.infusion.Mask == DojoElement.Fire && ReferenceEquals(air, jump.AirborneStrike()),
+                "movement fallback and airborne pair recovery");
+            var dash = jump.Add("dash", 4).AirborneStrike();
+            Check(dash.Clip == "FH" && dash.DashRank == 4 && dash.Dominant == "slash",
+                "only an unavailable jump is removed");
+        }
+
         public static void Run(MoonDojo dojo)
         {
             var katana = DojoWeaponRules.Default;
@@ -51,16 +103,17 @@ namespace Moonwell.Dojo3D
                 UnityEngine.Object.Destroy(asset);
             }
             Check(dojo.Loadout.Profile == katana, "scene restores default profile");
-            var slot = new DojoSlot("slash").Add("cleave",3).Add("thunder",2).Add("frost",2).Add("expand");
+            CheckPairs(katana);
+            var slot = new DojoSlot("rise").Add("cleave",3).Add("thunder",2).Add("frost",2).Add("expand");
             var source = slot.Plan;
-            Check(source.Id == "slash" && source.Use("cleave").Reserve == 3 && !source.Enabled("cleave")
+            Check(source.Id == "rise" && source.Use("cleave").Reserve == 3 && !source.Enabled("cleave")
                 && source.Affixes.infusion.Count == 2 && source.Affixes.infusion.At(0) == DojoElement.Thunder
                 && source.Affixes.PowerScale == 1, "live katana keeps first strike, inactive copies and ordered reactions");
             var switched = slot.WithProfile(rules);
             var plan = switched.Plan;
             Check(plan.RecipeId == "burst" && switched.Clip == "cleave2" && switched.rank == 2
                 && switched.MoveRow(3,0).Plan.RecipeId == "burst", "specificity, priority and stable ties");
-            Check(plan.Use("cleave").Skill == 2 && plan.Use("cleave").Power == 1 && plan.Use("slash").Power == 1
+            Check(plan.Use("cleave").Skill == 2 && plan.Use("cleave").Power == 1 && plan.Use("rise").Power == 1
                 && plan.Use("thunder").Skill == 2 && plan.Use("frost").Effect == 2
                 && plan.Affixes.wave == 1 && plan.Affixes.infusion.Expansion == 1
                 && Mathf.Approximately(plan.Affixes.PowerScale,1.45f), "skill, effect, spare power and recipe bonus");
@@ -74,14 +127,16 @@ namespace Moonwell.Dojo3D
                 && ReferenceEquals(source, slot.Plan), "editing creates a new plan only for the affected slot");
             var jump = new DojoSlot("jump",2).Add("cleave",3).Add("dash").Add("fire");
             var air = jump.AirborneStrike();
-            Check(jump.id == "JD" && air.Clip == "cleave3" && air.Plan.Affixes.infusion.Mask == DojoElement.Fire
+            Check(jump.id == "JD" && air.Clip == "FD" && air.Plan.Affixes.infusion.Mask == DojoElement.Fire
                 && jump.MoveRow(2,0).id == "FD", "airborne fallback, movement priority and retained elements");
             var legacy = new DojoSlot("JD",3,2).WithProfile(rules);
             Check(legacy.id == "cleave" && legacy.Clip == "cleave3" && legacy.WithProfile(katana).id == "JD"
                 && legacy.WithProfile(katana).motionRank == 2, "legacy fusion recompiled from both source rows");
             var bar = new DojoLoadout();
             bar.left[0] = slot;
+            bar.left[1] = new DojoSlot("cleave", 2).Add("slash", 3);
             bar.Equip(rules);
+            Check(bar.left[1].Clip == "cleave2" && !bar.left[1].IsPair, "pairs belong to their weapon");
             for (int i=0; i<4; i++)
                 foreach (var entry in bar.Bar(i))
                     Check(entry.Profile == rules, "all inputs rebound");
@@ -90,12 +145,13 @@ namespace Moonwell.Dojo3D
             Check(missing != null && missing.left[0].Row(4).id == "retired" && missing.left[0].Plan.Use("retired").Reserve == 1
                 && missing.right[0].id == "charge", "unavailable custom term cannot erase a bar");
             var loaded = DojoLoadout.Read(save, false, null);
-            Check(loaded != null && loaded.left[0].id == "slash" && loaded.left[0].Row(1).rank == 3,
+            Check(loaded != null && loaded.left[0].id == "rise" && loaded.left[0].Row(1).rank == 3 &&
+                loaded.left[1].Clip == "b1Slash3" && loaded.left[1].Row(0).rank == 2,
                 "saved rows win over the previous weapon projection");
             loaded.Equip(rules);
             Check(loaded.left[0].Plan.RecipeId == "burst", "rebind saved input");
             bar.Equip(katana);
-            Check(bar.left[0].id == "slash" && bar.left[0].Plan.Affixes.infusion.Count == 2
+            Check(bar.left[0].id == "rise" && bar.left[1].Clip == "b1Slash3" && bar.left[0].Plan.Affixes.infusion.Count == 2
                 && plan.Affixes.profile.WaveFor("cleave").shape == DojoWave.Rise
                 && katana.WaveFor("cleave").shape == DojoWave.Ground, "weapon swaps preserve launched payloads");
 
@@ -112,10 +168,19 @@ namespace Moonwell.Dojo3D
             Reject(() => DojoWeaponRules.FromJson(Fixture.Replace("99","100")), "priority over 99");
             Reject(() => DojoWeaponRules.FromJson(Fixture.Replace("default","bad-key")), "unknown wave action");
             Reject(() => katana.ValidateClips(id => id != "iaiWide4"), "missing draw clip");
+            Reject(() => katana.ValidateClips(id => id != "b4Thrust1"), "missing second pair clip");
+            string first = @"{""id"":""b1"",""left"":""slash"",""right"":""cleave""}";
+            string duplicate = @"{""id"":""b2"",""left"":""cleave"",""right"":""slash""}";
+            DojoWeaponRules WithPairs(string pairs) =>
+                DojoWeaponRules.FromJson(Fixture.Replace("\"recipes\":", "\"pairs\":[" + pairs + "],\"recipes\":"));
+            Reject(() => WithPairs(first + "," + duplicate), "reversed duplicate pair");
+            Reject(() => WithPairs(first.Replace("cleave", "guard")), "non-attack in a pair");
+            Reject(() => WithPairs(first.Replace("cleave", "slash")), "single action as a pair");
+            Reject(() => WithPairs(first.Replace("b1", "JD")), "movement id used as a pair");
             Reject(() => DojoTransitionRules.FromJson("{}"), "missing transition data");
             string terms = Resources.Load<TextAsset>("DojoRules/Terms").text;
             Reject(() => DojoTerms.Validate(terms.Replace("\"slash\"","\"reverse\"")), "duplicate term");
-            Debug.Log("[DojoRules] OK competing recipes, allocation, primary vs consumed, profile swaps, save, air, invalid data");
+            Debug.Log("[DojoRules] OK reversible pairs, competing recipes, allocation, primary vs consumed, profile swaps, save, air, invalid data");
         }
     }
 }

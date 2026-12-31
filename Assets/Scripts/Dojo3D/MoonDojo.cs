@@ -58,7 +58,7 @@ namespace Moonwell.Dojo3D
 
         Move move,pose,air;
         Vector3 cameraFocus,ground,origin,aim,facing;
-        float clock,travel,airTime,airScale,residual,speed,fade,transition,pause,bonus,bonusLife,damageScale;
+        float clock,travel,airTime,airScale,residual,drawHeight,speed,fade,transition,pause,bonus,bonusLife,damageScale;
         int airJumps,serial,nextAction,actionRank,drawRank;
         int lastButton=-1, lastJumpSlot=-1, dashStep, bufferedSteps;
         const float DashCut=.17f;
@@ -391,6 +391,7 @@ namespace Moonwell.Dojo3D
             air==null && airJumps==0 && Position.y<=.01f;
 
         bool NeedsRecovery(DojoSlot next) =>
+            (next.id=="charge" && !standing && next.Profile.Transitions.FinishBeforeCharge(move.key)) ||
             GroundPair(next) && DojoChain.Lead(move.key,actor[next.Clip].key,next.rank,next.Profile.Transitions)<0;
 
         bool CanStart(DojoSlot next, bool dashLink)
@@ -467,7 +468,13 @@ namespace Moonwell.Dojo3D
             int oldRank=actionRank;
             actionRank=s.rank;
             var rules=authored.Profile.Transitions;
-            string drawClip=drawRank>0 && activeTransitions==rules ? rules.DrawClip(s.id,actionRank) : null;
+            // Only the immediately preceding, completed sheath may change a single attack.
+            // A jump that has already landed still has a short standing draw window.
+            string prep=prior.id=="JC" && Position.y<=.01f ? "charge" : prior.id;
+            bool ready=linked && prior.key=="charge" && drawRank>0 && activeTransitions==rules;
+            string drawClip=ready && !s.Fused && !s.IsPair && s.HasStrike
+                ? rules.DrawClip(s.id,actionRank,prep) : null;
+            Vector3 approach=ground-origin;
             bool draw=drawClip!=null;
             string id=drawClip ?? s.Clip;
             var clip=actor[id];
@@ -478,16 +485,24 @@ namespace Moonwell.Dojo3D
                 skip=rules.MobileTrim(prior.key,clip.key,oldRank,clip.cuts[0].a);
             Begin(clip,draw?rules.DrawBlend:dashLink?.045f:skip>0?rules.Blend:.075f);
             activeTransitions=rules;
-            active=DojoAffixes.Read(authored);
+            active=DojoAffixes.Read(s);
             armor=active.poise;
             if (authored.HasStrike)
                 readyBlade=active.infusion.Mask;
             comboTime[button]=clip.duration+.46f;
             panel.Selected=button;
             label=(draw?"居合 · ":"")+DojoPanel.Summary(s);
-            bool movement=id=="jump" || id=="dash" || id=="JF";
+            bool movement=id is "jump" or "dash" or "JF" or "FC";
             Vector3 priorFacing=facing;
             facing=movement && walk.sqrMagnitude>0?walk:aim;
+            if(clip.key=="iaiReturn")
+                facing=approach.sqrMagnitude>.0001f ? -approach.normalized : -priorFacing;
+            if(clip.key is "iaiAir" or "iaiDive")
+            {
+                // The airborne release inherits height, never a second takeoff or dash.
+                drawHeight=Position.y;
+                air=null;
+            }
             dashScale=s.First=="dash" || s.Second=="dash" ? Mobility(s.DashRank) : 1f;
             if(skip>0)
             {
@@ -534,6 +549,7 @@ namespace Moonwell.Dojo3D
             {
                 string from=linked && id=="charge" ? prior.key : null;
                 speed=clip.duration/rules.ChargeDuration(from,oldRank,actionRank,clip.seat);
+                comboTime[button]=clip.duration/speed+rules.ChargeHold+.08f;
                 Sound("draw");
             }
             if(draw)
@@ -624,11 +640,19 @@ namespace Moonwell.Dojo3D
                 {
                     fusedPeak=Mathf.Max(fusedPeak,y);
                     y=y*airScale+residual*(fusedPeak>0?y/fusedPeak:1);
+                    // The baked jump-sheath stops at the apex. Finish the arc in real
+                    // time, leaving a short grounded window before the sheath expires.
+                    if(move.id=="JC" && clock>=move.join)
+                        y*=1-Mathf.SmoothStep(0,1,(clock-move.join)/speed/.31f);
                     if(fusedPeak>0 && y<=0)air=null;
                 }
             }
             // Leave an aerial fusion continuously, even when its follow-up begins before landing.
-            if(!followingArc && Position.y>y) y=Mathf.Max(y,Position.y-11*dt);
+            if(move.key=="iaiDive")
+                y=drawHeight*(1-Mathf.SmoothStep(0,1,clock/move.landing));
+            else if(move.key=="iaiAir")
+                y=drawHeight*(1-Mathf.SmoothStep(0,1,(clock-move.join-.05f)/.19f));
+            else if(!followingArc && Position.y>y) y=Mathf.Max(y,Position.y-11*dt);
             if(airJumps>0 && air==null && y<=0)Land();
             actor.Body.position=ground+Vector3.up*y;
             var rot=Quaternion.LookRotation(facing);

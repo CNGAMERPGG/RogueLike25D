@@ -41,7 +41,9 @@ namespace Moonwell.Dojo3D
         }
 
         public bool Playable => id != "empty";
-        public bool HasStrike => DojoTerms.Strike(Second ?? First);
+        public bool HasStrike => Dominant != null;
+        public bool IsPair => Plan.Pair != null;
+        public string Dominant => Plan.Dominant;
         public bool Fused => DojoMotion.Motion(id) != null;
         public string First => DojoMotion.Motion(id) ?? id;
         public string Second => Fused ? DojoMotion.Main(id) : null;
@@ -96,13 +98,11 @@ namespace Moonwell.Dojo3D
         {
             if (First != "jump" || !HasStrike) return this;
             if (airborne != null) return airborne;
-            var remaining = new List<DojoRow>(RowCount);
+            // Only the jump became unavailable. Re-evaluate the rest so a
+            // dash, a grounded attack pair and all modifiers remain eligible.
             for (int i = 0; i < RowCount; i++)
-            {
-                var row = Row(i);
-                if (!Basic(row.id) || row.id == Second) remaining.Add(row);
-            }
-            return airborne = WithRows(remaining.ToArray());
+                if (Row(i).id == "jump") return airborne = Reduce(i, true);
+            return this;
         }
 
         public bool Valid()

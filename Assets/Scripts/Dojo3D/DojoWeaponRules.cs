@@ -16,11 +16,21 @@ namespace Moonwell.Dojo3D
             public float powerPerSpare;
             public WaveRow[] waves;
             public Recipe[] recipes;
+            public Pair[] pairs;
         }
         [Serializable] sealed class WaveRow
         {
             public string action, shape;
             public float size;
+        }
+        // left wins ties independently of drag order. Each dominant action
+        // has its own baked timing, even when a rank shares its clip's pose.
+        [Serializable] internal sealed class Pair
+        {
+            public string id, left, right;
+
+            internal string Clip(string dominant, int rank) =>
+                id + char.ToUpperInvariant(dominant[0]) + dominant.Substring(1) + rank;
         }
         [Serializable] internal sealed class Recipe
         {
@@ -39,6 +49,7 @@ namespace Moonwell.Dojo3D
         static void ClearCache() => katana = null;
 
         readonly Config config;
+        readonly Dictionary<(string, string), Pair> pairs = new();
         readonly Dictionary<string,(DojoWave shape,float size)> waves = new();
         internal string Id => config.id;
         internal DojoTransitionRules Transitions { get; }
@@ -83,11 +94,24 @@ namespace Moonwell.Dojo3D
             foreach (string key in c.ranked)
                 Require(DojoTerms.Basic(key) && ranked.Add(key), c.id + " invalid or repeated ranked key: " + key);
             Transitions = DojoTransitionRules.Load(c.transitions);
+            var ids = new HashSet<string>();
+            foreach (var pair in c.pairs ?? Array.Empty<Pair>())
+            {
+                Require(pair?.id?.Length > 1 && pair.id[0] == 'b' &&
+                    uint.TryParse(pair.id.Substring(1), out uint number) && number != 0 && pair.id == "b" + number &&
+                    !DojoTerms.Known(pair.id) && !Transitions.IsDrawKey(pair.id) && ids.Add(pair.id),
+                    c.id + " invalid or duplicate attack pair id: " + pair?.id);
+                Require(DojoTerms.Strike(pair.left) && DojoTerms.Strike(pair.right) && pair.left != pair.right,
+                    c.id + "/" + pair.id + " requires two distinct attacks");
+                Require(pairs.TryAdd((pair.left, pair.right), pair) && pairs.TryAdd((pair.right, pair.left), pair),
+                    c.id + "/" + pair.id + " duplicate attack combination");
+            }
             foreach (var row in c.waves)
             {
                 Require(row != null && !string.IsNullOrEmpty(row.action) && !waves.ContainsKey(row.action)
                     && float.IsFinite(row.size) && row.size > 0, c.id + " invalid wave");
-                Require(row.action == "default" || DojoTerms.Strike(row.action) || Transitions.IsDrawKey(row.action),
+                Require(row.action == "default" || DojoTerms.Strike(row.action) || ids.Contains(row.action)
+                    || Transitions.IsDrawKey(row.action),
                     c.id + " unknown wave action: " + row.action);
                 Require(Enum.TryParse<DojoWave>(row.shape, out var shape) && Enum.IsDefined(typeof(DojoWave), shape)
                     && shape.ToString() == row.shape,
@@ -95,7 +119,6 @@ namespace Moonwell.Dojo3D
                 waves.Add(row.action,(shape,row.size));
             }
             Require(waves.ContainsKey("default"), c.id + " needs a default wave");
-            var ids = new HashSet<string>();
             foreach (var recipe in c.recipes)
             {
                 Require(recipe != null && !string.IsNullOrWhiteSpace(recipe.id) && ids.Add(recipe.id),
@@ -128,16 +151,22 @@ namespace Moonwell.Dojo3D
 
         internal void ValidateClips(Func<string,bool> contains)
         {
+            Transitions.ValidateDrawClips(contains);
             foreach (string id in DojoTerms.Actions)
             {
                 for (int n = 1; n <= DojoSlot.MaxRank; n++)
                 {
-                    string draw = Transitions.DrawClip(id,n);
-                    Require(draw == null || contains(draw), Id + " missing draw clip " + draw);
                     string clip = Clip(id,n);
                     Require(contains(clip), Id + " missing clip " + clip);
                 }
             }
+            foreach (var pair in config.pairs ?? Array.Empty<Pair>())
+                foreach (string dominant in new[] { pair.left, pair.right })
+                    for (int n = 1; n <= DojoSlot.MaxRank; n++)
+                    {
+                        string clip = pair.Clip(dominant, n);
+                        Require(contains(clip), Id + "/" + pair.id + " missing clip " + clip);
+                    }
             foreach (var rule in config.recipes)
             {
                 int start = rule.fixedRank > 0 ? rule.fixedRank : rule.counts[DojoMotion.Main(rule.result)];
@@ -150,16 +179,28 @@ namespace Moonwell.Dojo3D
             }
         }
 
+        // Only the first authored strike can find a partner. A conflicting
+        // second strike cannot form a pair of its own with a later row.
+        internal Pair MatchPair(DojoRow[] rows, string firstStrike)
+        {
+            if (firstStrike == null || pairs.Count == 0) return null;
+            foreach (var row in rows)
+                if (pairs.TryGetValue((firstStrike, row.id), out var pair)) return pair;
+            return null;
+        }
+
         // Candidate ordering is stable. Katana keeps the first authored strike
         // and the first complete movement pair, including after a row reorder.
-        internal Recipe Match(DojoRow[] rows, string firstStrike)
+        internal Recipe Match(DojoRow[] rows, string firstStrike, bool movementOnly = false)
         {
             Recipe best = null;
             int bestLast = int.MaxValue, bestFirst = int.MaxValue;
             foreach (var r in config.recipes)
             {
                 if (best != null && r.Score < best.Score) continue;
-                if (config.preferFirstAction && firstStrike != null && DojoMotion.Main(r.result) != firstStrike) continue;
+                if (movementOnly && DojoMotion.Motion(r.result) == null) continue;
+                if ((movementOnly || config.preferFirstAction) && firstStrike != null &&
+                    DojoMotion.Main(r.result) != firstStrike) continue;
                 int first = rows.Length, last = -1, matched = 0;
                 for (int i = 0; i < rows.Length; i++)
                 {
@@ -186,8 +227,7 @@ namespace Moonwell.Dojo3D
         {
             'J' => "jump", 'F' => "dash", _ => null
         } : null;
-        internal static string Main(string id) => id?.Length != 2 ? id :
-            Motion(id) == null ? null : id[1] switch
+        internal static string Main(string id) => Motion(id) == null ? id : id[1] switch
             {
                 'H' => "slash", 'R' => "reverse", 'U' => "rise", 'D' => "cleave",
                 'P' => "thrust", 'C' => "charge", 'F' when id == "JF" => "dash", _ => null

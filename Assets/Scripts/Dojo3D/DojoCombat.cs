@@ -27,9 +27,13 @@ namespace Moonwell.Dojo3D
             this.mods = mods;
         }
 
-        public bool Heavy => actionRank >= 3 || move.key is "iaiUp" or "iaiWide" || move.id == "JD";
-        public bool Upper => move.key is "rise" or "iaiUp";
+        public bool Heavy => actionRank >= 3 || move.key is "iaiUp" or "iaiWide" or "iaiAir" or "iaiReturn" or "iaiTurn" or "iaiDive" || move.id == "JD";
+        public bool Upper => move.key is "rise" or "b3" or "iaiUp" or "iaiTurn" or "iaiDive";
         public Vector3 Center => move.id == "JD" ? ground : ground + facing*1.42f;
+
+        bool InFan(Vector3 delta, float reach, float offset, float angle) =>
+            delta.sqrMagnitude<=reach*reach && (delta.sqrMagnitude<.5f ||
+                Vector3.Angle(Quaternion.AngleAxis(offset,Vector3.up)*facing,delta)<=angle*.5f+7);
 
         public bool InArc(Vector3 target)
         {
@@ -38,12 +42,28 @@ namespace Moonwell.Dojo3D
             float angle=110;
             switch(move.key)
             {
+                case "iaiTurn":
+                case "iaiDive":
                 case "iaiUp":
                     Vector3 path=target-origin;
                     float along=Vector3.Dot(path,facing);
                     return along>=-.4f && along<=(ground-origin).magnitude+.75f &&
                         (path-facing*along).magnitude<=move.width*.6f+.45f;
+                case "iaiReturn":
+                case "iaiAir":
                 case "iaiWide":reach=1.2f*move.radius+.44f;angle=move.angle;break;
+                case "b1":
+                case "b3": angle=move.angle;break;
+                case "b2":
+                    return InFan(delta,reach,22,move.angle);
+                case "b4":
+                case "b5":
+                    // The hook only opens on the last beat. Its point and outside
+                    // edge form one hit area, so an overlapping post takes one hit.
+                    float depth=Vector3.Dot(delta,facing);
+                    if (depth>=-.32f && depth<=reach+.25f &&
+                        (delta-depth*facing).sqrMagnitude<=move.width*move.width) return true;
+                    return move.key=="b4" && index==move.cuts.Length-1 && InFan(delta,reach,24,move.angle);
                 case "thrust":
                     float z=Vector3.Dot(delta,facing);
                     // A long dash-thrust can pass a post before its hit frame.
@@ -264,7 +284,7 @@ namespace Moonwell.Dojo3D
             var payload = mods.infusion;
             targets.Hit(i, EnchantedDamage(damage, payload), s.facing,
                 upper ? Max(move.lift, .45f) : 0, upper ? Max(move.hang, .48f) : 0,
-                move.key == "cleave", payload.Mask);
+                move.key is "cleave" or "b5", payload.Mask);
             if (payload.Count == 0) fx.Impact(targets.Center(i), s.Heavy);
             if (!targets.CanHit(i))
             {

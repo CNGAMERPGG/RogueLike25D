@@ -18,9 +18,9 @@ namespace Moonwell.Dojo3D
 
         [Serializable] internal class Move
         {
-            public string id,key,label;
+            public string id,key,label,dominant;
             public int rank;
-            public float duration,join,seat,contact,reach,radius,angle,width,lift,hang;
+            public float duration,join,seat,contact,reach,radius,angle,width,lift,hang,landing;
             public Cut[] cuts;
             [NonSerialized] public float[] samples;
             [NonSerialized] public int frames;
