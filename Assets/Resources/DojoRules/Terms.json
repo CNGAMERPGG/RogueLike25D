@@ -1,0 +1,48 @@
+{
+  "groups": [
+    {
+      "id": "action",
+      "name": "基础动作",
+      "help": "同格融合    /    分格连段    /    右键点一行减少一份",
+      "note": "同名最多 ×6    ·    同格叠加跳高或闪避距离，分格连续释放",
+      "cards": [
+        { "id": "slash", "name": "横斩", "strike": true },
+        { "id": "reverse", "name": "逆横斩", "strike": true },
+        { "id": "rise", "name": "上挑", "strike": true },
+        { "id": "cleave", "name": "下劈", "strike": true },
+        { "id": "thrust", "name": "突刺", "strike": true },
+        { "id": "charge", "name": "蓄力", "strike": false },
+        { "id": "guard", "name": "格挡", "strike": false },
+        { "id": "jump", "name": "跳跃", "strike": false },
+        { "id": "dash", "name": "闪避", "strike": false }
+      ]
+    },
+    {
+      "id": "modifier",
+      "name": "动作修饰",
+      "help": "与攻击同格    /    强韧适用所有动作    /    鼠标悬停看说明",
+      "note": "同名最多 ×6    ·    标「备」的行暂不生效，悬停查看原因",
+      "cards": [
+        { "id": "wave", "effect": "Wave", "name": "剑气", "caption": "随招式变化", "help": "横斩飞弧、突刺直射、下劈震地，剑气继承同格元素。" },
+        { "id": "expand", "effect": "Expand", "name": "扩大", "caption": "剑气与元素范围", "help": "每份扩大 15% 剑气或元素范围，刀身长度不变。" },
+        { "id": "poise", "effect": "Poise", "name": "强韧", "caption": "抵抗僵直", "help": "任意动作期间，每份抵抗一次受击僵直。按 F 模拟受击。" },
+        { "id": "pull", "effect": "Pull", "name": "吸附", "caption": "牵引目标", "help": "把附近目标拉向攻击落点，按 R 可复位。" },
+        { "id": "delay", "effect": "Delay", "name": "延迟", "caption": "延后增伤", "help": "短暂延迟后在原位置结算，提升本次伤害。" },
+        { "id": "sunder", "effect": "Sunder", "name": "破甲", "caption": "后续增伤", "help": "击中后削弱目标防御，让后续攻击造成更多伤害。" },
+        { "id": "multi", "effect": "Multi", "name": "多重", "caption": "追加打击", "help": "每份追加一次较弱的打击，追加段不触发剑气和元素。" }
+      ]
+    },
+    {
+      "id": "element",
+      "name": "元素属性",
+      "help": "拖入攻击格，按元素顺序两两反应，拖动行可改顺序",
+      "note": "单元素命中留印 3 秒，再用另一种命中也能触发反应",
+      "cards": [
+        { "id": "thunder", "name": "雷电", "element": "Thunder", "caption": "追加电击 · 短暂麻痹", "help": "配寒霜出碎冰，配火焰出超载，配飓风出雷暴。" },
+        { "id": "frost", "name": "寒霜", "element": "Frost", "caption": "减速 · 重复命中冻结", "help": "配雷电出碎冰，配火焰出蒸爆，配飓风出冰刃风暴。" },
+        { "id": "fire", "name": "火焰", "element": "Fire", "caption": "持续灼烧", "help": "配雷电出超载，配寒霜出蒸爆，配飓风出火龙卷。" },
+        { "id": "wind", "name": "飓风", "element": "Wind", "caption": "推开目标", "help": "配雷电出雷暴，配寒霜出冰刃风暴，配火焰出火龙卷。" }
+      ]
+    }
+  ]
+}

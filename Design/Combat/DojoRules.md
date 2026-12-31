@@ -1,0 +1,72 @@
+# 3D 演武场 · 武器编织规则
+
+配置位于 `Assets/Resources/DojoRules/`，运行时代码位于 `Assets/Scripts/Dojo3D/`。同格放入的词条由 `DojoPlan` 合成一招，相邻格之间由 `DojoChain` 和 `MoonDojo` 处理衔接。改动一处时先确认是哪一层。
+
+| 要改的内容 | 配置文件 | 入口 |
+| --- | --- | --- |
+| 页签、名称、说明、攻击标记和元素映射 | [Terms.json](../../Assets/Resources/DojoRules/Terms.json) | `DojoTerms` |
+| 同格配方、余量增伤、元素选择、剑气形状 | [Katana.json](../../Assets/Resources/DojoRules/Katana.json) | `DojoWeaponRules`、`DojoPlan` |
+| 前后摇、收刀和居合派生 | [KatanaTransitions.json](../../Assets/Resources/DojoRules/KatanaTransitions.json) | `DojoTransitionRules` |
+
+## 在编辑器试用
+
+选中挂有 `MoonDojo` 的相机，将武器 JSON 拖入 **Weapon Rules**。留空用太刀。进入 Play 后也可更换资源，打开组件菜单，选择 **应用武器规则**。这会重新解析四栏并清空待触发的输入，已经发出的剑气保留旧效果。无效配置会报告错误并保留现有规则。改动全局词条目录后请重新进入 Play。
+
+## 同格如何选招
+
+1. `needs` 按份数匹配，重复写同一 ID 表示需要多份，每种最多 6 份。`result` 的主动作和移动动作都要在需求里。例如 `JD` 是跳跃加下劈，映射见 `DojoMotion`。
+2. 太刀开启 `preferFirstAction`。格内有攻击时，只考虑主动作等于首个攻击的配方。按需求总份数从多到少选，再比 `priority`（0～99，大优先）。同分先选最早凑齐的配方，再比首个需求行，最后按配置顺序。关闭该开关后取消首攻限制，同分直接按配置顺序。
+3. 无匹配时取首个攻击，否则取首个基础动作。仅有修饰或元素的格子暂不出招。
+
+`DojoSlot.Plan` 缓存编译结果。用 `slot.Plan.RecipeId` 看命中哪条配方，用 `slot.Plan.Use("slash")` 查分配。每行的 `Skill`（招式消耗）、`Effect`（生效修饰或元素）、`Power`（转为威力的多余攻击）、`Reserve`（保留待用）之和等于投入份数。
+
+- 默认主动作按全部投入份数定级。`fixedRank` 为 1～6 时固定招式等级，主攻击只扣配方需要的份数。融合的移动部分按实际移动份数定级。攻击的威力倍率为 `1 + damageBonus + Power 总份数 × powerPerSpare`，后两项系数均非负。太刀的 `powerPerSpare` 为 0，多余攻击留作备选。
+- `ordered` 保留格内元素顺序和原有反应。`dominant` 只附着投入最多的一种元素，同份数按 `elementOrder` 从前往后取，四元素必须各列一次。元素按原始投入判定，已计入配方的元素也参与附着，不重复记入分配。
+- `grantWave` 额外给予 0～6 份剑气。多个修饰指向同一效果时共享 6 份上限，先算配方赠送，再按行顺序分配。`waves` 按动作键选择 `shape` 和正数 `size`，必须有 `default`。形状名与 `DojoWave` 枚举一致。
+
+## 独立试验配置
+
+新建 `Assets/Resources/DojoRules/PracticeBlade.json` 可复用太刀动作和时序，只测试一条配方。此例不会继承太刀其他配方。
+
+```json
+{
+  "id": "practice-blade",
+  "transitions": "DojoRules/KatanaTransitions",
+  "preferFirstAction": true,
+  "elementPolicy": "dominant",
+  "elementOrder": ["fire", "frost", "thunder", "wind"],
+  "powerPerSpare": 0.05,
+  "ranked": ["slash", "reverse", "rise", "cleave", "thrust"],
+  "waves": [{"action":"default", "shape":"Arc", "size":1.48}],
+  "recipes": [
+    {"id":"ember-cut", "needs":["slash","slash","fire"],
+     "result":"slash", "fixedRank":3, "damageBonus":0.10, "grantWave":1}
+  ]
+}
+```
+
+运行中的场景可通过 `moonDojo.EquipWeapon(textAsset)` 应用配置，传 `null` 恢复太刀。也可在同一运行时程序集的装备逻辑中绑定，路径相对 `Resources`，不带扩展名。
+
+```csharp
+var rules = DojoWeaponRules.Load("DojoRules/PracticeBlade");
+loadout.Equip(rules, actor);
+```
+
+用横斩 ×4、火焰 ×1、寒霜 ×1 测试。应播放 `slash3`，横斩两份进招式、两份进威力，倍率 1.20，额外一份剑气。火焰虽被配方消耗，仍在同份数时胜出。改成寒霜 ×2 后应附着寒霜。
+
+`Equip` 重新解析四个按键栏，传入角色可先检查动画。切回默认用 `loadout.Equip(DojoWeaponRules.Default, actor)`。兼容 v1、v2、v3 存档，规则对象和编译缓存不写入存档。读档后由外部装备系统重新绑定，未绑定时使用太刀。若移除自定义修饰，存档中的对应行会标为缺失并保留原有份数，恢复相同 ID 后可再次生效。
+
+## 调整连段
+
+- `tiers` 为从 1 起严格递增的等级门槛，最高 6。太刀的 `[1,3,6]` 对应 1～2、3～5、6 级。分档数组可填一个通用值，或每档一个非负值。
+- `links` 按动画的 `from`、`to` 键匹配。地面攻击未列出的组合等完整收招，`lead:[0]` 可提前衔接但保留下招前摇，正值按下招档位跳过部分前摇（秒）。上招档位的 `recoveryScale` 调整收益，晚于衔接点加 `fadeDelay` 后逐渐衰减，首段命中前保留 `blend`。移动衔接另由 `mobile`、`mobileLead` 和 `mobileLimit` 控制。
+- 显式蓄力时，`seats` 按上招及其档位覆盖收刀秒数，缺项沿用动画值。实际时长为 `max(chargeMinimum, 收刀秒数 × (1 − (蓄力等级 − 1) × chargeReduction)) + chargeTail`。`chargeHold` 控制完成后的等待时间。
+- `draws` 将蓄力后的逆横斩、上挑映射到 `iaiWide`、`iaiUp`，片段名追加下招等级。`drawDamage` 必须按六个蓄力等级逐一给出正倍率。无居合的时序可以省略 `draws` 和 `seats`。
+
+## 扩展与验证
+
+- 保留现有 20 个 ID 及其分组，名称与 ID 各自唯一。ID 不能含空白，也不能用 `empty` 或以 J、F 开头的两字符融合代号。`action`、`modifier`、`element` 三页各 1～9 项。新增修饰需填 `id`、`name`、`caption`、`help`、`effect`。`effect` 可复用 `Wave`、`Expand`、`Poise`、`Pull`、`Delay`、`Sunder`、`Multi`，或填 `RecipeOnly` 仅参与配方。`DojoTerms.EffectOf(id)` 查询效果，`DojoTerms.Actions` 枚举基础动作 ID。
+- 全新效果须补齐分配、战斗结算与表现。新武器可复用已有动作，独立骨架和新动画仍需制作并接入。分级动画按 `ranked` 拼接等级，配方也可用 `clip` 指定已有片段或含 `{rank}` 的模板。
+- 分别用 `DojoTerms.Validate(json)`、`DojoTransitionRules.FromJson(json)`、`DojoWeaponRules.FromJson(json)` 检查配置。武器解析仍会加载其 `transitions` 资源。用 `rules.ValidateClips(actor.Contains)` 核对分级和配方片段，另实测衔接键、居合及命中时机。
+- Unity 菜单 `RogueLike25D → Open Moonwell Dojo 3D` 打开场景，重新进入 Play。测试同格调序、横斩接横斩与逆横斩的差异、蓄力后两种居合、切换规则后行序和份数是否保留。
+- 自动回归可通过 Unity 的 `-batchmode -quit -executeMethod Moonwell.Dojo3D.Editor.Dojo3DVerification.Build` 生成测试程序。运行 `Build\DojoCheck\DojoCheck.exe -batchmode -dojo3dVerify -logFile DojoCheck.log`，检查退出码 0 和日志 `[DojoSmoke] OK`。该入口调用 `DojoWeaveCheck.Run()`，新增配置仍需补充对应断言。

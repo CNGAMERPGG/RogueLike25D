@@ -1,0 +1,32 @@
+{
+    "id": "katana",
+    "transitions": "DojoRules/KatanaTransitions",
+    "preferFirstAction": true,
+    "elementPolicy": "ordered",
+    "elementOrder": ["fire","frost","thunder","wind"],
+    "powerPerSpare": 0,
+    "ranked": ["slash","reverse","rise","cleave","thrust"],
+    "waves": [
+        {"action":"default","shape":"Arc","size":1.48},
+        {"action":"thrust","shape":"Thrust","size":0.5},
+        {"action":"cleave","shape":"Ground","size":2.55},
+        {"action":"rise","shape":"Rise","size":1.15},
+        {"action":"iaiWide","shape":"Arc","size":2.55},
+        {"action":"iaiUp","shape":"Rise","size":1.15}
+    ],
+    "recipes": [
+        {"id":"jump-slash","needs":["jump","slash"],"result":"JH"},
+        {"id":"jump-reverse","needs":["jump","reverse"],"result":"JR"},
+        {"id":"jump-rise","needs":["jump","rise"],"result":"JU"},
+        {"id":"jump-cleave","needs":["jump","cleave"],"result":"JD"},
+        {"id":"jump-thrust","needs":["jump","thrust"],"result":"JP"},
+        {"id":"jump-charge","needs":["jump","charge"],"result":"JC"},
+        {"id":"jump-dash","needs":["jump","dash"],"result":"JF"},
+        {"id":"dash-slash","needs":["dash","slash"],"result":"FH"},
+        {"id":"dash-reverse","needs":["dash","reverse"],"result":"FR"},
+        {"id":"dash-rise","needs":["dash","rise"],"result":"FU"},
+        {"id":"dash-cleave","needs":["dash","cleave"],"result":"FD"},
+        {"id":"dash-thrust","needs":["dash","thrust"],"result":"FP"},
+        {"id":"dash-charge","needs":["dash","charge"],"result":"FC"}
+    ]
+}

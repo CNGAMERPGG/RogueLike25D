@@ -83,35 +83,10 @@ namespace Moonwell.Dojo3D
         public int wave, poise, pull, delay, sunder, multi;
         public DojoInfusion infusion;
 
-        public static DojoAffixes Read(DojoSlot slot)
-        {
-            DojoAffixes result = default;
-            int expand = 0;
-            for (int i = 0; i < slot.RowCount; i++)
-            {
-                var row = slot.Row(i);
-                if (row.id == "poise") result.poise = row.rank;
-                if (row.id == "expand") expand = row.rank;
-            }
-            if (!slot.HasStrike) return result;
-            result.infusion = new DojoInfusion(expand);
-            for (int i = 0; i < slot.RowCount; i++)
-            {
-                var row = slot.Row(i);
-                switch (row.id)
-                {
-                    case "wave": result.wave = row.rank; break;
-                    case "pull": result.pull = row.rank; break;
-                    case "delay": result.delay = row.rank; break;
-                    case "sunder": result.sunder = row.rank; break;
-                    case "multi": result.multi = row.rank; break;
-                    default:
-                        var e = DojoSlot.ElementOf(row.id);
-                        if (e != DojoElement.None) result.infusion = result.infusion.With(e, row.rank);
-                        break;
-                }
-            }
-            return result;
-        }
+        internal DojoWeaponRules profile;
+        internal float powerBonus;
+        public float PowerScale => 1f + powerBonus;
+
+        public static DojoAffixes Read(DojoSlot slot) => slot.Plan.Affixes;
     }
 }

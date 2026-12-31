@@ -106,6 +106,7 @@ namespace Moonwell.Dojo3D
                     throw new EndOfStreamException(move.id);
                 moves.Add(move.id,move);
             }
+            DojoWeaponRules.Default.ValidateClips(Contains);
             Sample(moves["idle"],0,1);
         }
         internal void SetHurt(float value) => ink.SetFloat("_Hurt",value);

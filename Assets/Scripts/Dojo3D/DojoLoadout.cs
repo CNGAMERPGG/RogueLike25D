@@ -11,11 +11,12 @@ namespace Moonwell.Dojo3D
         public DojoRow(string id, int rank) { this.id = id; this.rank = rank; }
     }
 
-    // Fusion clip IDs mirror the existing skeleton bake. The prefix moves the
-    // character, the suffix plays the strike, sheathe, or (for JF) dash.
+    // Persist the authored input and the legacy playback fields. Everything
+    // derived from the selected weapon is rebuilt on load or edit.
     [Serializable] internal sealed class DojoSlot
     {
         public const int MaxRank = 6;
+        const int MaxStoredRows = 64; // Includes retired term IDs across content revisions.
         public string id;
         public int rank;
         public int motionRank;
@@ -23,27 +24,31 @@ namespace Moonwell.Dojo3D
         // rows retain the precise drop order, including inactive alternatives.
         [SerializeField] DojoRow[] rows;
 
+        [NonSerialized] DojoWeaponRules profile;
+        [NonSerialized] DojoPlan compiled;
+        [NonSerialized] DojoSlot airborne;
+        internal DojoWeaponRules Profile => profile ?? DojoWeaponRules.Default;
+        internal DojoPlan Plan => compiled ??= new DojoPlan(SourceRows(), Profile);
+
         public DojoSlot(string id, int rank = 1, int motionRank = 1)
         {
             this.id = id;
             this.rank = rank;
             this.motionRank = motionRank;
-            if (Modifier(id) || Element(id))
-            {
-                rows = new[] { new DojoRow(id, rank) };
-                Resolve();
-            }
+            // Presets use the same compiler as edited rows, including recipes
+            // that only need a single kind of action.
+            if (id != "empty" && (Known(id) || Fused && Second != null)) Resolve();
         }
 
         public bool Playable => id != "empty";
-        public bool HasStrike => IsStrike(Second ?? First);
-        public bool Fused => id.Length == 2;
-        public string First => Fused ? (id[0] == 'J' ? "jump" : "dash") : id;
-        public string Second => Fused ? Decode(id[1]) : null;
+        public bool HasStrike => DojoTerms.Strike(Second ?? First);
+        public bool Fused => DojoMotion.Motion(id) != null;
+        public string First => DojoMotion.Motion(id) ?? id;
+        public string Second => Fused ? DojoMotion.Main(id) : null;
         public int FirstRank => Fused ? motionRank : rank;
         public int JumpRank => First == "jump" ? FirstRank : 1;
         public int DashRank => First == "dash" ? FirstRank : Second == "dash" ? rank : 1;
-        public string Clip => !Fused && Code(id) != null && id != "charge" && id != "dash" ? id + rank : id;
+        public string Clip => Plan.Clip;
         public int RowCount => rows != null && rows.Length > 0 ? rows.Length : Fused ? 2 : 1;
         public DojoRow Row(int i)
         {
@@ -52,101 +57,82 @@ namespace Moonwell.Dojo3D
             return i == 0 ? new DojoRow(First, FirstRank) : new DojoRow(Second, rank);
         }
 
-        static string Code(string move) => move switch
-        {
-            "slash" => "H", "reverse" => "R", "rise" => "U", "cleave" => "D",
-            "thrust" => "P", "charge" => "C", "dash" => "F", _ => null
-        };
-        static string Decode(char code) => code switch
-        {
-            'H' => "slash", 'R' => "reverse", 'U' => "rise", 'D' => "cleave",
-            'P' => "thrust", 'C' => "charge", 'F' => "dash", _ => null
-        };
-        public static bool Basic(string move) => move == "jump" || move == "guard" || Code(move) != null;
+        internal static bool Basic(string key) => DojoTerms.Basic(key);
+        internal static bool Modifier(string key) => DojoTerms.Modifier(key);
+        internal static DojoElement ElementOf(string key) => DojoTerms.ElementOf(key);
+        internal static bool Element(string key) => ElementOf(key) != DojoElement.None;
+        static bool Known(string key) => DojoTerms.Known(key);
 
-        static bool IsStrike(string move) => move is "slash" or "reverse" or "rise" or "cleave" or "thrust";
-        public static bool Modifier(string move) =>
-            move is "wave" or "expand" or "poise" or "pull" or "delay" or "sunder" or "multi";
-        public static DojoElement ElementOf(string move) => move switch
-        {
-            "thunder" => DojoElement.Thunder, "frost" => DojoElement.Frost,
-            "fire" => DojoElement.Fire, "wind" => DojoElement.Wind, _ => DojoElement.None
-        };
-        public static bool Element(string move) => ElementOf(move) != DojoElement.None;
-        static bool Known(string move) => Basic(move) || Modifier(move) || Element(move);
+        DojoRow[] SourceRows() => rows != null && rows.Length > 0 ? rows :
+            Fused ? new[] { Row(0), Row(1) } : new[] { Row(0) };
 
-        // Resolve once on edit/load, not in the per-frame combat loop. Movement
-        // may modify the first strike. A later strike never replaces it.
         void Resolve()
         {
-            int first = -1, movement = -1, strike = -1, charge = -1, leap = -1;
-            for (int i = 0; i < rows.Length; i++)
+            var authored = SourceRows();
+            profile ??= DojoWeaponRules.Default;
+            compiled = new DojoPlan(authored, profile);
+            // Keep compact legacy serialization when it still describes exactly
+            // the same input. Otherwise retain the source before projecting.
+            if (id != compiled.Id || rank != compiled.Rank || Fused && motionRank != compiled.MotionRank)
+                rows = authored;
+            airborne = null;
+            id = compiled.Id;
+            rank = compiled.Rank;
+            motionRank = compiled.MotionRank;
+        }
+
+        // Keep the original row order and copies, even when another weapon
+        // would select a different action or leave a modifier unused.
+        internal DojoSlot WithProfile(DojoWeaponRules rules)
+        {
+            if (rules == null) throw new ArgumentNullException(nameof(rules));
+            if (profile == rules && compiled != null) return this;
+            var slot = new DojoSlot("empty") { profile = rules, rows = SourceRows() };
+            slot.Resolve();
+            return slot;
+        }
+
+        internal DojoSlot AirborneStrike()
+        {
+            if (First != "jump" || !HasStrike) return this;
+            if (airborne != null) return airborne;
+            var remaining = new List<DojoRow>(RowCount);
+            for (int i = 0; i < RowCount; i++)
             {
-                string move = rows[i].id;
-                if (!Basic(move)) continue;
-                if (first < 0) first = i;
-                if (move == "jump" || move == "dash")
-                {
-                    if (movement < 0) movement = i;
-                    else leap = i;
-                }
-                else if (move == "charge") charge = i;
-                else if (move != "guard" && strike < 0) strike = i;
+                var row = Row(i);
+                if (!Basic(row.id) || row.id == Second) remaining.Add(row);
             }
-            // Standalone modifiers are editable even before an action is added.
-            if (first < 0)
-            {
-                id = "empty";
-                motionRank = rank = 1;
-                return;
-            }
-            // Without a strike, take the first available movement pair. An
-            // unrelated guard row must not prevent a leap or a moving charge.
-            if (strike < 0 && leap >= 0 && (charge < 0 || leap < charge))
-            {
-                id = "JF";
-                bool jumpFirst = rows[movement].id == "jump";
-                motionRank = rows[jumpFirst ? movement : leap].rank;
-                rank = rows[jumpFirst ? leap : movement].rank;
-                return;
-            }
-            int main = strike >= 0 ? strike : charge;
-            bool paired = main >= 0 && movement >= 0;
-            var active = rows[paired ? main : strike >= 0 ? strike : first];
-            id = active.id;
-            rank = active.rank;
-            motionRank = 1;
-            if (paired)
-            {
-                id = (rows[movement].id == "jump" ? "J" : "F") + Code(id);
-                motionRank = rows[movement].rank;
-            }
+            return airborne = WithRows(remaining.ToArray());
         }
 
         public bool Valid()
         {
             if (rows != null && rows.Length > 0)
             {
-                if (rows.Length > 20) return false;
+                // A removed custom term stays inert and editable. It must not
+                // invalidate the other three bindings or erase a player's setup.
+                if (rows.Length > MaxStoredRows) return false;
                 for (int i = 0; i < rows.Length; i++)
                 {
                     var r = rows[i];
-                    if (!Known(r.id) || r.rank < 1 || r.rank > MaxRank) return false;
+                    if (string.IsNullOrWhiteSpace(r.id) || r.id == "empty" || DojoMotion.Motion(r.id) != null
+                        || r.rank < 1 || r.rank > MaxRank) return false;
                     for (int j = 0; j < i; j++) if (rows[j].id == r.id) return false;
                 }
-                Resolve();
-                if (!Playable) return true;
             }
-            if (string.IsNullOrEmpty(id) || rank < 1 || rank > MaxRank) return false;
-            if (!Fused) return Basic(id);
-            return motionRank >= 1 && motionRank <= MaxRank && (id[0] == 'J' || id[0] == 'F')
-                && Second != null && id != "FF";
+            else
+            {
+                if (string.IsNullOrEmpty(id) || rank < 1 || rank > MaxRank) return false;
+                if (Fused ? motionRank < 1 || motionRank > MaxRank || Second == null : !Basic(id)) return false;
+            }
+            Resolve();
+            return true;
         }
 
         // A history entry can share old slots and rows, never mutate them in place.
         DojoSlot WithRows(DojoRow[] edited)
         {
-            var slot = new DojoSlot(id) { rows = edited };
+            var slot = new DojoSlot("empty") { rows = edited, profile = profile };
             slot.Resolve();
             return slot;
         }
@@ -156,6 +142,7 @@ namespace Moonwell.Dojo3D
             if (!Known(move) || copies < 1 || copies > MaxRank) return null;
             int at = 0;
             while (at < RowCount && Row(at).id != move) at++;
+            if (at == RowCount && at >= MaxStoredRows) return null;
             if (at < RowCount && Row(at).rank + copies > MaxRank) return null;
             var edited = new DojoRow[at == RowCount ? RowCount+1 : RowCount];
             for (int i = 0; i < RowCount; i++) edited[i] = Row(i);
@@ -230,6 +217,23 @@ namespace Moonwell.Dojo3D
         {
             0 => left, 1 => right, 2 => space, 3 => shift, _ => throw new ArgumentOutOfRangeException(nameof(input))
         };
+
+        // The owner supplies the equipped weapon. Never put resource objects or
+        // compiled plans into PlayerPrefs, and never overwrite authored ranks.
+        [NonSerialized] DojoWeaponRules profile;
+        internal DojoWeaponRules Profile => profile ?? DojoWeaponRules.Default;
+
+        internal void Equip(DojoWeaponRules rules, DojoActor actor = null)
+        {
+            if (rules == null) throw new ArgumentNullException(nameof(rules));
+            if (actor != null) rules.ValidateClips(actor.Contains);
+            for (int i = 0; i < 4; i++)
+            {
+                var bar = Bar(i);
+                for (int j = 0; j < bar.Count; j++) bar[j] = bar[j].WithProfile(rules);
+            }
+            profile = rules;
+        }
 
         // Combat reads a compact view. Staging a modifier on its own must
         // not consume a button press or split a pair of consecutive jumps.

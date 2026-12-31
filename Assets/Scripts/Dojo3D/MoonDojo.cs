@@ -9,6 +9,8 @@ namespace Moonwell.Dojo3D
     [RequireComponent(typeof(Camera))]
     public sealed partial class MoonDojo : MonoBehaviour, IDojoProjectileTarget
     {
+        [SerializeField, Tooltip("武器规则 JSON。留空使用太刀，运行时可从组件菜单重新应用。")]
+        TextAsset weaponRules;
         [SerializeField,Range(1,12)] int initialDummies=3;
         [SerializeField,Range(270,720)] int pixelHeight=432;
         Camera view;
@@ -25,6 +27,7 @@ namespace Moonwell.Dojo3D
         DojoFX fx;
         DojoCombat combat;
         DojoAffixes active;
+        DojoTransitionRules activeTransitions;
         DojoElement readyBlade;
         int armor;
         float soundGate;
@@ -84,6 +87,7 @@ namespace Moonwell.Dojo3D
             verifying=DojoSmoke.Requested;
 #endif
             Loadout=verifying?new DojoLoadout():DojoLoadout.Load(actor);
+            if (!verifying && weaponRules) ApplyWeaponRules();
             audioOut=gameObject.AddComponent<AudioSource>();
             audioOut.playOnAwake=false;
             foreach (var name in new[]{"slash","stab","draw","spin","hit","step","guard","parry","warn","hurt","wave"})
@@ -104,6 +108,37 @@ namespace Moonwell.Dojo3D
             rim=new FossilRim(court);
             Resize();
             SwitchArena();
+        }
+
+        // Weapon owners may bind another profile between actions. Existing
+        // strikes, airborne attacks and projectiles keep their original snapshot.
+        public void EquipWeapon(TextAsset asset)
+        {
+            if (Loadout == null) throw new InvalidOperationException("MoonDojo is not running.");
+            var rules = asset ? DojoWeaponRules.FromJson(asset.text) : DojoWeaponRules.Default;
+            Loadout.Equip(rules, actor);
+            panel.CancelDrag();
+            ClearInputs();
+            weaponRules = asset;
+        }
+
+        [ContextMenu("应用武器规则")]
+        void ApplyWeaponRules()
+        {
+            if (Loadout == null)
+            {
+                Debug.Log("进入 Play 后再应用武器规则。", this);
+                return;
+            }
+            try
+            {
+                EquipWeapon(weaponRules);
+                Debug.Log("[DojoRules] 已应用 " + Loadout.Profile.Id, this);
+            }
+            catch (Exception error) when (error is ArgumentException or InvalidOperationException)
+            {
+                Debug.LogError("[DojoRules] 保留 " + Loadout.Profile.Id + "。请检查武器配置。" + error.Message, this);
+            }
         }
 
         void SwitchArena()
@@ -356,7 +391,7 @@ namespace Moonwell.Dojo3D
             air==null && airJumps==0 && Position.y<=.01f;
 
         bool NeedsRecovery(DojoSlot next) =>
-            GroundPair(next) && DojoChain.Lead(move.key,next.id,next.rank)<0;
+            GroundPair(next) && DojoChain.Lead(move.key,actor[next.Clip].key,next.rank,next.Profile.Transitions)<0;
 
         bool CanStart(DojoSlot next, bool dashLink)
         {
@@ -405,7 +440,7 @@ namespace Moonwell.Dojo3D
             // all jumps are spent. The next grounded use still gets the fusion.
             bool airborne=airJumps>0 || air!=null || Position.y>.01f;
             if(airborne && s.Fused && s.First=="jump" && s.Second!="dash" && s.Second!="charge")
-                s=new DojoSlot(s.Second,s.rank);
+                s=authored.AirborneStrike();
             bool jumps=s.First=="jump";
             // Only the next distinct slot in the same jump sequence can take
             // off again. Repeating a slot, wrapping or changing keys cannot.
@@ -431,18 +466,18 @@ namespace Moonwell.Dojo3D
             bool linked=!standing && clock>=prior.join;
             int oldRank=actionRank;
             actionRank=s.rank;
-            string id=s.Clip;
-            if(drawRank>0 && (s.id=="reverse" || s.id=="rise"))
-                id=(s.id=="reverse"?"iaiWide":"iaiUp")+actionRank;
+            var rules=authored.Profile.Transitions;
+            string drawClip=drawRank>0 && activeTransitions==rules ? rules.DrawClip(s.id,actionRank) : null;
+            bool draw=drawClip!=null;
+            string id=drawClip ?? s.Clip;
             var clip=actor[id];
-            bool draw=clip.key=="iaiWide" || clip.key=="iaiUp";
             float skip=0;
             if(linked && GroundPair(authored))
-                skip=DojoChain.Trim(prior,clip,oldRank,clock,.095f);
-            else if(linked && (prior.key=="slash" && clip.key=="reverse" || prior.key=="reverse" && clip.key=="slash"
-                || prior.key=="rise" && clip.key=="cleave" || prior.key=="cleave" && clip.key=="rise"))
-                skip=Mathf.Min(oldRank>=6?.05f:oldRank>=3?.10f:.17f,clip.cuts[0].a*.56f);
-            Begin(clip,draw?.035f:dashLink?.045f:skip>0?.095f:.075f);
+                skip=DojoChain.Trim(prior,clip,oldRank,clock,rules.Blend,rules);
+            else if(linked && clip.cuts.Length>0)
+                skip=rules.MobileTrim(prior.key,clip.key,oldRank,clip.cuts[0].a);
+            Begin(clip,draw?rules.DrawBlend:dashLink?.045f:skip>0?rules.Blend:.075f);
+            activeTransitions=rules;
             active=DojoAffixes.Read(authored);
             armor=active.poise;
             if (authored.HasStrike)
@@ -491,26 +526,19 @@ namespace Moonwell.Dojo3D
             {
                 // Fusions have one baked move. Scale its damage by the matching grounded
                 // upgrade, including all hits of a multi-hit attack, without replaying it.
-                damageScale=TotalDamage(actor[clip.key+actionRank])/TotalDamage(actor[clip.key+"1"]);
+                var weapon=s.Profile;
+                damageScale=TotalDamage(actor[weapon.Clip(clip.key,actionRank)])/TotalDamage(actor[weapon.Clip(clip.key,1)]);
             }
             if (id=="dash" || jumps || s.Fused)Sound("step");
             if (clip.key=="charge")
             {
-                float seat=clip.seat;
-                if (linked && id=="charge")
-                {
-                    int tier=oldRank>=6?2:oldRank>=3?1:0;
-                    if(prior.key=="slash")seat=tier==0?.18f:tier==1?.24f:.32f;
-                    if(prior.key=="cleave")seat=tier==0?.20f:tier==1?.26f:.34f;
-                    if(prior.key=="thrust")seat=tier==0?.32f:tier==1?.38f:.55f;
-                }
-                float target=Mathf.Max(.1f,seat*(1-(actionRank-1)*.10f));
-                speed=clip.duration/(target+.072f);
+                string from=linked && id=="charge" ? prior.key : null;
+                speed=clip.duration/rules.ChargeDuration(from,oldRank,actionRank,clip.seat);
                 Sound("draw");
             }
             if(draw)
             {
-                damageScale=drawRank==6?1.6f:1+(drawRank-1)*.1f;
+                damageScale=rules.DrawDamage(drawRank);
                 Sound("wave");
             }
             if(clip.cuts.Length>0 && bonusLife>0)
@@ -645,7 +673,7 @@ namespace Moonwell.Dojo3D
             {
                 // Keep the sheathed pose briefly to allow a second click. Only an explicit
                 // preparation can lead to an iai. Waiting returns to an ordinary stance.
-                if(move.key=="charge" && clock<move.duration+.38f*speed)return;
+                if(move.key=="charge" && clock<move.duration+activeTransitions.ChargeHold*speed)return;
                 drawRank=0;
                 Begin(actor["idle"],.155f);
             }
@@ -653,7 +681,7 @@ namespace Moonwell.Dojo3D
 
         void Strike(int index,int damage)
         {
-            var strike=new DojoStrike(move,actionRank,index,Mathf.RoundToInt(damage*damageScale),
+            var strike=new DojoStrike(move,actionRank,index,Mathf.RoundToInt(damage*damageScale*active.PowerScale),
                 origin,ground,facing,active);
             fx.Hit(move.id=="JD"?"JD":move.key,actionRank,origin,Position,facing);
             if (combat.Strike(strike))

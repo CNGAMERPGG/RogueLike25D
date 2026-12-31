@@ -6,58 +6,10 @@ namespace Moonwell.Dojo3D
 {
     internal sealed partial class DojoPanel
     {
-        // Labels, help and trial builds live together. The actual equipped rows
-        // still belong to each DojoSlot, independently of the active palette.
-        readonly struct Card
-        {
-            public readonly string id, name, caption, help;
-            public Card(string id, string name, string caption = "", string help = "")
-            {
-                this.id = id;
-                this.name = name;
-                this.caption = caption;
-                this.help = help;
-            }
-        }
-
-        static readonly string[] Groups = { "基础动作", "动作修饰", "元素属性" };
-        static readonly Card[][] Cards =
-        {
-            new[]
-            {
-                new Card("slash","横斩"), new Card("reverse","逆横斩"), new Card("rise","上挑"),
-                new Card("cleave","下劈"), new Card("thrust","突刺"), new Card("charge","蓄力"),
-                new Card("guard","格挡"), new Card("jump","跳跃"), new Card("dash","闪避")
-            },
-            new[]
-            {
-                new Card("wave","剑气","随招式变化","横斩飞弧、突刺直射、下劈震地，剑气继承同格元素。"),
-                new Card("expand","扩大","剑气与元素范围","每份扩大 15% 剑气或元素范围，刀身长度不变。"),
-                new Card("poise","强韧","抵抗僵直","任意动作期间，每份抵抗一次受击僵直。按 F 模拟受击。"),
-                new Card("pull","吸附","牵引目标","把附近目标拉向攻击落点，按 R 可复位。"),
-                new Card("delay","延迟","延后增伤","短暂延迟后在原位置结算，提升本次伤害。"),
-                new Card("sunder","破甲","后续增伤","击中后削弱目标防御，让后续攻击造成更多伤害。"),
-                new Card("multi","多重","追加打击","每份追加一次较弱的打击，追加段不触发剑气和元素。")
-            },
-            new[]
-            {
-                new Card("thunder","雷电","追加电击 · 短暂麻痹","配寒霜出碎冰，配火焰出超载，配飓风出雷暴。"),
-                new Card("frost","寒霜","减速 · 重复命中冻结","配雷电出碎冰，配火焰出蒸爆，配飓风出冰刃风暴。"),
-                new Card("fire","火焰","持续灼烧","配雷电出超载，配寒霜出蒸爆，配飓风出火龙卷。"),
-                new Card("wind","飓风","推开目标","配雷电出雷暴，配寒霜出冰刃风暴，配火焰出火龙卷。")
-            }
-        };
-
-        static Card Lookup(string id)
-        {
-            foreach (var group in Cards)
-                foreach (var card in group)
-                    if (card.id == id) return card;
-            return new Card(id,"待配动作");
-        }
+        static DojoTerms.Group[] Groups => DojoTerms.Groups;
 
         static readonly string[] RecipeGroups = { "基础连段", "剑气试招", "元素反应" };
-        static readonly DojoSlot[][] BasicRecipes =
+        readonly DojoSlot[][] BasicRecipes =
         {
             new[] { new DojoSlot("slash"), new DojoSlot("reverse"), new DojoSlot("rise",3), new DojoSlot("cleave",3) },
             new[] { new DojoSlot("slash"), new DojoSlot("charge",3), new DojoSlot("reverse",6) },
@@ -66,7 +18,7 @@ namespace Moonwell.Dojo3D
             new[] { new DojoSlot("FC",3), new DojoSlot("reverse",3) },
             new[] { new DojoSlot("JU"), new DojoSlot("cleave",3) }
         };
-        static readonly DojoSlot[][] WaveRecipes =
+        readonly DojoSlot[][] WaveRecipes =
         {
             new[] { new DojoSlot("slash").Add("wave").Add("thunder") },
             new[] { new DojoSlot("reverse").Add("wave").Add("frost") },
@@ -80,7 +32,7 @@ namespace Moonwell.Dojo3D
             "雷电剑气  ·  横斩", "寒霜剑气  ·  逆横斩", "火焰剑气  ·  下劈＋扩大",
             "飓风剑气  ·  突刺", "破甲剑气  →  多重逆横斩", "吸附上挑  →  强韧延迟下劈"
         };
-        static readonly DojoSlot[][] ReactionRecipes =
+        readonly DojoSlot[][] ReactionRecipes =
         {
             Pair("thunder","frost"), Pair("thunder","fire"), Pair("frost","fire"),
             Pair("thunder","wind"), Pair("frost","wind"), Pair("fire","wind")
@@ -90,28 +42,15 @@ namespace Moonwell.Dojo3D
         internal int Group
         {
             get => group;
-            set => group = Mathf.Clamp(value,0,Cards.Length-1);
+            set => group = Mathf.Clamp(value,0,Groups.Length-1);
         }
         DojoSlot[][] ActiveRecipes => recipeGroup == 0 ? BasicRecipes : recipeGroup == 1 ? WaveRecipes : ReactionRecipes;
 
-        static string Name(string id) => Lookup(id).name;
+        static string Name(string id) => DojoTerms.Lookup(id)?.name ?? "缺失词条";
         static string Part(string id, int rank) => Name(id) + " ×" + rank;
         static string Part(DojoRow row) => Part(row.id, row.rank);
 
-        static bool Enabled(DojoSlot s,string id)
-        {
-            if (!s.Playable) return false;
-            if (DojoSlot.Basic(id)) return s.First==id || s.Second==id;
-            if (id=="poise") return true;
-            if (!s.HasStrike) return false;
-            if (id!="expand") return true;
-            for (int i=0; i<s.RowCount; i++)
-            {
-                string tag=s.Row(i).id;
-                if (tag=="wave" || DojoSlot.Element(tag)) return true;
-            }
-            return false;
-        }
+        static bool Enabled(DojoSlot s,string id) => s.Plan.Enabled(id);
 
         static string ElementSummary(DojoSlot s)
         {
@@ -135,14 +74,14 @@ namespace Moonwell.Dojo3D
                 for (int r=0; r<s.RowCount; r++)
                 {
                     string id=s.Row(r).id;
-                    if (!DojoSlot.Modifier(id) || !Enabled(s,id)) continue;
-                    if (mods++==0 || id=="wave") mod=id;
+                    if (!DojoTerms.Modifier(id) || !Enabled(s,id)) continue;
+                    if (mods++==0 || DojoTerms.EffectOf(id)==DojoEffect.Wave) mod=id;
                 }
                 if (mods>0)
                 {
-                    if (detail.Length==0 || detail.Length<=2 && mod=="wave")
+                    if (detail.Length==0 || detail.Length<=2 && DojoTerms.EffectOf(mod)==DojoEffect.Wave)
                     {
-                        detail=detail.Length==0 ? Name(mod) : detail+"剑气";
+                        detail=detail.Length==0 ? Name(mod) : detail+Name(mod);
                         mods--;
                     }
                     if (mods>0) detail+="+"+mods;
@@ -170,14 +109,18 @@ namespace Moonwell.Dojo3D
 
         string RowHelp(DojoSlot s,string id)
         {
+            if (!DojoTerms.Known(id)) return "缺失词条 " + id + "，已保留数量，恢复配置后生效";
             if (!s.Playable) return "暂存格，加入基础动作后才会出招";
             if (!Enabled(s,id))
             {
-                if (DojoSlot.Basic(id)) return "备选动作，拖到同格上方可改变优先顺序";
+                if (DojoTerms.Basic(id)) return "备选动作，当前配方未使用";
+                if (DojoTerms.EffectOf(id)==DojoEffect.RecipeOnly) return "尚未凑齐对应配方";
+                if (s.HasStrike && DojoSlot.Element(id)) return "该武器只附着一种元素，本格以"+DojoElements.Name(s.Plan.Primary)+"为主";
                 if (!s.HasStrike) return Name(id)+" 需与攻击动作同格";
-                return "扩大需与剑气或元素同格";
+                if (DojoTerms.EffectOf(id)==DojoEffect.Expand) return "扩大需与剑气或元素同格";
+                return "当前配方未使用这条词条";
             }
-            return Lookup(id).help;
+            return DojoTerms.Lookup(id)?.help ?? "";
         }
 
         string PaletteHelp(List<DojoSlot> bar)
@@ -190,15 +133,15 @@ namespace Moonwell.Dojo3D
                 if (row>=0) return RowHelp(bar[over],bar[over].Row(row).id);
             }
             if (group!=0)
-                for (int i=0; i<Cards[group].Length; i++)
-                    if (ActionRect(i,group).Contains(pointer)) return Cards[group][i].help;
+                for (int i=0; i<Groups[group].cards.Length; i++)
+                    if (ActionRect(i,group).Contains(pointer)) return Groups[group].cards[i].help;
             return "";
         }
 
         internal static Rect GroupRect(int i) => new Rect(38+134*i,436,125,40);
         internal static Rect ActionRect(int index,int group=0)
         {
-            float step=1053f/Cards[group].Length;
+            float step=1053f/Groups[group].cards.Length;
             return new Rect(38+step*index,487,step-9,66);
         }
         internal static Rect RecipeRect(int i) => new Rect(38+351*(i%3),485+54*(i/3),342,46);
@@ -207,7 +150,7 @@ namespace Moonwell.Dojo3D
         {
             Frame(new Rect(20,427,1080,179),Rim,Ink);
             for (int i=0; i<Groups.Length; i++)
-                Button(GroupRect(i),recipes ? RecipeGroups[i] : Groups[i],i==(recipes?recipeGroup:group),true,18);
+                Button(GroupRect(i),recipes ? RecipeGroups[i] : Groups[i].name,i==(recipes?recipeGroup:group),true,18);
             if (recipes)
             {
                 string message=recipeGroup==2 ? "横斩＋剑气＋双元素    /    点选替换当前按键，可撤销" : "点选整套替换当前按键，可撤销";
@@ -223,16 +166,11 @@ namespace Moonwell.Dojo3D
                 return;
             }
             string help=PaletteHelp(bar);
-            if (help.Length==0) help=group switch
-            {
-                0=>"同格融合    /    分格连段    /    右键点一行减少一份",
-                1=>"与攻击同格    /    强韧适用所有动作    /    鼠标悬停看说明",
-                _=>"拖入攻击格，按元素顺序两两反应，拖动行可改顺序"
-            };
+            if (help.Length==0) help=Groups[group].help;
             Text(450,434,627,45,help,17,Sub,false,TextAnchor.MiddleRight);
-            for (int i=0; i<Cards[group].Length; i++)
+            for (int i=0; i<Groups[group].cards.Length; i++)
             {
-                var card=Cards[group][i];
+                var card=Groups[group].cards[i];
                 Rect rect=ActionRect(i,group);
                 bool active=i==action || (!Held && rect.Contains(pointer));
                 Frame(rect,active ? Light : Rim,active ? Slate : Panel);
@@ -244,13 +182,7 @@ namespace Moonwell.Dojo3D
             Text(120,561,77,34,count+" / "+TargetLimit,16,Light,false,TextAnchor.MiddleCenter);
             Button(More,"＋",false,count<TargetLimit);
             Button(Reset,Fighting ? "重置对练" : "复位木桩",false,true,15);
-            string note=group switch
-            {
-                0=>"同名最多 ×6    ·    同格叠加跳高或闪避距离，分格连续释放",
-                1=>"同名最多 ×6    ·    标「备」的行暂不生效，悬停查看原因",
-                _=>"单元素命中留印 3 秒，再用另一种命中也能触发反应"
-            };
-            Text(357,560,722,36,note,16,Sub,false,TextAnchor.MiddleRight);
+            Text(357,560,722,36,Groups[group].note,16,Sub,false,TextAnchor.MiddleRight);
         }
     }
 }

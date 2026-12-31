@@ -162,7 +162,7 @@ namespace Moonwell.Dojo3D
             Selected = last.tab;
             var bar = data.Bar(side);
             bar.Clear();
-            bar.AddRange(last.slots);
+            foreach (var slot in last.slots) bar.Add(slot.WithProfile(data.Profile));
             Array.Clear(firstRows,0,Slots);
             cursor = -1;
             Say("已撤销");
@@ -191,16 +191,16 @@ namespace Moonwell.Dojo3D
                     sourceRow = RowAt(index,bar[index],point);
                     if (sourceRow < 0) return;
                     var row = bar[index].Row(sourceRow);
-                    DragItem = new DojoSlot(row.id,row.rank);
+                    DragItem = new DojoSlot(row.id,row.rank).WithProfile(data.Profile);
                 }
                 return;
             }
             if (recipes) return;
-            for (int i=0; i<Cards[group].Length; i++)
+            for (int i=0; i<Groups[group].cards.Length; i++)
                 if (ActionRect(i,group).Contains(point))
                 {
                     action=i;
-                    DragItem=new DojoSlot(Cards[group][i].id);
+                    DragItem=new DojoSlot(Groups[group].cards[i].id).WithProfile(data.Profile);
                     return;
                 }
         }
@@ -382,7 +382,9 @@ namespace Moonwell.Dojo3D
             for (int i=0; i<ActiveRecipes.Length; i++)
                 if (Click(RecipeRect(i)))
                 {
-                    Commit(data.Bar(side),new List<DojoSlot>(ActiveRecipes[i]));
+                    var preset = new List<DojoSlot>();
+                    foreach (var slot in ActiveRecipes[i]) preset.Add(slot.WithProfile(data.Profile));
+                    Commit(data.Bar(side),preset);
                     recipes=false;
                     Say("已替换"+Tabs[side]+"，可撤销或完成并试招");
                     return;

@@ -681,6 +681,7 @@ namespace Moonwell.Dojo3D
             spawn = dojo.Position;
             CheckModel();
 #if DEBUG || UNITY_EDITOR
+            DojoRuleChecks.Run(dojo);
             DojoWeaveCheck.Run();
 #endif
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dojo3dDuelOnly") >= 0)

@@ -194,16 +194,8 @@ namespace Moonwell.Dojo3D
 
         void Launch(DojoStrike strike, int melee)
         {
-            var shape = strike.move.key switch
-            {
-                "cleave" => DojoWave.Ground, "thrust" => DojoWave.Thrust,
-                "rise" or "iaiUp" => DojoWave.Rise, _ => DojoWave.Arc
-            };
-            float size = shape switch
-            {
-                DojoWave.Ground => 2.55f, DojoWave.Thrust => .50f,
-                DojoWave.Rise => 1.15f, _ => strike.move.key == "iaiWide" ? 2.55f : 1.48f
-            };
+            var rules = strike.mods.profile ?? DojoWeaponRules.Default;
+            var (shape,size) = rules.WaveFor(strike.move.key);
             int extra = strike.mods.wave - 1;
             float distance = 8.6f + 1.28f * extra;
             waves.Add(new Wave

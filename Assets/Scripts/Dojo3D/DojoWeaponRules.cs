@@ -1,0 +1,196 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Moonwell.Dojo3D
+{
+    // JSON is parsed once. No mutable inventory, actor or screen state in a rule set.
+    internal sealed class DojoWeaponRules
+    {
+#pragma warning disable 0649
+        [Serializable] sealed class Config
+        {
+            public string id, transitions, elementPolicy;
+            public string[] ranked, elementOrder;
+            public bool preferFirstAction;
+            public float powerPerSpare;
+            public WaveRow[] waves;
+            public Recipe[] recipes;
+        }
+        [Serializable] sealed class WaveRow
+        {
+            public string action, shape;
+            public float size;
+        }
+        [Serializable] internal sealed class Recipe
+        {
+            public string id, result, clip;
+            public string[] needs;
+            public int priority, fixedRank, grantWave;
+            public float damageBonus;
+            [NonSerialized] public Dictionary<string,int> counts;
+            public int Score => needs.Length * 100 + priority;
+        }
+#pragma warning restore 0649
+
+        static DojoWeaponRules katana;
+        internal static DojoWeaponRules Default => katana ??= Load("DojoRules/Katana");
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ClearCache() => katana = null;
+
+        readonly Config config;
+        readonly Dictionary<string,(DojoWave shape,float size)> waves = new();
+        internal string Id => config.id;
+        internal DojoTransitionRules Transitions { get; }
+        internal float PowerPerSpare => config.powerPerSpare;
+        internal bool DominantOnly => config.elementPolicy == "dominant";
+        internal IReadOnlyList<string> ElementOrder => config.elementOrder;
+
+        internal static DojoWeaponRules Load(string path)
+        {
+            var text = Resources.Load<TextAsset>(path);
+            if (!text) throw new ArgumentException("Missing dojo weapon rules: " + path);
+            return FromJson(text.text);
+        }
+
+        internal static DojoWeaponRules FromJson(string json) =>
+            new DojoWeaponRules(JsonUtility.FromJson<Config>(json));
+
+        static void Require(bool ok, string detail)
+        {
+            if (!ok) throw new ArgumentException("[DojoWeaponRules] " + detail);
+        }
+
+        DojoWeaponRules(Config c)
+        {
+            Require(c != null && !string.IsNullOrWhiteSpace(c.id) && !string.IsNullOrWhiteSpace(c.transitions),
+                "id and transitions are required");
+            config = c;
+            Require(c.powerPerSpare >= 0 && float.IsFinite(c.powerPerSpare), c.id + " powerPerSpare");
+            Require(c.elementPolicy is "ordered" or "dominant", c.id + " elementPolicy");
+            Require(c.elementOrder != null && c.ranked != null && c.recipes != null && c.waves != null,
+                c.id + " incomplete profile");
+            DojoElement seen = DojoElement.None;
+            foreach (var key in c.elementOrder)
+            {
+                var e = DojoTerms.ElementOf(key);
+                Require(e != DojoElement.None && (seen & e) == 0, c.id + " elementOrder: " + key);
+                seen |= e;
+            }
+            Require(seen == (DojoElement.Fire | DojoElement.Frost | DojoElement.Thunder | DojoElement.Wind),
+                c.id + " incomplete elementOrder");
+            var ranked = new HashSet<string>();
+            foreach (string key in c.ranked)
+                Require(DojoTerms.Basic(key) && ranked.Add(key), c.id + " invalid or repeated ranked key: " + key);
+            Transitions = DojoTransitionRules.Load(c.transitions);
+            foreach (var row in c.waves)
+            {
+                Require(row != null && !string.IsNullOrEmpty(row.action) && !waves.ContainsKey(row.action)
+                    && float.IsFinite(row.size) && row.size > 0, c.id + " invalid wave");
+                Require(row.action == "default" || DojoTerms.Strike(row.action) || Transitions.IsDrawKey(row.action),
+                    c.id + " unknown wave action: " + row.action);
+                Require(Enum.TryParse<DojoWave>(row.shape, out var shape) && Enum.IsDefined(typeof(DojoWave), shape)
+                    && shape.ToString() == row.shape,
+                    c.id + " wave shape: " + row.shape);
+                waves.Add(row.action,(shape,row.size));
+            }
+            Require(waves.ContainsKey("default"), c.id + " needs a default wave");
+            var ids = new HashSet<string>();
+            foreach (var recipe in c.recipes)
+            {
+                Require(recipe != null && !string.IsNullOrWhiteSpace(recipe.id) && ids.Add(recipe.id),
+                    c.id + " invalid or duplicate recipe id");
+                string tag = c.id + "/" + recipe.id;
+                Require(recipe.needs != null && recipe.needs.Length > 0 && recipe.priority is >= 0 and < 100
+                    && recipe.fixedRank is >= 0 and <= DojoSlot.MaxRank && recipe.grantWave is >= 0 and <= DojoSlot.MaxRank
+                    && float.IsFinite(recipe.damageBonus) && recipe.damageBonus >= 0, tag + " invalid cost or bonus");
+                recipe.counts = new Dictionary<string,int>();
+                foreach (string key in recipe.needs)
+                {
+                    Require(DojoTerms.Known(key), tag + " unknown term " + key);
+                    recipe.counts.TryGetValue(key, out int n);
+                    Require(n < DojoSlot.MaxRank, tag + " impossible rank for " + key);
+                    recipe.counts[key] = n + 1;
+                }
+                string main = DojoMotion.Main(recipe.result);
+                string motion = DojoMotion.Motion(recipe.result);
+                Require(main != null && DojoTerms.Basic(main) && recipe.counts.ContainsKey(main)
+                    && (motion == null || recipe.counts.ContainsKey(motion)), tag + " invalid result " + recipe.result);
+            }
+        }
+
+        internal (DojoWave shape,float size) WaveFor(string action) =>
+            waves.TryGetValue(action,out var wave) ? wave : waves["default"];
+
+        internal string Clip(string id, int rank, Recipe rule = null) =>
+            !string.IsNullOrEmpty(rule?.clip) ? rule.clip.Replace("{rank}",rank.ToString()) :
+            Array.IndexOf(config.ranked,id) >= 0 ? id + rank : id;
+
+        internal void ValidateClips(Func<string,bool> contains)
+        {
+            foreach (string id in DojoTerms.Actions)
+            {
+                for (int n = 1; n <= DojoSlot.MaxRank; n++)
+                {
+                    string draw = Transitions.DrawClip(id,n);
+                    Require(draw == null || contains(draw), Id + " missing draw clip " + draw);
+                    string clip = Clip(id,n);
+                    Require(contains(clip), Id + " missing clip " + clip);
+                }
+            }
+            foreach (var rule in config.recipes)
+            {
+                int start = rule.fixedRank > 0 ? rule.fixedRank : rule.counts[DojoMotion.Main(rule.result)];
+                int end = rule.fixedRank > 0 ? rule.fixedRank : DojoSlot.MaxRank;
+                for (int n = start; n <= end; n++)
+                {
+                    string clip = Clip(rule.result,n,rule);
+                    Require(contains(clip), Id + "/" + rule.id + " missing clip " + clip);
+                }
+            }
+        }
+
+        // Candidate ordering is stable. Katana keeps the first authored strike
+        // and the first complete movement pair, including after a row reorder.
+        internal Recipe Match(DojoRow[] rows, string firstStrike)
+        {
+            Recipe best = null;
+            int bestLast = int.MaxValue, bestFirst = int.MaxValue;
+            foreach (var r in config.recipes)
+            {
+                if (best != null && r.Score < best.Score) continue;
+                if (config.preferFirstAction && firstStrike != null && DojoMotion.Main(r.result) != firstStrike) continue;
+                int first = rows.Length, last = -1, matched = 0;
+                for (int i = 0; i < rows.Length; i++)
+                {
+                    if (!r.counts.TryGetValue(rows[i].id, out int count) || rows[i].rank < count) continue;
+                    matched++;
+                    first = Math.Min(first,i);
+                    last = i;
+                }
+                if (matched != r.counts.Count) continue;
+                if (best != null && r.Score == best.Score &&
+                    (!config.preferFirstAction || last > bestLast || last == bestLast && first >= bestFirst)) continue;
+                best = r;
+                bestLast = last;
+                bestFirst = first;
+            }
+            return best;
+        }
+    }
+
+    // Adapter for the existing animation bake and pre-row saves only.
+    internal static class DojoMotion
+    {
+        internal static string Motion(string id) => id?.Length == 2 ? id[0] switch
+        {
+            'J' => "jump", 'F' => "dash", _ => null
+        } : null;
+        internal static string Main(string id) => id?.Length != 2 ? id :
+            Motion(id) == null ? null : id[1] switch
+            {
+                'H' => "slash", 'R' => "reverse", 'U' => "rise", 'D' => "cleave",
+                'P' => "thrust", 'C' => "charge", 'F' when id == "JF" => "dash", _ => null
+            };
+    }
+}
