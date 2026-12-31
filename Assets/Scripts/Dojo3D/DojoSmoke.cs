@@ -146,6 +146,54 @@ namespace Moonwell.Dojo3D
             Check(dojo.Hits == 0 && (dojo.Position - spawn).sqrMagnitude < .01f, "R resets position and hits");
         }
 
+        // Measure real contacts, including hit stop. A clip ID alone cannot
+        // distinguish consecutive copies of the same attack.
+        IEnumerable CheckTempo(string first,string second,int rank,float min,float max,
+            bool tap=false,bool cross=false,bool wrap=false)
+        {
+            foreach(var wait in ResetPlayer()) yield return wait;
+            var left = new List<DojoSlot>{new DojoSlot(first,rank)};
+            var follow = new DojoSlot(second,rank);
+            if(cross) dojo.Loadout.right = new List<DojoSlot>{follow};
+            else if(!wrap) left.Add(follow);
+            dojo.Loadout.left = left;
+            Press(button:MouseButton.Left);
+            yield return null;
+            if(tap) Press();
+
+            float elapsed=0, largestStep=0;
+            while(dojo.Hits==0) yield return null;
+            var last=dojo.Position;
+            if(tap) Press(button:cross ? MouseButton.Right : MouseButton.Left);
+            while(dojo.Hits<2 && elapsed<2)
+            {
+                yield return null;
+                if(tap) Press();
+                float dt=Mathf.Min(.1f,Time.deltaTime);
+                elapsed+=dt;
+                largestStep=Mathf.Max(largestStep,Vector3.Distance(dojo.Position,last)-dt*9);
+                last=dojo.Position;
+            }
+            Press();
+            string mode = cross ? "cross-tap" : tap ? "tap" : wrap ? "wrap" : "hold";
+            Check(dojo.Hits==2 && dojo.Active==second+rank && elapsed>=min && elapsed<=max &&
+                largestStep<.075f,$"{mode} {first}{rank} -> {second}{rank} impacts {elapsed:F3}s");
+            yield return null;
+        }
+
+        IEnumerable CheckChains()
+        {
+            foreach(var w in CheckTempo("slash","slash",1,.86f,1.0f)) yield return w;
+            foreach(var w in CheckTempo("slash","reverse",1,.30f,.47f)) yield return w;
+            foreach(var w in CheckTempo("slash","slash",1,.86f,1.0f,tap:true)) yield return w;
+            foreach(var w in CheckTempo("slash","slash",1,.86f,1.0f,tap:true,cross:true)) yield return w;
+            foreach(var w in CheckTempo("slash","slash",1,.86f,1.0f,wrap:true)) yield return w;
+            foreach(var w in CheckTempo("reverse","slash",1,.23f,.39f)) yield return w;
+            foreach(var w in CheckTempo("rise","cleave",1,.30f,.47f)) yield return w;
+            foreach(var w in CheckTempo("slash","slash",3,1.24f,1.42f)) yield return w;
+            foreach(var w in CheckTempo("slash","reverse",3,.44f,.61f)) yield return w;
+        }
+
         IEnumerable Combo(MouseButton button, params string[] clips)
         {
             int next = 0;
@@ -630,6 +678,11 @@ namespace Moonwell.Dojo3D
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dojo3dDuelOnly") >= 0)
             {
                 foreach (var wait in DuelChecks()) yield return wait;
+                yield break;
+            }
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dojo3dTempoOnly") >= 0)
+            {
+                foreach (var wait in CheckChains()) yield return wait;
                 yield break;
             }
             bool onlyAffixes = Array.IndexOf(Environment.GetCommandLineArgs(), "-dojo3dAffixOnly") >= 0;

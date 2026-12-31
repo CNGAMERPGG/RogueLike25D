@@ -297,9 +297,9 @@ namespace Moonwell.Dojo3D
             // Preserve rapid taps only within the authored run. Never carry a tap
             // around to slot zero or into a different attack.
             var bar=Loadout.Sequence(action);
+            int at=bar.Count>0 && comboTime[action]>0?nextSlot[action]%bar.Count:0;
             if(nextAction==action && bar.Count>1)
             {
-                int at=comboTime[action]>0?nextSlot[action]%bar.Count:0;
                 int following=at+bufferedSteps+1;
                 string id=bar[at].id;
                 if(following<bar.Count && (id=="jump" || id=="dash") && bar[following].id==id)
@@ -307,6 +307,10 @@ namespace Moonwell.Dojo3D
             }
             else bufferedSteps=0;
             nextAction=action;queueTime=.32f;
+            // A tap that was valid at the old join point survives the extra
+            // recovery. Holding, wrapping and switching bars use the same gate.
+            if(bar.Count>0 && NeedsRecovery(bar[at]))
+                queueTime+=Mathf.Max(0,move.duration-move.join);
         }
 
         void Begin(Move next,float blend)
@@ -324,6 +328,13 @@ namespace Moonwell.Dojo3D
             serial+=8;
         }
 
+        bool GroundPair(DojoSlot next) =>
+            !standing && move.cuts.Length>0 && move.id.Length!=2 && next.HasStrike && !next.Fused &&
+            air==null && airJumps==0 && Position.y<=.01f;
+
+        bool NeedsRecovery(DojoSlot next) =>
+            GroundPair(next) && DojoChain.Lead(move.key,next.id,next.rank)<0;
+
         bool CanStart(DojoSlot next, bool dashLink)
         {
             if(standing)return true;
@@ -332,7 +343,8 @@ namespace Moonwell.Dojo3D
             // Only a deliberate dash can interrupt. A held combo must finish its previous strike.
             if(next.id=="dash" && nextAction>=0)return move.id!="dash" || clock>=move.join;
             if(move.id=="jump")return clock >= (next.First=="jump" ? .20f : .21f);
-            return clock>=move.join;
+            // Incompatible cuts return to ready at the end of the clip.
+            return !NeedsRecovery(next) && clock>=move.join;
         }
 
         void Land()
@@ -401,18 +413,17 @@ namespace Moonwell.Dojo3D
                 id=(s.id=="reverse"?"iaiWide":"iaiUp")+actionRank;
             var clip=actor[id];
             bool draw=clip.key=="iaiWide" || clip.key=="iaiUp";
-            bool natural=linked && (prior.key=="slash" && clip.key=="reverse" || prior.key=="reverse" && clip.key=="slash"
-                || prior.key=="rise" && clip.key=="cleave" || prior.key=="cleave" && clip.key=="rise");
-            Begin(clip,draw?.035f:dashLink?.045f:natural?.095f:.075f);
+            float skip=0;
+            if(linked && GroundPair(authored))
+                skip=DojoChain.Trim(prior,clip,oldRank,clock,.095f);
+            else if(linked && (prior.key=="slash" && clip.key=="reverse" || prior.key=="reverse" && clip.key=="slash"
+                || prior.key=="rise" && clip.key=="cleave" || prior.key=="cleave" && clip.key=="rise"))
+                skip=Mathf.Min(oldRank>=6?.05f:oldRank>=3?.10f:.17f,clip.cuts[0].a*.56f);
+            Begin(clip,draw?.035f:dashLink?.045f:skip>0?.095f:.075f);
             active=DojoAffixes.Read(authored);
             armor=active.poise;
             if (authored.HasStrike)
                 readyBlade=active.infusion.Mask;
-            if (natural)
-            {
-                float skip=oldRank>=6?.05f:oldRank>=3?.10f:.17f;
-                clock=Mathf.Min(skip,clip.cuts[0].a*.56f);
-            }
             comboTime[button]=clip.duration+.46f;
             panel.Selected=button;
             label=(draw?"居合 · ":"")+DojoPanel.Summary(s);
@@ -420,6 +431,15 @@ namespace Moonwell.Dojo3D
             Vector3 priorFacing=facing;
             facing=movement && walk.sqrMagnitude>0?walk:aim;
             dashScale=s.First=="dash" || s.Second=="dash" ? Mobility(s.DashRank) : 1f;
+            if(skip>0)
+            {
+                clock=skip;
+                // Start at the sampled root, spreading the skipped step over
+                // the remaining motion instead of teleporting on the first tick.
+                travel=clip.TravelAt(skip);
+                float distance=clip.TravelAt(clip.duration);
+                if(distance>travel+.001f)dashScale*=distance/(distance-travel);
+            }
             dashStep=dashLink?dashStep+1:1;
             if(dashLink)
             {

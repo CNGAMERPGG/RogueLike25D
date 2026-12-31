@@ -24,6 +24,16 @@ namespace Moonwell.Dojo3D
             public Cut[] cuts;
             [NonSerialized] public float[] samples;
             [NonSerialized] public int frames;
+
+            public float FrameAt(float t) => Mathf.Clamp01(t/duration)*(frames-1);
+
+            public float TravelAt(float t)
+            {
+                float frame=FrameAt(t);
+                int i=Math.Min(frames-2,(int)frame);
+                int stride=samples.Length/frames;
+                return Mathf.LerpUnclamped(samples[i*stride],samples[(i+1)*stride],frame-i);
+            }
         }
 #pragma warning restore 0649
         readonly Transform[] bones;
@@ -109,7 +119,7 @@ namespace Moonwell.Dojo3D
         }
         public Vector2 Sample(Move move,float t,float blend)
         {
-            float frame=Mathf.Clamp01(t/move.duration)*(move.frames-1);
+            float frame=move.FrameAt(t);
             int i=Math.Min(move.frames-2,(int)frame),stride=2+10*bones.Length;
             int a=i*stride,b=a+stride;
             float u=frame-i;
