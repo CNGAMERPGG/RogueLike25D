@@ -1,0 +1,85 @@
+{
+  "rig": {
+    "name": "星轨术士 · 短魔杖",
+    "model": "Dojo3D/Astral/model",
+    "packs": [],
+    "edge": "Star_Wand",
+    "tip": {
+      "x": 0,
+      "y": 0.579,
+      "z": 0
+    },
+    "shader": "Moonwell/Dojo3D/Cat"
+  },
+  "sounds": [
+    {
+      "cue": "hit",
+      "path": "Moonwell/Audio/hit"
+    },
+    {
+      "cue": "step",
+      "path": "Moonwell/Audio/step"
+    },
+    {
+      "cue": "guard",
+      "path": "Moonwell/Audio/guard"
+    },
+    {
+      "cue": "warn",
+      "path": "Moonwell/Audio/warn"
+    },
+    {
+      "cue": "hurt",
+      "path": "Moonwell/Audio/hurt"
+    },
+    {
+      "cue": "draw",
+      "path": "Moonwell/Audio/draw"
+    },
+    {
+      "cue": "bolt",
+      "path": "Moonwell/Audio/bolt"
+    },
+    {
+      "cue": "wave",
+      "path": "Moonwell/Audio/wave"
+    },
+    {
+      "cue": "ice",
+      "path": "Moonwell/Audio/ice"
+    },
+    {
+      "cue": "break",
+      "path": "Moonwell/Audio/break"
+    },
+    {
+      "cue": "orb",
+      "path": "Moonwell/Audio/orb"
+    }
+  ],
+  "attacks": [
+    {
+      "key": "default"
+    },
+    {
+      "key": "bolt",
+      "sound": "bolt"
+    },
+    {
+      "key": "sweep",
+      "sound": "wave"
+    },
+    {
+      "key": "lift",
+      "sound": "ice"
+    },
+    {
+      "key": "slam",
+      "sound": "break"
+    },
+    {
+      "key": "crush",
+      "sound": "orb"
+    }
+  ]
+}

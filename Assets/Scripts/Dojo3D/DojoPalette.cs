@@ -6,8 +6,6 @@ namespace Moonwell.Dojo3D
 {
     internal sealed partial class DojoPanel
     {
-        static DojoTerms.Group[] Groups => DojoTerms.Groups;
-
         static readonly string[] RecipeGroups = { "基础连段", "剑气试招", "元素反应", "同格融合", "收刀居合", "位移攻击", "位移双攻", "元素招式" };
         readonly DojoSlot[][] BasicRecipes =
         {
@@ -82,22 +80,22 @@ namespace Moonwell.Dojo3D
         }
         static bool KatanaPresets(DojoWeaponRules profile) => profile.Id==DojoWeaponRules.Default.Id;
         int GroupCount(DojoWeaponRules profile) =>
-            !recipes ? Groups.Length : KatanaPresets(profile) ? RecipeGroups.Length : 3;
-        DojoSlot[][] ActiveRecipes => recipeGroup switch
+            !recipes ? Groups.Length : Mage ? 1 : KatanaPresets(profile) ? RecipeGroups.Length : 3;
+        DojoSlot[][] ActiveRecipes => Mage ? SpellRecipes : recipeGroup switch
         {
             1 => WaveRecipes, 2 => ReactionRecipes, 3 => FusionRecipes, 4 => DrawRecipes,
             5 => MobileRecipes, 6 => MobilePairs, _ => BasicRecipes
         };
 
-        static string Name(string id) => DojoTerms.Lookup(id)?.name ?? "缺失词条";
-        static string Part(string id, int rank) => Name(id) + " ×" + rank;
-        static string Part(DojoRow row) => Part(row.id, row.rank);
+        string Name(string id) => TitleFor(id,Mage);
+        string Part(string id, int rank) => Name(id) + " ×" + rank;
+        string Part(DojoRow row) => Part(row.id, row.rank);
 
         static string PairPart(DojoSlot s, string id)
         {
             for (int i=0;i<s.RowCount;i++)
-                if (s.Row(i).id==id) return Part(s.Row(i));
-            return Name(id);
+                if (s.Row(i).id==id) return TitleFor(id,s.Profile.Wand)+" ×"+s.Row(i).rank;
+            return TitleFor(id,s.Profile.Wand);
         }
 
         static bool Enabled(DojoSlot s,string id) => s.Plan.Enabled(id);
@@ -164,6 +162,7 @@ namespace Moonwell.Dojo3D
         public static string Summary(DojoSlot s)
         {
             if (!s.Playable) return "暂存，补入动作后生效";
+            string Part(string id,int rank) => TitleFor(id,s.Profile.Wand)+" ×"+rank;
             string text=s.IsPair ? PairPart(s,s.Plan.Pair.left)+"＋"+PairPart(s,s.Plan.Pair.right)
                 : Part(s.First,s.FirstRank)+(s.Fused?"＋"+Part(s.Second,s.rank):"");
             if(s.IsPair && s.Fused) text=Part(s.First,s.FirstRank)+"＋"+text;
@@ -183,6 +182,7 @@ namespace Moonwell.Dojo3D
                 if (!s.HasStrike) return Name(id)+" 需与攻击动作同格";
                 return "当前配方未使用这条词条";
             }
+            if (Mage && Spells.TryGetValue(id,out var spell)) return spell.help;
             if (id=="expand")
             {
                 var size=DojoAffixes.Read(s).infusion;
@@ -201,16 +201,18 @@ namespace Moonwell.Dojo3D
                 int row=RowAt(over,bar[over],pointer);
                 if (row>=0) return RowHelp(bar[over],bar[over].Row(row).id);
             }
-            if (group!=0)
+            if (Mage || group!=0)
                 for (int i=0; i<Groups[group].cards.Length; i++)
-                    if (ActionRect(i,group).Contains(pointer)) return Groups[group].cards[i].help;
+                    if (CardRect(i).Contains(pointer)) return Groups[group].cards[i].help;
             return "";
         }
 
         internal static Rect GroupRect(int i) => new Rect(38+99*i,436,92,40);
-        internal static Rect ActionRect(int index,int group=0)
+        internal static Rect ActionRect(int index,int group=0) => CardBounds(index,DojoTerms.Groups[group].cards.Length);
+        Rect CardRect(int index) => CardBounds(index,Groups[group].cards.Length);
+        static Rect CardBounds(int index,int count)
         {
-            float step=1053f/Groups[group].cards.Length;
+            float step=1053f/count;
             return new Rect(38+step*index,487,step-9,66);
         }
         internal static Rect RecipeRect(int i) => new Rect(38+351*(i%3),485+54*(i/3),342,46);
@@ -231,12 +233,12 @@ namespace Moonwell.Dojo3D
                     for (int i=0; i<row.Length; ++i) Button(RecipeRect(i),row[i].label,false,true,17);
                     return;
                 }
-                if (!waves) Text(830,434,254,45,"＋ 同格   → 分格   可撤销",16,Sub,false,TextAnchor.MiddleRight);
+                if (!waves) Text(830,434,254,45,Mage ? "替换本栏  ·  可撤销" : "＋ 同格   → 分格   可撤销",16,Sub,false,TextAnchor.MiddleRight);
                 var list=ActiveRecipes;
                 for (int i=0; i<list.Length; i++)
                 {
                     var s=list[i][0];
-                    string title=recipeGroup>=3 ? string.Join(" → ",Array.ConvertAll(list[i],slot=>Summary(slot).Replace(" ×1","")))
+                    string title=Mage ? SpellTitles[i] : recipeGroup>=3 ? string.Join(" → ",Array.ConvertAll(list[i],slot=>Summary(slot).Replace(" ×1","")))
                         : recipeGroup==0 ? string.Join(" → ",Array.ConvertAll(list[i],Summary))
                         : recipeGroup==1 ? WaveTitles[i] : ElementSummary(s)+"    "+Name(s.Row(2).id)+"＋"+Name(s.Row(3).id);
                     Button(RecipeRect(i),title,false,true,recipeGroup==0?15:recipeGroup>=3?16:18);
@@ -249,7 +251,7 @@ namespace Moonwell.Dojo3D
             for (int i=0; i<Groups[group].cards.Length; i++)
             {
                 var card=Groups[group].cards[i];
-                Rect rect=ActionRect(i,group);
+                Rect rect=CardRect(i);
                 bool active=i==action || (!Held && rect.Contains(pointer));
                 Frame(rect,active ? Light : Rim,active ? Slate : Panel);
                 Text(rect.x,rect.y+(group==0?0:3),rect.width,group==0?rect.height:33,card.name,21,Light,true,TextAnchor.MiddleCenter);

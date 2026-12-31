@@ -20,6 +20,7 @@ namespace Moonwell.Dojo3D
         {
             string[] rows=(id switch
             {
+                "astral"=>".k.........k./.klk.....klk./.klpkkkkkplk./hyyllyyyllyyh/.klvlllllvlk./klllvlllvlllk/klkccklkccklk/kwlktlpltklwk/.kwwlppplwwk./..kkwwwwwkk../..tttycyttt../.ttktyyytktt./tt..kbbbk....",
                 "cat"=>".k.........k./.kbk.....kbk./.kppkkkkkppk./.kbppbbbppbk./.kbbbbbbbbbk./kbbbbbbbbbbbk/kbbwgbbbgwbbk/kbbbybbbybbbk/.kbbbbpbbbbk./..kkbbbbkkk../..rrrRRrrr.../.rrkrrrrrkk../rr..kbbbk....",
                 "post"=>"....kkkkk..../...khhhhhk.../...koxoxok.../...krrrrrk.../...khhhohk.../.kkkkkkkkkkk./khhkwrrrwkhhk/kkkkrwwwrkkkk/...krwrwrk.../...kwrrrwk.../....koxok..../...khhhhhk.../..kbbtttbbk..",
                 "guard"=>".y..kkkkk..y./.oykhhyhhkyo./..yythhhtyy../...oyyyyy o.../.okkkgbgkkko./khhokyyyko hhk/kttokrrrkottk/.kbybtttbybk./..koyyyyyok../.whktttttkh../w..kbkkkbk.../..koo...ook..".Replace(" ",""),
@@ -40,7 +41,7 @@ namespace Moonwell.Dojo3D
                 if(code=='.')continue;
                 pixels[(h-1-y)*w+x]=id=="lost"?Faint:code switch
                 {
-                    'k'=>C(0x030916),'b'=>C(0x293653),'p'=>C(0xdd8c74),'r'=>C(0xe3403a),
+                    'v'=>C(0x544974),'l'=>C(0x9996bc),'k'=>C(0x030916),'b'=>C(0x293653),'p'=>C(0xdd8c74),'r'=>C(0xe3403a),
                     'R'=>C(0xffafa0),'o'=>C(0xee852c),'y'=>C(0xffdf68),'c'=>C(0x68cbff),
                     't'=>C(0x188290),'g'=>C(0x93f4a4),'h'=>C(0xf3be65),'x'=>C(0x9c5123),_=>Light
                 };

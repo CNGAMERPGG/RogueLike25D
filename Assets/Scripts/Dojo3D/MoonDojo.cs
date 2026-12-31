@@ -81,7 +81,7 @@ namespace Moonwell.Dojo3D
             stage=MoonCourt.Build(court);
             targets=new DojoTargets(court,stage);
             targets.SetCount(initialDummies);
-            panel=new DojoPanel { SwitchMode=SwitchMode, SwitchArena=SwitchArena };
+            panel=new DojoPanel { SwitchMode=SwitchMode, SwitchArena=SwitchArena, SwitchHero=SwitchHero };
             fx=new DojoFX(court,GetComponent<Camera>());
             combat=new DojoCombat(targets, fx);
 #if DEBUG || UNITY_EDITOR || MOONWELL_DOJO_STANDALONE
@@ -183,6 +183,7 @@ namespace Moonwell.Dojo3D
 
         void ResetCourt()
         {
+            ResetAstral();
             ground=OnCrag ? FossilRim.Spawn : new Vector3(0,0,-2.5f);
             facing=aim=Vector3.forward;
             actor.Body.SetPositionAndRotation(ground,Quaternion.identity);
@@ -376,7 +377,7 @@ namespace Moonwell.Dojo3D
             nextAction=action;queueTime=.32f;
             // A tap that was valid at the old join point survives the extra
             // recovery. Holding, wrapping and switching bars use the same gate.
-            if(bar.Count>0 && NeedsRecovery(bar[at]))
+            if(!panel.Mage && bar.Count>0 && NeedsRecovery(bar[at]))
                 queueTime+=Mathf.Max(0,move.duration-move.join);
         }
 
@@ -630,6 +631,11 @@ namespace Moonwell.Dojo3D
             queueTime-=dt;bonusLife-=dt;
             if(queueTime<=0){nextAction=-1;bufferedSteps=0;}
             int input=nextAction>=0?nextAction:held;
+            if(panel.Mage)
+            {
+                StepAstral(dt,walk,input);
+                return;
+            }
             if(input>=0)TryCast(input,walk);
             bool holdingGuard = (move.id=="guard" || move.id=="perfect") && (touchEnabled ? lastButton>=0 && buttons[lastButton]>=0 : lastButton switch
             {
@@ -833,6 +839,7 @@ namespace Moonwell.Dojo3D
             string status=guardTap>0?"模拟受击    "+guardTap.ToString("0.00")+" 秒":bonusLife>0?label+"  ·  下一招 +"+Mathf.RoundToInt(100*bonus)+"%":label;
             if (guardTap<=0 && combat.Caption!=null && bonusLife<=0)
                 status="反应    "+combat.Caption;
+            if(panel.Mage && guardTap<=0 && combat.Caption==null) status=AstralStatus();
             panel.Health=health;
             if(targets.Fighting) panel.DuelHint=DuelHint();
             if(touchEnabled)

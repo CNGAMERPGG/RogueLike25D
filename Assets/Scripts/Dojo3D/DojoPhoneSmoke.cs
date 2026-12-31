@@ -69,6 +69,16 @@ namespace Moonwell.Dojo3D
                 Send(2,Phase.Ended,key);yield return null;
                 foreach(var t in Swipe(panel.GearRect.center.x,44))yield return t;
                 Check(dojo.Paused && panel.ShowTraining,"training pauses combat");
+                foreach(var t in Swipe(665,101))yield return t;
+                Check(panel.Mage && dojo.Loadout.left[0].Clip=="bolt","training switches to wand");
+                foreach(var t in Swipe(369,457))yield return t;
+                foreach(var t in Swipe(key.x,key.y))yield return t;
+                Check(dojo.Active=="bolt" && dojo.MobileFeedback=="推射","wand shows actual cast");
+                foreach(var t in Swipe(panel.EditRect.center.x,44))yield return t;
+                foreach(var t in Swipe(517,49))yield return t;
+                Check(!panel.Mage && dojo.Editing && dojo.Loadout==load,"restore sword bars in editor");
+                foreach(var t in Swipe(1100,42))yield return t;
+                foreach(var t in Swipe(panel.GearRect.center.x,44))yield return t;
                 foreach(var t in Swipe(940,221))yield return t;
                 Check(dojo.Fighting,"sentinel selector");
                 foreach(var t in Swipe(960,366))yield return t;

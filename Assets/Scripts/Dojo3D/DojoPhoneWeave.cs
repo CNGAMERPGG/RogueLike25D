@@ -112,6 +112,7 @@ namespace Moonwell.Dojo3D
                     return PhoneCommand.None;
                 }
                 if(HitPhone(ApplyRect))return PhoneCommand.Back;
+                if(HitPhone(PhoneHeroRect)){SwitchHero?.Invoke();return PhoneCommand.None;}
                 if(HitPhone(ReturnRect))return MobileBack();
                 if(HitPhone(UndoRect))
                 {
@@ -121,7 +122,7 @@ namespace Moonwell.Dojo3D
                 if(HitPhone(PresetRect))
                 {
                     recipes=!recipes;
-                    recipeGroup=KatanaPresets(data.Profile)?ArtGroup:2;
+                    recipeGroup=InitialRecipe(data.Profile);
                     return PhoneCommand.None;
                 }
                 for(int i=0;i<4;i++)if(HitPhone(KeyTab(i)))
@@ -203,7 +204,8 @@ namespace Moonwell.Dojo3D
         {
             Frame(new Rect(6,4,1268,712),Rim,Ink);
             Pad(ReturnRect,"<",false,38);
-            Txt(new Rect(104,12,293,75),"武技编织",44,Light);
+            Txt(new Rect(104,12,293,75),WeaveTitle,44,Light);
+            Pad(PhoneHeroRect,HeroName+" / 换人",false,26);
             Pad(PresetRect,recipes?"返回编织":"预设");
             Pad(UndoRect,"撤销",false,27,history.Count>0);
             Pad(ApplyRect,"完成并试招",true);
@@ -236,7 +238,8 @@ namespace Moonwell.Dojo3D
                     bool lifted=moving && source==i && (Whole||sourceRow==row);
                     Frame(line,selected?Mint:Faint,selected?C(0x13604e):Slate);
                     var entry=s.Row(row);
-                    Txt(line,Part(entry),23,lifted?Faint:!Enabled(s,entry.id)?Sub:Light);
+                    bool active=Enabled(s,entry.id);
+                    Txt(line,active ? Part(entry) : "备  "+Part(entry),23,lifted?Faint:!active?Sub:Light);
                 }
             }
             bool valid=cursor<bar.Count;
@@ -254,7 +257,7 @@ namespace Moonwell.Dojo3D
                 Txt(new Rect(660,385,94,73),part.rank.ToString(),32,Light);
                 Pad(PlusRect,"＋",false,36,part.rank<DojoSlot.MaxRank);
             }
-            else Txt(new Rect(40,387,815,70),"选好格子，点下方词条添加　·　同格融合，分格连招",24,Sub);
+            else Txt(new Rect(40,387,815,70),Mage ? "点下方词条添加　·　同格叠加，分格施法" : "选好格子，点下方词条添加　·　同格融合，分格连招",24,Sub);
             if(dragging || valid) Pad(RemoveRect,dragging&&Whole?"删整格":"移除",dragging&&RemoveRect.Contains(pointer));
             if(dragging) Txt(new Rect(1046,388,210,68),"松手取消",21,Faint);
             else Txt(new Rect(1046,388,210,68),"拖把手换整格",22,Sub);

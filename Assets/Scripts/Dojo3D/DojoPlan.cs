@@ -63,7 +63,7 @@ namespace Moonwell.Dojo3D
             // can opt into a pair-specific clip without changing that save key.
             var recipe = rules.Match(rows, strike, movementOnly: pair != null);
             Pair = recipe == null || recipe.SupportsPairs ? pair : null;
-            Id = recipe?.result ?? Pair?.id ?? strike ?? first ?? "empty";
+            Id = recipe?.result ?? Pair?.id ?? (rules.Wand ? first : strike) ?? first ?? "empty";
             var main = Pair != null ? strike : DojoMotion.Main(Id);
             var motion = DojoMotion.Motion(Id);
             RecipeId = Pair == null ? recipe?.id : motion == null ? Pair.id : motion + "-" + Pair.id;

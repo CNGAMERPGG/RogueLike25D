@@ -47,6 +47,8 @@ namespace Moonwell.Dojo3D
         readonly Mesh mesh;
         readonly Material ink;
         readonly Transform edge;
+        readonly SkinnedMeshRenderer skin;
+        internal void Conceal(bool hidden) => skin.forceRenderingOff = hidden;
         public Transform Body {get;}
         public Vector3 Hilt => edge.position;
         internal DojoWeaponKit.Rig Rig { get; }
@@ -119,7 +121,7 @@ namespace Moonwell.Dojo3D
                 for (int i=0;i<indices.Length;i++) indices[i]=r.ReadInt32();
                 mesh=new Mesh {name=Rig.name,vertices=pos,normals=normal,colors=color,bindposes=bind,boneWeights=weights,triangles=indices};
                 ink=new Material(shader);
-                var skin=Body.gameObject.AddComponent<SkinnedMeshRenderer>();
+                skin=Body.gameObject.AddComponent<SkinnedMeshRenderer>();
                 skin.bones=bones;skin.rootBone=bones[0];skin.sharedMesh=mesh;skin.sharedMaterial=ink;
                 skin.localBounds=new Bounds(Vector3.up,Vector3.one*12);
                 skin.updateWhenOffscreen=true;

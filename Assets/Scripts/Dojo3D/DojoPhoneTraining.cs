@@ -30,7 +30,8 @@ namespace Moonwell.Dojo3D
             }
             Frame(new Rect(222,48,836,600),Rim,Panel);
             Txt(new Rect(244,64,253,72),adjust?"按键布局":"演武设置",40,Light);
-            Txt(new Rect(743,65,176,71),"月泉台",31,Mint);
+            if (adjust) Txt(new Rect(743,65,176,71),"月泉台",31,Mint);
+            else Pad(TrainingHeroRect,HeroName+"   /   换人",false,28);
             Pad(SettingsClose,"×",false,41);
             for(int i=0;i<2;i++)
             {
@@ -75,6 +76,7 @@ namespace Moonwell.Dojo3D
                 return PhoneCommand.None;
             }
             if(HitPhone(SettingsClose)) return MobileBack();
+            if(!adjust && HitPhone(TrainingHeroRect)) { SwitchHero?.Invoke(); return PhoneCommand.None; }
             for(int i=0;i<2;i++)
             {
                 if(HitPhone(ModeChoice(i)))

@@ -10,7 +10,7 @@ namespace Moonwell.Dojo3D
 #pragma warning disable 0649
         [Serializable] sealed class Config
         {
-            public string id, transitions, elementPolicy, kit;
+            public string id, transitions, elementPolicy, kit, controller;
             public Binding[] clips;
             public string[] ranked, elementOrder;
             public bool preferFirstAction;
@@ -90,6 +90,7 @@ namespace Moonwell.Dojo3D
         readonly Dictionary<(string action,string motion),DojoWaveRoute> routes = new();
         readonly Dictionary<string,(DojoWave shape,float size)> waves = new();
         internal string Id => config.id;
+        internal bool Wand => config.controller == "wand";
         internal DojoTransitionRules Transitions { get; }
         internal float PowerPerSpare => config.powerPerSpare;
         internal bool DominantOnly => config.elementPolicy == "dominant";
@@ -115,6 +116,7 @@ namespace Moonwell.Dojo3D
             Require(c != null && !string.IsNullOrWhiteSpace(c.id) && !string.IsNullOrWhiteSpace(c.transitions),
                 "id and transitions are required");
             config = c;
+            Require(string.IsNullOrEmpty(c.controller) || Wand,c.id + " unknown controller");
             Require(c.powerPerSpare >= 0 && float.IsFinite(c.powerPerSpare), c.id + " powerPerSpare");
             Require(c.elementPolicy is "ordered" or "dominant", c.id + " elementPolicy");
             Require(c.elementOrder != null && c.ranked != null && c.recipes != null && c.waves != null,
@@ -132,7 +134,7 @@ namespace Moonwell.Dojo3D
             foreach (string key in c.ranked)
                 Require(DojoTerms.Basic(key) && ranked.Add(key), c.id + " invalid or repeated ranked key: " + key);
             foreach (var bind in c.clips ?? Array.Empty<Binding>())
-                Require(bind!=null && DojoTerms.Strike(bind.action) && !string.IsNullOrWhiteSpace(bind.clip)
+                Require(bind!=null && (Wand ? DojoTerms.Basic(bind.action) : DojoTerms.Strike(bind.action)) && !string.IsNullOrWhiteSpace(bind.clip)
                     && clips.TryAdd(bind.action,bind.clip),c.id+" invalid or duplicate clip binding: "+bind?.action);
             Transitions = DojoTransitionRules.Load(c.transitions);
             var ids = new HashSet<string>();
@@ -223,10 +225,14 @@ namespace Moonwell.Dojo3D
             clips.TryGetValue(id,out var template) ? template.Replace("{rank}",rank.ToString()) :
             Array.IndexOf(config.ranked,id) >= 0 ? id + rank : id;
 
+        internal static string AirClip(string clip) => "air" + char.ToUpperInvariant(clip[0]) + clip.Substring(1);
+
         internal void ValidateClips(Func<string,bool> contains,Func<string,bool> strike = null)
         {
             strike ??= contains;
-            foreach(var name in new[]{"idle","run","miss","perfect","airJump","dashLink"})
+            var system = Wand ? new[]{"idle","walk","run","hover","land","dash","hurt","airHurt","airCharge","airShield"}
+                : new[]{"idle","run","miss","perfect","airJump","dashLink"};
+            foreach(var name in system)
                 Require(contains(name),Id+" missing system clip "+name);
             Transitions.ValidateDrawClips(strike);
             foreach (string id in DojoTerms.Actions)
@@ -235,6 +241,8 @@ namespace Moonwell.Dojo3D
                 {
                     string clip = Clip(id,n);
                     Require(DojoTerms.Strike(id) ? strike(clip) : contains(clip), Id + " missing or incompatible clip " + clip);
+                    if(Wand && DojoTerms.Strike(id))
+                        Require(strike(AirClip(clip)), Id + " missing air cast " + clip);
                 }
             }
             foreach (var pair in config.pairs ?? Array.Empty<Pair>())

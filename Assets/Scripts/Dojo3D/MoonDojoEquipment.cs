@@ -10,9 +10,79 @@ namespace Moonwell.Dojo3D
         DojoWeaponKit.Attack attack;
         internal DojoActor Model => actor;
 
+        const string HeroPref="Moonwell.Dojo3D.Hero";
+        DojoLoadout swordBars, wandBars;
+        DojoWeaponRules swordRules, wandRules;
+
+        void SwitchHero()
+        {
+            var profile=panel.Mage ? swordRules ?? DojoWeaponRules.Default :
+                wandRules ??= DojoWeaponRules.Load("DojoRules/Astral");
+            EquipHero(profile);
+        }
+
+        // Switching class is an explicit training reset. Verify the replacement
+        // before dropping pending casts, pending hits, or the previous skeleton.
+        void EquipHero(DojoWeaponRules rules)
+        {
+            bool mage=rules.Wand;
+            var selected=mage ? wandBars ?? DojoLoadout.Wand(verifying) :
+                swordBars ?? (verifying ? new DojoLoadout() : DojoLoadout.Load(null));
+            var candidate=new DojoActor(court,rules);
+            try
+            {
+                selected.Equip(rules);
+                if(!verifying && actor!=null) Loadout.Save();
+            }
+            catch
+            {
+                candidate.Dispose();
+                throw;
+            }
+            if(actor!=null)
+            {
+                if(panel.Mage) wandBars=Loadout;
+                else { swordBars=Loadout; swordRules=Loadout.Profile; }
+                actor.Dispose();
+            }
+            actor=candidate;
+            Loadout=selected;
+            if(mage) wandRules=rules;
+            panel.Mage=mage;
+            panel.CancelDrag();
+            ReleaseFingers();
+            if(view)
+            {
+                ResetCourt();
+                waitForRelease=true;
+                if(!verifying)
+                {
+                    PlayerPrefs.SetInt(HeroPref,mage?1:0);
+                    PlayerPrefs.Save();
+                }
+            }
+        }
+
         void InitializeWeapon()
         {
             Loadout=verifying ? new DojoLoadout() : DojoLoadout.Load(null);
+            if(!verifying && PlayerPrefs.GetInt(HeroPref)==1)
+            {
+                try
+                {
+                    if(weaponRules)
+                    {
+                        var initial=DojoWeaponRules.FromJson(weaponRules.text);
+                        if(!initial.Wand) swordRules=initial;
+                    }
+                    SwitchHero();
+                    return;
+                }
+                catch(ArgumentException ex)
+                {
+                    Debug.LogWarning("无法恢复上次角色，使用初始配置。"+ex.Message,this);
+                }
+            }
             if(!verifying && weaponRules)
             {
                 try { EquipWeapon(weaponRules); return; }
@@ -35,6 +105,11 @@ namespace Moonwell.Dojo3D
         // changing the bar, actor, input queue or a projectile's snapshot.
         internal void BindWeapon(DojoWeaponRules rules)
         {
+            if(panel.Mage || rules.Wand)
+            {
+                EquipHero(rules);
+                return;
+            }
             var old=actor;
             bool replace=old==null || !old.Rig.Matches(rules.Kit.Model);
             if(replace && old!=null && (!standing || air!=null || Position.y>.01f || returnToReady>0))

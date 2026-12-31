@@ -142,7 +142,7 @@ namespace Moonwell.Dojo3D
                 Frame(tip,Mint,Ink);Txt(tip,TouchFeedback,24,Light);
             }
             Frame(new Rect(20,12,284,80),Honey,Glass);
-            Icon("cat",new Rect(22,14,75,75));
+            Icon(Mage?"astral":"cat",new Rect(22,14,75,75));
             for(int i=0;i<5;i++)Icon((long)Health*5>i*SentinelRules.HeroMax?"heart":"lost",new Rect(101+38*i,24,34,31));
             Fill(102,66,185,9,Faint);
             Fill(102,66,185*Mathf.Clamp01(Health/(float)SentinelRules.HeroMax),9,Mint);

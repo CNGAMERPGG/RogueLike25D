@@ -1,0 +1,72 @@
+{
+  "tiers": [
+    1
+  ],
+  "recoveryScale": [
+    1
+  ],
+  "mobileLead": [
+    0
+  ],
+  "blend": 0.105,
+  "chargeMinimum": 0.7,
+  "chargeHold": 4,
+  "links": [
+    {
+      "from": "bolt",
+      "to": "sweep",
+      "lead": [
+        0.045
+      ]
+    },
+    {
+      "from": "sweep",
+      "to": "lift",
+      "lead": [
+        0.045
+      ]
+    },
+    {
+      "from": "lift",
+      "to": "slam",
+      "lead": [
+        0.045
+      ]
+    },
+    {
+      "from": "slam",
+      "to": "crush",
+      "lead": [
+        0.045
+      ]
+    },
+    {
+      "from": "crush",
+      "to": "bolt",
+      "lead": [
+        0.045
+      ]
+    },
+    {
+      "from": "lift",
+      "to": "crush",
+      "lead": [
+        0.045
+      ]
+    },
+    {
+      "from": "sweep",
+      "to": "crush",
+      "lead": [
+        0.045
+      ]
+    },
+    {
+      "from": "bolt",
+      "to": "lift",
+      "lead": [
+        0.045
+      ]
+    }
+  ]
+}

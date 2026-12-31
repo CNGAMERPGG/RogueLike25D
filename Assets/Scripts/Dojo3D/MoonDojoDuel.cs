@@ -72,6 +72,7 @@ namespace Moonwell.Dojo3D
         void TestGuard(bool holdingGuard, int attacker = -1)
         {
             bool real = attacker >= 0;
+            if(panel.Mage && AstralDefend(real)) return;
             bool blocked = move.id=="guard" && clock>=.045f && (clock<=.43f || holdingGuard);
             bool perfect = blocked && clock<=.205f;
             if (blocked)
@@ -95,7 +96,7 @@ namespace Moonwell.Dojo3D
                 return;
             }
 
-            if (move.Evading(move.MobileAttack ? fade : clock))
+            if (!panel.Mage && move.Evading(move.MobileAttack ? fade : clock))
             {
                 if (real) Notify("闪避 · 无伤");
                 return;
@@ -121,7 +122,9 @@ namespace Moonwell.Dojo3D
                 Sound("guard");
                 return;
             }
-            Begin(actor["miss"],.045f);label="受击僵直";Sound("hurt");
+            if(panel.Mage) BeginAstralHurt();
+            else Begin(actor["miss"],.045f);
+            label="受击僵直";Sound("hurt");
             ClearInputs();
         }
     }

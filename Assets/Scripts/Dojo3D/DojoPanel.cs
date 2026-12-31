@@ -42,7 +42,7 @@ namespace Moonwell.Dojo3D
         int TargetLimit => Fighting ? SentinelRules.MaxFoes : 12;
         string ModeLabel => Fighting ? "切换到木桩" : "切换到近战 AI";
         internal enum PauseAction { None, Resume, Edit, Display, Exit }
-        static int PauseCount => Application.isEditor ? 2 : 4;
+        static int PauseCount => Application.isEditor ? 3 : 5;
         static float PauseTop => (H-108-PauseCount*61)*.5f;
         internal static Rect PauseButton(int i) => new Rect(W*.5f-154,PauseTop+85+i*61,308,49);
         public bool Open
@@ -197,7 +197,7 @@ namespace Moonwell.Dojo3D
             }
             if (recipes) return;
             for (int i=0; i<Groups[group].cards.Length; i++)
-                if (ActionRect(i,group).Contains(point))
+                if (CardRect(i).Contains(point))
                 {
                     action=i;
                     DragItem=new DojoSlot(Groups[group].cards[i].id).WithProfile(data.Profile);
@@ -327,7 +327,9 @@ namespace Moonwell.Dojo3D
             for (int i=0; i<PauseCount; i++)
             {
                 var button=PauseButton(i);
-                if (button.Contains(down) && button.Contains(pointer)) return (PauseAction)(i+1);
+                if (!button.Contains(down) || !button.Contains(pointer)) continue;
+                if (i==2) { SwitchHero?.Invoke(); return PauseAction.None; }
+                return i switch { 0=>PauseAction.Resume, 1=>PauseAction.Edit, 3=>PauseAction.Display, _=>PauseAction.Exit };
             }
             return PauseAction.None;
         }
@@ -363,8 +365,9 @@ namespace Moonwell.Dojo3D
             if (Held || source >= 0) { EndDrag(data,pointer); return; }
             bool Click(Rect r) => r.Contains(down) && r.Contains(pointer);
             if (Click(Close) || Click(Finish)) { Open=false; return; }
+            if (Click(HeroRect)) { SwitchHero?.Invoke(); return; }
             if (Click(UndoButton)) { Undo(data); return; }
-            if (Click(Presets)) { recipes=!recipes; recipeGroup=KatanaPresets(data.Profile)?ArtGroup:2; cursor=-1; return; }
+            if (Click(Presets)) { recipes=!recipes; recipeGroup=InitialRecipe(data.Profile); cursor=-1; return; }
             if (Click(ModeRect)) { SwitchMode?.Invoke(); return; }
             if (Click(ArenaRect)) { SwitchArena?.Invoke(); return; }
             for (int i=0; i<GroupCount(data.Profile); i++)
@@ -445,18 +448,19 @@ namespace Moonwell.Dojo3D
         void PauseMenu()
         {
             Frame(new Rect(W*.5f-180,PauseTop,360,H-2*PauseTop),Rim,Panel);
-            Text(W*.5f-154,PauseTop+14,308,57,"演武暂停",29,Light,true,TextAnchor.MiddleCenter);
+            Text(W*.5f-154,PauseTop+14,308,57,"演武暂停  ·  "+HeroName,25,Light,true,TextAnchor.MiddleCenter);
             Button(PauseButton(0),"继续演武    Esc",true);
-            Button(PauseButton(1),"武技编织    Tab");
+            Button(PauseButton(1),WeaveTitle+"    Tab");
+            Button(PauseButton(2),SwitchTitle);
             if (Application.isEditor) return;
-            Button(PauseButton(2),Screen.fullScreen ? "切到窗口    F11" : "切到全屏    F11");
-            Button(PauseButton(3),"退出游戏");
+            Button(PauseButton(3),Screen.fullScreen ? "切到窗口    F11" : "切到全屏    F11");
+            Button(PauseButton(4),"退出游戏");
         }
 
         void Editor(DojoLoadout data, int count)
         {
             Fill(0,0,W,H,Ink);
-            Text(29,14,205,57,"武技编织",36,Light,true);
+            Button(HeroRect,HeroName+"    /    换人",false,true,20);
             for (int i=0; i<Tabs.Length; i++)
                 Button(TabRect(i),Tabs[i],i==side);
             Button(Close,"×");
@@ -467,8 +471,8 @@ namespace Moonwell.Dojo3D
             bool deleting = moving && source >= 0 && Bin.Contains(mouse);
             int over = SlotAt(mouse), gap = BoundaryAt(mouse);
             Frame(new Rect(20,86,1080,323),Rim,Ink);
-            Text(39,88,165,49,"→  连段顺序",24,Light,true);
-            string hint = "拖顶部 === 移动整格    /    拖词条移动一行    /    拖到箭头插入";
+            Text(39,88,165,49,WeaveTitle,24,Light,true);
+            string hint = !Held && HeroRect.Contains(mouse) ? SwitchTitle : "拖顶部 === 移动整格    /    拖词条移动一行    /    拖到箭头插入";
             string binLabel = "移除整格";
             int reorder = -1;
             if (moving)
@@ -648,7 +652,7 @@ namespace Moonwell.Dojo3D
             Keycap(211,statsY,"M");
             Text(243,statsY,101,26,"切换地图",15,Light);
             Fill(w-416,18,398,42,glass);
-            Text(w-408,18,382,42,"T 加"+TargetName+"   R 复位   F 模拟受击   Tab 编织   Esc 暂停",17,Light,false,TextAnchor.MiddleCenter);
+            Text(w-408,18,382,42,"T 加"+TargetName+"   R 复位   F 模拟受击   Tab 编织   Esc 换人 / 暂停",17,Light,false,TextAnchor.MiddleCenter);
             if (!string.IsNullOrEmpty(current))
             {
                 Fill(w-318,64,300,36,glass);

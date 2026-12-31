@@ -209,7 +209,16 @@ namespace Moonwell.Dojo3D
     [Serializable] internal sealed class DojoLoadout
     {
         const string OldKey = "Moonwell.Dojo3D.Combo.1", RowsKey = "Moonwell.Dojo3D.Combo.2";
-        const string Key = "Moonwell.Dojo3D.Combo.3";
+        const string Key = "Moonwell.Dojo3D.Combo.3", WandKey = "Moonwell.Dojo3D.Astral.1";
+
+        internal static DojoLoadout Wand(bool fresh) =>
+            (!fresh ? Read(PlayerPrefs.GetString(WandKey), false, null) : null) ?? new DojoLoadout
+            {
+                left = new() {new("slash"),new("reverse"),new("rise"),new("cleave"),new("thrust")},
+                right = new() {new("guard")},
+                space = new() {new("jump"),new("jump")},
+                shift = new() {new("dash")}
+            };
         public List<DojoSlot> left = new List<DojoSlot> { new DojoSlot("slash"), new DojoSlot("reverse"),
             new DojoSlot("rise", 3), new DojoSlot("cleave", 3) };
         public List<DojoSlot> right = new List<DojoSlot> { new DojoSlot("charge", 3), new DojoSlot("reverse", 6) };
@@ -305,7 +314,7 @@ namespace Moonwell.Dojo3D
 
         public void Save()
         {
-            PlayerPrefs.SetString(Key, JsonUtility.ToJson(this));
+            PlayerPrefs.SetString(Profile.Wand ? WandKey : Key, JsonUtility.ToJson(this));
             PlayerPrefs.Save();
         }
     }

@@ -1,0 +1,62 @@
+{
+  "id": "astral-wand",
+  "kit": "DojoRules/AstralKit",
+  "transitions": "DojoRules/AstralTransitions",
+  "controller": "wand",
+  "preferFirstAction": true,
+  "elementPolicy": "ordered",
+  "elementOrder": [
+    "fire",
+    "frost",
+    "thunder",
+    "wind"
+  ],
+  "powerPerSpare": 0,
+  "ranked": [],
+  "clips": [
+    {
+      "action": "slash",
+      "clip": "bolt"
+    },
+    {
+      "action": "reverse",
+      "clip": "sweep"
+    },
+    {
+      "action": "rise",
+      "clip": "lift"
+    },
+    {
+      "action": "cleave",
+      "clip": "slam"
+    },
+    {
+      "action": "thrust",
+      "clip": "crush"
+    },
+    {
+      "action": "jump",
+      "clip": "fly"
+    },
+    {
+      "action": "guard",
+      "clip": "shield"
+    },
+    {
+      "action": "dash",
+      "clip": "blink"
+    },
+    {
+      "action": "charge",
+      "clip": "charge"
+    }
+  ],
+  "waves": [
+    {
+      "action": "default",
+      "shape": "Arc",
+      "size": 1
+    }
+  ],
+  "recipes": []
+}

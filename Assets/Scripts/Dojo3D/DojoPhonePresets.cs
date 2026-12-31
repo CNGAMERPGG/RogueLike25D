@@ -70,7 +70,7 @@ namespace Moonwell.Dojo3D
             else Txt(new Rect(24,272,1232,75),"选择预设替换当前技能　·　可撤销",25,Sub);
             for(int i=0;i<Options;i++)
             {
-                var title=recipeGroup==ArtGroup?samples[artPage][i].label:WaveRoute?wavePages[wavePage][i].label:
+                var title=Mage?SpellTitles[i]:recipeGroup==ArtGroup?samples[artPage][i].label:WaveRoute?wavePages[wavePage][i].label:
                     recipeGroup==1?WaveTitles[i]:recipeGroup==2?ElementSummary(Template(i)[0]):
                     string.Join(" → ",Array.ConvertAll(Template(i),s=>Summary(s).Replace(" ×1","")));
                 Pad(FormRect(i),title,false,26);
