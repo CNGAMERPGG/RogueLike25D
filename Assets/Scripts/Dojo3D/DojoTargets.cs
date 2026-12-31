@@ -81,7 +81,10 @@ namespace Moonwell.Dojo3D
             SetCount(3);
         }
 
-        public Vector3 Position(int i) => Fighting ? foes[i].Position : Layout[i] + posts[i].offset;
+        internal CragBounds Boundary { get; set; }
+        Vector3 Home(int i) => Boundary != null ? FossilRim.Post(i) : Layout[i];
+        public Vector3 Position(int i) => Fighting ? foes[i].Position : Home(i) + posts[i].offset;
+        internal bool Clear(Vector3 from,Vector3 to) => Boundary == null || Boundary.Clear(from,to,0);
         public Vector3 Center(int i) => Position(i) + Vector3.up * (1.13f + posts[i].height);
         public DojoStatus Status(int i) => posts[i].status;
 
@@ -98,6 +101,14 @@ namespace Moonwell.Dojo3D
                 return;
             }
             p.goal = Vector3.ClampMagnitude(p.offset + delta, 3.4f);
+            if (Boundary != null)
+            {
+                // Keep the return path to the post clear, even for repeated pulls.
+                Vector3 home = Home(i);
+                var point = Boundary.Move(Position(i), home+p.goal, .36f);
+                if (Boundary.Clear(home,point,.36f)) p.goal = point-home;
+                else p.goal = p.offset;
+            }
             p.driftTime = .72f;
         }
 
@@ -155,11 +166,11 @@ namespace Moonwell.Dojo3D
             p.height = p.velocity = p.hold = p.swing = p.squash = 0;
             if (Fighting)
             {
-                foes[i].Reset(i, revive);
+                foes[i].Reset(i, revive, Boundary != null);
                 PoseFoe(i, null);
                 return;
             }
-            p.model.SetPositionAndRotation(Layout[i], Quaternion.identity);
+            p.model.SetPositionAndRotation(Home(i), Quaternion.identity);
             p.model.localScale = Vector3.one;
             p.renderer.SetPropertyBlock(null);
         }

@@ -61,14 +61,15 @@ namespace Moonwell.Dojo3D
             int active = -1, impact = -1;
             for (int i = 0; i < Count; i++)
                 if (foes[i].Attacking) active = i;
-            int start = turn;
+            int firstTurn = turn;
             for (int k = 0; k < Count; k++)
             {
-                int i = (start+k)%Count;
+                int i = (firstTurn+k)%Count;
                 var b = foes[i];
                 var p = posts[i];
                 float motion = Motion(i, dt);
                 var previous = b.Phase;
+                var start = b.Position;
                 if (p.goal.sqrMagnitude > .00001f && b.Targetable && motion > 0)
                 {
                     // Impulses interrupt a tell if they physically remove the
@@ -82,9 +83,13 @@ namespace Moonwell.Dojo3D
                         p.goal -= step;
                     }
                 }
-                if (b.Tick(motion, hero, active < 0, p.height > 0 || p.velocity > 0, Separation(i)))
-                    impact = i;
-                if (arena) b.Position = MoonCourt.ClampToFloor(arena, b.Position, .35f);
+                if (Boundary != null && b.Position != start)
+                    b.Position = Boundary.Move(start,b.Position,FossilRim.BodyRadius);
+                start = b.Position;
+                bool hit = b.Tick(motion, hero, active < 0, p.height > 0 || p.velocity > 0, Separation(i), Boundary);
+                if (Boundary != null) b.Position = Boundary.Move(start,b.Position,FossilRim.BodyRadius);
+                else if (arena) b.Position = MoonCourt.ClampToFloor(arena, b.Position, .35f);
+                if (hit && Clear(b.Origin,hero)) impact = i;
                 if (b.Phase == SentinelPhase.Down && b.Progress >= 1)
                 {
                     Restore(i, true);

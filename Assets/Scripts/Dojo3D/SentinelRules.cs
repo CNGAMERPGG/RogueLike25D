@@ -48,12 +48,12 @@ namespace Moonwell.Dojo3D
         float age, duration, cooldown, broken, lastHurt, travel;
         int beat;
 
-        internal void Reset(int index, bool revive)
+        internal void Reset(int index, bool revive, bool crag)
         {
             // Approach diagonally so both silhouettes stay readable after a lunge.
-            Position = Origin = index == 0 ? new Vector3(2.95f,0,.65f)
+            Position = Origin = crag ? FossilRim.Enemy(index) : index == 0 ? new Vector3(2.95f,0,.65f)
                 : index == 1 ? new Vector3(-4.15f,0,.6f) : new Vector3(-.65f,0,3.2f);
-            Facing = (new Vector3(0,0,-2.5f)-Position).normalized;
+            Facing = ((crag ? FossilRim.Spawn : new Vector3(0,0,-2.5f))-Position).normalized;
             Strain = lastHurt = broken = AnimationTime = 0;
             HP = SentinelRules.Health;
             beat = index;
@@ -110,7 +110,7 @@ namespace Moonwell.Dojo3D
         }
 
         // Return true only on the one simulation step that crosses blade contact.
-        internal bool Tick(float dt, Vector3 hero, bool mayAttack, bool airborne, Vector3 separation)
+        internal bool Tick(float dt, Vector3 hero, bool mayAttack, bool airborne, Vector3 separation, CragBounds boundary)
         {
             if (dt <= 0) return false;
             float prev = Progress;
@@ -148,6 +148,16 @@ namespace Moonwell.Dojo3D
                         Enter(SentinelPhase.Recover, Skill == SentinelSkill.Slam ? 1.05f : .72f);
                     break;
                 case SentinelPhase.Chase:
+                    if (boundary != null && !boundary.Clear(Position,hero,FossilRim.BodyRadius))
+                    {
+                        // A waypoint is never an attack target or a stopping point.
+                        Vector3 hop = boundary.Guide(Position,hero,FossilRim.BodyRadius);
+                        hop.y = 0;
+                        if ((hop-Position).sqrMagnitude > .00001f)
+                            Facing = Vector3.RotateTowards(Facing,(hop-Position).normalized,dt*10,0).normalized;
+                        Position = Vector3.MoveTowards(Position,hop,dt*4.15f);
+                        break;
+                    }
                     Facing = Vector3.RotateTowards(Facing, dir, dt*10, 0).normalized;
                     bool rush = distance > 2.48f && distance <= 4.85f;
                     if (mayAttack && cooldown <= 0 && distance <= 4.85f && Vector3.Dot(dir,Facing) > .97f)

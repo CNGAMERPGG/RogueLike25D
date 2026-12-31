@@ -170,7 +170,8 @@ namespace Moonwell.Dojo3D
             int melee = 0;
             for (int i = 0; i < targets.Count; i++)
             {
-                if (!targets.CanHit(i) || !strike.InArc(targets.Position(i))) continue;
+                if (!targets.CanHit(i) || !strike.InArc(targets.Position(i)) ||
+                    !targets.Clear(strike.ground,targets.Position(i))) continue;
                 melee |= 1 << i;
                 Contact(i, strike, strike.damage, false);
             }
@@ -186,7 +187,7 @@ namespace Moonwell.Dojo3D
             for (int i = 0; i < targets.Count; i++)
             {
                 Vector3 delta = center - targets.Position(i);
-                if (delta.sqrMagnitude <= range * range)
+                if (delta.sqrMagnitude <= range * range && targets.Clear(center,targets.Position(i)))
                     targets.Displace(i, Vector3.ClampMagnitude(delta*.78f, .7f + .45f*rank));
             }
         }
@@ -221,6 +222,11 @@ namespace Moonwell.Dojo3D
             bool ground = w.shape == DojoWave.Ground;
             float radius = ground ? w.radius * (1 - (1-t)*(1-t)) : w.radius;
             var pos = ground ? s.Center : s.ground + s.facing * (.74f + t*w.distance);
+            if (!targets.Clear(s.ground,pos))
+            {
+                w.time = w.duration;
+                return;
+            }
             float y = ground ? 0 : w.shape == DojoWave.Rise ? .78f + .6f*t + radius*.36f : 1.04f;
             fx.Wave(w.shape, s.mods.infusion.Mask, pos + Vector3.up*y, s.facing, radius, t);
 
@@ -244,6 +250,7 @@ namespace Moonwell.Dojo3D
                     float curve = w.shape == DojoWave.Arc ? .62f*Min(radius, across*across/radius) : 0;
                     if (Abs(along + curve) > .58f) continue;
                 }
+                if (!targets.Clear(s.ground,targets.Position(i))) continue;
                 w.touched |= bit;
                 int damage = Max(1, RoundToInt(s.damage * (.46f + .12f*s.mods.wave)));
                 // A close target can take wave damage too, but cannot consume

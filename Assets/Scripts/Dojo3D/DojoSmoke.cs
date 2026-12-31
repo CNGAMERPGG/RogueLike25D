@@ -670,6 +670,14 @@ namespace Moonwell.Dojo3D
             yield return null;
             dojo = FindAnyObjectByType<MoonDojo>();
             Check(dojo && dojo.Loadout != null && dojo.Count > 0, "MoonDojo initialized");
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dojo3dRimOnly") >= 0)
+            {
+                foreach (var wait in CheckRim()) yield return wait;
+                yield break;
+            }
+            // Previous tests measure against the original Moonwell post layout.
+            if (dojo.OnCrag)
+                foreach (var wait in Tap(Key.M)) yield return wait;
             spawn = dojo.Position;
             CheckModel();
 #if DEBUG || UNITY_EDITOR

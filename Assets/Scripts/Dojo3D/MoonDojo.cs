@@ -14,6 +14,9 @@ namespace Moonwell.Dojo3D
         Camera view;
         RenderTexture screen;
         Transform court,stage;
+        FossilRim rim;
+        internal bool OnCrag => panel.Crag;
+        internal CragBounds Boundary => targets.Boundary;
         AudioSource audioOut;
         readonly Dictionary<string,AudioClip> sounds=new Dictionary<string,AudioClip>();
         DojoActor actor;
@@ -74,7 +77,7 @@ namespace Moonwell.Dojo3D
             actor=new DojoActor(court);
             targets=new DojoTargets(court,stage);
             targets.SetCount(initialDummies);
-            panel=new DojoPanel { SwitchMode=SwitchMode };
+            panel=new DojoPanel { SwitchMode=SwitchMode, SwitchArena=SwitchArena };
             fx=new DojoFX(court,GetComponent<Camera>());
             combat=new DojoCombat(targets, fx);
 #if DEBUG || UNITY_EDITOR || MOONWELL_DOJO_STANDALONE
@@ -98,8 +101,22 @@ namespace Moonwell.Dojo3D
             display.transform.SetParent(court,false);
             display.cullingMask=0;display.depth=0;
             display.clearFlags=CameraClearFlags.SolidColor;display.backgroundColor=Color.black;
+            rim=new FossilRim(court);
             Resize();
+            SwitchArena();
+        }
+
+        void SwitchArena()
+        {
+            panel.CancelDrag();
+            panel.Crag=!panel.Crag;
+            stage.gameObject.SetActive(!OnCrag);
+            rim.Show(OnCrag);
+            targets.Boundary=OnCrag ? rim.Bounds : null;
+            view.transform.rotation=Quaternion.Euler(OnCrag ? FossilRim.Pitch : 38f,0,0);
+            view.orthographicSize=9.2f;
             ResetCourt();
+            waitForRelease=true;
         }
 
         void Resize()
@@ -117,6 +134,11 @@ namespace Moonwell.Dojo3D
 
         void Follow(float k)
         {
+            if(OnCrag)
+            {
+                rim.Frame(view,Position,targets,k,ref cameraFocus);
+                return;
+            }
             var focus=MoonCourt.ClampToFloor(stage,ground+Vector3.forward*.8f,4);
             focus.y=.85f;
             cameraFocus=Vector3.Lerp(cameraFocus,focus,k);
@@ -132,7 +154,7 @@ namespace Moonwell.Dojo3D
 
         void ResetCourt()
         {
-            ground=new Vector3(0,0,-2.5f);
+            ground=OnCrag ? FossilRim.Spawn : new Vector3(0,0,-2.5f);
             facing=aim=Vector3.forward;
             actor.Body.SetPositionAndRotation(ground,Quaternion.identity);
             air=null;airJumps=0;residual=bonus=bonusLife=pause=guardTap=0;
@@ -238,6 +260,7 @@ namespace Moonwell.Dojo3D
                 }
                 return;
             }
+            if(kb!=null && kb.mKey.wasPressedThisFrame){SwitchArena();return;}
             if(kb!=null && kb.gKey.wasPressedThisFrame){SwitchMode();return;}
             if (Editing)
             {
@@ -543,11 +566,13 @@ namespace Moonwell.Dojo3D
             if(holdingGuard && guardImpact && clock>=move.join) guardImpact=false;
             float poseTime=move.id=="guard" && !guardImpact ? Mathf.Min(clock,.18f) : clock;
             var motion=actor.Sample(pose,poseTime,transition>0?Mathf.SmoothStep(0,1,fade/transition):1);
+            var start=ground;
             if(standing || move.id=="jump")
                 ground+=walk*(4.1f*dt);
             else ground+=facing*((motion.x-travel)*dashScale);
             travel=motion.x;
-            ground=MoonCourt.ClampToFloor(stage,ground);
+            ground=OnCrag ? Boundary.Move(start,ground,FossilRim.BodyRadius)
+                : MoonCourt.ClampToFloor(stage,ground);
             float y=motion.y;
             bool freeJump=air!=null && air.id=="jump";
             bool followingArc=air!=null && (freeJump || move==air);
@@ -663,7 +688,7 @@ namespace Moonwell.Dojo3D
         void OnDestroy()
         {
             if (screen){view.targetTexture=null;screen.Release();Destroy(screen);}
-            actor?.Dispose();fx?.Dispose();targets?.Dispose();panel?.Dispose();
+            rim?.Dispose();actor?.Dispose();fx?.Dispose();targets?.Dispose();panel?.Dispose();
             if(court){Destroy(court.gameObject);MoonCourt.Release();}
         }
     }

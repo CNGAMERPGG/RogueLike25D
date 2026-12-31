@@ -123,6 +123,7 @@ namespace Moonwell.Dojo3D
             for (int k = 0; k < targets.Count; k++)
             {
                 if (k == target || !targets.CanHit(k) || (targets.Position(k)-center).sqrMagnitude > radius*radius) continue;
+                if (!targets.Clear(center,targets.Position(k))) continue;
                 Secondary(k, RoundToInt(damage*.25f), e);
                 Single(k, e, rank, damage/2, direction, false);
                 fx.ElementHit(e, targets.Position(k), .5f);
@@ -194,7 +195,7 @@ namespace Moonwell.Dojo3D
             {
                 if (!targets.CanHit(i)) continue;
                 Vector3 delta = targets.Position(i) - z.center;
-                if (delta.sqrMagnitude > radius*radius) continue;
+                if (delta.sqrMagnitude > radius*radius || !targets.Clear(z.center,targets.Position(i))) continue;
                 var s = targets.Status(i);
                 Secondary(i, RoundToInt(z.power * factor), z.pair);
                 switch (z.pair)

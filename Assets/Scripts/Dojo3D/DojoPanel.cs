@@ -35,6 +35,9 @@ namespace Moonwell.Dojo3D
         internal int Health { get; set; }
         internal string DuelHint { get; set; }
         internal Action SwitchMode { get; set; }
+        internal bool Crag { get; set; }
+        internal Action SwitchArena { get; set; }
+        string ArenaName => Crag ? "枯骨断崖" : "月泉台";
         string TargetName => Fighting ? "月卫" : "木桩";
         int TargetLimit => Fighting ? SentinelRules.MaxFoes : 12;
         string ModeLabel => Fighting ? "切换到木桩" : "切换到近战 AI";
@@ -119,6 +122,7 @@ namespace Moonwell.Dojo3D
         internal static Rect Presets => new Rect(554,630,154,59);
         static Rect UndoButton => new Rect(721,630,116,59);
         internal static Rect ModeRect => new Rect(254,630,287,59);
+        internal static Rect ArenaRect => new Rect(848,94,234,37);
         internal static Rect Fewer => new Rect(85,561,35,34);
         internal static Rect More => new Rect(197,561,35,34);
         internal static Rect Reset => new Rect(245,561,96,34);
@@ -356,6 +360,7 @@ namespace Moonwell.Dojo3D
             if (Click(UndoButton)) { Undo(data); return; }
             if (Click(Presets)) { recipes=!recipes; recipeGroup=2; cursor=-1; return; }
             if (Click(ModeRect)) { SwitchMode?.Invoke(); return; }
+            if (Click(ArenaRect)) { SwitchArena?.Invoke(); return; }
             for (int i=0; i<Groups.Length; i++)
                 if (Click(GroupRect(i)))
                 {
@@ -440,7 +445,7 @@ namespace Moonwell.Dojo3D
             bool deleting = moving && source >= 0 && Bin.Contains(mouse);
             int over = SlotAt(mouse), gap = BoundaryAt(mouse);
             Frame(new Rect(20,86,1080,323),Rim,Ink);
-            Text(39,88,255,49,"→  连段顺序",24,Light,true);
+            Text(39,88,165,49,"→  连段顺序",24,Light,true);
             string hint = "拖顶部 === 移动整格    /    拖词条移动一行    /    拖到箭头插入";
             string binLabel = "移除整格";
             int reorder = -1;
@@ -481,7 +486,12 @@ namespace Moonwell.Dojo3D
                     HandleRect(over).Contains(mouse) ? "拖动整格" :
                     RowAt(over,bar[over],mouse) >= 0 ? "拖动这一行    /    右键减一份" : "点击选中格子")
                     + "    /    出招    " + Summary(bar[over]);
-            Text(314,90,766,45,hint,17,moving ? Light : Sub,false,TextAnchor.MiddleRight);
+            var arena = ArenaRect;
+            Text(210,90,arena.x-228,45,hint,17,moving ? Light : Sub,false,TextAnchor.MiddleRight);
+            bool hoverArena = !Held && arena.Contains(mouse);
+            Frame(arena,hoverArena ? Light : Rim,hoverArena ? Slate : Panel);
+            Keycap(arena.x+12,arena.y+6,"M");
+            Text(arena.x+42,arena.y,arena.width-50,arena.height,ArenaName+"  ·  切换地图",17,Light,true,TextAnchor.MiddleCenter);
             for (int i=0; i<Slots; ++i)
             {
                 Rect rect = SlotRect(i);
@@ -606,11 +616,14 @@ namespace Moonwell.Dojo3D
         {
             var glass = C(0x06121e,.88f);
             Fill(18,18,334,Fighting ? 97 : 68,glass);
-            Text(34,21,171,31,(Fighting ? "近战 AI" : "月泉演武场")+" · "+TargetName+" ×"+count,17,Light,true);
+            Text(34,21,171,31,ArenaName+" · "+TargetName+" ×"+count,17,Light,true);
             Keycap(211,24,"G");
             Text(243,21,101,31,ModeLabel,15,Light);
             if (Fighting) HeroHealth(glass);
-            Text(34,Fighting ? 81 : 52,302,26,"命中 "+hits+"    总伤害 "+totalDamage,15,Sub);
+            float statsY = Fighting ? 81 : 52;
+            Text(34,statsY,171,26,"命中 "+hits+"    总伤害 "+totalDamage,15,Sub);
+            Keycap(211,statsY,"M");
+            Text(243,statsY,101,26,"切换地图",15,Light);
             Fill(w-416,18,398,42,glass);
             Text(w-408,18,382,42,"T 加"+TargetName+"   R 复位   F 模拟受击   Tab 编织   Esc 暂停",17,Light,false,TextAnchor.MiddleCenter);
             if (!string.IsNullOrEmpty(current))
