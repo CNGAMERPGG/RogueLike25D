@@ -21,6 +21,8 @@ namespace Moonwell.Dojo3D
         public bool finished { get; private set; }
         public bool launched;
         public int touched, melee;
+        public List<Vector3> marks { get; private set; }
+        public void Mark(Vector3 tip) => (marks ??= new List<Vector3>(5)).Add(tip);
 
         public DojoWaveCast(Vector3 start, Vector3 direction)
         {
@@ -42,10 +44,15 @@ namespace Moonwell.Dojo3D
         public readonly Vector3 origin, ground, dir, right, center;
         public readonly float height, distance, size, scale;
         public readonly int rank, part;
-        public readonly bool paired, riding;
+        public readonly bool paired, riding, area;
+        public readonly DojoArtSpec art;
+        public readonly List<Vector3> marks;
 
-        public DojoWaveSpec(in DojoStrike strike, DojoWaveRoute route, (DojoWave shape, float size) wave)
+        public DojoWaveSpec(in DojoStrike strike, DojoWaveRoute route, (DojoWave shape, float size) wave, bool area=false)
         {
+            this.area=area;
+            art=strike.art;
+            marks=strike.cast.marks;
             // A mobile pair without a bespoke path keeps the last cut's
             // generic geometry, but not its ground-only staging or timing.
             this.route = route != DojoWaveRoute.Generic ? route : wave.shape switch
@@ -55,7 +62,7 @@ namespace Moonwell.Dojo3D
                 DojoWave.Rise => DojoWaveRoute.A3,
                 _ => DojoWaveRoute.A1
             };
-            rank = strike.mods.wave;
+            rank = area ? 1 : strike.mods.wave;
             scale = (1 + .11f*(rank-1))*strike.mods.infusion.Scale;
             size = wave.size*scale;
             distance = 8.6f + 1.28f*(rank-1);
@@ -67,7 +74,7 @@ namespace Moonwell.Dojo3D
             right = Vector3.Cross(Vector3.up,dir);
             height = strike.height;
             ground = FollowsTravel(route, riding) ? strike.cast.end : strike.ground;
-            center = strike.projection;
+            center = area && art.art==DojoArt.Fan ? strike.cast.end : strike.projection;
         }
 
         public static bool FollowsTravel(DojoWaveRoute route, bool riding) =>
@@ -170,7 +177,9 @@ namespace Moonwell.Dojo3D
         {
             f.Reset(phase);
             t = Clamp01(t);
-            if (w.route <= DojoWaveRoute.B5) Ground(w,f,t,phase);
+            if (w.area) ElementArea(w,f,t);
+            else if (w.art.fused) ElementWave(w,f,t,phase);
+            else if (w.route <= DojoWaveRoute.B5) Ground(w,f,t,phase);
             else Moving(w,f,t,phase);
         }
     }

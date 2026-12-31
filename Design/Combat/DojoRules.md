@@ -51,6 +51,24 @@
 - `DojoGroundWaves`、`DojoMotionWaves` 只计算世界坐标线段。扩展路线时在 `DojoWaveRoute`、几何分发和武器配置登记。新增轨迹沿用 `DojoWaveFrame.VisibleFrom` 统一裁切、`Touches` 判定与 `DojoElementFX` 绘制。警告段一律没有伤害，`shadow` 只增加地面投影。
 - 用 `-dojo3dWavesOnly` 检查 36 条动作路线的六档剑气、回程、预设、遮挡、木桩和月卫。设计表见 [太刀剑气](KatanaBuild-v1.md#04--剑气由刀尖走出的路径决定)。
 
+## 配置元素招式
+
+武器配置的 `elementArts` 是可选表。以下是跃劈条目的写法，需配合这把武器的 `waveRoutes` 跃劈路线。
+
+```json
+{
+  "elementArts": [
+    {"action":"cleave","motion":"jump","element":"thunder","art":"Cross","fusion":true}
+  ]
+}
+```
+
+- 解析器用实际播放的动作键和移动方式查表。每组只能有一项，居合使用拔刀后的键。表中指定的元素须在附着里至少有两份。附着行序不会因选择专属动作发生变化。
+- `DojoArtPose` 以每个原生刀段的命中、收势时间为关键点，先给躯干、头部、肩臂和手腕叠加姿态，再混入前招捕获的姿势。保留移动曲线、原始命中帧和武器挂点。御剑时保持承重手臂固定。
+- `DojoElementAreas` 从最后一击展开局部攻击，跃刺冰扇等到落地。局部攻击避开本招已命中的近身目标。延迟攻击读原快照，额外命中共用剑气记录。
+- `fusion` 仅对 `DojoArtSpec.Supports` 列出的八种轨迹开放。满足条件时 `DojoElementWaves` 接管主刃、回程与合拢，跳过普通剑气和局部攻击。几何仍统一裁切，火星、冰齿装饰和聚能提示不单独计伤。
+- 新增派生时在 `DojoArtPose` 和轨迹生成器中添加对应分支，再绑定武器、补预设。用 `-dojo3dArtsOnly` 比较施放前后的骨架、移动和刀尖，并实测四页预设、衔接与反应。
+
 ## 独立试验配置
 
 新建 `Assets/Resources/DojoRules/PracticeBlade.json` 可复用太刀动作和时序，只测试一条配方。此例不会继承太刀其他配方。

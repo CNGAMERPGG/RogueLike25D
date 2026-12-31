@@ -8,7 +8,7 @@ namespace Moonwell.Dojo3D
     {
         static DojoTerms.Group[] Groups => DojoTerms.Groups;
 
-        static readonly string[] RecipeGroups = { "基础连段", "剑气试招", "元素反应", "同格融合", "收刀居合", "位移攻击", "位移双攻" };
+        static readonly string[] RecipeGroups = { "基础连段", "剑气试招", "元素反应", "同格融合", "收刀居合", "位移攻击", "位移双攻", "元素招式" };
         readonly DojoSlot[][] BasicRecipes =
         {
             new[] { new DojoSlot("slash"), new DojoSlot("reverse"), new DojoSlot("rise",3), new DojoSlot("cleave",3) },
@@ -203,7 +203,7 @@ namespace Moonwell.Dojo3D
             return "";
         }
 
-        internal static Rect GroupRect(int i) => new Rect(38+113*i,436,105,40);
+        internal static Rect GroupRect(int i) => new Rect(38+99*i,436,92,40);
         internal static Rect ActionRect(int index,int group=0)
         {
             float step=1053f/Groups[group].cards.Length;
@@ -218,6 +218,7 @@ namespace Moonwell.Dojo3D
                 Button(GroupRect(i),recipes ? RecipeGroups[i] : Groups[i].name,i==(recipes?recipeGroup:group),true,18);
             if (recipes)
             {
+                if (recipeGroup==ArtGroup) { ArtPicker(); return; }
                 bool waves=recipeGroup==1 && KatanaPresets(profile);
                 if (waves) WavePicker();
                 if (waves && wavePage<wavePages.Length)

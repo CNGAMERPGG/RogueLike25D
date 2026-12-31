@@ -65,6 +65,62 @@ namespace Moonwell.Dojo3D
             dirty = true;
         }
 
+        // Short silhouette cues follow the actual blade while loading the
+        // next cut. They use the same pixel mesh and never enter combat.
+        internal void Gather(DojoArtSpec form,DojoActor.Move move,float clock)
+        {
+            if (form.art==DojoArt.None || clock>=move.join) return;
+            int i=0;
+            while(i<move.cuts.Length && clock>=move.cuts[i].hit) i++;
+            if(i>=move.cuts.Length) return;
+            float start=i==0 ? 0 : move.cuts[i-1].hit;
+            float t=InverseLerp(start,move.cuts[i].hit,clock);
+            float power=SmoothStep(0,1,t*2);
+            Vector3 axis=(bladeEnd-bladeBase).normalized;
+            Vector3 side=Vector3.Cross(axis,Vector3.up);
+            if(side.sqrMagnitude<.01f) side=Vector3.Cross(axis,Vector3.forward);
+            side.Normalize();
+            Vector3 normal=Vector3.Cross(axis,side);
+            void Stroke(Vector3 a,Vector3 b,float w) =>
+                WaveSegment(new DojoBladeSegment(a,b,w,false,true,DojoWavePhase.Main),form.element,t);
+
+            Vector3 prev=bladeBase;
+            for(int k=1;k<=10;k++)
+            {
+                float u=k*.1f;
+                Vector3 p=Vector3.Lerp(bladeBase,bladeEnd,u);
+                switch(form.element)
+                {
+                    case E.Fire:
+                        if((k&1)==0)
+                        {
+                            var spark=p+Y*(power*(.26f+.16f*Sin(k+time*21)));
+                            Stroke(p,spark,.064f);
+                            Stroke(spark,spark+side*(.15f*power)+Y*.08f,.032f);
+                        }
+                        break;
+                    case E.Frost:
+                        if(k%3==0)
+                        {
+                            var point=p+(side*(k%2==0?1:-1)+axis*.6f)*power*.31f;
+                            Stroke(p-axis*.13f,point,.055f);
+                            Stroke(point,p+axis*.12f,.035f);
+                        }
+                        break;
+                    case E.Thunder:
+                        p+=side*(Sin(3.9f*k+Floor(time*16))*power*.19f);
+                        Stroke(prev,p,.043f);
+                        break;
+                    case E.Wind:
+                        float phase=10*u-time*17;
+                        p+=(side*Sin(phase)+normal*Cos(phase))*power*.28f;
+                        Stroke(prev,p,.027f+.022f*u);
+                        break;
+                }
+                prev=p;
+            }
+        }
+
         internal void ElementHit(E elements, Vector3 center, float scale)
         {
             if (elements == E.None) return;

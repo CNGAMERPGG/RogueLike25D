@@ -16,6 +16,7 @@ namespace Moonwell.Dojo3D
             public float powerPerSpare;
             public WaveRow[] waves;
             public RouteRow[] waveRoutes;
+            public ArtRow[] elementArts;
             public Recipe[] recipes;
             public Pair[] pairs;
         }
@@ -23,6 +24,11 @@ namespace Moonwell.Dojo3D
         {
             public string action, shape;
             public float size;
+        }
+        [Serializable] sealed class ArtRow
+        {
+            public string action, motion, element, art;
+            public bool fusion;
         }
         [Serializable] sealed class RouteRow
         {
@@ -61,6 +67,17 @@ namespace Moonwell.Dojo3D
 
         readonly Config config;
         readonly Dictionary<(string, string), Pair> pairs = new();
+        readonly Dictionary<(string,string),DojoArtSpec> arts = new();
+        internal DojoArtSpec ArtFor(DojoActor.Move move, in DojoAffixes mods)
+        {
+            if (mods.infusion.Count==0 || !arts.TryGetValue((move.key,move.motion ?? ""),out var spec))
+                return default;
+            for (int i=0;i<mods.infusion.Count;i++)
+                if (mods.infusion.At(i)==spec.element && mods.infusion.RankAt(i)>=2)
+                    return new DojoArtSpec(spec.art,spec.element,spec.fused && mods.wave>0);
+            return default;
+        }
+
         readonly Dictionary<(string action,string motion),DojoWaveRoute> routes = new();
         readonly Dictionary<string,(DojoWave shape,float size)> waves = new();
         internal string Id => config.id;
@@ -141,6 +158,18 @@ namespace Moonwell.Dojo3D
                 Require(Enum.TryParse<DojoWaveRoute>(row.route, out var route) && route != DojoWaveRoute.Generic &&
                     route.ToString() == row.route && Enum.IsDefined(typeof(DojoWaveRoute),route) && used.Add(route)
                     && routes.TryAdd((row.action,row.motion ?? ""),route), c.id + " invalid or duplicate wave route: " + row.route);
+            }
+            foreach (var row in c.elementArts ?? Array.Empty<ArtRow>())
+            {
+                Require(row!=null && !string.IsNullOrEmpty(row.action) && !string.IsNullOrEmpty(row.element)
+                    && (DojoTerms.Strike(row.action) || ids.Contains(row.action) || Transitions.IsDrawKey(row.action))
+                    && (string.IsNullOrEmpty(row.motion) || row.motion is "jump" or "dash"), c.id+" invalid element art");
+                var element=DojoTerms.ElementOf(row.element);
+                Require(Enum.TryParse<DojoArt>(row.art,out var art) && art!=DojoArt.None &&
+                    art.ToString()==row.art && Enum.IsDefined(typeof(DojoArt),art) && element!=DojoElement.None &&
+                    (!row.fusion || DojoArtSpec.Supports(art) && RouteFor(row.action,row.motion)!=DojoWaveRoute.Generic)
+                    && arts.TryAdd((row.action,row.motion ?? ""),new DojoArtSpec(art,element,row.fusion)),
+                    c.id+" invalid or duplicate element art: "+row.art);
             }
             foreach (var recipe in c.recipes)
             {

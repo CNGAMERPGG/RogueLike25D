@@ -358,7 +358,7 @@ namespace Moonwell.Dojo3D
             bool Click(Rect r) => r.Contains(down) && r.Contains(pointer);
             if (Click(Close) || Click(Finish)) { Open=false; return; }
             if (Click(UndoButton)) { Undo(data); return; }
-            if (Click(Presets)) { recipes=!recipes; recipeGroup=KatanaPresets(data.Profile)?1:2; cursor=-1; return; }
+            if (Click(Presets)) { recipes=!recipes; recipeGroup=KatanaPresets(data.Profile)?ArtGroup:2; cursor=-1; return; }
             if (Click(ModeRect)) { SwitchMode?.Invoke(); return; }
             if (Click(ArenaRect)) { SwitchArena?.Invoke(); return; }
             for (int i=0; i<GroupCount(data.Profile); i++)
@@ -379,15 +379,19 @@ namespace Moonwell.Dojo3D
                 if (Click(Reset)) reset();
                 return;
             }
+            bool isArt=recipeGroup==ArtGroup;
+            if (isArt)
+                for (int i=0;i<inks.Length;i++)
+                    if (Click(ArtTab(i))) { artPage=i; return; }
             bool waves=recipeGroup==1 && KatanaPresets(data.Profile);
             if (waves && PickWave(Click)) return;
             bool special=waves && wavePage<wavePages.Length;
-            int length=special ? wavePages[wavePage].Length : ActiveRecipes.Length;
+            int length=isArt ? samples[artPage].Length : special ? wavePages[wavePage].Length : ActiveRecipes.Length;
             for (int i=0; i<length; i++)
                 if (Click(RecipeRect(i)))
                 {
                     var preset = new List<DojoSlot>();
-                    var selected=special ? wavePages[wavePage][i].slots : ActiveRecipes[i];
+                    var selected=isArt ? samples[artPage][i].bar : special ? wavePages[wavePage][i].slots : ActiveRecipes[i];
                     for (int j=0;j<selected.Length;++j)
                     {
                         var slot=selected[j].WithProfile(data.Profile);
@@ -491,6 +495,7 @@ namespace Moonwell.Dojo3D
                         : Part(entry) + " 放入第 " + (over+1) + " 格    /    出招    " + Summary(joined);
                 }
             }
+            else if (recipes && recipeGroup==ArtGroup) hint = "对应元素 ×2 改变动作    /    后两格加入剑气 ×3    /    按住可接居合";
             else if (notice != null && Time.unscaledTime < noticeUntil) hint = notice;
             else if (cursor >= 0) hint = "已选第 " + (cursor+1) + " 格    /    出招    " + Summary(bar[cursor]) + "    /    点下方词条加入";
             else if (over >= 0 && over < bar.Count)

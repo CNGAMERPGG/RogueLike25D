@@ -14,6 +14,7 @@ namespace Moonwell.Dojo3D
         public readonly Vector3 origin, ground, facing;
         public readonly DojoAffixes mods;
         public readonly DojoWaveCast cast;
+        public readonly DojoArtSpec art;
         public readonly Vector3 projection;
         public readonly float height;
 
@@ -32,7 +33,8 @@ namespace Moonwell.Dojo3D
             this.height = height;
             this.projection = projection ?? ground + facing*1.42f;
             this.cast = cast;
-            if (mods.wave > 0 && cast == null)
+            art=(mods.profile ?? DojoWeaponRules.Default).ArtFor(move,mods);
+            if ((mods.wave>0 || art.art!=DojoArt.None) && cast==null)
             {
                 this.cast = new DojoWaveCast(origin,facing);
                 this.cast.Finish(ground);
@@ -134,6 +136,7 @@ namespace Moonwell.Dojo3D
             reactions.Reset();
             WavesCast = 0;
             LastRoute = DojoWaveRoute.Generic;
+            FormAreas = Fusions = 0;
             Impact = false;
         }
 
@@ -194,7 +197,7 @@ namespace Moonwell.Dojo3D
                 Contact(i, strike, strike.damage, false);
             }
             if (strike.mods.pull > 0) Pull(strike.Center, strike.mods.pull);
-            if (strike.mods.wave > 0) Launch(strike, melee);
+            if (strike.cast!=null) Launch(strike,melee);
             return melee != 0;
         }
 

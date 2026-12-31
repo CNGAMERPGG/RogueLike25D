@@ -42,6 +42,7 @@ namespace Moonwell.Dojo3D
         }
 #pragma warning restore 0649
         readonly Transform[] bones;
+        readonly DojoArtPose.Joint[] joints;
         readonly Vector3[] startPos,startScale;
         readonly Quaternion[] startRot;
         readonly Dictionary<string,Move> moves=new Dictionary<string,Move>();
@@ -65,6 +66,7 @@ namespace Moonwell.Dojo3D
             if (r.ReadInt32()!=305) throw new InvalidDataException("Dojo model version");
             int n=r.ReadInt32();
             bones=new Transform[n];
+            joints=new DojoArtPose.Joint[n];
             startPos=new Vector3[n];
             startRot=new Quaternion[n];
             startScale=new Vector3[n];
@@ -72,6 +74,7 @@ namespace Moonwell.Dojo3D
             for (int j=0;j<n;j++)
             {
                 var node=bones[j]=new GameObject(Text(r)).transform;
+                joints[j]=DojoArtPose.Bind(node.name);
                 int par=r.ReadInt32();
                 node.SetParent(par<0 ? Body : bones[par],false);
                 if (node.name=="Blade_Edge") edge=node;
@@ -139,7 +142,7 @@ namespace Moonwell.Dojo3D
                 startPos[j]=bones[j].localPosition;startScale[j]=bones[j].localScale;startRot[j]=bones[j].localRotation;
             }
         }
-        public Vector2 Sample(Move move,float t,float blend)
+        public Vector2 Sample(Move move,float t,float blend,DojoArt art=DojoArt.None)
         {
             float frame=move.FrameAt(t);
             int i=Math.Min(move.frames-2,(int)frame),stride=2+10*bones.Length;
@@ -150,12 +153,20 @@ namespace Moonwell.Dojo3D
             Quaternion Q(int j) => new Quaternion(d[j],d[j+1],d[j+2],d[j+3]);
             Vector3 Vec() => new Vector3(Next(),Next(),Next());
             Vector2 root=new Vector2(Next(),Next());
+            bool variant=art!=DojoArt.None && move.cuts.Length>0;
+            var offsets=variant ? new DojoArtPose(art,move,t) : default;
             for (int j=0;j<bones.Length;j++)
             {
                 var p=Vec();
                 var q=Quaternion.Lerp(Q(a),Q(b),u);
                 a+=4;b+=4;
                 var s=Vec();
+                if (variant && joints[j]!=DojoArtPose.Joint.Other)
+                {
+                    var basis=joints[j]==DojoArtPose.Joint.Shoulder
+                        ? Quaternion.Inverse(bones[j].parent.rotation)*Body.rotation : Quaternion.identity;
+                    q=offsets.Apply(joints[j],q,basis);
+                }
                 if (blend<1)
                 {
                     p=Vector3.Lerp(startPos[j],p,blend);

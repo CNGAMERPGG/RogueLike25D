@@ -59,6 +59,7 @@ namespace Moonwell.Dojo3D
         Move move,pose,air;
         Vector3 cameraFocus,ground,origin,aim,facing,cutStart;
         DojoWaveCast activeWave;
+        DojoArtSpec art;
         float leadEnd,leadRate;
         float clock,travel,airTime,airScale,residual,drawHeight,speed,fade,transition,pause,bonus,bonusLife,damageScale;
         int airJumps,serial,nextAction,actionRank,drawRank;
@@ -377,6 +378,7 @@ namespace Moonwell.Dojo3D
         {
             activeWave?.Finish(ground);
             activeWave=null;
+            art=default;
             actor.Capture();
             move=pose=next;
             guardImpact=false;
@@ -502,7 +504,8 @@ namespace Moonwell.Dojo3D
             facing=movement && walk.sqrMagnitude>0?walk:aim;
             if(clip.key=="iaiReturn")
                 facing=approach.sqrMagnitude>.0001f ? -approach.normalized : -priorFacing;
-            if(active.wave>0 && clip.cuts.Length>0)
+            art=s.Profile.ArtFor(clip,active);
+            if((active.wave>0 || art.art!=DojoArt.None) && clip.cuts.Length>0)
                 activeWave=new DojoWaveCast(clip.key=="iaiReturn" ? ground-approach : ground,facing);
             if(clip.key is "iaiAir" or "iaiDive")
             {
@@ -629,7 +632,7 @@ namespace Moonwell.Dojo3D
             // Keep the actual input clock independent of this pose time.
             if(holdingGuard && guardImpact && clock>=move.join) guardImpact=false;
             float poseTime=move.id=="guard" && !guardImpact ? Mathf.Min(clock,.18f) : clock;
-            var motion=actor.Sample(pose,poseTime,transition>0?Mathf.SmoothStep(0,1,fade/transition):1);
+            var motion=actor.Sample(pose,poseTime,transition>0?Mathf.SmoothStep(0,1,fade/transition):1,art.art);
             var start=ground;
             if(standing || move.id=="jump")
                 ground+=walk*(4.1f*dt);
@@ -679,8 +682,10 @@ namespace Moonwell.Dojo3D
             var rot=Quaternion.LookRotation(facing);
             actor.Body.rotation=Quaternion.RotateTowards(actor.Body.rotation,rot,dt*(standing?1000:2700));
             fx.Blade(standing ? readyBlade : active.infusion.Mask, actor.Hilt, actor.Tip);
+            fx.Gather(art,move,clock);
             if (activeWave!=null && !activeWave.finished &&
-                (clock>=move.join || (clock>=move.cuts[^1].hit && Mathf.Abs(move.TravelAt(move.join)-travel)<.001f)))
+                (art.art==DojoArt.Fan ? clock>=move.landing :
+                    clock>=move.join || (clock>=move.cuts[^1].hit && Mathf.Abs(move.TravelAt(move.join)-travel)<.001f)))
                 activeWave.Finish(ground);
             combat.Step(dt);
             if (combat.Impact && soundGate <= 0) { Sound("hit"); soundGate=.09f; }
@@ -765,7 +770,11 @@ namespace Moonwell.Dojo3D
             var strike=new DojoStrike(move,actionRank,index,Mathf.RoundToInt(damage*damageScale*active.PowerScale),
                 move.MobileAttack?cutStart:origin,ground,direction,active,activeWave,Position.y,
                 activeWave!=null ? WaveProjection(index,direction) : null);
-            if(activeWave!=null && move.key=="thrust") fx.TipFlash(actor.Tip);
+            if(activeWave!=null && move.key=="thrust")
+            {
+                fx.TipFlash(actor.Tip);
+                if (art.art==DojoArt.Wire) activeWave.Mark(actor.Tip);
+            }
             cutStart=ground;
             bool airborneImpact=move.motion=="jump" && (move.key is "cleave" or "b5") && index<move.cuts.Length-1;
             if(!airborneImpact) fx.Hit(move.LandingSlam(index)?"JD":move.key,actionRank,origin,Position,direction);

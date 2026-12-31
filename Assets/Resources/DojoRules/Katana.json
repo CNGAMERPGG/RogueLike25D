@@ -13,6 +13,24 @@
         {"id":"b4","left":"reverse","right":"thrust"},
         {"id":"b5","left":"thrust","right":"cleave"}
     ],
+    "elementArts": [
+        {"action":"slash","element":"fire","art":"Ember","fusion":true},
+        {"action":"reverse","element":"wind","art":"Curl","fusion":true},
+        {"action":"rise","element":"frost","art":"Spire","fusion":true},
+        {"action":"cleave","element":"thunder","art":"Bolt","fusion":true},
+        {"action":"thrust","element":"thunder","art":"Wire"},
+        {"action":"b1","element":"fire","art":"Seam"},
+        {"action":"b3","element":"frost","art":"Comb"},
+        {"action":"b4","element":"wind","art":"Hook"},
+        {"action":"rise","motion":"jump","element":"wind","art":"Vortex"},
+        {"action":"cleave","motion":"jump","element":"thunder","art":"Cross","fusion":true},
+        {"action":"thrust","motion":"jump","element":"frost","art":"Fan"},
+        {"action":"slash","motion":"dash","element":"fire","art":"Wake"},
+        {"action":"reverse","motion":"dash","element":"frost","art":"Shatter","fusion":true},
+        {"action":"thrust","motion":"dash","element":"wind","art":"Tunnel","fusion":true},
+        {"action":"iaiWide","element":"thunder","art":"Flash"},
+        {"action":"iaiUp","element":"fire","art":"Wedge","fusion":true}
+    ],
     "waveRoutes": [
         {"action":"slash","route":"A1"},
         {"action":"reverse","route":"A2"},

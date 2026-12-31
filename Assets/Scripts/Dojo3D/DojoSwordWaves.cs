@@ -12,9 +12,12 @@ namespace Moonwell.Dojo3D
             public DojoWaveSpec spec;
             public float time, duration;
             public DojoWavePhase phase;
+            public bool area;
         }
 
         readonly DojoWaveFrame frame = new();
+        internal int FormAreas { get; private set; }
+        internal int Fusions { get; private set; }
         internal int ActiveWaves => waves.Count;
         internal DojoWaveRoute LastRoute { get; private set; }
 
@@ -25,6 +28,13 @@ namespace Moonwell.Dojo3D
             cast.melee |= melee;
             var route = rules.RouteFor(strike.move.key,strike.move.motion);
             int last = (strike.move.cuts?.Length ?? 1)-1;
+            if (strike.index==last && strike.art.art!=DojoArt.None && !strike.art.fused)
+            {
+                var area=new Wave { strike=strike, route=route, area=true };
+                Prepare(ref area);
+                waves.Add(area);
+            }
+            if (strike.mods.wave==0) return;
             bool both = route is DojoWaveRoute.A1 or DojoWaveRoute.A2;
             if (strike.index < last && !(both && strike.index == 0)) return;
 
@@ -36,9 +46,21 @@ namespace Moonwell.Dojo3D
         bool Prepare(ref Wave wave)
         {
             var s = wave.strike;
-            if (!s.cast.finished && DojoWaveSpec.FollowsTravel(wave.route,s.actionRank==6)) return false;
+            if (!s.cast.finished && (DojoWaveSpec.FollowsTravel(wave.route,s.actionRank==6) ||
+                wave.area && s.art.art==DojoArt.Fan)) return false;
             var profile = s.mods.profile ?? DojoWeaponRules.Default;
-            wave.spec = new DojoWaveSpec(s,wave.route,profile.WaveFor(s.move.key));
+            wave.spec = new DojoWaveSpec(s,wave.route,profile.WaveFor(s.move.key),wave.area);
+            if (wave.area)
+            {
+                wave.duration=s.art.art switch
+                {
+                    DojoArt.Wire or DojoArt.Flash or DojoArt.Bolt => .26f,
+                    DojoArt.Wake or DojoArt.Seam or DojoArt.Wedge => .55f,
+                    _ => .41f
+                };
+                FormAreas++;
+                return true;
+            }
             wave.duration = wave.spec.route switch
             {
                 DojoWaveRoute.A4 or DojoWaveRoute.B5 => .39f,
@@ -51,6 +73,7 @@ namespace Moonwell.Dojo3D
             if (!s.cast.launched)
             {
                 s.cast.launched = true;
+                if (s.art.fused) Fusions++;
                 LastRoute = wave.route;
                 WavesCast++;
             }
@@ -113,16 +136,19 @@ namespace Moonwell.Dojo3D
             Vector3 source = wave.spec.ground;
             foreach (var line in frame.VisibleFrom(targets.Boundary,source))
             {
-                if (draw) fx.WaveSegment(line,s.mods.infusion.Mask,t);
+                if (draw) fx.WaveSegment(line,wave.area ? s.art.element : s.mods.infusion.Mask,t);
                 if (line.visualOnly) continue;
                 for (int i=0; i<targets.Count; i++)
                 {
                     int bit = 1<<i;
                     if ((s.cast.touched & bit)!=0 || !targets.CanHit(i)) continue;
+                    // A local extension reaches missed targets, never a second
+                    // damage instance on top of the same physical cut.
+                    if (wave.area && (s.cast.melee & bit)!=0) continue;
                     Vector3 pos = targets.Position(i);
                     if (!line.Touches(pos) || !targets.Clear(source,pos)) continue;
                     s.cast.touched |= bit;
-                    int damage = Max(1,RoundToInt(s.damage*(.46f+.12f*s.mods.wave)));
+                    int damage = Max(1,RoundToInt(s.damage*(.46f+.12f*(wave.area ? 1 : s.mods.wave))));
                     // Melee and wave can both hurt a close target. One crossing,
                     // return, trace or follow-up can never proc the wave twice.
                     if ((s.cast.melee & bit)==0) Contact(i,s,damage,true);

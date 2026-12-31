@@ -160,7 +160,7 @@ namespace Moonwell.Dojo3D
             {
                 foreach(var wait in ResetPlayer()) yield return wait;
                 foreach(var wait in Tap(Key.Tab)) yield return wait;
-                foreach(var rect in new[]{DojoPanel.TabRect(0),DojoPanel.Presets})
+                foreach(var rect in new[]{DojoPanel.TabRect(0),DojoPanel.Presets,DojoPanel.GroupRect(1)})
                     foreach(var wait in Gesture(rect.center,rect.center)) yield return wait;
                 for(int j=0;j<turns;j++)
                 {
