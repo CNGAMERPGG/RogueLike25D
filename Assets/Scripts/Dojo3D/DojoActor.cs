@@ -26,8 +26,6 @@ namespace Moonwell.Dojo3D
             [NonSerialized] public int frames;
 
             public bool MobileAttack => motion is "jump" or "dash";
-            public bool LandingSlam(int cut) => id=="JD" ||
-                (motion=="jump" && key=="cleave" && cut==cuts.Length-1);
             public bool Evading(float time) => id=="dash" ? time<=.164f :
                 (motion=="dash" || id.Length==2 && id.Contains("F")) && time<=.09f;
             public float FrameAt(float t) => Mathf.Clamp01(t/duration)*(frames-1);
@@ -51,70 +49,112 @@ namespace Moonwell.Dojo3D
         readonly Transform edge;
         public Transform Body {get;}
         public Vector3 Hilt => edge.position;
-        public Vector3 Tip => edge.TransformPoint(new Vector3(-.113f,1.286f,0));
+        internal DojoWeaponKit.Rig Rig { get; }
+        public Vector3 Tip => edge.TransformPoint(Rig.tip);
         public Move this[string id] => moves[id];
         public bool Contains(string id) => moves.ContainsKey(id);
         static string Text(BinaryReader r) => System.Text.Encoding.UTF8.GetString(r.ReadBytes(r.ReadInt32()));
         static Vector3 V(BinaryReader r) => new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
 
-        public DojoActor(Transform parent)
+        static TextAsset Resource(string path)
         {
-            Body=new GameObject("Soot • 太刀").transform;
+            var asset=Resources.Load<TextAsset>(path);
+            if(!asset) throw new ArgumentException("Missing actor resource: "+path);
+            return asset;
+        }
+
+        public DojoActor(Transform parent) : this(parent,DojoWeaponRules.Default) { }
+
+        public DojoActor(Transform parent,DojoWeaponRules rules)
+        {
+            Rig=rules.Kit.Model;
+            var bytes=Resource(Rig.model);
+            var shader=Shader.Find(Rig.shader);
+            if(!shader) throw new ArgumentException("Missing actor shader: "+Rig.shader);
+            Body=new GameObject(Rig.name).transform;
             Body.SetParent(parent,false);
-            var bytes=Resources.Load<TextAsset>("Dojo3D/Soot");
-            using var r=new BinaryReader(new MemoryStream(bytes.bytes));
-            if (r.ReadInt32()!=305) throw new InvalidDataException("Dojo model version");
-            int n=r.ReadInt32();
-            bones=new Transform[n];
-            joints=new DojoArtPose.Joint[n];
-            startPos=new Vector3[n];
-            startRot=new Quaternion[n];
-            startScale=new Vector3[n];
-            var bind=new Matrix4x4[n];
-            for (int j=0;j<n;j++)
+            try
             {
-                var node=bones[j]=new GameObject(Text(r)).transform;
-                joints[j]=DojoArtPose.Bind(node.name);
-                int par=r.ReadInt32();
-                node.SetParent(par<0 ? Body : bones[par],false);
-                if (node.name=="Blade_Edge") edge=node;
-                for (int k=0;k<16;k++) bind[j][k]=r.ReadSingle();
-            }
-            int size=r.ReadInt32();
-            var pos=new Vector3[size];
-            var normal=new Vector3[size];
-            var color=new Color[size];
-            var weights=new BoneWeight[size];
-            for (int j=0;j<size;j++)
-            {
-                pos[j]=V(r);normal[j]=V(r);
-                color[j]=new Color(r.ReadSingle(),r.ReadSingle(),r.ReadSingle(),1);
-                weights[j]=new BoneWeight
+                using var r=new BinaryReader(new MemoryStream(bytes.bytes));
+                if (r.ReadInt32()!=305) throw new InvalidDataException("Dojo model version");
+                int n=r.ReadInt32();
+                if(n<1 || n>4096) throw new InvalidDataException("Invalid skeleton size");
+                bones=new Transform[n];
+                joints=new DojoArtPose.Joint[n];
+                startPos=new Vector3[n];
+                startRot=new Quaternion[n];
+                startScale=new Vector3[n];
+                var bind=new Matrix4x4[n];
+                for (int j=0;j<n;j++)
                 {
-                    boneIndex0=r.ReadInt32(),weight0=r.ReadSingle(),boneIndex1=r.ReadInt32(),weight1=r.ReadSingle(),
-                    boneIndex2=r.ReadInt32(),weight2=r.ReadSingle(),boneIndex3=r.ReadInt32(),weight3=r.ReadSingle()
-                };
+                    var node=bones[j]=new GameObject(Text(r)).transform;
+                    joints[j]=DojoArtPose.Bind(node.name);
+                    int par=r.ReadInt32();
+                    if(par>=j) throw new InvalidDataException("Invalid parent for "+node.name);
+                    node.SetParent(par<0 ? Body : bones[par],false);
+                    if (node.name==Rig.edge)
+                    {
+                        if(edge) throw new InvalidDataException("Ambiguous attachment: "+Rig.edge);
+                        edge=node;
+                    }
+                    for (int k=0;k<16;k++) bind[j][k]=r.ReadSingle();
+                }
+                if(!edge) throw new InvalidDataException("Missing attachment: "+Rig.edge);
+                int size=r.ReadInt32();
+                var pos=new Vector3[size];
+                var normal=new Vector3[size];
+                var color=new Color[size];
+                var weights=new BoneWeight[size];
+                for (int j=0;j<size;j++)
+                {
+                    pos[j]=V(r);normal[j]=V(r);
+                    color[j]=new Color(r.ReadSingle(),r.ReadSingle(),r.ReadSingle(),1);
+                    weights[j]=new BoneWeight
+                    {
+                        boneIndex0=r.ReadInt32(),weight0=r.ReadSingle(),boneIndex1=r.ReadInt32(),weight1=r.ReadSingle(),
+                        boneIndex2=r.ReadInt32(),weight2=r.ReadSingle(),boneIndex3=r.ReadInt32(),weight3=r.ReadSingle()
+                    };
+                }
+                var indices=new int[r.ReadInt32()];
+                for (int i=0;i<indices.Length;i++) indices[i]=r.ReadInt32();
+                mesh=new Mesh {name=Rig.name,vertices=pos,normals=normal,colors=color,bindposes=bind,boneWeights=weights,triangles=indices};
+                ink=new Material(shader);
+                var skin=Body.gameObject.AddComponent<SkinnedMeshRenderer>();
+                skin.bones=bones;skin.rootBone=bones[0];skin.sharedMesh=mesh;skin.sharedMaterial=ink;
+                skin.localBounds=new Bounds(Vector3.up,Vector3.one*12);
+                skin.updateWhenOffscreen=true;
+                ReadMotions(r);
+                foreach(var path in Rig.packs)
+                {
+                    using var extra=new BinaryReader(new MemoryStream(Resource(path).bytes));
+                    if(extra.ReadInt32()!=306 || extra.ReadInt32()!=n)
+                        throw new InvalidDataException("Animation pack version/bones: "+path);
+                    foreach(var bone in bones)
+                        if(Text(extra)!=bone.name) throw new InvalidDataException(path+" skeleton: "+bone.name);
+                    ReadMotions(extra);
+                }
+                Validate(rules);
+                Sample(moves["idle"],0,1);
             }
-            var indices=new int[r.ReadInt32()];
-            for (int i=0;i<indices.Length;i++) indices[i]=r.ReadInt32();
-            mesh=new Mesh {name="Soot",vertices=pos,normals=normal,colors=color,bindposes=bind,boneWeights=weights,triangles=indices};
-            ink=new Material(Shader.Find("Moonwell/Dojo3D/Cat"));
-            var skin=Body.gameObject.AddComponent<SkinnedMeshRenderer>();
-            skin.bones=bones;skin.rootBone=bones[0];skin.sharedMesh=mesh;skin.sharedMaterial=ink;
-            skin.localBounds=new Bounds(Vector3.up,Vector3.one*12);
-            skin.updateWhenOffscreen=true;
-            ReadMotions(r);
-            // Read the add-on against this exact skeleton. A stale pack must not
-            // silently bind a channel to another bone when an artist edits the rig.
-            var mobile=Resources.Load<TextAsset>("Dojo3D/SootMobility");
-            if (!mobile) throw new InvalidDataException("Missing Dojo3D/SootMobility.bytes");
-            using var extra=new BinaryReader(new MemoryStream(mobile.bytes));
-            if(extra.ReadInt32()!=306 || extra.ReadInt32()!=n) throw new InvalidDataException("Dojo mobility version");
-            foreach(var bone in bones)
-                if(Text(extra)!=bone.name) throw new InvalidDataException("Dojo mobility skeleton: "+bone.name);
-            ReadMotions(extra);
-            DojoWeaponRules.Default.ValidateClips(Contains);
-            Sample(moves["idle"],0,1);
+            catch(Exception error)
+            {
+                Dispose();
+                throw new ArgumentException("Cannot bind "+Rig.model+": "+error.Message,error);
+            }
+        }
+
+        internal void Validate(DojoWeaponRules rules)
+        {
+            if(!Rig.Matches(rules.Kit.Model)) throw new ArgumentException("Weapon requires a different rig: "+rules.Id);
+            var keys=new HashSet<string>();
+            foreach(var move in moves.Values)
+                if(move.cuts.Length>0)
+                {
+                    keys.Add(move.id);
+                    keys.Add(move.key);
+                }
+            rules.Kit.ValidateAttacks(keys);
+            rules.ValidateClips(Contains,id=>moves.TryGetValue(id,out var move) && move.cuts.Length>0);
         }
 
         void ReadMotions(BinaryReader r)
@@ -125,6 +165,11 @@ namespace Moonwell.Dojo3D
             {
                 var move=JsonUtility.FromJson<Move>(Text(r));
                 move.frames=r.ReadInt32();
+                if(string.IsNullOrEmpty(move.id) || (string.IsNullOrEmpty(move.key) && move.id!="idle" && move.id!="run") ||
+                    !float.IsFinite(move.duration) || move.duration<=0 || move.frames<2 ||
+                    (long)move.frames*(2+n*10)*4>r.BaseStream.Length-r.BaseStream.Position)
+                    throw new InvalidDataException("Malformed clip: "+move.id);
+                move.cuts??=Array.Empty<Cut>();
                 move.samples=new float[move.frames*(2+n*10)];
                 int len=move.samples.Length*4;
                 if (r.Read(System.Runtime.InteropServices.MemoryMarshal.AsBytes(move.samples.AsSpan()))!=len)
@@ -180,6 +225,11 @@ namespace Moonwell.Dojo3D
         }
         public void Dispose()
         {
+            if(Body)
+            {
+                Body.gameObject.SetActive(false);
+                UnityEngine.Object.Destroy(Body.gameObject);
+            }
             UnityEngine.Object.Destroy(mesh);
             UnityEngine.Object.Destroy(ink);
         }

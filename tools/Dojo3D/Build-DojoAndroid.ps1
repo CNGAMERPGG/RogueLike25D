@@ -26,9 +26,22 @@ $paths=$inputs+@($inputs|ForEach-Object { "$_.meta" })+@(
 )
 $files=@(git -C $repo -c core.quotepath=false ls-files --cached --others --exclude-standard -- @paths)
 if ($LASTEXITCODE -or !$files.Count) { throw 'Could not enumerate project sources' }
+# Each weapon kit declares its own sound bank. Copy only referenced clips from the shared library.
+$audio=@{}
+foreach ($file in $files) {
+    if ($file -notlike 'Assets/Resources/DojoRules/*.json') { continue }
+    $config=Get-Content -LiteralPath (Join-Path $repo $file) -Raw -Encoding UTF8 | ConvertFrom-Json
+    if (!$config.rig) { continue }
+    foreach ($sound in $config.sounds) {
+        $audio["Assets/Resources/$($sound.path)"]=$true
+    }
+}
 foreach ($file in $files) {
     if ($file -match '/Fossil(Rim|Paint)\.(png|shader)') { continue }
-    if ($file -match '/Audio/' -and $file -notmatch '/(slash|stab|draw|spin|hit|step|guard|parry|warn|hurt|wave)\.wav(\.meta)?$') { continue }
+    if ($file -like 'Assets/Resources/Moonwell/Audio/*') {
+        $stem=$file -replace '\.meta$','' -replace '\.[^./]+$',''
+        if (!$audio.ContainsKey($stem)) { continue }
+    }
     $dest=Join-Path $stage $file
     [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($dest)) | Out-Null
     Copy-Item -LiteralPath (Join-Path $repo $file) -Destination $dest -Force

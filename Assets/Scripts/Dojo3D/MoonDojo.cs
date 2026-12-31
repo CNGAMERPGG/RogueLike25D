@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Move = Moonwell.Dojo3D.DojoActor.Move;
@@ -20,7 +19,6 @@ namespace Moonwell.Dojo3D
         internal bool OnCrag => panel.Crag;
         internal CragBounds Boundary => targets.Boundary;
         AudioSource audioOut;
-        readonly Dictionary<string,AudioClip> sounds=new Dictionary<string,AudioClip>();
         DojoActor actor;
         DojoPanel panel;
         DojoTargets targets;
@@ -81,7 +79,6 @@ namespace Moonwell.Dojo3D
             Cursor.visible=true;Cursor.lockState=CursorLockMode.None;
             court=new GameObject("月泉 · 演武台").transform;
             stage=MoonCourt.Build(court);
-            actor=new DojoActor(court);
             targets=new DojoTargets(court,stage);
             targets.SetCount(initialDummies);
             panel=new DojoPanel { SwitchMode=SwitchMode, SwitchArena=SwitchArena };
@@ -90,12 +87,10 @@ namespace Moonwell.Dojo3D
 #if DEBUG || UNITY_EDITOR || MOONWELL_DOJO_STANDALONE
             verifying=DojoSmoke.Requested;
 #endif
-            Loadout=verifying?new DojoLoadout():DojoLoadout.Load(actor);
-            if (!verifying && weaponRules) ApplyWeaponRules();
+            InitializeWeapon();
             audioOut=gameObject.AddComponent<AudioSource>();
             audioOut.playOnAwake=false;
-            foreach (var name in new[]{"slash","stab","draw","spin","hit","step","guard","parry","warn","hurt","wave"})
-                sounds[name]=Resources.Load<AudioClip>("Moonwell/Audio/"+name);
+
             view=GetComponent<Camera>();
             view.orthographic=true;
             view.nearClipPlane=.1f;view.farClipPlane=70;
@@ -119,17 +114,6 @@ namespace Moonwell.Dojo3D
             }
         }
 
-        // Weapon owners may bind another profile between actions. Existing
-        // strikes, airborne attacks and projectiles keep their original snapshot.
-        public void EquipWeapon(TextAsset asset)
-        {
-            if (Loadout == null) throw new InvalidOperationException("MoonDojo is not running.");
-            var rules = asset ? DojoWeaponRules.FromJson(asset.text) : DojoWeaponRules.Default;
-            Loadout.Equip(rules, actor);
-            panel.CancelDrag();
-            ClearInputs();
-            weaponRules = asset;
-        }
 
         [ContextMenu("应用武器规则")]
         void ApplyWeaponRules()
@@ -404,6 +388,8 @@ namespace Moonwell.Dojo3D
             art=default;
             actor.Capture();
             move=pose=next;
+            currentKit=Loadout.Profile.Kit;
+            attack=currentKit.For(next);
             guardImpact=false;
             active=default;
             armor=0;
@@ -542,12 +528,12 @@ namespace Moonwell.Dojo3D
             bool movement=id is "jump" or "dash" or "JF" or "FC";
             Vector3 priorFacing=facing;
             facing=movement && walk.sqrMagnitude>0?walk:aim;
-            if(clip.key=="iaiReturn")
+            if(attack.release=="return")
                 facing=approach.sqrMagnitude>.0001f ? -approach.normalized : -priorFacing;
             art=s.Profile.ArtFor(clip,active);
             if((active.wave>0 || art.art!=DojoArt.None) && clip.cuts.Length>0)
-                activeWave=new DojoWaveCast(clip.key=="iaiReturn" ? ground-approach : ground,facing);
-            if(clip.key is "iaiAir" or "iaiDive")
+                activeWave=new DojoWaveCast(attack.release=="return" ? ground-approach : ground,facing);
+            if(attack.release is "hover" or "dive")
             {
                 // The airborne release inherits height, never a second takeoff or dash.
                 drawHeight=Position.y;
@@ -613,6 +599,11 @@ namespace Moonwell.Dojo3D
             {
                 damageScale=rules.DrawDamage(drawRank);
                 Sound("wave");
+            }
+            if(clip.cuts.Length>0)
+            {
+                damageScale*=attack.Damage;
+                dashScale*=attack.Travel;
             }
             if(clip.cuts.Length>0 && bonusLife>0)
             {
@@ -713,9 +704,9 @@ namespace Moonwell.Dojo3D
                 }
             }
             // Leave an aerial fusion continuously, even when its follow-up begins before landing.
-            if(move.key=="iaiDive")
+            if(attack.release=="dive")
                 y=drawHeight*(1-Mathf.SmoothStep(0,1,clock/move.landing));
-            else if(move.key=="iaiAir")
+            else if(attack.release=="hover")
                 y=drawHeight*(1-Mathf.SmoothStep(0,1,(clock-move.join-.05f)/.19f));
             else if(!followingArc && Position.y>y) y=Mathf.Max(y,Position.y-11*dt);
             if(airJumps>0 && air==null && y<=0)Land();
@@ -730,23 +721,23 @@ namespace Moonwell.Dojo3D
                 activeWave.Finish(ground);
             combat.Step(dt);
             if (combat.Impact && soundGate <= 0) { Sound("hit"); soundGate=.09f; }
-            if(move.id=="jump" || move.id=="dash" || move.key=="charge" || move.id=="guard" || move.id=="perfect" || move.id=="thrust6")
-                fx.Move(move.id=="thrust6"?"flight":move.key,Mathf.Clamp01(clock/move.duration),Position,facing);
+            if(move.id=="jump" || move.id=="dash" || move.key=="charge" || move.id=="guard" || move.id=="perfect" || (!move.MobileAttack && attack.Flight(move.rank)))
+                fx.Move(attack.Flight(move.rank)?"flight":move.key,Mathf.Clamp01(clock/move.duration),Position,facing);
             else if(move.MobileAttack)
             {
-                bool ride=move.key=="thrust" && move.rank==6;
+                bool ride=attack.Flight(move.rank);
                 float end=move.motion=="jump"?move.landing:move.join;
                 if(clock<end) fx.Move(ride?"flight":move.motion,clock/end,Position,facing);
             }
-            else if(move.id.Length==2)
-                fx.Move(move.id[0]=='J'?"jump":"dash",Mathf.Clamp01(clock/move.duration),Position,facing);
+            else if(DojoMotion.Motion(move.id) is string mobility)
+                fx.Move(mobility,Mathf.Clamp01(clock/move.duration),Position,facing);
             for(int j=0;j<move.cuts.Length;j++)
             {
                 var c=move.cuts[j];
                 if(clock>=c.a && prev<c.b)
                 {
-                    if(prev<c.a)Sound(move.key=="thrust"?"stab":actionRank>=3?"spin":"slash");
-                    fx.Swing(serial+j,move.key,actionRank,j+1,origin,Position,CutFacing(c),actor.Hilt,actor.Tip,
+                    if(prev<c.a)Sound(attack.Swing(actionRank));
+                    fx.Swing(serial+j,attack.FX,actionRank,j+1,origin,Position,CutFacing(c),actor.Hilt,actor.Tip,
                         Mathf.InverseLerp(c.a,c.b,clock));
                 }
                 if(prev<c.hit && clock>=c.hit)Strike(j,c.damage);
@@ -788,21 +779,21 @@ namespace Moonwell.Dojo3D
 
         Vector3 WaveProjection(int index,Vector3 direction)
         {
-            if (move.LandingSlam(index)) return ground;
-            if (move.motion=="jump" && move.key=="thrust")
+            if (attack.Lands(move,index)) return ground;
+            if (move.motion=="jump" && attack.point)
             {
                 var landing=ground+facing*((move.TravelAt(move.landing)-travel)*dashScale);
                 return OnCrag ? Boundary.Move(ground,landing,FossilRim.BodyRadius)
                     : MoonCourt.ClampToFloor(stage,landing);
             }
-            if (move.key is "cleave" or "b5")
+            if (attack.tip)
             {
                 Vector3 tip=actor.Tip-ground;
                 tip.y=0;
                 if (Vector3.Dot(tip,direction)>.65f)
                     return ground+Vector3.ClampMagnitude(tip,2.6f);
             }
-            return ground+direction*1.42f;
+            return ground+direction*attack.Center;
         }
 
         void Strike(int index,int damage)
@@ -813,14 +804,14 @@ namespace Moonwell.Dojo3D
             var strike=new DojoStrike(move,actionRank,index,Mathf.RoundToInt(damage*damageScale*active.PowerScale),
                 move.MobileAttack?cutStart:origin,ground,direction,active,activeWave,Position.y,
                 activeWave!=null ? WaveProjection(index,direction) : null);
-            if(activeWave!=null && move.key=="thrust")
+            if(activeWave!=null && attack.point)
             {
                 fx.TipFlash(actor.Tip);
                 if (art.art==DojoArt.Wire) activeWave.Mark(actor.Tip);
             }
             cutStart=ground;
-            bool airborneImpact=move.motion=="jump" && (move.key is "cleave" or "b5") && index<move.cuts.Length-1;
-            if(!airborneImpact) fx.Hit(move.LandingSlam(index)?"JD":move.key,actionRank,origin,Position,direction);
+            bool airborneImpact=move.motion=="jump" && attack.down && index<move.cuts.Length-1;
+            if(!airborneImpact) fx.Hit(attack.Lands(move,index)?"JD":attack.FX,actionRank,origin,Position,direction);
             ObserveStrike(strike);
             if (combat.Strike(strike))
             {
@@ -830,10 +821,6 @@ namespace Moonwell.Dojo3D
             }
         }
 
-        void Sound(string id)
-        {
-            if(sounds.TryGetValue(id,out var clip) && clip)audioOut.PlayOneShot(clip,.44f);
-        }
 
         void OnGUI()
         {

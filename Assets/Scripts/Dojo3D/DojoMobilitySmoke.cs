@@ -108,8 +108,8 @@ namespace Moonwell.Dojo3D
                 Check(Vector3.Dot(log[0].hit.facing,log[^1].hit.facing)<-.99f,
                     "the returning cut turns independently of the slide");
             if(expected=="JD6")
-                Check(log[0].y>.05f && log[1].y<.01f && !log[0].hit.move.LandingSlam(0) &&
-                    log[1].hit.move.LandingSlam(1),"airborne cut then exactly one slam");
+                Check(log[0].y>.05f && log[1].y<.01f && !log[0].hit.LandingSlam &&
+                    log[1].hit.LandingSlam,"airborne cut then exactly one slam");
             if(m.motion=="jump")Check(peak>.4f && peak<1.36f*first.JumpRank,expected+" leaves the floor");
             if(wall)Check((dojo.Position-spawn).magnitude<m.TravelAt(m.duration)*1.2f*first.DashRank-.5f,
                 "wall clips travel without cancelling later beats");

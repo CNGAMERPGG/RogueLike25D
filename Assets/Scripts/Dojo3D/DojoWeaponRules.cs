@@ -10,7 +10,8 @@ namespace Moonwell.Dojo3D
 #pragma warning disable 0649
         [Serializable] sealed class Config
         {
-            public string id, transitions, elementPolicy;
+            public string id, transitions, elementPolicy, kit;
+            public Binding[] clips;
             public string[] ranked, elementOrder;
             public bool preferFirstAction;
             public float powerPerSpare;
@@ -20,6 +21,7 @@ namespace Moonwell.Dojo3D
             public Recipe[] recipes;
             public Pair[] pairs;
         }
+        [Serializable] sealed class Binding { public string action, clip; }
         [Serializable] sealed class WaveRow
         {
             public string action, shape;
@@ -38,13 +40,15 @@ namespace Moonwell.Dojo3D
         // has its own baked timing, even when a rank shares its clip's pose.
         [Serializable] internal sealed class Pair
         {
-            public string id, left, right;
+            public string id, left, right, template;
 
             internal bool Contains(string action) => action == left || action == right;
 
             internal string Clip(string dominant, int rank, Recipe movement = null)
             {
-                string clip = id + char.ToUpperInvariant(dominant[0]) + dominant.Substring(1) + rank;
+                string clip = string.IsNullOrEmpty(template)
+                    ? id + char.ToUpperInvariant(dominant[0]) + dominant.Substring(1) + rank
+                    : template.Replace("{action}",dominant).Replace("{rank}",rank.ToString());
                 return movement == null ? clip : movement.pairClip.Replace("{pair}", clip);
             }
         }
@@ -66,6 +70,11 @@ namespace Moonwell.Dojo3D
         static void ClearCache() => katana = null;
 
         readonly Config config;
+        readonly Dictionary<string,string> clips = new();
+        DojoWeaponKit kit;
+        // Older rules omitted a rig and referenced the original baked clips.
+        internal DojoWeaponKit Kit => kit ??= DojoWeaponKit.Load(
+            string.IsNullOrEmpty(config.kit) ? "DojoRules/KatanaKit" : config.kit);
         readonly Dictionary<(string, string), Pair> pairs = new();
         readonly Dictionary<(string,string),DojoArtSpec> arts = new();
         internal DojoArtSpec ArtFor(DojoActor.Move move, in DojoAffixes mods)
@@ -93,8 +102,8 @@ namespace Moonwell.Dojo3D
             return FromJson(text.text);
         }
 
-        internal static DojoWeaponRules FromJson(string json) =>
-            new DojoWeaponRules(JsonUtility.FromJson<Config>(json));
+        internal static DojoWeaponRules FromJson(string json, DojoWeaponKit resources = null) =>
+            new DojoWeaponRules(JsonUtility.FromJson<Config>(json)) { kit=resources };
 
         static void Require(bool ok, string detail)
         {
@@ -122,13 +131,16 @@ namespace Moonwell.Dojo3D
             var ranked = new HashSet<string>();
             foreach (string key in c.ranked)
                 Require(DojoTerms.Basic(key) && ranked.Add(key), c.id + " invalid or repeated ranked key: " + key);
+            foreach (var bind in c.clips ?? Array.Empty<Binding>())
+                Require(bind!=null && DojoTerms.Strike(bind.action) && !string.IsNullOrWhiteSpace(bind.clip)
+                    && clips.TryAdd(bind.action,bind.clip),c.id+" invalid or duplicate clip binding: "+bind?.action);
             Transitions = DojoTransitionRules.Load(c.transitions);
             var ids = new HashSet<string>();
             foreach (var pair in c.pairs ?? Array.Empty<Pair>())
             {
-                Require(pair?.id?.Length > 1 && pair.id[0] == 'b' &&
-                    uint.TryParse(pair.id.Substring(1), out uint number) && number != 0 && pair.id == "b" + number &&
-                    !DojoTerms.Known(pair.id) && !Transitions.IsDrawKey(pair.id) && ids.Add(pair.id),
+                Require(!string.IsNullOrWhiteSpace(pair?.id) && pair.id.Length>1 &&
+                    pair.id[0]>='a' && pair.id[0]<='z' &&
+                    pair.id!="empty" && !DojoTerms.Known(pair.id) && !Transitions.IsDrawKey(pair.id) && ids.Add(pair.id),
                     c.id + " invalid or duplicate attack pair id: " + pair?.id);
                 Require(DojoTerms.Strike(pair.left) && DojoTerms.Strike(pair.right) && pair.left != pair.right,
                     c.id + "/" + pair.id + " requires two distinct attacks");
@@ -208,17 +220,21 @@ namespace Moonwell.Dojo3D
 
         internal string Clip(string id, int rank, Recipe rule = null) =>
             !string.IsNullOrEmpty(rule?.clip) ? rule.clip.Replace("{rank}",rank.ToString()) :
+            clips.TryGetValue(id,out var template) ? template.Replace("{rank}",rank.ToString()) :
             Array.IndexOf(config.ranked,id) >= 0 ? id + rank : id;
 
-        internal void ValidateClips(Func<string,bool> contains)
+        internal void ValidateClips(Func<string,bool> contains,Func<string,bool> strike = null)
         {
-            Transitions.ValidateDrawClips(contains);
+            strike ??= contains;
+            foreach(var name in new[]{"idle","run","miss","perfect","airJump","dashLink"})
+                Require(contains(name),Id+" missing system clip "+name);
+            Transitions.ValidateDrawClips(strike);
             foreach (string id in DojoTerms.Actions)
             {
                 for (int n = 1; n <= DojoSlot.MaxRank; n++)
                 {
                     string clip = Clip(id,n);
-                    Require(contains(clip), Id + " missing clip " + clip);
+                    Require(DojoTerms.Strike(id) ? strike(clip) : contains(clip), Id + " missing or incompatible clip " + clip);
                 }
             }
             foreach (var pair in config.pairs ?? Array.Empty<Pair>())
@@ -226,7 +242,7 @@ namespace Moonwell.Dojo3D
                     for (int n = 1; n <= DojoSlot.MaxRank; n++)
                     {
                         string clip = pair.Clip(dominant, n);
-                        Require(contains(clip), Id + "/" + pair.id + " missing clip " + clip);
+                        Require(strike(clip), Id + "/" + pair.id + " missing clip " + clip);
                     }
             foreach (var rule in config.recipes)
             {
@@ -236,13 +252,13 @@ namespace Moonwell.Dojo3D
                 for (int n = start; n <= end; n++)
                 {
                     string clip = Clip(rule.result,n,rule);
-                    Require(contains(clip), Id + "/" + rule.id + " missing clip " + clip);
+                    Require(DojoTerms.Strike(main) ? strike(clip) : contains(clip), Id + "/" + rule.id + " missing clip " + clip);
                     if (!rule.SupportsPairs) continue;
                     foreach (var pair in config.pairs)
                     {
                         if (!pair.Contains(main)) continue;
                         string moving = pair.Clip(main, n, rule);
-                        Require(contains(moving), Id + "/" + rule.id + "/" + pair.id + " missing clip " + moving);
+                        Require(strike(moving), Id + "/" + rule.id + "/" + pair.id + " missing clip " + moving);
                     }
                 }
             }

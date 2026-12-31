@@ -1,5 +1,6 @@
 {
     "id": "katana",
+    "kit": "DojoRules/KatanaKit",
     "transitions": "DojoRules/KatanaTransitions",
     "preferFirstAction": true,
     "elementPolicy": "ordered",

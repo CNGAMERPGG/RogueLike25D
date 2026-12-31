@@ -1,0 +1,48 @@
+{
+    "rig": {
+        "name": "Soot • 太刀",
+        "model": "Dojo3D/Soot",
+        "packs": [
+            "Dojo3D/SootMobility"
+        ],
+        "edge": "Blade_Edge",
+        "tip": {
+            "x": -0.113,
+            "y": 1.286,
+            "z": 0
+        },
+        "shader": "Moonwell/Dojo3D/Cat"
+    },
+    "sounds": [
+        {"cue": "slash","path": "Moonwell/Audio/slash"},
+        {"cue": "stab","path": "Moonwell/Audio/stab"},
+        {"cue": "draw","path": "Moonwell/Audio/draw"},
+        {"cue": "spin","path": "Moonwell/Audio/spin"},
+        {"cue": "hit","path": "Moonwell/Audio/hit"},
+        {"cue": "step","path": "Moonwell/Audio/step"},
+        {"cue": "guard","path": "Moonwell/Audio/guard"},
+        {"cue": "parry","path": "Moonwell/Audio/parry"},
+        {"cue": "warn","path": "Moonwell/Audio/warn"},
+        {"cue": "hurt","path": "Moonwell/Audio/hurt"},
+        {"cue": "wave","path": "Moonwell/Audio/wave"}
+    ],
+    "attacks": [
+        {"key": "default","fan": [110]},
+        {"key": "slash","fan": [120,132,270,282,282,282],"beats": [{"beat": 2,"from": 6,"onward": true,"angle": 360}]},
+        {"key": "reverse","invert": true,"fan": [120,128,139,139,139,139],"beats": [{"beat": 3,"angle": 147},{"beat": 4,"angle": 165}]},
+        {"key": "rise","upper": true,"fan": [82]},
+        {"key": "cleave","down": true,"descending": true,"tip": true,"landing": true,"fan": [96,96,142,142,142,142]},
+        {"key": "thrust","point": true,"flightRank": 6,"lane": "thrust","sound": "stab","fan": [0]},
+        {"key": "b1","descending": true},
+        {"key": "b2","invert": true,"offset": 22},
+        {"key": "b3","upper": true},
+        {"key": "b4","lane": "sweep","offset": 24,"lastFan": true},
+        {"key": "b5","down": true,"tip": true,"lane": "blade","fan": [0]},
+        {"key": "iaiWide","heavy": true,"radial": true,"invert": true},
+        {"key": "iaiReturn","heavy": true,"radial": true,"invert": true,"release": "return"},
+        {"key": "iaiAir","heavy": true,"radial": true,"release": "hover"},
+        {"key": "iaiUp","heavy": true,"upper": true,"lane": "path","fan": [0]},
+        {"key": "iaiTurn","heavy": true,"upper": true,"lane": "path","fan": [0]},
+        {"key": "iaiDive","heavy": true,"upper": true,"lane": "path","fan": [0],"release": "dive"}
+    ]
+}

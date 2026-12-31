@@ -128,6 +128,58 @@ namespace Moonwell.Dojo3D
                 "first movement wins, airborne only removes jump");
         }
 
+        // Alternate bindings use the same cat and clips; never register test gear or save bars.
+        static void CheckEquipment(MoonDojo dojo,DojoWeaponRules original)
+        {
+            const string testKit=@"{
+                ""rig"":{""model"":""Dojo3D/Soot"",""name"":""test rig"",""edge"":""Blade_Edge"",
+                    ""packs"":[""Dojo3D/SootMobility""],""shader"":""Moonwell/Dojo3D/Cat"",
+                    ""tip"":{""x"":0,""y"":2,""z"":0}},
+                ""attacks"":[{""key"":""default"",""fan"":[90]},
+                    {""key"":""reverse"",""upper"":true,""fan"":[40],""fx"":""rise"",""reach"":3.5},
+                    {""key"":""reverse2"",""fan"":[12],""lane"":""thrust"",""travel"":1.5,""damage"":1.25}]}";
+            string custom=Fixture.Replace("\"ranked\":",@"
+                ""clips"":[{""action"":""slash"",""clip"":""reverse{rank}""}],
+                ""pairs"":[{""id"":""crossCut"",""left"":""rise"",""right"":""slash"",""template"":""{action}{rank}""}],
+                ""ranked"":");
+            DojoWeaponRules Resolve(string kit) => DojoWeaponRules.FromJson(custom,DojoWeaponKit.FromJson(kit));
+            var rules=Resolve(testKit);
+            var actor=dojo.Model;
+            var initial=dojo.Loadout.left[0];
+            var location=dojo.Position;
+            Reject(()=>dojo.BindWeapon(Resolve(testKit.Replace("Blade_Edge","missing_socket"))),"missing socket");
+            Reject(()=>dojo.BindWeapon(Resolve(testKit.Replace("Dojo3D/SootMobility","Dojo3D/Soot"))),"duplicate pack");
+            Reject(()=>dojo.BindWeapon(Resolve(testKit.Replace("[12]","[12,16]"))),"bad fan ranks");
+            Reject(()=>dojo.BindWeapon(DojoWeaponRules.FromJson(custom.Replace("reverse{rank}","missing{rank}"))),"clip rollback");
+            Reject(()=>dojo.BindWeapon(DojoWeaponRules.FromJson(custom.Replace("reverse{rank}","idle"))),"idle as strike");
+            Reject(()=>dojo.BindWeapon(Resolve(testKit.Replace("reverse2","typo"))),"unknown strike override");
+            Check(dojo.Model==actor && actor.Body.gameObject.activeSelf && dojo.Loadout.Profile==original &&
+                dojo.Loadout.left[0]==initial,"invalid equipment cannot replace actor or bars");
+            DojoStrike strike;
+            try
+            {
+                dojo.BindWeapon(rules);
+                var model=dojo.Model;
+                Check(model!=actor && !actor.Body.gameObject.activeSelf && dojo.Position==location &&
+                    model.Rig.tip.y==2 && model.Contains("FR6"),"bind model, socket and extra animations together");
+                var slot=new DojoSlot("slash").WithProfile(rules);
+                var pair=slot.Add("rise",3);
+                Check(slot.Clip=="reverse1" && pair.IsPair && pair.Plan.Pair.id=="crossCut" && pair.Clip=="rise3",
+                    "action and dual strike template");
+                strike=new DojoStrike(model[slot.Clip],1,0,100,location,location,Vector3.forward,DojoAffixes.Read(slot));
+                Check(strike.Upper && strike.FanAngle==40 && strike.attack.FX=="rise" &&
+                    strike.InArc(location+Vector3.forward*3) && !strike.InArc(location+Vector3.right*2),
+                    "configured hit geometry and FX");
+                var special=rules.Kit.For(model["reverse2"]);
+                Check(special.lane=="thrust" && special.Damage==1.25f && special.Travel==1.5f,
+                    "clip binding overrides family");
+            }
+            finally { dojo.EquipWeapon(null); }
+            Check(strike.FanAngle==40 && dojo.Loadout.Profile==original && dojo.Position==location &&
+                dojo.Model.Rig.tip.y!=2 && dojo.Model.Contains("Jb4Thrust6"),"restore and retain old strike snapshot");
+            Debug.Log("[DojoRules] OK weapon kit: model, overrides, geometry, snapshots, invalid swap rollback");
+        }
+
         public static void Run(MoonDojo dojo)
         {
             var katana = DojoWeaponRules.Default;
@@ -145,6 +197,7 @@ namespace Moonwell.Dojo3D
                 UnityEngine.Object.Destroy(asset);
             }
             Check(dojo.Loadout.Profile == katana, "scene restores default profile");
+            CheckEquipment(dojo,katana);
             CheckMotionClips();
             CheckPairs(katana);
             var slot = new DojoSlot("rise").Add("cleave",3).Add("thunder",2).Add("frost",2).Add("expand");

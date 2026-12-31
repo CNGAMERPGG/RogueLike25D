@@ -7,14 +7,46 @@
 | 页签、名称、说明、攻击标记和元素映射 | [Terms.json](../../Assets/Resources/DojoRules/Terms.json) | `DojoTerms` |
 | 同格配方、余量增伤、元素选择、剑气形状 | [Katana.json](../../Assets/Resources/DojoRules/Katana.json) | `DojoWeaponRules`、`DojoPlan` |
 | 前后摇、收刀和居合派生 | [KatanaTransitions.json](../../Assets/Resources/DojoRules/KatanaTransitions.json) | `DojoTransitionRules` |
+| 模型、动画包、挂点、命中区域、攻击位移与音效 | [KatanaKit.json](../../Assets/Resources/DojoRules/KatanaKit.json) | `DojoWeaponKit`、`MoonDojoEquipment` |
 
 ## 在编辑器试用
 
 选中挂有 `MoonDojo` 的相机，将武器 JSON 拖入 **Weapon Rules**。留空用太刀。进入 Play 后也可更换资源，打开组件菜单，选择 **应用武器规则**。这会重新解析四栏并清空待触发的输入，已经发出的剑气保留旧效果。无效配置会报告错误并保留现有规则。改动全局词条目录后请重新进入 Play。
 
+## 接入一份武器配置
+
+1. 复制主表，修改 `id`。主表的 `kit` 指向模型、判定和音效配置，`transitions` 指向衔接表，均为相对 Resources 的路径，不带扩展名。可以共用任意一张表。旧配置没有 `kit` 时兼容使用 `DojoRules/KatanaKit`。
+2. 复用原动作时不必重新烘焙。主表可写 `"clips":[{"action":"slash","clip":"reverse{rank}"}]` 重定向基础攻击。优先级为配方指定片段、基础动作映射、原有等级命名。双攻击另用 `pairs[].template`，支持 `{action}`、`{rank}`，外层移动模板再用 `{pair}`。衔接与特效按实际片段中的动作键查找。
+3. 新模型放在 `Resources/Dojo3D/`，规则放在 `Resources/DojoRules/`，共用音效放在 `Resources/Moonwell/Audio/`。安卓构建从规则目录中带有 `rig` 的 JSON 收集音效依赖。修改资源清单后用空的隔离目录检查打包内容。
+4. 通过相机的 **Weapon Rules** 或 `EquipWeapon(TextAsset)` 装配主表。只换参数可沿用骨架。改变模型、动画包、挂点、刀尖或材质时须在地面待机或移动中切换。旧模型和四栏在新资源验证通过后才会被替换。初始绑定失败会报告错误并使用默认太刀。回归用例见 [DojoRuleChecks](../../Assets/Scripts/Dojo3D/DojoRuleChecks.cs)。
+
+### 模型和动画
+
+`rig.model` 是现有 305 格式的角色、武器网格与基础动画，`rig.packs` 是可选的 306 动画包列表。附加包要求骨骼名称、数量和顺序一致，片段名不得重复。`edge` 为武器骨骼名，`tip` 是相对该骨骼的局部尖端坐标。`shader` 需随包提供，受击闪色使用 `_Hurt`。目前每个角色采样一条武器刃线，元素姿态沿用已有骨骼命名。待机、跑动、受击、完美格挡、空中跳跃和连续闪避保留 `idle/run/miss/perfect/airJump/dashLink` 系统片段。骨架数据与动作烘焙入口见 [Bake.cjs](../../tools/Dojo3D/Bake.cjs)。
+
+### 每招的判定与表现
+
+`attacks` 按实际片段 ID、动作键、`default` 的顺序取第一条匹配记录。每行是完整定义，不与上一层合并。例如只改六级横斩，可以新增一行：
+
+```json
+{"key":"slash6","fan":[180],"beats":[{"beat":2,"angle":360}],"damage":1.1,"travel":0.9,"fx":"slash","sound":"spin"}
+```
+
+| 字段 | 作用 |
+| --- | --- |
+| `fan`、`offset`、`lastFan` | 扇形角度可填一档或六档，省略沿用片段。0 表示无扇形。偏转角按度数计算。lastFan 只在最后一击打开扇形。 |
+| `beats` | 从第 1 击开始计数。可用 `from` 限制最低等级，`onward` 包含后续击。按先后顺序取第一条匹配。 |
+| `lane` | 可叠加直线判定。thrust 为突刺，blade 用片段宽度，sweep 额外覆盖移动路径，path 沿起点到终点判定。 |
+| `damage`、`travel`、`reach`、`radial`、`center` | 前两者按倍数调整伤害、攻击根位移，默认 1。reach 是基础距离系数，常规乘片段 reach（最低 1），radial 则乘 radius。center 为吸附与普通剑气投影的前向距离。数值留空或 0 均使用默认值。 |
+| `heavy`、`upper`、`down`、`landing` | 强制重击反馈、击飞、下砸、跳攻末击震地。三级及以上仍有默认重击反馈。 |
+| `release`、`flightRank` | return 回身，dive 俯冲，hover 滞空收势。flightRank 指定飞行特效开始等级。 |
+| `fx`、`sound`、`invert`、`descending`、`tip`、`point` | 复用已有挥砍和命中特效键、音效别名、刀压反向或下落、刃尖投影、突刺落点表现。音效别名由 `sounds` 的 cue 与 path 绑定。 |
+
+配置能组合现有行为。全新的判定形状、根运动算法、骨骼姿态或表现仍需实现对应算法或制作素材。配方本身不生成动画。
+
 ## 同格如何选招
 
-太刀的 `pairs` 先用首个攻击向下找第一个可配对的攻击。每条配方有唯一的 `b数字` 编号和两个不同的攻击 `left`、`right`。输入顺序可逆，同份时优先 `left`。主导动作消耗其全部份数并决定节拍，另一种消耗一份决定刀路。双攻击的动画名按编号、主导动作首字母大写和等级拼接，例如 `b2Reverse6`。配置新组合时需同时提供两种主导、每种六档的片段，并同步命中形状和衔接键。带移动时根据主导攻击匹配移动配方，保留 `Plan.Pair` 和 `slot.Fused`。失效的跳跃移除后重新解析，不改存档原始行。
+太刀的 `pairs` 先用首个攻击向下找第一个可配对的攻击。每条配方有唯一的小写字母开头的 ID（太刀用 `b数字`）和两个不同的攻击 `left`、`right`。输入顺序可逆，同份时优先 `left`。主导动作消耗其全部份数并决定节拍，另一种消耗一份决定刀路。双攻击的动画名按编号、主导动作首字母大写和等级拼接，例如 `b2Reverse6`。配置新组合时需同时提供两种主导、每种六档的片段，并同步命中形状和衔接键。带移动时根据主导攻击匹配移动配方，保留 `Plan.Pair` 和 `slot.Fused`。失效的跳跃移除后重新解析，不改存档原始行。
 
 - 以闪避＋逆横斩 ×6＋下劈为例，旧存档投影仍为 `FR`，编译后的 `RecipeId` 是 `dash-b2`，实际播放 `Fb2Reverse6`。单攻模板 `FR{rank}` 区分六档，双攻模板 `F{pair}` 在地面双攻片段前加移动前缀。跳攻对应 `J`。同一组合的两种主导都应提供模板。
 - `slot.RankedMotion` 表示应按每刀结算。旧武器只提供未分级位移片段时保留单刀倍率兼容。带移动的片段按 `motion` 区分滑步与跳攻，`landing` 记录跳攻触地秒数，`cuts[].yaw` 只改变这一刀的攻击朝向。通用剑气取末刀方向，专属滑行剑气跟随真实起止点。

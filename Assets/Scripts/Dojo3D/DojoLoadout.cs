@@ -229,12 +229,17 @@ namespace Moonwell.Dojo3D
         internal void Equip(DojoWeaponRules rules, DojoActor actor = null)
         {
             if (rules == null) throw new ArgumentNullException(nameof(rules));
-            if (actor != null) rules.ValidateClips(actor.Contains);
-            for (int i = 0; i < 4; i++)
+            actor?.Validate(rules);
+            var bound=new DojoSlot[4][];
+            for (int i = 0; i < bound.Length; i++)
             {
                 var bar = Bar(i);
-                for (int j = 0; j < bar.Count; j++) bar[j] = bar[j].WithProfile(rules);
+                bound[i]=new DojoSlot[bar.Count];
+                for (int j = 0; j < bar.Count; j++) bound[i][j]=bar[j].WithProfile(rules);
             }
+            // Preserve list identity for the editor and commit all four bars together.
+            for(int i=0;i<bound.Length;i++)
+                for(int j=0;j<bound[i].Length;j++) Bar(i)[j]=bound[i][j];
             profile = rules;
         }
 

@@ -10,6 +10,7 @@ namespace Moonwell.Dojo3D
     internal readonly struct DojoStrike
     {
         public readonly Move move;
+        public readonly DojoWeaponKit.Attack attack;
         public readonly int actionRank, damage, index;
         public readonly Vector3 origin, ground, facing;
         public readonly DojoAffixes mods;
@@ -23,6 +24,8 @@ namespace Moonwell.Dojo3D
             DojoWaveCast cast = null, float height = 0, Vector3? projection = null)
         {
             this.move = move;
+            var profile=mods.profile ?? DojoWeaponRules.Default;
+            attack=profile.Kit.For(move);
             actionRank = rank;
             this.index = index;
             this.damage = RoundToInt(damage * (1 + .22f * mods.delay));
@@ -31,9 +34,9 @@ namespace Moonwell.Dojo3D
             this.facing = facing;
             this.mods = mods;
             this.height = height;
-            this.projection = projection ?? ground + facing*1.42f;
+            this.projection = projection ?? ground + facing*attack.Center;
             this.cast = cast;
-            art=(mods.profile ?? DojoWeaponRules.Default).ArtFor(move,mods);
+            art=profile.ArtFor(move,mods);
             if ((mods.wave>0 || art.art!=DojoArt.None) && cast==null)
             {
                 this.cast = new DojoWaveCast(origin,facing);
@@ -41,26 +44,13 @@ namespace Moonwell.Dojo3D
             }
         }
 
-        public bool Heavy => actionRank >= 3 || move.key is "iaiUp" or "iaiWide" or "iaiAir" or "iaiReturn" or "iaiTurn" or "iaiDive" || move.LandingSlam(index);
-        public bool Upper => move.key is "rise" or "b3" or "iaiUp" or "iaiTurn" or "iaiDive";
-        public Vector3 Center => move.LandingSlam(index) ? ground : ground + facing*1.42f;
-
-        // The damaging envelope and the fading edge use the same metrics.
-        // Keep displacement, target padding and the sword model unchanged.
-        public float Reach => (move.key is "iaiReturn" or "iaiAir" or "iaiWide"
-            ? 1.2f*move.radius : 2.05f*Max(1,move.reach))*mods.infusion.BladeScale;
-        public float FanOffset => move.key=="b2" ? 22 : move.key=="b4" ? 24 : 0;
-        public float FanAngle => move.key switch
-        {
-            "iaiReturn" or "iaiAir" or "iaiWide" or "b1" or "b2" or "b3" => move.angle,
-            "b4" => index==move.cuts.Length-1 ? move.angle : 0,
-            "b5" or "thrust" or "iaiTurn" or "iaiDive" or "iaiUp" => 0,
-            "slash" => actionRank==6 && index>0 ? 360 : actionRank>=4 ? 282 : actionRank>=3 ? 270 : actionRank==2 ? 132 : 120,
-            "reverse" => index==3 ? 165 : index==2 ? 147 : actionRank>=3 ? 139 : actionRank==2 ? 128 : 120,
-            "rise" => 82,
-            "cleave" => move.LandingSlam(index) ? 360 : actionRank>=3 ? 142 : 96,
-            _ => 110
-        };
+        public bool LandingSlam => attack.Lands(move,index);
+        public bool Heavy => actionRank>=3 || attack.heavy || LandingSlam;
+        public bool Upper => attack.upper;
+        public Vector3 Center => LandingSlam ? ground : ground + facing*attack.Center;
+        public float Reach => attack.Range(move)*mods.infusion.BladeScale;
+        public float FanOffset => attack.offset;
+        public float FanAngle => attack.Angle(move,actionRank,index);
 
         // Half width, rear and front are relative to this beat, not the
         // previous action's start. Piercing draws widen along the real path.
@@ -68,12 +58,12 @@ namespace Moonwell.Dojo3D
         {
             float k=mods.infusion.BladeScale;
             float sweep=move.MobileAttack || move.id=="FP" ? Max(0,Vector3.Dot(ground-origin,facing)) : 0;
-            switch(move.key)
+            switch(attack.lane)
             {
-                case "iaiTurn": case "iaiDive": case "iaiUp":
+                case "path":
                     return (move.width*.6f*k+.45f, (ground-origin).magnitude+.4f, .75f*k);
-                case "b4": case "b5":
-                    return (move.width*k,.32f+(move.key=="b4" ? sweep : 0),Reach+.69f);
+                case "sweep": case "blade":
+                    return (move.width*k,.32f+(attack.lane=="sweep" ? sweep : 0),Reach+.69f);
                 case "thrust": return (Sqrt(.82f)*k,sweep+.64f,Reach+.69f);
                 default: return default;
             }
@@ -85,7 +75,7 @@ namespace Moonwell.Dojo3D
             Vector3 delta=target-ground;
             if(lane.width>0)
             {
-                if (move.key is "iaiTurn" or "iaiDive" or "iaiUp")
+                if (attack.lane=="path")
                     delta=target-origin-facing*(ground-origin).magnitude;
                 float depth=Vector3.Dot(delta,facing);
                 if (depth>=-lane.rear && depth<=lane.front &&
@@ -229,7 +219,7 @@ namespace Moonwell.Dojo3D
             var payload = mods.infusion;
             targets.Hit(i, EnchantedDamage(damage, payload), s.facing,
                 upper ? Max(move.lift, .45f) : 0, upper ? Max(move.hang, .48f) : 0,
-                move.key is "cleave" or "b5", payload.Mask);
+                s.attack.down, payload.Mask);
             if (payload.Count == 0) fx.Impact(targets.Center(i), s.Heavy);
             if (!targets.CanHit(i))
             {

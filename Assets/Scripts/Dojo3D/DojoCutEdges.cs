@@ -56,14 +56,14 @@ namespace Moonwell.Dojo3D
                 {
                     float span=s.FanAngle;
                     int n=Clamp(CeilToInt(span*s.Reach/32),10,54);
-                    bool invert=s.move.key is "reverse" or "b2" or "iaiWide" or "iaiReturn";
+                    bool invert=s.attack.invert;
                     Vector3 prev=default;
                     for(int j=0;j<=n;j++)
                     {
                         float t=(float)j/n;
                         float a=(s.FanOffset+(t-.5f)*span*(invert?-1:1))*Deg2Rad;
-                        float height=s.move.LandingSlam(s.index) ? .09f :
-                            s.Upper ? .18f+1.03f*t : s.move.key is "cleave" or "b1" ? .98f-.86f*t : .54f+.19f*Sin(t*PI);
+                        float height=s.LandingSlam ? .09f :
+                            s.Upper ? .18f+1.03f*t : s.attack.descending ? .98f-.86f*t : .54f+.19f*Sin(t*PI);
                         var p=s.ground+(z*Cos(a)+x*Sin(a))*s.Reach+Y*height;
                         if(j>0) edgeFrame.Line(prev,p,thickness*(.52f+.48f*Sin(t*PI)));
                         prev=p;
