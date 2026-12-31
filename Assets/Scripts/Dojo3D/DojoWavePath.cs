@@ -42,7 +42,7 @@ namespace Moonwell.Dojo3D
     {
         public readonly DojoWaveRoute route;
         public readonly Vector3 origin, ground, dir, right, center;
-        public readonly float height, distance, size, scale;
+        public readonly float height, distance, size, scale, expansion;
         public readonly int rank, part;
         public readonly bool paired, riding, area;
         public readonly DojoArtSpec art;
@@ -63,7 +63,8 @@ namespace Moonwell.Dojo3D
                 _ => DojoWaveRoute.A1
             };
             rank = area ? 1 : strike.mods.wave;
-            scale = (1 + .11f*(rank-1))*strike.mods.infusion.Scale;
+            expansion = strike.mods.infusion.Scale;
+            scale = (1 + .11f*(rank-1))*expansion;
             size = wave.size*scale;
             distance = 8.6f + 1.28f*(rank-1);
             paired = (route is DojoWaveRoute.A1 or DojoWaveRoute.A2) && strike.move.cuts?.Length > 1;
@@ -161,21 +162,23 @@ namespace Moonwell.Dojo3D
             return visible;
         }
 
-        public void Reset(DojoWavePhase next)
+        float extraWidth;
+        public void Reset(DojoWavePhase next,float expansion=1f)
         {
+            extraWidth = expansion-1;
             segments.Clear();
             phase = next;
         }
 
         public void Line(Vector3 a, Vector3 b, float width=.13f, bool shadow=false, bool visualOnly=false) =>
-            segments.Add(new DojoBladeSegment(a,b,width,shadow,visualOnly,phase));
+            segments.Add(new DojoBladeSegment(a,b,width+Mathf.Min(width,.12f)*extraWidth,shadow,visualOnly,phase));
     }
 
     internal static partial class DojoWavePath
     {
         internal static void Sample(in DojoWaveSpec w, DojoWaveFrame f, float t, DojoWavePhase phase)
         {
-            f.Reset(phase);
+            f.Reset(phase,w.expansion);
             t = Clamp01(t);
             if (w.area) ElementArea(w,f,t);
             else if (w.art.fused) ElementWave(w,f,t,phase);

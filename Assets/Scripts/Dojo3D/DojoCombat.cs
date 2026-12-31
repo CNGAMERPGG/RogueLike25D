@@ -45,51 +45,56 @@ namespace Moonwell.Dojo3D
         public bool Upper => move.key is "rise" or "b3" or "iaiUp" or "iaiTurn" or "iaiDive";
         public Vector3 Center => move.LandingSlam(index) ? ground : ground + facing*1.42f;
 
-        float Sweep => move.MobileAttack || move.id=="FP"
-            ? Max(0,Vector3.Dot(ground-origin,facing)) : 0;
+        // The damaging envelope and the fading edge use the same metrics.
+        // Keep displacement, target padding and the sword model unchanged.
+        public float Reach => (move.key is "iaiReturn" or "iaiAir" or "iaiWide"
+            ? 1.2f*move.radius : 2.05f*Max(1,move.reach))*mods.infusion.BladeScale;
+        public float FanOffset => move.key=="b2" ? 22 : move.key=="b4" ? 24 : 0;
+        public float FanAngle => move.key switch
+        {
+            "iaiReturn" or "iaiAir" or "iaiWide" or "b1" or "b2" or "b3" => move.angle,
+            "b4" => index==move.cuts.Length-1 ? move.angle : 0,
+            "b5" or "thrust" or "iaiTurn" or "iaiDive" or "iaiUp" => 0,
+            "slash" => actionRank==6 && index>0 ? 360 : actionRank>=4 ? 282 : actionRank>=3 ? 270 : actionRank==2 ? 132 : 120,
+            "reverse" => index==3 ? 165 : index==2 ? 147 : actionRank>=3 ? 139 : actionRank==2 ? 128 : 120,
+            "rise" => 82,
+            "cleave" => move.LandingSlam(index) ? 360 : actionRank>=3 ? 142 : 96,
+            _ => 110
+        };
 
-        bool InFan(Vector3 delta, float reach, float offset, float angle) =>
-            delta.sqrMagnitude<=reach*reach && (delta.sqrMagnitude<.5f ||
-                Vector3.Angle(Quaternion.AngleAxis(offset,Vector3.up)*facing,delta)<=angle*.5f+7);
+        // Half width, rear and front are relative to this beat, not the
+        // previous action's start. Piercing draws widen along the real path.
+        public (float width,float rear,float front) Lane()
+        {
+            float k=mods.infusion.BladeScale;
+            float sweep=move.MobileAttack || move.id=="FP" ? Max(0,Vector3.Dot(ground-origin,facing)) : 0;
+            switch(move.key)
+            {
+                case "iaiTurn": case "iaiDive": case "iaiUp":
+                    return (move.width*.6f*k+.45f, (ground-origin).magnitude+.4f, .75f*k);
+                case "b4": case "b5":
+                    return (move.width*k,.32f+(move.key=="b4" ? sweep : 0),Reach+.69f);
+                case "thrust": return (Sqrt(.82f)*k,sweep+.64f,Reach+.69f);
+                default: return default;
+            }
+        }
 
         public bool InArc(Vector3 target)
         {
+            var lane=Lane();
             Vector3 delta=target-ground;
-            float reach=2.05f*Mathf.Max(1,move.reach)+.44f;
-            float angle=110;
-            switch(move.key)
+            if(lane.width>0)
             {
-                case "iaiTurn":
-                case "iaiDive":
-                case "iaiUp":
-                    Vector3 path=target-origin;
-                    float along=Vector3.Dot(path,facing);
-                    return along>=-.4f && along<=(ground-origin).magnitude+.75f &&
-                        (path-facing*along).magnitude<=move.width*.6f+.45f;
-                case "iaiReturn":
-                case "iaiAir":
-                case "iaiWide":reach=1.2f*move.radius+.44f;angle=move.angle;break;
-                case "b1":
-                case "b3": angle=move.angle;break;
-                case "b2":
-                    return InFan(delta,reach,22,move.angle);
-                case "b4":
-                case "b5":
-                    // The hook only opens on the last beat. Its point and outside
-                    // edge form one hit area, so an overlapping post takes one hit.
-                    float depth=Vector3.Dot(delta,facing);
-                    if (depth>=-.32f-(move.key=="b4" ? Sweep : 0) && depth<=reach+.25f &&
-                        (delta-depth*facing).sqrMagnitude<=move.width*move.width) return true;
-                    return move.key=="b4" && index==move.cuts.Length-1 && InFan(delta,reach,24,move.angle);
-                case "thrust":
-                    float z=Vector3.Dot(delta,facing);
-                    return z>=-Sweep-.64f && z<=reach+.25f && (delta-z*facing).sqrMagnitude<.82f;
-                case "slash":angle=actionRank==6 && index>0?360:actionRank>=4?282:actionRank>=3?270:actionRank==2?132:120;break;
-                case "reverse":angle=index==3?165:index==2?147:actionRank>=3?139:actionRank==2?128:120;break;
-                case "rise":angle=82;break;
-                case "cleave":angle=move.LandingSlam(index)?360:actionRank>=3?142:96;break;
+                if (move.key is "iaiTurn" or "iaiDive" or "iaiUp")
+                    delta=target-origin-facing*(ground-origin).magnitude;
+                float depth=Vector3.Dot(delta,facing);
+                if (depth>=-lane.rear && depth<=lane.front &&
+                    (delta-depth*facing).sqrMagnitude<=lane.width*lane.width) return true;
             }
-            return delta.magnitude<=reach && (delta.sqrMagnitude<.5f || Vector3.Angle(facing,delta)<=angle*.5f+7);
+            float angle=FanAngle;
+            float reach=Reach+.44f;
+            return angle>0 && delta.sqrMagnitude<=reach*reach && (delta.sqrMagnitude<.5f ||
+                Vector3.Angle(Quaternion.AngleAxis(FanOffset,Vector3.up)*facing,delta)<=angle*.5f+7);
         }
     }
 
@@ -188,6 +193,8 @@ namespace Moonwell.Dojo3D
 
         bool Resolve(DojoStrike strike)
         {
+            if (strike.mods.infusion.Expansion>0 || strike.mods.infusion.Count>0)
+                fx.CutEdge(strike,targets.Boundary);
             int melee = 0;
             for (int i = 0; i < targets.Count; i++)
             {

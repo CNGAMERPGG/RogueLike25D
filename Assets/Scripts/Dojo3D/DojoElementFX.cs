@@ -165,7 +165,7 @@ namespace Moonwell.Dojo3D
             }
             if (effects.Count == 64) effects.RemoveAt(0);
             effects.Add(new ElementCue { mark = mark, elements = elements, point = center, end = end,
-                scale = Clamp(scale, .5f, 2f), start = time, life = life });
+                scale = Clamp(scale, .5f, 3f), start = time, life = life });
             dirty = true;
         }
 
@@ -174,6 +174,7 @@ namespace Moonwell.Dojo3D
             // Budget the shared 16-bit mesh. The blade, live projectiles and actual
             // lightning links have priority over repeated impact decorations.
             DrawWaveSegments();
+            DrawCuts();
             for (int i = effects.Count - 1; i >= 0 && points.Count < 48000; --i)
             {
                 var c = effects[i];
@@ -206,15 +207,15 @@ namespace Moonwell.Dojo3D
             {
                 var p = start + ray * ((float)i / n);
                 var hue = Pigment(Pick(blade, i / 4));
-                Tile(p, hue.mid, 2, 2);
+                Tile(p, hue.mid, 3, 3);
                 Tile(p, hue.hot);
             }
-            int count = Clamp(n / 4, 2, 4);
+            int count = Clamp(n / 3, 4, 7);
             for (int i = 0; i < count; i++)
             {
                 var p = start + ray * ((i + .51f) / count);
                 var direction = (up * (.8f + .4f * Sin(beat + i)) + across * (i % 2 == 0 ? -.75f : .75f)).normalized;
-                Detail(Pick(blade, i), p, direction, .49f + .18f * Sin(i * 2 + beat), i);
+                Detail(Pick(blade, i), p, direction, .70f + .21f * Sin(i * 2 + beat), i);
             }
         }
 

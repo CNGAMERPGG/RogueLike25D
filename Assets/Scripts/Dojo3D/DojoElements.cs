@@ -20,7 +20,10 @@ namespace Moonwell.Dojo3D
         public readonly int Count;
         public readonly DojoElement Mask;
         public readonly int Expansion;
-        public float Scale => 1 + .15f * Expansion;
+        // Front-load the first copy. Blade pressure has a shorter reach
+        // curve than detached magic, without scaling the rig or root travel.
+        public float Scale => Expansion==0 ? 1 : 1.2f + .30f*Expansion;
+        internal float BladeScale => Expansion==0 ? 1 : 1.10f + .15f*Expansion;
 
         public DojoInfusion(int expansion)
         {

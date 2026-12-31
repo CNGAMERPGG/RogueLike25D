@@ -59,6 +59,7 @@ namespace Moonwell.Dojo3D
         Move move,pose,air;
         Vector3 cameraFocus,ground,origin,aim,facing,cutStart;
         DojoWaveCast activeWave;
+        float returnToReady;
         DojoArtSpec art;
         float leadEnd,leadRate;
         float clock,travel,airTime,airScale,residual,drawHeight,speed,fade,transition,pause,bonus,bonusLife,damageScale;
@@ -377,6 +378,7 @@ namespace Moonwell.Dojo3D
         void Begin(Move next,float blend)
         {
             activeWave?.Finish(ground);
+            returnToReady=0;
             activeWave=null;
             art=default;
             actor.Capture();
@@ -403,6 +405,7 @@ namespace Moonwell.Dojo3D
 
         bool CanStart(DojoSlot next, bool dashLink)
         {
+            if(returnToReady>0) return next.id=="dash" && nextAction>=0;
             if(standing)return true;
             if(move.key=="guard")return clock>=move.join;
             if(dashLink)return clock>=DashCut;
@@ -460,6 +463,28 @@ namespace Moonwell.Dojo3D
                 return;
             }
 
+            var rules=authored.Profile.Transitions;
+            string prep=move.id=="JC" && Position.y<=.01f ? "charge" : move.id;
+            bool ready=move.key=="charge" && clock>=move.join && drawRank>0 && activeTransitions==rules;
+            string drawClip=ready && !s.Fused && !s.IsPair && s.HasStrike
+                ? rules.DrawClip(s.id,s.rank,prep) : null;
+
+            // An occupied sheath cannot turn directly into a normal attack.
+            // Commit the input but leave its slot unconsumed until ready. A
+            // deliberate dodge can still interrupt the return to neutral.
+            if (move.key=="charge" && drawClip==null && !(s.id=="dash" && nextAction>=0))
+            {
+                float delay=activeTransitions.ChargeReset;
+                drawRank=0;
+                Begin(actor["idle"],Mathf.Min(.19f,delay));
+                returnToReady=delay;
+                label="回正";
+                nextAction=button;
+                queueTime=Mathf.Max(queueTime,delay+.10f);
+                comboTime[button]=Mathf.Max(comboTime[button],delay+.10f);
+                return;
+            }
+
             // Advance this binding only after its slot can actually play.
             if(nextAction==button && bufferedSteps>0)
             {
@@ -474,13 +499,6 @@ namespace Moonwell.Dojo3D
             bool linked=!standing && clock>=prior.join;
             int oldRank=actionRank;
             actionRank=s.rank;
-            var rules=authored.Profile.Transitions;
-            // Only the immediately preceding, completed sheath may change a single attack.
-            // A jump that has already landed still has a short standing draw window.
-            string prep=prior.id=="JC" && Position.y<=.01f ? "charge" : prior.id;
-            bool ready=linked && prior.key=="charge" && drawRank>0 && activeTransitions==rules;
-            string drawClip=ready && !s.Fused && !s.IsPair && s.HasStrike
-                ? rules.DrawClip(s.id,actionRank,prep) : null;
             Vector3 approach=ground-origin;
             bool draw=drawClip!=null;
             string id=drawClip ?? s.Clip;
@@ -595,6 +613,7 @@ namespace Moonwell.Dojo3D
             if (targets.Fighting && RecoverPlayer(dt)) return;
             soundGate-=dt;
             for(int i=0;i<comboTime.Length;i++)comboTime[i]-=dt;
+            returnToReady=Mathf.Max(0,returnToReady-dt);
             queueTime-=dt;bonusLife-=dt;
             if(queueTime<=0){nextAction=-1;bufferedSteps=0;}
             int input=nextAction>=0?nextAction:held;
@@ -613,7 +632,7 @@ namespace Moonwell.Dojo3D
             }
             if (standing)
             {
-                string locomotion=walk.sqrMagnitude>0?"run":"idle";
+                string locomotion=walk.sqrMagnitude>0 && returnToReady<=0?"run":"idle";
                 if(move.id!=locomotion)Begin(actor[locomotion],.12f);
                 facing=walk.sqrMagnitude>0?walk:aim;
             }
@@ -634,7 +653,7 @@ namespace Moonwell.Dojo3D
             float poseTime=move.id=="guard" && !guardImpact ? Mathf.Min(clock,.18f) : clock;
             var motion=actor.Sample(pose,poseTime,transition>0?Mathf.SmoothStep(0,1,fade/transition):1,art.art);
             var start=ground;
-            if(standing || move.id=="jump")
+            if((standing && returnToReady<=0) || move.id=="jump")
                 ground+=walk*(4.1f*dt);
             else ground+=facing*((motion.x-travel)*dashScale);
             travel=motion.x;
@@ -733,8 +752,10 @@ namespace Moonwell.Dojo3D
                 // Keep the sheathed pose briefly to allow a second click. Only an explicit
                 // preparation can lead to an iai. Waiting returns to an ordinary stance.
                 if(move.key=="charge" && clock<move.duration+activeTransitions.ChargeHold*speed)return;
+                float recover=move.key=="charge"?activeTransitions.ChargeReset:0;
                 drawRank=0;
                 Begin(actor["idle"],.155f);
+                returnToReady=recover;
             }
         }
 

@@ -181,8 +181,12 @@ namespace Moonwell.Dojo3D
                 if (DojoTerms.EffectOf(id)==DojoEffect.RecipeOnly) return "尚未凑齐对应配方";
                 if (s.HasStrike && DojoSlot.Element(id)) return "该武器只附着一种元素，本格以"+DojoElements.Name(s.Plan.Primary)+"为主";
                 if (!s.HasStrike) return Name(id)+" 需与攻击动作同格";
-                if (DojoTerms.EffectOf(id)==DojoEffect.Expand) return "扩大需与剑气或元素同格";
                 return "当前配方未使用这条词条";
+            }
+            if (id=="expand")
+            {
+                var size=DojoAffixes.Read(s).infusion;
+                return $"本格刀压 ×{size.BladeScale:0.##}   ·   剑气与元素 ×{size.Scale:0.##}   ·   位移距离不变";
             }
             if (id=="wave" && KatanaPresets(s.Profile)) return "随刀路出波  ·  ×3 预警后回程  ·  ×6 合拢  ·  每招对同一目标只命中一次";
             return DojoTerms.Lookup(id)?.help ?? "";

@@ -264,8 +264,14 @@ namespace Moonwell.Dojo3D
                 Check(targets.Hits==1,"expanded arc reaches off-axis dummy once");
                 Clear();
                 var outside = Vector3.back*3.6f;
+                foreach(string id in new[]{"fire","frost","thunder","wind"})
+                {
+                    Cast("slash",outside,slash.Add(id));
+                    Check(targets.Hits==0 && fx.VisibleCuts==1 && sim.WavesCast==0,id+" missed slash still draws blade edge");
+                    Clear();
+                }
                 Cast("slash",outside,slash.Add("expand",6));
-                Check(targets.Hits==0, "expansion cannot increase physical reach");
+                Check(targets.Hits==1 && fx.VisibleCuts==1 && sim.WavesCast==0, "expanded blade pressure reaches without spawning a wave");
                 foreach (string id in new[] {"thrust","rise","cleave"})
                 {
                     Clear();

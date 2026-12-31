@@ -162,6 +162,8 @@ namespace Moonwell.Dojo3D
             float offset, float width, bool returning, bool warning)
         {
             float r=w.size;
+            // Widen on the floor without towering above the camera at six stacks.
+            float vertical=r/Sqrt(w.expansion);
             if (w.route==DojoWaveRoute.A3 && !warning) width*=w.scale*2;
             float depth=.74f+u*w.distance;
             float shift=side*offset*r;
@@ -189,7 +191,7 @@ namespace Moonwell.Dojo3D
                         break;
                     case DojoWaveRoute.A3:
                         x=.62f*shift;
-                        y=.11f+r*(1+v);
+                        y=.11f+vertical*(1+v);
                         z+=r*(.54f*arc-.28f*v*(1+u));
                         break;
                     case DojoWaveRoute.B1:
@@ -206,7 +208,7 @@ namespace Moonwell.Dojo3D
                         break;
                     case DojoWaveRoute.B3:
                         x=r*flat*v+.59f*shift;
-                        y=.12f+r*lift*(1+v);
+                        y=.12f+vertical*lift*(1+v);
                         z+=r*(.52f*arc-.41f*v*lift);
                         break;
                 }

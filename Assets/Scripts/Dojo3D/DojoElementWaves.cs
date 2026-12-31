@@ -58,7 +58,7 @@ namespace Moonwell.Dojo3D
                         float v=i/12f;
                         float age=back ? v-u : u-v;
                         if(age<0 || age>.24f) continue;
-                        float h=(i==12 ? 2.36f:1.18f+.22f*(i%3))*r*(1-age*3);
+                        float h=(i==12 ? 2.36f:1.18f+.22f*(i%3))*r/Sqrt(w.expansion)*(1-age*3);
                         var a=foot+z*(.72f+w.distance*v);
                         float wide=.31f*r;
                         f.Line(a-x*wide,a+x*wide,width);

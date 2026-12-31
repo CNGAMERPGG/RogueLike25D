@@ -90,6 +90,7 @@ namespace Moonwell.Dojo3D
             cues.Clear();
             effects.Clear();
             waveSegments.Clear();
+            cuts.Clear();
             blade = DojoElement.None;
             points.Clear();
             indices.Clear();

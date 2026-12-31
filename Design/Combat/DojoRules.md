@@ -104,8 +104,9 @@ loadout.Equip(rules, actor);
 ## 调整连段
 
 - `tiers` 为从 1 起严格递增的等级门槛，最高 6。太刀的 `[1,3,6]` 对应 1～2、3～5、6 级。分档数组可填一个通用值，或每档一个非负值。
+- `b2` 反斜切和 `b3` 挑弧可双向衔接。`-dojo3dTempoOnly` 验证两种顺序、收刀接横斩与两种居合的首刀时间，并测量扩大前后的刀压与剑气宽度。
 - `links` 按动画的 `from`、`to` 键匹配。地面攻击未列出的组合等完整收招，`lead:[0]` 可提前衔接但保留下招前摇，正值按下招档位跳过部分前摇（秒）。上招档位的 `recoveryScale` 调整收益，晚于衔接点加 `fadeDelay` 后逐渐衰减，首段命中前保留 `blend`。移动衔接另由 `mobile`、`mobileLead` 和 `mobileLimit` 控制。进入位移攻击时只压缩首刀前的准备时间，保留完整起跳和切入路径。
-- 显式蓄力时，`seats` 按上招及其档位覆盖收刀秒数，缺项沿用动画值。实际时长为 `max(chargeMinimum, 收刀秒数 × (1 − (蓄力等级 − 1) × chargeReduction)) + chargeTail`。`chargeHold` 控制完成后的等待时间。`finishBeforeCharge` 列出的动作先完成收势再允许蓄力。
+- 显式蓄力时，`seats` 按上招及其档位覆盖收刀秒数，缺项沿用动画值。实际时长为 `max(chargeMinimum, 收刀秒数 × (1 − (蓄力等级 − 1) × chargeReduction)) + chargeTail`。`chargeHold` 控制完成后的等待时间。`chargeReset` 控制非居合后续动作和超时收势的回正时间，默认 0.28 秒。普通攻击保留输入且只推进一次格子，主动闪避可以打断回正。`finishBeforeCharge` 列出的动作先完成收势再允许蓄力。
 - `draws` 将蓄力后的逆横斩、上挑映射到 `iaiWide`、`iaiUp`，`clip`、`slide`、`air` 分别对应地面、滑步和空中收刀，片段名追加下招等级。移动出口可省略，未定义时下一格执行原动作。`drawDamage` 必须按六个蓄力等级逐一给出正倍率。无居合的时序可以省略 `draws` 和 `seats`。
 
 ## 扩展与验证

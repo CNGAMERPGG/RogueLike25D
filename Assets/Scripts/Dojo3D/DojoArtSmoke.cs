@@ -155,9 +155,10 @@ namespace Moonwell.Dojo3D
                 if (sample.bar.Length==2) while(dojo.Active=="charge" && Time.time<deadline) yield return null;
                 Check(dojo.Active==m.id && dojo.TestArt.art==sample.art && dojo.TestArt.fused==sample.fusion,
                     sample.label+" preset, "+m.id);
-                bool pixels=false;
+                bool pixels=false, edge=false;
                 while((dojo.Active==m.id || dojo.Active=="idle") && Time.time<deadline)
                 {
+                    edge |= dojo.TestEdges>0;
                     if(!pixels && dojo.TestAreas+dojo.TestFusions>0)
                     {
                         CheckEffect("art-"+page+"-"+i);
@@ -167,10 +168,10 @@ namespace Moonwell.Dojo3D
                 }
                 Press();
                 if(!pixels) { yield return null; CheckEffect("art-"+page+"-"+i); }
-                Check(dojo.Active==follow.Clip && dojo.Trace.Count==m.cuts.Length &&
+                Check(edge && dojo.Active==follow.Clip && dojo.Trace.Count==m.cuts.Length &&
                     dojo.TestAreas==(sample.fusion?0:1) && dojo.TestFusions==(sample.fusion?1:0)
                     && dojo.WavesCast==dojo.TestFusions,
-                    $"{sample.art} finishes {dojo.Trace.Count}/{m.cuts.Length} beats, areas={dojo.TestAreas}, waves={dojo.WavesCast}, joins {follow.Clip}");
+                    $"{sample.art} finishes {dojo.Trace.Count}/{m.cuts.Length} beats, edge={edge}, areas={dojo.TestAreas}, waves={dojo.WavesCast}, joins {follow.Clip}");
             }
             dojo.Trace=null;
             foreach(var wait in ResetPlayer()) yield return wait;

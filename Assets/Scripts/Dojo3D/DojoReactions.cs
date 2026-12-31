@@ -117,7 +117,7 @@ namespace Moonwell.Dojo3D
             var center = targets.Position(target);
             fx.ElementHit(e, center, payload.Scale);
             if (targets.CanHit(target)) Single(target, e, rank, damage, direction, repeated);
-            // Expansion changes the footprint of the magic, never the melee hit test.
+            // The elemental splash uses the magic scale independently of blade reach.
             if (payload.Expansion == 0) return;
             float radius = 1.45f * payload.Scale;
             for (int k = 0; k < targets.Count; k++)

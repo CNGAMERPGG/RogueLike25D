@@ -129,7 +129,7 @@ namespace Moonwell.Dojo3D
                                 effect = System.Math.Min(waveBudget, remaining);
                                 waveBudget -= effect;
                                 break;
-                            case DojoEffect.Expand when mods.wave > 0 || PrimaryRank > 0:
+                            case DojoEffect.Expand:
                                 effect = Add(ref expansion, remaining);
                                 break;
                             case DojoEffect.Pull: effect = Add(ref mods.pull, remaining); break;

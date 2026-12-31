@@ -30,6 +30,8 @@
     { "from": "b1", "to": "b4", "lead": [0.1] },
     { "from": "b2", "to": "slash", "lead": [0.14] },
     { "from": "b2", "to": "b1", "lead": [0.1] },
+    { "from": "b2", "to": "b3", "lead": [0.19, 0.16, 0.13], "mobile": true },
+    { "from": "b3", "to": "b2", "lead": [0.26, 0.17, 0.13], "mobile": true },
     { "from": "b3", "to": "cleave", "lead": [0.34, 0.27, 0.25] },
     { "from": "b3", "to": "b5", "lead": [0.1] },
     { "from": "b4", "to": "slash", "lead": [0.1] },
@@ -46,6 +48,7 @@
   "chargeReduction": 0.10,
   "chargeTail": 0.072,
   "chargeHold": 0.38,
+  "chargeReset": 0.28,
   "finishBeforeCharge": ["b5"],
   "seats": [
     { "from": "b1",     "seconds": [0.18, 0.24, 0.32] },

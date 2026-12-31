@@ -183,6 +183,7 @@ namespace Moonwell.Dojo3D
 
         IEnumerable CheckChains()
         {
+            foreach(var w in CheckRecovery()) yield return w;
             foreach(var w in CheckTempo("slash","slash",1,.86f,1.0f)) yield return w;
             foreach(var w in CheckTempo("slash","reverse",1,.30f,.47f)) yield return w;
             foreach(var w in CheckTempo("slash","slash",1,.86f,1.0f,tap:true)) yield return w;

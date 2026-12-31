@@ -31,6 +31,7 @@ namespace Moonwell.Dojo3D
             public int[] tiers = null;
             public float[] recoveryScale = null, mobileLead = null, drawDamage = null;
             public float fadeDelay = 0, mobileLimit = 0, blend = 0, drawBlend = 0;
+            public float chargeReset = .28f;
             public float chargeMinimum = 0, chargeReduction = 0, chargeTail = 0, chargeHold = 0;
             public Link[] links = null;
             public Seat[] seats = null;
@@ -46,6 +47,7 @@ namespace Moonwell.Dojo3D
         internal float FadeDelay => data.fadeDelay;
         internal float Blend => data.blend;
         internal float DrawBlend => data.drawBlend;
+        internal float ChargeReset => data.chargeReset;
         internal float ChargeHold => data.chargeHold;
 
         internal static DojoTransitionRules Load(string resourcePath)
@@ -71,7 +73,7 @@ namespace Moonwell.Dojo3D
             Require(NonNegative(data.fadeDelay) && data.mobileLimit >= 0 && data.mobileLimit <= 1, "fadeDelay / mobileLimit");
             Require(NonNegative(data.blend) && NonNegative(data.drawBlend), "blend / drawBlend");
             Require(NonNegative(data.chargeMinimum) && data.chargeMinimum > 0 && NonNegative(data.chargeTail)
-                && NonNegative(data.chargeHold) && data.chargeReduction >= 0 && data.chargeReduction <= 1, "charge timing");
+                && NonNegative(data.chargeReset) && NonNegative(data.chargeHold) && data.chargeReduction >= 0 && data.chargeReduction <= 1, "charge timing");
             Require(data.links != null, "links");
             foreach (var link in data.links)
             {

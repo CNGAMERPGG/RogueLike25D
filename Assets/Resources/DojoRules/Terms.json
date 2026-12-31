@@ -24,7 +24,7 @@
       "note": "同名最多 ×6    ·    标「备」的行暂不生效，悬停查看原因",
       "cards": [
         { "id": "wave", "effect": "Wave", "name": "剑气", "caption": "随招式变化", "help": "横斩飞弧、突刺直射、下劈震地，剑气继承同格元素。" },
-        { "id": "expand", "effect": "Expand", "name": "扩大", "caption": "剑气与元素范围", "help": "每份扩大 15% 剑气或元素范围，刀身长度不变。" },
+        { "id": "expand", "effect": "Expand", "name": "扩大", "caption": "刀压、剑气与元素", "help": "同格攻击生效。首份刀压 +25%，剑气与元素 +50%。满级刀压 2 倍，剑气与元素 3 倍。" },
         { "id": "poise", "effect": "Poise", "name": "强韧", "caption": "抵抗僵直", "help": "任意动作期间，每份抵抗一次受击僵直。按 F 模拟受击。" },
         { "id": "pull", "effect": "Pull", "name": "吸附", "caption": "牵引目标", "help": "把附近目标拉向攻击落点，按 R 可复位。" },
         { "id": "delay", "effect": "Delay", "name": "延迟", "caption": "延后增伤", "help": "短暂延迟后在原位置结算，提升本次伤害。" },
