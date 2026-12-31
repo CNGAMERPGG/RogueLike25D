@@ -53,4 +53,4 @@ $process=Start-Process -FilePath $Editor -ArgumentList @(
     '-logFile',('"{0}"' -f $log),'-executeMethod','Moonwell.Dojo3D.Editor.DojoAndroidBuild.Run'
 ) -WindowStyle Hidden -Wait -PassThru
 if ($process.ExitCode) { throw "Android build failed. See $log" }
-Get-Item -LiteralPath (Join-Path $stage 'Build/Moonwell-Dojo3D-Android-v1.apk')
+Get-Item -LiteralPath (Join-Path $stage 'Build/Moonwell-Dojo3D-Android-v2.apk')

@@ -83,7 +83,7 @@ namespace Moonwell.Dojo3D
 
     internal struct DojoAffixes
     {
-        public int wave, poise, pull, delay, sunder, multi;
+        public int wave, poise, pull, delay, sunder, multi, seeker, echo;
         public DojoInfusion infusion;
 
         internal DojoWeaponRules profile;

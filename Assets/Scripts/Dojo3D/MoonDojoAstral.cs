@@ -8,7 +8,12 @@ namespace Moonwell.Dojo3D
     public sealed partial class MoonDojo
     {
         const float BlinkStart=.15f, BlinkEnd=.24f;
-        float flightFuel, altitude, riseBase, ascent, shieldTime, chargeTime, gait, shieldFlash;
+        float flightFuel, altitude, riseBase, ascent, shieldTime, chargeTime, shieldFlash;
+        float strideSpeed, linkWindow, showerTime;
+        int stars;
+        DojoWandCast gesture, previousCast;
+        internal int StarRainCount { get; private set; }
+        internal int Stars => stars;
         int shieldHits, chargeRank, flightButton=-1, flightSlot=-1, spellIndex=-1;
         bool falling;
         internal int ShieldHits => shieldHits;
@@ -18,16 +23,27 @@ namespace Moonwell.Dojo3D
         void ResetAstral()
         {
             ClearSpells();
-            flightFuel=altitude=riseBase=ascent=shieldTime=chargeTime=gait=shieldFlash=0;
+            flightFuel=altitude=riseBase=ascent=shieldTime=chargeTime=strideSpeed=shieldFlash=0;
+            ResetStars();
+            StarRainCount=0;
             shieldHits=chargeRank=0;
             flightButton=flightSlot=spellIndex=-1;
             falling=false;
             actor.Conceal(false);
         }
 
+        void ResetStars()
+        {
+            gesture=previousCast=default;
+            stars=0;
+            linkWindow=showerTime=0;
+        }
+
         string AstralStatus()
         {
             string result=label;
+            if(showerTime>0) result+="  ·  星雨";
+            else if(stars>0) result+="  ·  星轨 "+stars+"/3";
             if(shieldHits>0) result+="  ·  护盾 "+shieldHits;
             if(chargeTime>0) result+="  ·  聚能就绪";
             if(flightFuel>0) result+="  ·  "+(flightFuel/airJumps).ToString("0.0")+"s";
@@ -37,6 +53,7 @@ namespace Moonwell.Dojo3D
         void BeginAstralHurt()
         {
             actor.Conceal(false);
+            ResetStars();
             Begin(actor[altitude>.1f?"airHurt":"hurt"],.055f);
             spellIndex=-1;
         }
@@ -96,7 +113,8 @@ namespace Moonwell.Dojo3D
                 };
                 if(move.cuts.Length>0)
                 {
-                    float lead=rules.Lead(move.key,id,slot.rank);
+                    // Transition keys do not include the animation tier or the air prefix.
+                    float lead=slot.HasStrike?rules.Lead(move.key,slot.Plan.WandCast.Key,slot.rank):-1;
                     if(lead>=0){gate=move.join;trim=lead;}
                     else if(!slot.HasStrike) gate=move.join;
                     if(blink && tap) gate=Min(gate,move.cuts[0].hit+.025f);
@@ -122,6 +140,8 @@ namespace Moonwell.Dojo3D
             var next=actor[id];
             Begin(next,rules.Blend);
             spellIndex=SpellIndex(next.key);
+            gesture=slot.Plan.WandCast;
+            if(!slot.HasStrike) ResetStars();
             if(trim>0) clock=Min(trim,next.cuts[0].hit*.4f);
             if(fly && flying) clock=.17f;
             actionRank=slot.rank;
@@ -143,18 +163,27 @@ namespace Moonwell.Dojo3D
             if(slot.id=="charge") Sound("draw");
         }
 
-        void AstralLocomotion(Vector3 walk,float dt)
+        void AstralLocomotion(Vector3 walk)
         {
-            gait=MoveTowards(gait,walk.magnitude,dt*4.75f);
-            string id=airJumps>0 ? "hover" : gait<.035f ? "idle" : gait<.6f ? "walk" : "run";
+            // Keyboard input goes straight to the full stride. Only the analogue
+            // stick has a slow gait. Hysteresis prevents chatter near half tilt.
+            float strength=Clamp01(walk.magnitude);
+            bool moving=strength>.035f;
+            bool strolling=strength<(move.id=="walk"?.59f:.49f);
+            string id=airJumps>0 ? "hover" : !moving ? "idle" : strolling ? "walk" : "run";
+            strideSpeed=moving ? strength*4.1f : 0;
             if(move.id!=id)
             {
-                Begin(actor[id],.13f);
+                bool strideChange=move.id is "run" or "walk" && id is "run" or "walk";
+                float phase=strideChange ? clock/move.duration : 0;
+                Begin(actor[id],strideChange?.11f:moving?.095f:.15f);
+                clock=phase*move.duration;
                 standing=true;
                 spellIndex=-1;
             }
-            facing=walk.sqrMagnitude>.001f?walk.normalized:aim;
-            label=airJumps>0 ? gait>.05f?"滑行":"悬停" : gait>.035f?"移动":"待机";
+            // A stationary cursor should not whip the body around on key-up.
+            if(moving) facing=walk.normalized;
+            label=airJumps>0 ? moving?"滑行":"悬停" : moving?"移动":"待机";
         }
 
         void AstralHeight(float dt)
@@ -216,24 +245,28 @@ namespace Moonwell.Dojo3D
                     ground+=facing*(distance-travel);
                     travel=distance;
                 }
+                else if(standing && airJumps==0) ground+=facing*(strideSpeed*dt);
                 else if(standing || move.id=="fly" || airJumps>0 && move.cuts.Length>0)
-                    ground+=walk*(dt*(airJumps>0 ? standing?5.1f:2.45f : move.id=="walk"?1.95f:4.1f));
+                    ground+=walk*(dt*(standing?5.1f:2.45f));
                 ground=OnCrag ? Boundary.Move(start,ground,FossilRim.BodyRadius) : MoonCourt.ClampToFloor(stage,ground);
             }
             actor.Conceal(Concealed);
             actor.Body.position=ground+Vector3.up*altitude;
-            actor.Body.rotation=Quaternion.RotateTowards(actor.Body.rotation,Quaternion.LookRotation(facing),dt*(standing?965:2250));
+            actor.Body.rotation=Quaternion.RotateTowards(actor.Body.rotation,Quaternion.LookRotation(facing),dt*(standing?720:2250));
         }
 
         void StepAstral(float dt,Vector3 walk,int input)
         {
+            showerTime=Max(0,showerTime-dt);
+            if(linkWindow>0 && (linkWindow-=dt)<=0) {previousCast=default; stars=0;}
             shieldFlash=Max(0,shieldFlash-dt);
             if(shieldHits>0 && (shieldTime-=dt)<=0) shieldHits=0;
             if(chargeRank>0 && (chargeTime-=dt)<=0) chargeRank=0;
             if(input>=0)TryAstral(input,walk);
-            if(standing) AstralLocomotion(walk,dt);
+            if(standing) AstralLocomotion(walk);
             float prev=clock;
-            float pace=move.id is "run" or "walk"?Clamp(walk.magnitude,.28f,1):1;
+            float pace=move.id=="run" ? strideSpeed/4.1f :
+                move.id=="walk" ? Max(.2f,strideSpeed/1.95f) : 1;
             clock+=dt*pace;fade+=dt;
             if(standing)clock%=move.duration;
             actor.Sample(move,clock,transition<=0?1:SmoothStep(0,1,fade/transition));
@@ -247,7 +280,14 @@ namespace Moonwell.Dojo3D
             if(spellIndex>=0 && prev<move.cuts[0].hit && clock>=move.cuts[0].hit)
             {
                 float boost=chargeRank>0?1.55f+.15f*(chargeRank-1):1;
-                CastSpell(spellIndex,actionRank,active,boost);
+                // Commit the link only at release. A cancelled windup cannot
+                // build a star. Linked gestures work across different buttons.
+                stars=previousCast.LinksTo(gesture,Loadout.Profile.Transitions) ? stars+1 : 0;
+                bool shower=stars>=3;
+                if(shower) {stars=0; StarRainCount++; showerTime=.78f;}
+                CastSpell(spellIndex,gesture,active,boost,shower);
+                previousCast=gesture;
+                linkWindow=move.duration-clock+.72f;
                 chargeTime=chargeRank=0;
                 Sound(attack.Swing(actionRank));
             }
@@ -272,7 +312,7 @@ namespace Moonwell.Dojo3D
                     chargeRank=actionRank;chargeTime=Loadout.Profile.Transitions.ChargeHold;
                 }
                 standing=true;
-                AstralLocomotion(walk,dt);
+                AstralLocomotion(walk);
             }
         }
     }

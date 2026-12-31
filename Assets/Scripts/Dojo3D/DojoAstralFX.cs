@@ -51,8 +51,46 @@ namespace Moonwell.Dojo3D
                 }
             }
             if(motion.id=="blink" && clock is >=.15f and <.24f)return;
-            float windup=motion.cuts.Length==0 ? 0 : Clamp01(clock/Max(.01f,motion.contact));
-            float size=motion.key=="charge" ? Clamp01(clock/motion.duration) : charged?1 : windup<1?windup*.77f:0;
+            bool gathering=motion.key=="charge";
+            bool casting=motion.cuts.Length>0;
+            float windup=casting ? Clamp01(clock/Max(.01f,motion.cuts[0].hit)) : 0;
+            float size=gathering ? Clamp01(clock/motion.duration) : charged?1 : windup<1?windup*.77f:0;
+            int tier=Clamp(motion.rank,1,3);
+            if(gathering || charged)
+            {
+                // A held charge stays visible while moving. Keep its orbit off
+                // the ground during flight, clear of the landing indicator.
+                float radius=1.15f+.19f*size;
+                var basePoint=pos+Y*.12f;
+                Orbit(basePoint,face,Vector3.Cross(Y,face),radius,.076f,Gold,.85f,24,time, Tau*size);
+                Constellation(basePoint,radius,time*1.6f,2,true,Lemon,.77f*size);
+                Orbit(tip,across,up,.47f+.12f*size,.072f,Lemon,.82f,6,-time*2);
+                if(gathering)
+                {
+                    for(int i=0;i<7;i++)
+                    {
+                        float t=Repeat(clock*1.75f+i*.37f,1);
+                        float angle=i*Tau/7+time*2;
+                        var n=up*Cos(angle)+across*Sin(angle);
+                        var at=tip+n*(1.6f*(1-t));
+                        Shard(at+n*.35f,at,.062f,Tint(Teal,.24f),i%2==0?Gold:Mint);
+                    }
+                }
+            }
+            if(casting && windup<1)
+            {
+                // The same brass facets as on the target lead into the cast.
+                var hue=Pigment(Pick(elements,0));
+                float radius=(.36f+.14f*tier)*SmoothStep(0,1,windup);
+                Orbit(tip,across,up,radius,.069f,hue.light,windup,4+tier*2,-windup*PI);
+                if(tier>1)
+                {
+                    var center=pos+Y*.082f;
+                    float extent=(.91f+tier*.23f)*SmoothStep(0,1,windup*1.6f);
+                    Constellation(center,extent,windup*2,tier,false,hue.light,windup);
+                    Orbit(center,face,Vector3.Cross(Y,face),extent,.076f,hue.mid,windup,24);
+                }
+            }
             for(int i=0;i<3;i++)
             {
                 float angle=i*Tau/3+time*(size>0?10:4);
@@ -61,7 +99,7 @@ namespace Moonwell.Dojo3D
                 if(size>.04f) Shard(at,Vector3.Lerp(at,tip,.67f),.056f,c.light,c.mid);
                 Tile(at,c.light);
             }
-            if(size>0) Star(tip,.16f+.31f*size,Lemon);
+            if(size>0) Star(tip,.16f+(.25f+.06f*tier)*size,Lemon);
         }
 
         void Portal(Vector3 at,float t)

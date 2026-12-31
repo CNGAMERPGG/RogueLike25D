@@ -53,27 +53,42 @@ namespace Moonwell.Dojo3D
             ["dash"]=Spell("dash","跃迁","地面瞬移，飞行中改为空中冲刺"),
             ["expand"]=Spell("expand","扩大","法术与元素范围首份 +50%，满级 3 倍","法术范围"),
             ["pull"]=Spell("pull","吸附","命中或结束时牵引附近目标","牵引目标"),
-            ["multi"]=Spell("multi","多重","每份额外施法一次，伤害降低并继承元素","追加施法")
+            ["multi"]=Spell("multi","多重","追加攻击，继承法术元素","追加攻击")
         };
         static DojoTerms.Card Spell(string id,string name,string help,string caption=null) =>
             new DojoTerms.Card { id=id, name=name, help=help, caption=caption };
         static string TitleFor(string id,bool isMage) =>
             isMage && Spells.TryGetValue(id,out var card) ? card.name : DojoTerms.Lookup(id)?.name ?? "缺失词条";
 
+        // Both HUD layouts and the slot preview use the same compiled spell as combat.
+        static string CastName(DojoSlot slot) => slot.Plan.WandCast.Fused
+            ? slot.Plan.WandCast.Name : TitleFor(slot.Dominant,true);
+        static string CastStage(DojoSlot slot) => CastName(slot)+" · "+slot.Plan.WandCast.Tier+"阶";
+
+        static bool HasStarLink(List<DojoSlot> bar,int to)
+        {
+            if (to<=0 || to>=bar.Count || !bar[to].Profile.Wand || !bar[to].HasStrike) return false;
+            // Match Sequence(): unassigned modifier slots do not interrupt the chain.
+            int from=to-1;
+            while (from>=0 && !bar[from].Playable) from--;
+            return from>=0 && bar[from].HasStrike &&
+                bar[from].Plan.WandCast.LinksTo(bar[to].Plan.WandCast,bar[to].Profile.Transitions);
+        }
+
         DojoTerms.Group[] spellGroups;
         DojoTerms.Group[] Groups => !Mage ? DojoTerms.Groups : spellGroups ??= new[]
         {
             new DojoTerms.Group
             {
-                name="施法动作", help="分格连续施法    /    同格叠加强度    /    拖动词条更改顺序",
-                note="同格只释放首个动作，标「备」的行暂不生效",
+                name="施法动作", help="同格双攻融合法术    /    同名动作 ×3、×6 升阶",
+                note="同格按较高叠加数升阶  ·  标「备」的行暂不生效  ·  顺接三次触发星雨",
                 cards=Array.ConvertAll(DojoTerms.Groups[0].cards,card=>Spells[card.id])
             },
             new DojoTerms.Group
             {
                 name="法术修饰", help="选中攻击法术，再点击修饰词条",
                 note="同名最多 ×6    ·    修饰与攻击法术放在同一格",
-                cards=new[] { Spells["expand"], Spells["pull"], Spells["multi"] }
+                cards=new[] { Spells["expand"], Spells["pull"], Spells["multi"], DojoTerms.Lookup("seeker"), DojoTerms.Lookup("echo") }
             },
             DojoTerms.Groups[2]
         };
@@ -81,16 +96,16 @@ namespace Moonwell.Dojo3D
         readonly DojoSlot[][] SpellRecipes =
         {
             new[] { new DojoSlot("slash"), new DojoSlot("reverse"), new DojoSlot("rise"), new DojoSlot("cleave"), new DojoSlot("thrust") },
-            new[] { new DojoSlot("charge"), new DojoSlot("slash").Add("multi").Add("thunder") },
+            new[] { new DojoSlot("slash"), new DojoSlot("slash",3), new DojoSlot("slash",6) },
             new[] { new DojoSlot("rise").Add("pull").Add("frost"), new DojoSlot("cleave").Add("fire").Add("expand") },
-            new[] { new DojoSlot("thrust").Add("wind"), new DojoSlot("reverse").Add("thunder") },
-            new[] { new DojoSlot("jump",2), new DojoSlot("dash"), new DojoSlot("cleave") },
-            new[] { new DojoSlot("jump"), new DojoSlot("jump"), new DojoSlot("slash") }
+            new[] { new DojoSlot("slash",3).Add("reverse").Add("thunder").Add("seeker").Add("multi") },
+            new[] { new DojoSlot("jump",2), new DojoSlot("dash"), new DojoSlot("rise").Add("cleave",3).Add("wind").Add("pull") },
+            new[] { new DojoSlot("charge"), new DojoSlot("thrust").Add("cleave",6).Add("expand").Add("echo").Add("multi").Add("seeker").Add("fire") }
         };
         static readonly string[] SpellTitles =
         {
-            "推射 → 横挥 → 上托 → 下压 → 握爆", "聚能 → 多重雷电推射", "吸附寒霜上托 → 扩大火焰下压",
-            "飓风握爆 → 雷电横挥", "飞行 ×2 → 跃迁 → 下压", "飞行 → 飞行 → 推射"
+            "星轨连携  ·  五式连招引发星雨", "动作升阶  ·  推射 ×1 → ×3 → ×6", "元素反应  ·  寒霜上托 → 火焰下压",
+            "星扇齐射  ·  多重追踪雷弹", "天穹轰坠  ·  飞行 → 跃迁 → 轰坠", "星核坍缩  ·  聚能 → 火焰回响"
         };
     }
 }

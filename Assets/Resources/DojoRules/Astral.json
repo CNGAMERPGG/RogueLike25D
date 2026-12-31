@@ -58,5 +58,17 @@
       "size": 1
     }
   ],
+  "pairs": [
+    {"id":"prism","left":"slash","right":"reverse","label":"星扇齐射"},
+    {"id":"geyser","left":"slash","right":"rise","label":"星轨涌泉"},
+    {"id":"strafing","left":"slash","right":"cleave","label":"流星连坠"},
+    {"id":"gravity","left":"slash","right":"thrust","label":"引力星弹"},
+    {"id":"gate","left":"reverse","right":"rise","label":"星门列阵"},
+    {"id":"meteor","left":"reverse","right":"cleave","label":"扇域星雨"},
+    {"id":"tide","left":"reverse","right":"thrust","label":"星旋回潮"},
+    {"id":"eclipse","left":"rise","right":"cleave","label":"天穹轰坠"},
+    {"id":"well","left":"rise","right":"thrust","label":"引力升井"},
+    {"id":"nova","left":"cleave","right":"thrust","label":"星核坍缩"}
+  ],
   "recipes": []
 }

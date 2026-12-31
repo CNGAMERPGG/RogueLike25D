@@ -68,6 +68,7 @@ namespace Moonwell.Dojo3D
             StopGesture();
             pointer=down=p;
             if(!Open || recipes)return;
+            notice=null;
             var bar=data.Bar(side);
             int i=CellAt(p);
             if(i>=0 && i<bar.Count)
@@ -219,7 +220,12 @@ namespace Moonwell.Dojo3D
                 bool chosen=moving && Held?CellAt(pointer)==i:i==cursor;
                 Frame(box,chosen?Mint:Faint,chosen?C(0x102d38):Panel);
                 Txt(new Rect(box.x+5,175,36,42),(i+1).ToString(),24,Light);
-                if(i>0)Txt(new Rect(box.x-30,244,32,55),"→",29,moving && ArrowAt(pointer)==i?Mint:Light);
+                if(i>0)
+                {
+                    bool link=HasStarLink(bar,i);
+                    if(link) Txt(new Rect(box.x-29,223,30,32),"连",19,Mint);
+                    Txt(new Rect(box.x-30,244,32,55),"→",29,link || moving && ArrowAt(pointer)==i?Mint:Light);
+                }
                 if(i>=bar.Count){Txt(box,"＋",48,i==bar.Count?Light:Faint);continue;}
                 var s=bar[i];
                 if(pages[i]>=s.RowCount)pages[i]=0;
@@ -230,6 +236,8 @@ namespace Moonwell.Dojo3D
                     Frame(pg,Faint,Ink);
                     Txt(pg,$"{1+pages[i]/Visible}/{(s.RowCount+2)/3} ›",19,Mint);
                 }
+                else if(Mage && s.HasStrike)
+                    Txt(NextRows(i),s.Plan.WandCast.Tier+"阶",21,Sub);
                 for(int k=0;k<Visible && pages[i]+k<s.RowCount;k++)
                 {
                     int row=pages[i]+k;
@@ -251,15 +259,24 @@ namespace Moonwell.Dojo3D
             {
                 var part=bar[cursor].Row(mobileRow);
                 var hint=RowHelp(bar[cursor],part.id);
-                Txt(new Rect(28,383,520,38),Name(part.id),26,Light);
+                string title=Name(part.id);
+                if(Mage && bar[cursor].HasStrike)
+                    title=bar[cursor].Dominant==part.id && !bar[cursor].Plan.WandCast.Fused
+                        ? CastStage(bar[cursor]) : title+"    /    "+CastStage(bar[cursor]);
+                Txt(new Rect(28,383,520,38),title,26,Light);
                 Txt(new Rect(22,421,532,39),hint,18,Sub);
                 Pad(MinusRect,"−",false,38);
                 Txt(new Rect(660,385,94,73),part.rank.ToString(),32,Light);
                 Pad(PlusRect,"＋",false,36,part.rank<DojoSlot.MaxRank);
             }
-            else Txt(new Rect(40,387,815,70),Mage ? "点下方词条添加　·　同格叠加，分格施法" : "选好格子，点下方词条添加　·　同格融合，分格连招",24,Sub);
+            else Txt(new Rect(40,387,815,70),Mage ? "同格双攻融合　·　分格连招　·　同名攻击 ×3、×6 升阶" : "选好格子，点下方词条添加　·　同格融合，分格连招",24,Sub);
             if(dragging || valid) Pad(RemoveRect,dragging&&Whole?"删整格":"移除",dragging&&RemoveRect.Contains(pointer));
             if(dragging) Txt(new Rect(1046,388,210,68),"松手取消",21,Faint);
+            else if(Mage && valid && bar[cursor].HasStrike)
+            {
+                Txt(new Rect(1046,388,210,34),"×3、×6 升阶",20,Sub);
+                Txt(new Rect(1046,422,210,34),"顺接三次触发星雨",20,Sub);
+            }
             else Txt(new Rect(1046,388,210,68),"拖把手换整格",22,Sub);
             for(int i=0;i<Groups.Length;i++)Strip(GroupTab(i,Groups.Length),i==0?"动作":i==1?"修饰":"元素",group==i,30);
             for(int i=0;i<Groups[group].cards.Length;i++)
@@ -271,6 +288,11 @@ namespace Moonwell.Dojo3D
                 {
                     Icon(id,new Rect(r.x+25,r.y+33,85,85));
                     Txt(new Rect(r.x+114,r.y,r.width-132,r.height),Name(id),36,Light);
+                }
+                else if(Mage && group==1)
+                {
+                    Txt(new Rect(r.x,r.y+26,r.width,54),Name(id),32,Light);
+                    Txt(new Rect(r.x,r.y+79,r.width,41),Groups[group].cards[i].caption,22,Sub);
                 }
                 else Txt(r,Name(id),29,Light);
             }

@@ -40,7 +40,7 @@ namespace Moonwell.Dojo3D
         // has its own baked timing, even when a rank shares its clip's pose.
         [Serializable] internal sealed class Pair
         {
-            public string id, left, right, template;
+            public string id, left, right, template, label;
 
             internal bool Contains(string action) => action == left || action == right;
 
@@ -146,6 +146,8 @@ namespace Moonwell.Dojo3D
                     c.id + " invalid or duplicate attack pair id: " + pair?.id);
                 Require(DojoTerms.Strike(pair.left) && DojoTerms.Strike(pair.right) && pair.left != pair.right,
                     c.id + "/" + pair.id + " requires two distinct attacks");
+                if (Wand) Require(!string.IsNullOrWhiteSpace(pair.label) && DojoWandCast.Known(pair.id),
+                    c.id + "/" + pair.id + " unknown wand combination");
                 Require(pairs.TryAdd((pair.left, pair.right), pair) && pairs.TryAdd((pair.right, pair.left), pair),
                     c.id + "/" + pair.id + " duplicate attack combination");
             }
@@ -222,8 +224,12 @@ namespace Moonwell.Dojo3D
 
         internal string Clip(string id, int rank, Recipe rule = null) =>
             !string.IsNullOrEmpty(rule?.clip) ? rule.clip.Replace("{rank}",rank.ToString()) :
-            clips.TryGetValue(id,out var template) ? template.Replace("{rank}",rank.ToString()) :
+            clips.TryGetValue(id,out var template) ? Wand && DojoTerms.Strike(id)
+                ? WandClip(template,Transitions.Tier(rank)) : template.Replace("{rank}",rank.ToString()) :
             Array.IndexOf(config.ranked,id) >= 0 ? id + rank : id;
+
+        internal string WandKey(string id) => clips[id];
+        static string WandClip(string key,int tier) => tier <= 1 ? key : key + tier;
 
         internal static string AirClip(string clip) => "air" + char.ToUpperInvariant(clip[0]) + clip.Substring(1);
 
@@ -249,7 +255,9 @@ namespace Moonwell.Dojo3D
                 foreach (string dominant in new[] { pair.left, pair.right })
                     for (int n = 1; n <= DojoSlot.MaxRank; n++)
                     {
-                        string clip = pair.Clip(dominant, n);
+                        // Wand pairs use the dominant gesture. The secondary
+                        // action changes the spell pattern, not the clip ID.
+                        string clip = Wand ? Clip(dominant,n) : pair.Clip(dominant, n);
                         Require(strike(clip), Id + "/" + pair.id + " missing clip " + clip);
                     }
             foreach (var rule in config.recipes)

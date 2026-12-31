@@ -56,7 +56,7 @@ namespace Moonwell.Dojo3D
         void PaintRecipes(DojoLoadout data)
         {
             int n=GroupCount(data.Profile);
-            for(int i=0;i<n;i++)Strip(ChoiceTab(i,n),RecipeGroups[i],recipeGroup==i,25);
+            for(int i=0;i<n;i++)Strip(ChoiceTab(i,n),Mage ? "法术预设" : RecipeGroups[i],recipeGroup==i,25);
             if(recipeGroup==ArtGroup)
                 for(int i=0;i<4;i++)Pad(ArtButton(i),inks[i],artPage==i);
             else if(recipeGroup==1 && KatanaPresets(data.Profile))
@@ -67,7 +67,7 @@ namespace Moonwell.Dojo3D
                 if(WaveRoute)for(int i=0;i<3;i++) Pad(WaveButton(i+3),"剑气 ×"+SampleRanks[i],sampleRank==SampleRanks[i]);
                 else Txt(WaveButton(4),"元素混搭",25,Sub);
             }
-            else Txt(new Rect(24,272,1232,75),"选择预设替换当前技能　·　可撤销",25,Sub);
+            else Txt(new Rect(24,272,1232,75),Mage ? "同格双攻融合　·　同名攻击 ×3、×6 升阶　·　替换后可撤销" : "选择预设替换当前技能　·　可撤销",25,Sub);
             for(int i=0;i<Options;i++)
             {
                 var title=Mage?SpellTitles[i]:recipeGroup==ArtGroup?samples[artPage][i].label:WaveRoute?wavePages[wavePage][i].label:

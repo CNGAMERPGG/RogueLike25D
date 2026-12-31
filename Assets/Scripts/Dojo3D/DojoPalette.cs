@@ -134,7 +134,12 @@ namespace Moonwell.Dojo3D
                     }
                     if (mods>0) detail+="+"+mods;
                 }
-                if (s.IsPair && s.Fused)
+                if (s.Profile.Wand && s.HasStrike)
+                {
+                    main=CastName(s);
+                    detail=s.Plan.WandCast.Tier+"阶"+(detail.Length==0?"":" "+detail);
+                }
+                else if (s.IsPair && s.Fused)
                 {
                     main=Part(s.First,s.FirstRank);
                     detail=(PairPart(s,s.Plan.Pair.left)+"+"+PairPart(s,s.Plan.Pair.right)).Replace(" ×","");
@@ -163,7 +168,8 @@ namespace Moonwell.Dojo3D
         {
             if (!s.Playable) return "暂存，补入动作后生效";
             string Part(string id,int rank) => TitleFor(id,s.Profile.Wand)+" ×"+rank;
-            string text=s.IsPair ? PairPart(s,s.Plan.Pair.left)+"＋"+PairPart(s,s.Plan.Pair.right)
+            string text=s.Profile.Wand && s.HasStrike ? CastStage(s) :
+                s.IsPair ? PairPart(s,s.Plan.Pair.left)+"＋"+PairPart(s,s.Plan.Pair.right)
                 : Part(s.First,s.FirstRank)+(s.Fused?"＋"+Part(s.Second,s.rank):"");
             if(s.IsPair && s.Fused) text=Part(s.First,s.FirstRank)+"＋"+text;
             string elements=ElementSummary(s);
@@ -221,7 +227,7 @@ namespace Moonwell.Dojo3D
         {
             Frame(new Rect(20,427,1080,179),Rim,Ink);
             for (int i=0; i<GroupCount(profile); i++)
-                Button(GroupRect(i),recipes ? RecipeGroups[i] : Groups[i].name,i==(recipes?recipeGroup:group),true,18);
+                Button(GroupRect(i),recipes ? Mage ? "法术预设" : RecipeGroups[i] : Groups[i].name,i==(recipes?recipeGroup:group),true,18);
             if (recipes)
             {
                 if (recipeGroup==ArtGroup) { ArtPicker(); return; }

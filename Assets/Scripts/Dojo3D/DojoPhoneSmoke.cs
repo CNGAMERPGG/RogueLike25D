@@ -75,6 +75,12 @@ namespace Moonwell.Dojo3D
                 foreach(var t in Swipe(key.x,key.y))yield return t;
                 Check(dojo.Active=="bolt" && dojo.MobileFeedback=="推射","wand shows actual cast");
                 foreach(var t in Swipe(panel.EditRect.center.x,44))yield return t;
+                foreach(var t in Swipe(713,48))yield return t;
+                foreach(var t in Swipe(900,615))yield return t;
+                var lastSpell=dojo.Loadout.left;
+                Check(lastSpell.Count==2 && lastSpell[1].Plan.WandCast.Pattern=="nova"
+                    && lastSpell[1].Clip=="slam3" && lastSpell[1].Plan.Affixes.echo==1,
+                    "touch picks charged nova preset");
                 foreach(var t in Swipe(517,49))yield return t;
                 Check(!panel.Mage && dojo.Editing && dojo.Loadout==load,"restore sword bars in editor");
                 foreach(var t in Swipe(1100,42))yield return t;

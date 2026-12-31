@@ -20,6 +20,7 @@ namespace Moonwell.Dojo3D
     // participate in compilation. The HUD and combat read the same snapshot.
     internal sealed class DojoPlan
     {
+        internal DojoWandCast WandCast { get; }
         internal string Id { get; }
         internal string Clip { get; }
         internal string RecipeId { get; }
@@ -55,7 +56,7 @@ namespace Moonwell.Dojo3D
                 if (DojoTerms.Basic(row.id)) first ??= row.id;
                 if (DojoTerms.Strike(row.id)) strike ??= row.id;
             }
-            var pair = rules.MatchPair(rows, strike);
+            var pair = rules.MatchPair(rows, rules.Wand ? first : strike);
             if (pair != null)
                 strike = Copies(rows, pair.left) >= Copies(rows, pair.right) ? pair.left : pair.right;
 
@@ -69,7 +70,13 @@ namespace Moonwell.Dojo3D
             RecipeId = Pair == null ? recipe?.id : motion == null ? Pair.id : motion + "-" + Pair.id;
             Rank = recipe?.fixedRank > 0 ? recipe.fixedRank : first == null ? 1 : Copies(rows, main);
             MotionRank = motion == null ? 1 : Copies(rows, motion);
-            Clip = Pair?.Clip(main, Rank, recipe) ?? rules.Clip(Id, Rank, recipe);
+            if (rules.Wand && DojoTerms.Strike(main))
+            {
+                string other = Pair == null ? null : main == Pair.left ? Pair.right : Pair.left;
+                WandCast = new DojoWandCast(rules, main, Rank, Pair, other == null ? 0 : Copies(rows, other));
+                Clip = rules.Clip(main,Rank);
+            }
+            else Clip = Pair?.Clip(main, Rank, recipe) ?? rules.Clip(Id, Rank, recipe);
 
             bool attack = DojoTerms.Strike(main);
             Dominant = attack ? main : null;
@@ -98,7 +105,7 @@ namespace Moonwell.Dojo3D
                 if (row.id == motion || row.id == main && !(recipe?.fixedRank > 0)) return row.rank;
                 // The partner contributes one copy for the path. Keep its
                 // remaining copies available if the player changes dominance.
-                if (Pair?.Contains(row.id) == true) return 1;
+                if (Pair?.Contains(row.id) == true) return rules.Wand ? row.rank : 1;
                 return recipe != null && recipe.counts.TryGetValue(row.id, out int cost) ? cost : 0;
             }
 
@@ -136,6 +143,8 @@ namespace Moonwell.Dojo3D
                             case DojoEffect.Delay: effect = Add(ref mods.delay, remaining); break;
                             case DojoEffect.Sunder: effect = Add(ref mods.sunder, remaining); break;
                             case DojoEffect.Multi: effect = Add(ref mods.multi, remaining); break;
+                            case DojoEffect.Seeker when rules.Wand: effect = Add(ref mods.seeker, remaining); break;
+                            case DojoEffect.Echo when rules.Wand: effect = Add(ref mods.echo, remaining); break;
                             default:
                                 if (DojoTerms.Strike(row.id) && rules.PowerPerSpare > 0) power = remaining;
                                 if (Attaches(DojoTerms.ElementOf(row.id), rules)) effect = remaining;

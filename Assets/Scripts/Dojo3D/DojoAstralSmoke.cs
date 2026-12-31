@@ -8,6 +8,70 @@ namespace Moonwell.Dojo3D
 {
     internal sealed partial class DojoSmoke
     {
+        IEnumerable CheckWandPatterns(DojoLoadout mage)
+        {
+            var profile=mage.Profile;
+            string[] attacks={"slash","reverse","rise","cleave","thrust"};
+            string[] keys={"bolt","sweep","lift","slam","crush"};
+            int combinations=0;
+            for(int a=0;a<5;a++)
+            {
+                bool valid=true;
+                for(int rank=1;rank<=6;rank++)
+                {
+                    var slot=new DojoSlot(attacks[a],rank).WithProfile(profile);
+                    string id=keys[a]+(rank==6?"3":rank>=3?"2":"");
+                    valid&=slot.Clip==id && dojo.Model.Contains(DojoWeaponRules.AirClip(id)) &&
+                        dojo.Model[id].key==keys[a] && slot.Plan.WandCast.Tier==dojo.Model[id].rank;
+                }
+                Check(valid,"six ranks and air clips for "+keys[a]);
+                for(int b=a+1;b<5;b++)
+                {
+                    var slot=new DojoSlot(attacks[a],3).Add(attacks[b],6)
+                        .Add("seeker",2).Add("multi").WithProfile(profile);
+                    var swapped=slot.MoveRow(1,0);
+                    var plan=slot.Plan.WandCast;
+                    Check(plan.Fused && plan.Pattern==swapped.Plan.WandCast.Pattern && plan.Tier==3 &&
+                        slot.Clip==keys[b]+"3" && swapped.Clip==slot.Clip &&
+                        slot.Plan.Enabled(attacks[a]) && slot.Plan.Enabled(attacks[b]),"symmetric "+plan.Pattern);
+                    foreach(var t in ResetPlayer()) yield return t;
+                    mage.left=new(){slot};
+                    Press(button:MouseButton.Left);yield return null;Press();
+                    float until=Time.time+1.4f;
+                    while(dojo.SpellCount==0 && Time.time<until)yield return null;
+                    int peak=dojo.SpellCount;
+                    while(Time.time<until && dojo.Hits<2)yield return null;
+                    Check(peak>1 && dojo.Hits>=2,"cast "+plan.Pattern);
+                    combinations++;
+                }
+            }
+            Check(combinations==10,"all distinct double attacks");
+            foreach(var t in ResetPlayer())yield return t;
+            var nova=new DojoSlot("thrust").Add("cleave",6).Add("multi",6).Add("seeker",6)
+                .Add("echo",6).Add("expand",2).Add("fire").Add("thunder").WithProfile(profile);
+            mage.left=new(){nova};
+            var loaded=DojoLoadout.Read(JsonUtility.ToJson(mage),false,null);
+            loaded.Equip(profile);
+            Check(loaded.left[0].Plan.WandCast.Pattern=="nova" && loaded.left[0].Plan.Affixes.echo==6,
+                "saved fusion and ranged modifiers");
+            foreach(var t in Tap(Key.Space))yield return t;
+            float end=Time.time+1.1f;
+            while(dojo.Position.y<1 && Time.time<end)yield return null;
+            Press(button:MouseButton.Left);yield return null;Press();
+            end=Time.time+1.1f;
+            while(dojo.SpellCount==0 && Time.time<end)yield return null;
+            Check(dojo.Active=="airSlam3" && dojo.SpellCount==34,"7 pulse nova + 3 echoes + 6 satellites");
+            end=Time.time+.41f;
+            while(Time.time<end)yield return null;
+            Pixels("AstralNova");
+            int early=dojo.Hits;
+            end=Time.time+3.6f;
+            while(dojo.SpellCount>0 && Time.time<end)yield return null;
+            Check(dojo.SpellCount==0 && dojo.Hits>early && dojo.Convergences==1 && dojo.Reactions>0,
+                "finite replay, one amplified reaction, no recursion");
+            foreach(var t in ResetPlayer())yield return t;
+        }
+
         IEnumerable CheckAstral()
         {
             var warrior=dojo.Loadout;
@@ -63,6 +127,21 @@ namespace Moonwell.Dojo3D
             end=Time.time+1;
             while(Time.time<end && dojo.Active!="idle")yield return null;
             Check(at==5 && dojo.Hits>=5 && dojo.TotalDamageDealt>150,"five chained spell impacts");
+            Check(dojo.StarRainCount==1,"three links call down exactly one shower");
+            foreach(var t in ResetPlayer())yield return t;
+            Check(dojo.StarRainCount==0,"reset clears star meter");
+            var strideStart=dojo.Position;
+            Press(Key.D);
+            end=Time.time+.31f;
+            while(Time.time<end)yield return null;
+            Check(dojo.Active=="run" && dojo.Position.x>strideStart.x+.84f,"WASD uses full stride");
+            Pixels("AstralStride");
+            Press();yield return null; yield return null;
+            var stop=dojo.Position;
+            end=Time.time+.20f;
+            while(Time.time<end)yield return null;
+            Check(dojo.Active=="idle" && Vector3.Distance(stop,dojo.Position)<.002f
+                && Vector3.Dot(dojo.Model.Body.forward,Vector3.right)>.97f,"stop in place without reversing toward cursor");
             foreach(var t in ResetPlayer())yield return t;
             foreach(var t in Tap(Key.F))yield return t;
             Press(button:MouseButton.Right);yield return null;Press();
@@ -132,6 +211,8 @@ namespace Moonwell.Dojo3D
             while(dojo.Reactions==0 && Time.time<end)yield return null;
             Press();yield return null;
             Check(dojo.Reactions>0 && dojo.LastReaction==DojoElements.Steam,"frost lift into fire impact");
+            Check(dojo.Convergences==1,"steam earns an additional updraft");
+            foreach(var t in CheckWandPatterns(mage)) yield return t;
             mage.left=basic;
             foreach(var t in Tap(Key.G))yield return t;
             Press(button:MouseButton.Left);

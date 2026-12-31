@@ -111,6 +111,13 @@ namespace Moonwell.Dojo3D
             Require(values != null && (values.Length == 1 || values.Length == data.tiers.Length) &&
                 Array.TrueForAll(values, NonNegative), $"{field} requires one non-negative value or one per tier");
 
+        internal int Tier(int rank)
+        {
+            int i = data.tiers.Length;
+            while (i > 1 && rank < data.tiers[i-1]) i--;
+            return i;
+        }
+
         float Value(float[] values, int rank)
         {
             int i = values.Length - 1;

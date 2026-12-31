@@ -470,7 +470,7 @@ namespace Moonwell.Dojo3D
             bool moving = Held && (mouse-down).sqrMagnitude >= 25;
             bool deleting = moving && source >= 0 && Bin.Contains(mouse);
             int over = SlotAt(mouse), gap = BoundaryAt(mouse);
-            Frame(new Rect(20,86,1080,323),Rim,Ink);
+            Frame(new Rect(20,86,1080,Mage?335:323),Rim,Ink);
             Text(39,88,165,49,WeaveTitle,24,Light,true);
             string hint = !Held && HeroRect.Contains(mouse) ? SwitchTitle : "拖顶部 === 移动整格    /    拖词条移动一行    /    拖到箭头插入";
             string binLabel = "移除整格";
@@ -547,13 +547,17 @@ namespace Moonwell.Dojo3D
                     }
                     Lines(rect,bar[i],lifted ? Faint : Light,moving && source==i ? sourceRow : -1,
                         over==i ? reorder : -1,firstRows[i]);
+                    if (Mage && bar[i].HasStrike)
+                        Text(rect.x,rect.yMax,rect.width,27,CastStage(bar[i]),16,lifted?Faint:Light,true,TextAnchor.MiddleCenter);
                 }
                 if (i == 0) continue;
                 Rect between = GapRect(i);
                 bool insert = moving && gap == i;
                 if (insert) Fill(between.center.x-2,between.y+7,4,between.height-14,Light);
                 Fill(between.x,between.center.y-18,between.width,36,Ink);
-                Text(between.x,between.y,between.width,between.height,insert?"＋":"→",24,Light,true,TextAnchor.MiddleCenter);
+                bool link=!insert && HasStarLink(bar,i);
+                if(link) Text(between.x,between.center.y-40,between.width,24,"连",15,Mint,true,TextAnchor.MiddleCenter);
+                Text(between.x,between.y,between.width,between.height,insert?"＋":"→",24,link?Mint:Light,true,TextAnchor.MiddleCenter);
             }
 
             Palette(bar,count,data.Profile);

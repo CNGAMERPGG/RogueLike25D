@@ -356,6 +356,7 @@ namespace Moonwell.Dojo3D
                 if (pause>0){pause-=step;continue;}
                 Step(step,walk,held);
             }
+            if(panel.Mage) DrawSpells();
             fx.Flush();
             Follow(1-Mathf.Exp(-7*Time.deltaTime));
         }

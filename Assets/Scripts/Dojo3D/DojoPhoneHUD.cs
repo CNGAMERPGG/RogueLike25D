@@ -75,7 +75,8 @@ namespace Moonwell.Dojo3D
         internal bool HudMenu(Vector2 p)=>GearRect.Contains(p)||EditRect.Contains(p)||StopRect.Contains(p);
         internal void Playing(int key,DojoSlot slot,bool draw)
         {
-            string attack=slot.IsPair?Name(slot.Plan.Pair.left)+"＋"+Name(slot.Plan.Pair.right):
+            string attack=Mage && slot.HasStrike ? CastName(slot) :
+                slot.IsPair?Name(slot.Plan.Pair.left)+"＋"+Name(slot.Plan.Pair.right):
                 slot.Fused?Name(slot.Second):Name(slot.First);
             TouchFeedback=draw?(slot.id=="rise"?"居合上挑":"居合逆横斩"):
                 slot.Fused?Name(slot.First)+"＋"+attack:attack;

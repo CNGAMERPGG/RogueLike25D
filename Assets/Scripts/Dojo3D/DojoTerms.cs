@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Moonwell.Dojo3D
 {
-    internal enum DojoEffect { None, Wave, Expand, Poise, Pull, Delay, Sunder, Multi, RecipeOnly }
+    internal enum DojoEffect { None, Wave, Expand, Poise, Pull, Delay, Sunder, Multi, RecipeOnly, Seeker, Echo }
 
     // The editor and the move compiler share a single catalogue. Array order is
     // display order only. Saved rows and weapon rules refer to the stable IDs.
@@ -30,6 +30,7 @@ namespace Moonwell.Dojo3D
         [Serializable] sealed class Catalog
         {
             public Group[] groups = null;
+            public Card[] ranged = null;
             [NonSerialized] internal Dictionary<string, Card> index;
         }
 
@@ -132,6 +133,17 @@ namespace Moonwell.Dojo3D
             }
             Require(elements == (DojoElement.Thunder | DojoElement.Frost | DojoElement.Fire | DojoElement.Wind),
                 "expected four distinct elements");
+            // Additional ranged terms participate in the same save vocabulary
+            // without taking a place in the sword's three visible groups.
+            foreach (var card in data.ranged ?? Array.Empty<Card>())
+            {
+                Require(Text(card?.id) && Text(card.name) && Text(card.help) && Text(card.caption)
+                    && !card.strike && !HasWhitespace(card.id) && card.id != "empty"
+                    && DojoMotion.Motion(card.id) == null && data.index.TryAdd(card.id, card)
+                    && names.Add(card.name.Trim()), "invalid or duplicate ranged term");
+                card.category = "modifier";
+                card.behavior = Parse<DojoEffect>(card.effect,"effect",card.id);
+            }
             return data;
         }
 

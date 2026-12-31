@@ -39,13 +39,51 @@ for(let p=0;p<g.position.count;p++){
 }
 int(g.position.count);
 for(let p=0;p<g.position.count;p+=3){int(p);int(p+2);int(p+1)}
-const height=world(j.Ear_R).y+.826*.746;
-assert(skullWidth/height<.345 && skullWidth/height>.31,'head proportion');
+const height=world(j.Ear_R).y+.826*.8;
+assert(skullWidth/height<.407 && skullWidth/height>.38,'head proportion');
 console.log('Body height, cheek width, ratio:',height,skullWidth,skullWidth/height);
+// At game speed the sole under load should not slide, and neither a late
+// cycle wrap nor a full-speed stride should make the mage stoop or snap.
+function verifyStride(id,speed,contact,reach) {
+ const {duration}=clips[id],frames=Math.ceil(duration*60);
+ pose(id,0);
+ const start=bones.map(b=>[b.position.clone(),b.quaternion.clone()]);
+ let drift=0,minY=Infinity,maxY=0,tilt=0;
+ for(let i=0;i<=frames;i++){
+  const phase=i/frames;
+  pose(id,duration*phase);
+  tilt=Math.max(tilt,world(j.Head).sub(world(j.Chest)).angleTo(vec().set(0,1,0)));
+  maxY=Math.max(maxY,cat.hip.position.y);
+  minY=Math.min(minY,cat.hip.position.y);
+  for(const {s,foot} of cat.limbs){
+   const u=(phase+(s<0?.5:0))%1;
+   if(u>contact)continue;
+   const {pitch}=id==='run'?cat.runAt(u):cat.stepAt(u);
+   const pivot=(pitch<0?-.135:.263)*.79;
+   const at=foot.localToWorld(vec().set(0,-.156*.813,pivot));
+   drift=Math.max(drift,Math.abs(at.z+speed*duration*u-reach-pivot));
+  }
+ }
+ for(const [i,b] of bones.entries()){
+  assert(b.position.distanceTo(start[i][0])<.00001 && b.quaternion.angleTo(start[i][1])<.00001,id+' loop: '+b.name);
+ }
+ console.log(id,'stride, foot drift, hip bounce, tilt (deg)',speed*duration,drift,maxY-minY,tilt*180/Math.PI);
+ assert(drift<.003 && maxY-minY<.082 && tilt<.19,id+' stance');
+}
+verifyStride('walk',1.95,.558,.398);
+verifyStride('run',4.1,.348,.333);
 int(Object.keys(clips).length);
 for(const clip of Object.values(clips)){
  const {id,duration,cuts}=clip;
  assert(cuts.every(c=>c.a<=c.hit&&c.hit<=c.b&&c.b<=clip.join&&clip.join<duration));
+ if(clip.rank>1){
+  const base=clips[clip.key];
+  assert(base.duration===duration && base.join===clip.join && base.contact===clip.contact);
+  pose(base.id,base.contact);
+  const baseL=world(j.Hand_L),baseR=world(j.Hand_R);
+  pose(id,base.contact);
+  assert(baseL.distanceTo(world(j.Hand_L))+baseR.distanceTo(world(j.Hand_R))>.2,id+' distinct gesture');
+ }
  const frames=Math.ceil(duration*60)+1;
  string(JSON.stringify(clip)); int(frames);
  let previousElbows;
@@ -68,9 +106,9 @@ for(const clip of Object.values(clips)){
   const rot=j.Star_Wand.getWorldQuaternion(new T.Quaternion());
   if(prev)maxChange=Math.max(maxChange,prev.angleTo(rot));
   prev=rot;
-  const elbows=cat.limbs.map(({low})=>low.quaternion.clone());
+  const elbows=cat.limbs.flatMap(({arm,low,leg,shin})=>[arm,low,leg,shin].map(b=>b.quaternion.clone()));
   if(previousElbows) elbows.forEach((rotation,index)=>{
-   assert(rotation.angleTo(previousElbows[index])<1.05,id+' elbow pole at frame '+k);
+   assert(rotation.angleTo(previousElbows[index])<1.05,id+' limb pole at frame '+k);
   });
   previousElbows=elbows;
  }

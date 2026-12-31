@@ -333,24 +333,26 @@ ball(focus,P.sun,[.152,.192,0],[.043,.043,.043],6,4);
 // scale: paw IK, the wand socket and the orbit retain orthonormal frames.
 const sizes = new Map();
 function fit(joint, x, y, z=x) { sizes.set(joint, v(x,y,z)); }
-const restHip = 1.523;
+// A little taller than the swordsman. Mid-stance must leave enough knee
+// flexion to keep the toe planted, even at a full diagonal stick tilt.
+const restHip = 1.191;
 hip.position.y = restHip;
 head.position.y = .963;
-fit(head,.72,.71,.725);
-fit(hip,.688,1,.756);
-fit(spine,.735,1,.8);
+fit(head,.795,.8,.8);
+fit(hip,.79,1,.812);
+fit(spine,.826,1,.856);
 const [oldThigh,oldShin,upper,forearm]=lengths;
-lengths.splice(0,4,.718,.704,.434,.44);
+lengths.splice(0,4,.562,.551,.384,.39);
 for(const {s,ear,leg,shin,foot,arm,low,hand} of limbs){
  ear.position.multiply(sizes.get(head));
- fit(ear,.735,.746,.763);
- leg.position.x=s*.12;
- arm.position.set(s*.247,.424,0);
- fit(leg,.79,lengths[0]/oldThigh,.835);
- fit(shin,.724,lengths[1]/oldShin,.722);
- fit(foot,.696,.805,.717);
- fit(arm,.69,lengths[2]/upper,.708);
- fit(low,.716,lengths[3]/forearm,.715);
+ fit(ear,.8,.8,.8);
+ leg.position.x=s*.138;
+ arm.position.set(s*.277,.431,0);
+ fit(leg,.866,lengths[0]/oldThigh,.883);
+ fit(shin,.805,lengths[1]/oldShin,.802);
+ fit(foot,.782,.813,.79);
+ fit(arm,.78,lengths[2]/upper,.79);
+ fit(low,.78,lengths[3]/forearm,.79);
  fit(hand,.93,.945,.93);
  shin.position.y=-lengths[0];foot.position.y=-lengths[1];
  low.position.y=-lengths[2];hand.position.y=-lengths[3];
@@ -361,7 +363,7 @@ for(const s of sides)j['Polaris'+s].position.x*=.858;
 fit(spin,.858,.858);
 for(const cape of panels) {
  cape.position.z=-.139;
- fit(cape,1.02,1.18,1.12);
+ fit(cape,.968,1.04,1.04);
 }
 for(const face of parts){
  const size=sizes.get(face.b);
@@ -391,7 +393,7 @@ const runSpeed=4.1,runStride=durations.run*runSpeed;
 const smooth=u=>{const x=clamp(u);return x*x*(3-2*x)};
 function stepAt(u){
  const stance=.558,travel=(1-stance)*stride;
- const reach=.410;
+ const reach=.398;
  let pitch,z,clearance=0;
  if(u<stance){
   pitch=-.158*(1-smooth(u/.105))+.455*smooth((u-.409)/.149);
@@ -402,26 +404,25 @@ function stepAt(u){
   z=reach-stance*stride+stride*t*t*(3-2*t)-travel*t;
   clearance=.134*sin(t*PI)**2;
  }
- const pivot=pitch<0?-.135:.263;
- const height=.157*cos(pitch)+pivot*sin(pitch)+clearance;
- z+=pivot*(1-cos(pitch))+.156*sin(pitch);
+ const height=sole(pitch)+clearance;
+ z+=pivotZ(pitch);
  return {height,z,pitch};
 }
-// Support occupies 38% of a stride. The two flight intervals are followed by
-// a low catch, a toe push, heel recovery and a forward reach. Tangents are
-// in units per stride so the foot is already travelling backwards at landing.
-const toeOff=.38,reach=.302,roll=.646,plant=-.073;
-const sole=p=>Math.max(.157*cos(p)+(p<0?-.135:.263)*sin(p),.136*cos(p)+.296*sin(p));
-const pivotZ=p=>(p<0?-.135:.263)*(1-cos(p))+.156*sin(p);
+// A near-silent, toe-led travelling step. Keep the foot near the ground,
+// with a short suspension instead of the swordsman's forceful heel kick.
+const toeOff=.348,reach=.333,roll=.564,plant=.114;
+const pivot=p=>(p<0?-.135:.263)*.79;
+const sole=p=>Math.max(.157*.813*cos(p)+pivot(p)*sin(p),.136*.813*cos(p)+.296*.79*sin(p));
+const pivotZ=p=>pivot(p)*(1-cos(p))+.156*.813*sin(p);
 // phase, ankle z, sole clearance, pitch, dz, dclearance, dpitch
 const runningSwing=[
  [toeOff,reach-runStride*toeOff+pivotZ(roll),0,roll,-runStride,0,0],
- [.451,-.639,.081,1.020,-1.30,1.84,5.51],
- [.525,-.665,.214,1.173,.81,1.05,-1.22],
- [.603,-.468,.230,.974,3.74,-.44,-4.56],
- [.704,-.038,.147,.471,4.27,-.59,-5.25],
- [.805,.356,.132,.042,2.58,-.215,-2.55],
- [.888,.476,.092,-.131,0,-1.044,0],
+ [.433,-.562,.047,.836,-.88,.96,2.55],
+ [.533,-.552,.136,.927,1.30,.55,-1.23],
+ [.630,-.313,.157,.710,3.59,-.17,-3.07],
+ [.722,.042,.125,.402,3.89,-.39,-3.37],
+ [.822,.359,.101,.139,2.35,-.26,-1.3],
+ [.890,.472,.079,.065,0,-.79,0],
  [1,reach+pivotZ(plant),0,plant,-runStride,0,0]
 ];
 function runAt(u){

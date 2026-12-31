@@ -1,4 +1,8 @@
 {
+  "ranged": [
+    { "id": "seeker", "effect": "Seeker", "name": "追踪", "caption": "引导弹道", "help": "飞弹转向，落点随目标修正。叠加增强追踪。" },
+    { "id": "echo", "effect": "Echo", "name": "回响", "caption": "延迟重放", "help": "稍后在原处重放法术，不递归。叠加提升次数和伤害。" }
+  ],
   "groups": [
     {
       "id": "action",
