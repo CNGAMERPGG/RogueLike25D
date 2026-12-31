@@ -672,6 +672,11 @@ namespace Moonwell.Dojo3D
             yield return null;
             dojo = FindAnyObjectByType<MoonDojo>();
             Check(dojo && dojo.Loadout != null && dojo.Count > 0, "MoonDojo initialized");
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dojo3dTouchOnly") >= 0)
+            {
+                foreach(var wait in VerifyPhone()) yield return wait;
+                yield break;
+            }
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dojo3dRimOnly") >= 0)
             {
                 foreach (var wait in CheckRim()) yield return wait;

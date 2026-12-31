@@ -236,8 +236,14 @@ namespace Moonwell.Dojo3D
             var item = DragItem;
             bool whole = Whole;
             CancelDrag();
-            int target = SlotAt(point), boundary = BoundaryAt(point);
-            bool clicked=(point-down).sqrMagnitude < 25;
+            Drop(data,point,from,row,item,whole,SlotAt(point),BoundaryAt(point),
+                (point-down).sqrMagnitude < 25,Bin.Contains(point),-1);
+        }
+
+        void Drop(DojoLoadout data,Vector2 point,int from,int row,DojoSlot item,bool whole,
+            int target,int boundary,bool clicked,bool remove,int toRow)
+        {
+            var bar=data.Bar(side);
             if (clicked)
             {
                 if (from >= 0) { cursor = cursor == from ? -1 : from; return; }
@@ -252,7 +258,7 @@ namespace Moonwell.Dojo3D
             var entry=item.Row(0);
             int focus=-1;
             var edited = new List<DojoSlot>(bar);
-            if (from >= 0 && Bin.Contains(point))
+            if (from >= 0 && remove)
                 RemoveSource(edited,from,row);
             else if (boundary >= 0 || target >= bar.Count)
             {
@@ -275,7 +281,7 @@ namespace Moonwell.Dojo3D
             }
             else if (target == from)
             {
-                int to = RowAt(from,bar[from],point);
+                int to = toRow>=0 ? toRow : RowAt(from,bar[from],point);
                 if (to < 0 || to == row) return;
                 edited[from] = bar[from].MoveRow(row,to);
             }
@@ -712,7 +718,10 @@ namespace Moonwell.Dojo3D
         public void Dispose()
         {
             CancelDrag();
-            if (font != null) UnityEngine.Object.Destroy(font);
+            if (font != null && !borrowedFont) UnityEngine.Object.Destroy(font);
+            if (disc) UnityEngine.Object.Destroy(disc);
+            foreach(var texture in glyphs.Values) UnityEngine.Object.Destroy(texture);
+            glyphs.Clear();
             font=null;
             label=null;
         }

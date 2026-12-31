@@ -109,9 +109,14 @@ namespace Moonwell.Dojo3D
             display.transform.SetParent(court,false);
             display.cullingMask=0;display.depth=0;
             display.clearFlags=CameraClearFlags.SolidColor;display.backgroundColor=Color.black;
-            rim=new FossilRim(court);
+            StartTouch();
             Resize();
-            SwitchArena();
+            if(touchEnabled) ResetCourt();
+            else
+            {
+                rim=new FossilRim(court);
+                SwitchArena();
+            }
         }
 
         // Weapon owners may bind another profile between actions. Existing
@@ -147,6 +152,7 @@ namespace Moonwell.Dojo3D
 
         void SwitchArena()
         {
+            if(touchEnabled) return;
             panel.CancelDrag();
             panel.Crag=!panel.Crag;
             stage.gameObject.SetActive(!OnCrag);
@@ -239,13 +245,18 @@ namespace Moonwell.Dojo3D
 
         void OnApplicationFocus(bool focused)
         {
-            if (!focused)panel?.CancelDrag();
+            if (!focused)
+            {
+                panel?.CancelDrag();
+                if(touchEnabled) OnApplicationPause(true);
+            }
         }
 
         void SetPaused(bool value)
         {
             panel.CancelDrag();
             panel.Paused=value;
+            if(!value && touchEnabled) panel.ShowTraining=false;
             // Keep the pose and combo cursor. Drop only unconsumed presses so
             // clicking Resume cannot also swing the weapon.
             nextAction=-1;
@@ -270,6 +281,11 @@ namespace Moonwell.Dojo3D
         void Update()
         {
             Resize();
+            if(touchEnabled)
+            {
+                if(ReadTouch(out var movement,out int pressed)) Simulate(movement,pressed);
+                return;
+            }
             var kb=Keyboard.current;
             var mouse=Mouse.current;
             if (kb!=null)
@@ -341,6 +357,11 @@ namespace Moonwell.Dojo3D
                 if(kb.leftShiftKey.wasPressedThisFrame)Queue(3);
             }
 
+            Simulate(walk,held);
+        }
+
+        void Simulate(Vector3 walk,int held)
+        {
             float dt=Mathf.Min(.10f,Time.deltaTime);
             // Resolve every blade even on a slow frame. Consume a press once per simulation.
             while(dt>.00001f)
@@ -517,6 +538,7 @@ namespace Moonwell.Dojo3D
             comboTime[button]=clip.duration+.46f;
             panel.Selected=button;
             label=(draw?"居合 · ":"")+DojoPanel.Summary(s);
+            if(touchEnabled) panel.Playing(button,s,draw);
             bool movement=id is "jump" or "dash" or "JF" or "FC";
             Vector3 priorFacing=facing;
             facing=movement && walk.sqrMagnitude>0?walk:aim;
@@ -618,7 +640,7 @@ namespace Moonwell.Dojo3D
             if(queueTime<=0){nextAction=-1;bufferedSteps=0;}
             int input=nextAction>=0?nextAction:held;
             if(input>=0)TryCast(input,walk);
-            bool holdingGuard = (move.id=="guard" || move.id=="perfect") && (lastButton switch
+            bool holdingGuard = (move.id=="guard" || move.id=="perfect") && (touchEnabled ? lastButton>=0 && buttons[lastButton]>=0 : lastButton switch
             {
                 0 or 1 => held==lastButton,
                 2 => Keyboard.current?.spaceKey.isPressed == true,
@@ -826,12 +848,15 @@ namespace Moonwell.Dojo3D
                 status="反应    "+combat.Caption;
             panel.Health=health;
             if(targets.Fighting) panel.DuelHint=DuelHint();
-            panel.Draw(Loadout,Count,status,Hits,targets.Total.ToString());
+            if(touchEnabled)
+                panel.PaintPhone(Loadout,Count,stick,touchHeld,touchSteer,guardTap>0 || bonusLife>0 || combat.Caption!=null ? status : null,Hits);
+            else panel.Draw(Loadout,Count,status,Hits,targets.Total.ToString());
         }
 
         void OnDestroy()
         {
             if (screen){view.targetTexture=null;screen.Release();Destroy(screen);}
+            if(touchEnabled) UnityEngine.InputSystem.EnhancedTouch.EnhancedTouchSupport.Disable();
             rim?.Dispose();actor?.Dispose();fx?.Dispose();targets?.Dispose();panel?.Dispose();
             if(court){Destroy(court.gameObject);MoonCourt.Release();}
         }
