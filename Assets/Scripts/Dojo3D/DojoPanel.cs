@@ -358,7 +358,7 @@ namespace Moonwell.Dojo3D
             bool Click(Rect r) => r.Contains(down) && r.Contains(pointer);
             if (Click(Close) || Click(Finish)) { Open=false; return; }
             if (Click(UndoButton)) { Undo(data); return; }
-            if (Click(Presets)) { recipes=!recipes; recipeGroup=KatanaPresets(data.Profile)?3:2; cursor=-1; return; }
+            if (Click(Presets)) { recipes=!recipes; recipeGroup=KatanaPresets(data.Profile)?5:2; cursor=-1; return; }
             if (Click(ModeRect)) { SwitchMode?.Invoke(); return; }
             if (Click(ArenaRect)) { SwitchArena?.Invoke(); return; }
             for (int i=0; i<GroupCount(data.Profile); i++)

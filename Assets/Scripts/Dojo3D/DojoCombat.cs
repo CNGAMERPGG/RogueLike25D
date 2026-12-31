@@ -27,9 +27,12 @@ namespace Moonwell.Dojo3D
             this.mods = mods;
         }
 
-        public bool Heavy => actionRank >= 3 || move.key is "iaiUp" or "iaiWide" or "iaiAir" or "iaiReturn" or "iaiTurn" or "iaiDive" || move.id == "JD";
+        public bool Heavy => actionRank >= 3 || move.key is "iaiUp" or "iaiWide" or "iaiAir" or "iaiReturn" or "iaiTurn" or "iaiDive" || move.LandingSlam(index);
         public bool Upper => move.key is "rise" or "b3" or "iaiUp" or "iaiTurn" or "iaiDive";
-        public Vector3 Center => move.id == "JD" ? ground : ground + facing*1.42f;
+        public Vector3 Center => move.LandingSlam(index) ? ground : ground + facing*1.42f;
+
+        float Sweep => move.MobileAttack || move.id=="FP"
+            ? Max(0,Vector3.Dot(ground-origin,facing)) : 0;
 
         bool InFan(Vector3 delta, float reach, float offset, float angle) =>
             delta.sqrMagnitude<=reach*reach && (delta.sqrMagnitude<.5f ||
@@ -61,19 +64,16 @@ namespace Moonwell.Dojo3D
                     // The hook only opens on the last beat. Its point and outside
                     // edge form one hit area, so an overlapping post takes one hit.
                     float depth=Vector3.Dot(delta,facing);
-                    if (depth>=-.32f && depth<=reach+.25f &&
+                    if (depth>=-.32f-(move.key=="b4" ? Sweep : 0) && depth<=reach+.25f &&
                         (delta-depth*facing).sqrMagnitude<=move.width*move.width) return true;
                     return move.key=="b4" && index==move.cuts.Length-1 && InFan(delta,reach,24,move.angle);
                 case "thrust":
                     float z=Vector3.Dot(delta,facing);
-                    // A long dash-thrust can pass a post before its hit frame.
-                    // Cover the swept lane once, keeping the usual forward reach.
-                    float swept=move.id=="FP" ? Mathf.Max(0,Vector3.Dot(ground-origin,facing)) : 0;
-                    return z>=-swept-.64f && z<=reach+.25f && (delta-z*facing).sqrMagnitude<.82f;
+                    return z>=-Sweep-.64f && z<=reach+.25f && (delta-z*facing).sqrMagnitude<.82f;
                 case "slash":angle=actionRank==6 && index>0?360:actionRank>=4?282:actionRank>=3?270:actionRank==2?132:120;break;
                 case "reverse":angle=index==3?165:index==2?147:actionRank>=3?139:actionRank==2?128:120;break;
                 case "rise":angle=82;break;
-                case "cleave":angle=move.id=="JD"?360:actionRank>=3?142:96;break;
+                case "cleave":angle=move.LandingSlam(index)?360:actionRank>=3?142:96;break;
             }
             return delta.magnitude<=reach && (delta.sqrMagnitude<.5f || Vector3.Angle(facing,delta)<=angle*.5f+7);
         }

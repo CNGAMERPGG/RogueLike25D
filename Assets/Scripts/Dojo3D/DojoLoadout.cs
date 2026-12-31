@@ -43,6 +43,9 @@ namespace Moonwell.Dojo3D
         public bool Playable => id != "empty";
         public bool HasStrike => Dominant != null;
         public bool IsPair => Plan.Pair != null;
+        // A ranked movement already contains every impact. Legacy single-cut
+        // movement clips still use the original damage compensation.
+        public bool RankedMotion => Plan.RankedMotion;
         public string Dominant => Plan.Dominant;
         public bool Fused => DojoMotion.Motion(id) != null;
         public string First => DojoMotion.Motion(id) ?? id;

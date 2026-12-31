@@ -12,19 +12,24 @@ namespace Moonwell.Dojo3D
 #pragma warning disable 0649
         [Serializable] internal class Cut
         {
-            public float a,b,hit;
+            public float a,b,hit,yaw;
             public int damage;
         }
 
         [Serializable] internal class Move
         {
-            public string id,key,label,dominant;
+            public string id,key,label,dominant,motion;
             public int rank;
             public float duration,join,seat,contact,reach,radius,angle,width,lift,hang,landing;
             public Cut[] cuts;
             [NonSerialized] public float[] samples;
             [NonSerialized] public int frames;
 
+            public bool MobileAttack => motion is "jump" or "dash";
+            public bool LandingSlam(int cut) => id=="JD" ||
+                (motion=="jump" && key=="cleave" && cut==cuts.Length-1);
+            public bool Evading(float time) => id=="dash" ? time<=.164f :
+                (motion=="dash" || id.Length==2 && id.Contains("F")) && time<=.09f;
             public float FrameAt(float t) => Mathf.Clamp01(t/duration)*(frames-1);
 
             public float TravelAt(float t)
@@ -95,6 +100,23 @@ namespace Moonwell.Dojo3D
             skin.bones=bones;skin.rootBone=bones[0];skin.sharedMesh=mesh;skin.sharedMaterial=ink;
             skin.localBounds=new Bounds(Vector3.up,Vector3.one*12);
             skin.updateWhenOffscreen=true;
+            ReadMotions(r);
+            // Read the add-on against this exact skeleton. A stale pack must not
+            // silently bind a channel to another bone when an artist edits the rig.
+            var mobile=Resources.Load<TextAsset>("Dojo3D/SootMobility");
+            if (!mobile) throw new InvalidDataException("Missing Dojo3D/SootMobility.bytes");
+            using var extra=new BinaryReader(new MemoryStream(mobile.bytes));
+            if(extra.ReadInt32()!=306 || extra.ReadInt32()!=n) throw new InvalidDataException("Dojo mobility version");
+            foreach(var bone in bones)
+                if(Text(extra)!=bone.name) throw new InvalidDataException("Dojo mobility skeleton: "+bone.name);
+            ReadMotions(extra);
+            DojoWeaponRules.Default.ValidateClips(Contains);
+            Sample(moves["idle"],0,1);
+        }
+
+        void ReadMotions(BinaryReader r)
+        {
+            int n=bones.Length;
             int count=r.ReadInt32();
             for (int j=0;j<count;j++)
             {
@@ -106,8 +128,7 @@ namespace Moonwell.Dojo3D
                     throw new EndOfStreamException(move.id);
                 moves.Add(move.id,move);
             }
-            DojoWeaponRules.Default.ValidateClips(Contains);
-            Sample(moves["idle"],0,1);
+            if(r.BaseStream.Position!=r.BaseStream.Length) throw new InvalidDataException("Trailing Dojo motion data");
         }
         internal void SetHurt(float value) => ink.SetFloat("_Hurt",value);
 

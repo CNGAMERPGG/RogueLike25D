@@ -57,7 +57,8 @@ namespace Moonwell.Dojo3D
         internal bool GuardImpact => guardImpact;
 
         Move move,pose,air;
-        Vector3 cameraFocus,ground,origin,aim,facing;
+        Vector3 cameraFocus,ground,origin,aim,facing,cutStart;
+        float leadEnd,leadRate;
         float clock,travel,airTime,airScale,residual,drawHeight,speed,fade,transition,pause,bonus,bonusLife,damageScale;
         int airJumps,serial,nextAction,actionRank,drawRank;
         int lastButton=-1, lastJumpSlot=-1, dashStep, bufferedSteps;
@@ -382,12 +383,13 @@ namespace Moonwell.Dojo3D
             label=standing?(next.id=="run"?"移动":"待机"):next.label;
             clock=travel=fade=0;speed=damageScale=dashScale=1;
             transition=blend;
-            origin=ground;
+            origin=cutStart=ground;
+            leadEnd=0;
             serial+=8;
         }
 
         bool GroundPair(DojoSlot next) =>
-            !standing && move.cuts.Length>0 && move.id.Length!=2 && next.HasStrike && !next.Fused &&
+            !standing && move.cuts.Length>0 && next.HasStrike &&
             air==null && airJumps==0 && Position.y<=.01f;
 
         bool NeedsRecovery(DojoSlot next) =>
@@ -462,7 +464,7 @@ namespace Moonwell.Dojo3D
             else nextAction=-1;
             nextSlot[button]=(index+1)%chain.Count;
             lastButton=button;
-            lastJumpSlot=jumps?index:-1;
+            lastJumpSlot=s.id=="jump"?index:-1;
             Move prior=move;
             bool linked=!standing && clock>=prior.join;
             int oldRank=actionRank;
@@ -479,7 +481,7 @@ namespace Moonwell.Dojo3D
             string id=drawClip ?? s.Clip;
             var clip=actor[id];
             float skip=0;
-            if(linked && GroundPair(authored))
+            if(linked && GroundPair(s) && !clip.MobileAttack)
                 skip=DojoChain.Trim(prior,clip,oldRank,clock,rules.Blend,rules);
             else if(linked && clip.cuts.Length>0)
                 skip=rules.MobileTrim(prior.key,clip.key,oldRank,clip.cuts[0].a);
@@ -504,7 +506,14 @@ namespace Moonwell.Dojo3D
                 air=null;
             }
             dashScale=s.First=="dash" || s.Second=="dash" ? Mobility(s.DashRank) : 1f;
-            if(skip>0)
+            if(skip>0 && clip.MobileAttack)
+            {
+                // A mounted attack has root motion from its first frames. Shorten
+                // preparation without skipping takeoff or teleporting down the path.
+                leadEnd=clip.cuts[0].a;
+                leadRate=leadEnd/(leadEnd-Mathf.Min(skip,leadEnd*.35f));
+            }
+            else if(skip>0)
             {
                 clock=skip;
                 // Start at the sampled root, spreading the skipped step over
@@ -537,10 +546,10 @@ namespace Moonwell.Dojo3D
                 }
                 residual=Mathf.Max(0,Position.y);
             }
-            if(s.Fused && clip.cuts.Length>0 && actionRank>1)
+            if(s.Fused && !s.RankedMotion && !clip.MobileAttack && clip.cuts.Length>0 && actionRank>1)
             {
-                // Fusions have one baked move. Scale its damage by the matching grounded
-                // upgrade, including all hits of a multi-hit attack, without replaying it.
+                // Custom v1 weapons may still bind a single unranked clip. Only
+                // those clips need the legacy total-damage compensation.
                 var weapon=s.Profile;
                 damageScale=TotalDamage(actor[weapon.Clip(clip.key,actionRank)])/TotalDamage(actor[weapon.Clip(clip.key,1)]);
             }
@@ -601,7 +610,13 @@ namespace Moonwell.Dojo3D
                 facing=walk.sqrMagnitude>0?walk:aim;
             }
             float prev=clock;
-            clock+=dt*speed;fade+=dt;
+            if(clock<leadEnd)
+            {
+                float quick=Mathf.Min(dt,(leadEnd-clock)/leadRate);
+                clock+=quick*leadRate+(dt-quick);
+            }
+            else clock+=dt*speed;
+            fade+=dt;
             if(standing)clock%=move.duration;
             if(move.key=="charge" && clock>=move.join)drawRank=actionRank;
             // The baked block includes recoil at contact even when no one
@@ -644,6 +659,7 @@ namespace Moonwell.Dojo3D
                     // time, leaving a short grounded window before the sheath expires.
                     if(move.id=="JC" && clock>=move.join)
                         y*=1-Mathf.SmoothStep(0,1,(clock-move.join)/speed/.31f);
+                    if(move.MobileAttack && clock>=move.landing) y=0;
                     if(fusedPeak>0 && y<=0)air=null;
                 }
             }
@@ -662,6 +678,12 @@ namespace Moonwell.Dojo3D
             if (combat.Impact && soundGate <= 0) { Sound("hit"); soundGate=.09f; }
             if(move.id=="jump" || move.id=="dash" || move.key=="charge" || move.id=="guard" || move.id=="perfect" || move.id=="thrust6")
                 fx.Move(move.id=="thrust6"?"flight":move.key,Mathf.Clamp01(clock/move.duration),Position,facing);
+            else if(move.MobileAttack)
+            {
+                bool ride=move.key=="thrust" && move.rank==6;
+                float end=move.motion=="jump"?move.landing:move.join;
+                if(clock<end) fx.Move(ride?"flight":move.motion,clock/end,Position,facing);
+            }
             else if(move.id.Length==2)
                 fx.Move(move.id[0]=='J'?"jump":"dash",Mathf.Clamp01(clock/move.duration),Position,facing);
             for(int j=0;j<move.cuts.Length;j++)
@@ -670,7 +692,7 @@ namespace Moonwell.Dojo3D
                 if(clock>=c.a && prev<c.b)
                 {
                     if(prev<c.a)Sound(move.key=="thrust"?"stab":actionRank>=3?"spin":"slash");
-                    fx.Swing(serial+j,move.key,actionRank,j+1,origin,Position,facing,actor.Hilt,actor.Tip,
+                    fx.Swing(serial+j,move.key,actionRank,j+1,origin,Position,CutFacing(c),actor.Hilt,actor.Tip,
                         Mathf.InverseLerp(c.a,c.b,clock));
                 }
                 if(prev<c.hit && clock>=c.hit)Strike(j,c.damage);
@@ -703,11 +725,22 @@ namespace Moonwell.Dojo3D
             }
         }
 
+        Vector3 CutFacing(DojoActor.Cut cut) =>
+            cut.yaw==0 ? facing : Quaternion.AngleAxis(cut.yaw,Vector3.up)*facing;
+
+        partial void ObserveStrike(DojoStrike strike);
+
         void Strike(int index,int damage)
         {
+            // A thrust only sweeps the distance since its previous beat. A
+            // returning edge turns its hitbox and wave, never the locomotion.
+            Vector3 direction=CutFacing(move.cuts[index]);
             var strike=new DojoStrike(move,actionRank,index,Mathf.RoundToInt(damage*damageScale*active.PowerScale),
-                origin,ground,facing,active);
-            fx.Hit(move.id=="JD"?"JD":move.key,actionRank,origin,Position,facing);
+                move.MobileAttack?cutStart:origin,ground,direction,active);
+            cutStart=ground;
+            bool airborneImpact=move.motion=="jump" && (move.key is "cleave" or "b5") && index<move.cuts.Length-1;
+            if(!airborneImpact) fx.Hit(move.LandingSlam(index)?"JD":move.key,actionRank,origin,Position,direction);
+            ObserveStrike(strike);
             if (combat.Strike(strike))
             {
                 pause=strike.Heavy?.032f:.017f;

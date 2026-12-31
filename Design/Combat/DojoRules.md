@@ -14,7 +14,11 @@
 
 ## 同格如何选招
 
-太刀的 `pairs` 先用首个攻击向下找第一个可配对的攻击。每条配方有唯一的 `b数字` 编号和两个不同的攻击 `left`、`right`。输入顺序可逆，同份时优先 `left`。主导动作消耗其全部份数并决定节拍，另一种消耗一份决定刀路。双攻击的动画名按编号、主导动作首字母大写和等级拼接，例如 `b2Reverse6`。配置新组合时需同时提供两种主导、每种六档的片段，并同步命中形状和衔接键。带移动时暂时只用主导攻击匹配移动配方，失效的跳跃移除后重新解析，不改存档原始行。
+太刀的 `pairs` 先用首个攻击向下找第一个可配对的攻击。每条配方有唯一的 `b数字` 编号和两个不同的攻击 `left`、`right`。输入顺序可逆，同份时优先 `left`。主导动作消耗其全部份数并决定节拍，另一种消耗一份决定刀路。双攻击的动画名按编号、主导动作首字母大写和等级拼接，例如 `b2Reverse6`。配置新组合时需同时提供两种主导、每种六档的片段，并同步命中形状和衔接键。带移动时根据主导攻击匹配移动配方，保留 `Plan.Pair` 和 `slot.Fused`。失效的跳跃移除后重新解析，不改存档原始行。
+
+- 以闪避＋逆横斩 ×6＋下劈为例，旧存档投影仍为 `FR`，编译后的 `RecipeId` 是 `dash-b2`，实际播放 `Fb2Reverse6`。单攻模板 `FR{rank}` 区分六档，双攻模板 `F{pair}` 在地面双攻片段前加移动前缀。跳攻对应 `J`。同一组合的两种主导都应提供模板。
+- `slot.RankedMotion` 表示应按每刀结算。旧武器只提供未分级位移片段时保留单刀倍率兼容。带移动的片段按 `motion` 区分滑步与跳攻，`landing` 记录跳攻触地秒数，`cuts[].yaw` 只改变这一刀的攻击判定和剑气朝向。
+- 位移烘焙使用相同的骨骼序和地面攻击采样。更新 `tools/Dojo3D/source/katana-jumps.js` 或 `katana-slides.js` 后运行 `npm run bake`。每个攻击只能有一条移动路径，最后一刀结束与落地均不得晚于 `join`。
 
 其余配方按下列规则匹配。
 
@@ -63,7 +67,7 @@ loadout.Equip(rules, actor);
 ## 调整连段
 
 - `tiers` 为从 1 起严格递增的等级门槛，最高 6。太刀的 `[1,3,6]` 对应 1～2、3～5、6 级。分档数组可填一个通用值，或每档一个非负值。
-- `links` 按动画的 `from`、`to` 键匹配。地面攻击未列出的组合等完整收招，`lead:[0]` 可提前衔接但保留下招前摇，正值按下招档位跳过部分前摇（秒）。上招档位的 `recoveryScale` 调整收益，晚于衔接点加 `fadeDelay` 后逐渐衰减，首段命中前保留 `blend`。移动衔接另由 `mobile`、`mobileLead` 和 `mobileLimit` 控制。
+- `links` 按动画的 `from`、`to` 键匹配。地面攻击未列出的组合等完整收招，`lead:[0]` 可提前衔接但保留下招前摇，正值按下招档位跳过部分前摇（秒）。上招档位的 `recoveryScale` 调整收益，晚于衔接点加 `fadeDelay` 后逐渐衰减，首段命中前保留 `blend`。移动衔接另由 `mobile`、`mobileLead` 和 `mobileLimit` 控制。进入位移攻击时只压缩首刀前的准备时间，保留完整起跳和切入路径。
 - 显式蓄力时，`seats` 按上招及其档位覆盖收刀秒数，缺项沿用动画值。实际时长为 `max(chargeMinimum, 收刀秒数 × (1 − (蓄力等级 − 1) × chargeReduction)) + chargeTail`。`chargeHold` 控制完成后的等待时间。`finishBeforeCharge` 列出的动作先完成收势再允许蓄力。
 - `draws` 将蓄力后的逆横斩、上挑映射到 `iaiWide`、`iaiUp`，`clip`、`slide`、`air` 分别对应地面、滑步和空中收刀，片段名追加下招等级。移动出口可省略，未定义时下一格执行原动作。`drawDamage` 必须按六个蓄力等级逐一给出正倍率。无居合的时序可以省略 `draws` 和 `seats`。
 
@@ -73,4 +77,4 @@ loadout.Equip(rules, actor);
 - 全新效果须补齐分配、战斗结算与表现。新武器可复用已有动作，独立骨架和新动画仍需制作并接入。分级动画按 `ranked` 拼接等级，配方也可用 `clip` 指定已有片段或含 `{rank}` 的模板。
 - 分别用 `DojoTerms.Validate(json)`、`DojoTransitionRules.FromJson(json)`、`DojoWeaponRules.FromJson(json)` 检查配置。武器解析仍会加载其 `transitions` 资源。用 `rules.ValidateClips(actor.Contains)` 核对分级和配方片段，另实测衔接键、居合及命中时机。
 - Unity 菜单 `RogueLike25D → Open Moonwell Dojo 3D` 打开场景，重新进入 Play。测试同格调序、横斩接横斩与逆横斩的差异、三种收刀姿势的六个居合出口、切换规则后行序和份数是否保留。
-- 自动回归可通过 Unity 的 `-batchmode -quit -executeMethod Moonwell.Dojo3D.Editor.Dojo3DVerification.Build` 生成测试程序。运行 `Build\DojoCheck\DojoCheck.exe -batchmode -dojo3dVerify -logFile DojoCheck.log`，检查退出码 0 和日志 `[DojoSmoke] OK`。该入口调用 `DojoWeaveCheck.Run()`，另加 `-dojo3dFusionOnly` 单跑双攻击及居合专项，新增配置仍需补充对应断言。
+- 自动回归可通过 Unity 的 `-batchmode -quit -executeMethod Moonwell.Dojo3D.Editor.Dojo3DVerification.Build` 生成测试程序。运行 `Build\DojoCheck\DojoCheck.exe -batchmode -dojo3dVerify -logFile DojoCheck.log`，检查退出码 0 和日志 `[DojoSmoke] OK`。该入口调用 `DojoWeaveCheck.Run()`，另加 `-dojo3dFusionOnly` 单跑双攻击及居合专项，或 `-dojo3dMobilityOnly` 单跑位移融合。新增配置仍需补充对应断言。

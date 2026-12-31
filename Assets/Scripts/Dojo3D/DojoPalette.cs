@@ -8,7 +8,7 @@ namespace Moonwell.Dojo3D
     {
         static DojoTerms.Group[] Groups => DojoTerms.Groups;
 
-        static readonly string[] RecipeGroups = { "基础连段", "剑气试招", "元素反应", "同格融合", "收刀居合" };
+        static readonly string[] RecipeGroups = { "基础连段", "剑气试招", "元素反应", "同格融合", "收刀居合", "位移攻击", "位移双攻" };
         readonly DojoSlot[][] BasicRecipes =
         {
             new[] { new DojoSlot("slash"), new DojoSlot("reverse"), new DojoSlot("rise",3), new DojoSlot("cleave",3) },
@@ -55,6 +55,24 @@ namespace Moonwell.Dojo3D
             new[] { new DojoSlot("FC"), new DojoSlot("rise",6), new DojoSlot("cleave") },
             new[] { new DojoSlot("JC"), new DojoSlot("rise",3), new DojoSlot("cleave") }
         };
+        readonly DojoSlot[][] MobileRecipes =
+        {
+            new[] { new DojoSlot("FR",6), new DojoSlot("slash") },
+            new[] { new DojoSlot("JD",6), new DojoSlot("rise") },
+            new[] { new DojoSlot("FP",6), new DojoSlot("slash") },
+            new[] { new DojoSlot("JR",6), new DojoSlot("slash") },
+            new[] { new DojoSlot("FU",6), new DojoSlot("cleave") },
+            new[] { new DojoSlot("JP",6), new DojoSlot("slash") }
+        };
+        readonly DojoSlot[][] MobilePairs =
+        {
+            new[] { new DojoSlot("FH",6).Add("cleave"), new DojoSlot("charge"), new DojoSlot("reverse") },
+            new[] { new DojoSlot("FR",6).Add("cleave"), new DojoSlot("slash") },
+            new[] { new DojoSlot("FP",3).Add("reverse"), new DojoSlot("slash") },
+            new[] { new DojoSlot("JU",6).Add("slash"), new DojoSlot("cleave") },
+            new[] { new DojoSlot("JD",6).Add("reverse"), new DojoSlot("slash") },
+            new[] { new DojoSlot("JP",6).Add("cleave"), new DojoSlot("rise") }
+        };
         static DojoSlot[] Pair(string a,string b) => new[] { new DojoSlot("slash").Add("wave").Add(a).Add(b) };
         int group, recipeGroup;
         internal int Group
@@ -67,7 +85,8 @@ namespace Moonwell.Dojo3D
             !recipes ? Groups.Length : KatanaPresets(profile) ? RecipeGroups.Length : 3;
         DojoSlot[][] ActiveRecipes => recipeGroup switch
         {
-            1 => WaveRecipes, 2 => ReactionRecipes, 3 => FusionRecipes, 4 => DrawRecipes, _ => BasicRecipes
+            1 => WaveRecipes, 2 => ReactionRecipes, 3 => FusionRecipes, 4 => DrawRecipes,
+            5 => MobileRecipes, 6 => MobilePairs, _ => BasicRecipes
         };
 
         static string Name(string id) => DojoTerms.Lookup(id)?.name ?? "缺失词条";
@@ -117,7 +136,12 @@ namespace Moonwell.Dojo3D
                     }
                     if (mods>0) detail+="+"+mods;
                 }
-                if (s.IsPair)
+                if (s.IsPair && s.Fused)
+                {
+                    main=Part(s.First,s.FirstRank);
+                    detail=(PairPart(s,s.Plan.Pair.left)+"+"+PairPart(s,s.Plan.Pair.right)).Replace(" ×","");
+                }
+                else if (s.IsPair)
                 {
                     // Both actions occupy the compact HUD. The editor still lists
                     // the individual modifier and element rows below them.
@@ -134,7 +158,7 @@ namespace Moonwell.Dojo3D
             var cached=labels[tab,i];
             bool split=cached.detail.Length>0;
             Text(x+1,y,87,split?22:43,cached.main,15,s.Playable?Light:Sub,false,TextAnchor.MiddleCenter);
-            if (split) Text(x+1,y+21,87,22,cached.detail,15,Sub,false,TextAnchor.MiddleCenter);
+            if (split) Text(x+1,y+21,87,22,cached.detail,s.IsPair && s.Fused ? 12 : 15,Sub,false,TextAnchor.MiddleCenter);
         }
 
         public static string Summary(DojoSlot s)
@@ -142,6 +166,7 @@ namespace Moonwell.Dojo3D
             if (!s.Playable) return "暂存，补入动作后生效";
             string text=s.IsPair ? PairPart(s,s.Plan.Pair.left)+"＋"+PairPart(s,s.Plan.Pair.right)
                 : Part(s.First,s.FirstRank)+(s.Fused?"＋"+Part(s.Second,s.rank):"");
+            if(s.IsPair && s.Fused) text=Part(s.First,s.FirstRank)+"＋"+text;
             string elements=ElementSummary(s);
             return elements.Length>0 ? text+" · "+elements : text;
         }
@@ -177,7 +202,7 @@ namespace Moonwell.Dojo3D
             return "";
         }
 
-        internal static Rect GroupRect(int i) => new Rect(38+134*i,436,125,40);
+        internal static Rect GroupRect(int i) => new Rect(38+113*i,436,105,40);
         internal static Rect ActionRect(int index,int group=0)
         {
             float step=1053f/Groups[group].cards.Length;
@@ -192,7 +217,7 @@ namespace Moonwell.Dojo3D
                 Button(GroupRect(i),recipes ? RecipeGroups[i] : Groups[i].name,i==(recipes?recipeGroup:group),true,18);
             if (recipes)
             {
-                Text(710,434,367,45,"＋ 同格    → 分格    点选替换，可撤销",16,Sub,false,TextAnchor.MiddleRight);
+                Text(830,434,254,45,"＋ 同格   → 分格   可撤销",16,Sub,false,TextAnchor.MiddleRight);
                 var list=ActiveRecipes;
                 for (int i=0; i<list.Length; i++)
                 {

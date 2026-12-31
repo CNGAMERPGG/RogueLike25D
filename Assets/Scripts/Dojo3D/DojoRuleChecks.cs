@@ -34,6 +34,31 @@ namespace Moonwell.Dojo3D
             throw new InvalidOperationException("[DojoRules] accepted " + message);
         }
 
+        static void CheckMotionClips()
+        {
+            var moves = new[] { ("jump", "J"), ("dash", "F") };
+            var attacks = new[] { ("slash", "H"), ("reverse", "R"), ("rise", "U"), ("cleave", "D"), ("thrust", "P") };
+            foreach (var (motion, prefix) in moves)
+            foreach (var (attack, code) in attacks)
+            for (int rank = 1; rank <= DojoSlot.MaxRank; rank++)
+            for (int count = 1; count <= DojoSlot.MaxRank; count++)
+            {
+                string key = prefix + code;
+                var slot = new DojoSlot(attack, rank).Add(motion, count);
+                var compact = new DojoSlot(key, rank, count);
+                Check(slot.id == key && slot.Clip == key + rank && slot.RankedMotion && !slot.IsPair &&
+                    slot.First == motion && slot.Second == attack && slot.motionRank == count &&
+                    slot.Plan.Use(motion).Skill == count && slot.Plan.Use(attack).Skill == rank &&
+                    compact.Clip == slot.Clip && compact.motionRank == count && compact.RowCount == 2,
+                    key + " attack rank and movement copies are independent");
+            }
+            foreach (string key in new[] { "jump", "dash", "JF", "JC", "FC" })
+            {
+                var slot = new DojoSlot(key, 4, 3);
+                Check(slot.Clip == key && !slot.RankedMotion && !slot.IsPair, "unchanged movement " + key);
+            }
+        }
+
         static void CheckPairs(DojoWeaponRules katana)
         {
             var expected = new[]
@@ -59,6 +84,15 @@ namespace Moonwell.Dojo3D
                         slot.id == id && slot.rank == rank && slot.Dominant == main && slot.Clip == clip &&
                         flipped.id == id && flipped.Dominant == main && flipped.Clip == clip,
                         clip + " ranked pair in either input order");
+
+                    var flying = slot.Add("jump", b);
+                    var sliding = flipped.Add("dash", a).MoveRow(2, 0);
+                    Check(flying.IsPair && flying.Fused && flying.RankedMotion && flying.Second == main &&
+                        flying.Clip == "J" + clip && flying.Plan.RecipeId == "jump-" + id && flying.JumpRank == b &&
+                        sliding.IsPair && sliding.Fused && sliding.RankedMotion && sliding.Second == main &&
+                        sliding.Clip == "F" + clip && sliding.Plan.RecipeId == "dash-" + id && sliding.DashRank == a &&
+                        flying.Plan.Use(main).Skill == rank && sliding.Plan.Use(main == left ? right : left).Skill == 1,
+                        clip + " movement preserves paired attack and independent ranks");
                 }
             }
 
@@ -75,15 +109,23 @@ namespace Moonwell.Dojo3D
                 mixed.Plan.Primary == DojoElement.Fire && mixed.Plan.Affixes.PowerScale == 1,
                 "first compatible partner, unused copies, element and wave");
 
-            var jump = new DojoSlot("cleave", 2).Add("slash", 3).Add("jump", 2).Add("fire");
+            var jump = mixed.Add("jump", 2).Add("expand", 3).Add("poise").Add("pull", 2)
+                .Add("delay", 3).Add("multi", 4).Add("sunder", 5).Add("thunder", 3);
             var air = jump.AirborneStrike();
-            Check(!jump.IsPair && jump.Clip == "JH" && jump.rank == 3 && jump.JumpRank == 2 &&
-                jump.Plan.Use("cleave").Reserve == 2 && air.Clip == "b1Slash3" &&
-                air.Plan.Affixes.infusion.Mask == DojoElement.Fire && ReferenceEquals(air, jump.AirborneStrike()),
-                "movement fallback and airborne pair recovery");
-            var dash = jump.Add("dash", 4).AirborneStrike();
-            Check(dash.Clip == "FH" && dash.DashRank == 4 && dash.Dominant == "slash",
-                "only an unavailable jump is removed");
+            var mods = jump.Plan.Affixes;
+            Check(jump.id == "JH" && jump.Clip == "Jb1Slash3" && jump.Plan.Use("cleave").Reserve == 1 &&
+                jump.Plan.Use("rise").Reserve == 6 && air.Clip == mixed.Clip &&
+                air.Plan.Affixes.infusion.Mask == (DojoElement.Fire | DojoElement.Thunder) &&
+                mods.wave == 1 && mods.infusion.Expansion == 3 && mods.poise == 1 && mods.pull == 2 &&
+                mods.delay == 3 && mods.multi == 4 && mods.sunder == 5 && ReferenceEquals(air, jump.AirborneStrike()),
+                "pair movement and airborne recovery retain affixes and unused rows");
+            var both = jump.Add("dash", 4);
+            var dash = both.AirborneStrike();
+            Check(both.Clip == jump.Clip && both.Plan.Use("dash").Reserve == 4 &&
+                both.MoveRow(both.RowCount - 1, 0).Clip == dash.Clip &&
+                dash.Clip == "Fb1Slash3" && dash.DashRank == 4 && dash.Dominant == "slash" &&
+                dash.Plan.Affixes.infusion.At(0) == DojoElement.Fire && dash.Plan.Affixes.infusion.RankAt(1) == 3,
+                "first movement wins, airborne only removes jump");
         }
 
         public static void Run(MoonDojo dojo)
@@ -103,6 +145,7 @@ namespace Moonwell.Dojo3D
                 UnityEngine.Object.Destroy(asset);
             }
             Check(dojo.Loadout.Profile == katana, "scene restores default profile");
+            CheckMotionClips();
             CheckPairs(katana);
             var slot = new DojoSlot("rise").Add("cleave",3).Add("thunder",2).Add("frost",2).Add("expand");
             var source = slot.Plan;
@@ -127,7 +170,7 @@ namespace Moonwell.Dojo3D
                 && ReferenceEquals(source, slot.Plan), "editing creates a new plan only for the affected slot");
             var jump = new DojoSlot("jump",2).Add("cleave",3).Add("dash").Add("fire");
             var air = jump.AirborneStrike();
-            Check(jump.id == "JD" && air.Clip == "FD" && air.Plan.Affixes.infusion.Mask == DojoElement.Fire
+            Check(jump.id == "JD" && jump.Clip == "JD3" && air.Clip == "FD3" && air.Plan.Affixes.infusion.Mask == DojoElement.Fire
                 && jump.MoveRow(2,0).id == "FD", "airborne fallback, movement priority and retained elements");
             var legacy = new DojoSlot("JD",3,2).WithProfile(rules);
             Check(legacy.id == "cleave" && legacy.Clip == "cleave3" && legacy.WithProfile(katana).id == "JD"
@@ -135,6 +178,8 @@ namespace Moonwell.Dojo3D
             var bar = new DojoLoadout();
             bar.left[0] = slot;
             bar.left[1] = new DojoSlot("cleave", 2).Add("slash", 3);
+            bar.left[2] = new DojoSlot("FR", 6, 2);
+            bar.left[3] = bar.left[1].Add("jump", 4);
             bar.Equip(rules);
             Check(bar.left[1].Clip == "cleave2" && !bar.left[1].IsPair, "pairs belong to their weapon");
             for (int i=0; i<4; i++)
@@ -146,7 +191,9 @@ namespace Moonwell.Dojo3D
                 && missing.right[0].id == "charge", "unavailable custom term cannot erase a bar");
             var loaded = DojoLoadout.Read(save, false, null);
             Check(loaded != null && loaded.left[0].id == "rise" && loaded.left[0].Row(1).rank == 3 &&
-                loaded.left[1].Clip == "b1Slash3" && loaded.left[1].Row(0).rank == 2,
+                loaded.left[1].Clip == "b1Slash3" && loaded.left[1].Row(0).rank == 2 &&
+                loaded.left[2].Clip == "FR6" && loaded.left[2].DashRank == 2 &&
+                loaded.left[3].Clip == "Jb1Slash3" && loaded.left[3].JumpRank == 4,
                 "saved rows win over the previous weapon projection");
             loaded.Equip(rules);
             Check(loaded.left[0].Plan.RecipeId == "burst", "rebind saved input");
@@ -169,10 +216,22 @@ namespace Moonwell.Dojo3D
             Reject(() => DojoWeaponRules.FromJson(Fixture.Replace("default","bad-key")), "unknown wave action");
             Reject(() => katana.ValidateClips(id => id != "iaiWide4"), "missing draw clip");
             Reject(() => katana.ValidateClips(id => id != "b4Thrust1"), "missing second pair clip");
+            Reject(() => katana.ValidateClips(id => id != "FR6"), "missing ranked movement clip");
+            Reject(() => katana.ValidateClips(id => id != "Jb4Thrust6"), "missing moving pair clip");
             string first = @"{""id"":""b1"",""left"":""slash"",""right"":""cleave""}";
             string duplicate = @"{""id"":""b2"",""left"":""cleave"",""right"":""slash""}";
             DojoWeaponRules WithPairs(string pairs) =>
                 DojoWeaponRules.FromJson(Fixture.Replace("\"recipes\":", "\"pairs\":[" + pairs + "],\"recipes\":"));
+            string unranked = Fixture.Replace("\"recipes\":[", "\"pairs\":[" + first + "],\"recipes\":[" +
+                @"{""id"":""jump-slash"",""needs"":[""jump"",""slash""],""result"":""JH""},");
+            var oldRules = DojoWeaponRules.FromJson(unranked);
+            oldRules.ValidateClips(id => !id.StartsWith("Jb", StringComparison.Ordinal));
+            var fallback = bar.left[3].WithProfile(oldRules);
+            Check(fallback.Clip == "JH" && !fallback.RankedMotion && !fallback.IsPair &&
+                fallback.Plan.Use("cleave").Power == 2 && fallback.WithProfile(katana).Clip == "Jb1Slash3",
+                "old profiles opt out of moving pairs and keep the source rows");
+            Reject(() => DojoWeaponRules.FromJson(unranked.Replace("\"JH\"", "\"JH\",\"pairClip\":\"J{rank}\"")),
+                "moving pair template without pair token");
             Reject(() => WithPairs(first + "," + duplicate), "reversed duplicate pair");
             Reject(() => WithPairs(first.Replace("cleave", "guard")), "non-attack in a pair");
             Reject(() => WithPairs(first.Replace("cleave", "slash")), "single action as a pair");
@@ -180,7 +239,7 @@ namespace Moonwell.Dojo3D
             Reject(() => DojoTransitionRules.FromJson("{}"), "missing transition data");
             string terms = Resources.Load<TextAsset>("DojoRules/Terms").text;
             Reject(() => DojoTerms.Validate(terms.Replace("\"slash\"","\"reverse\"")), "duplicate term");
-            Debug.Log("[DojoRules] OK reversible pairs, competing recipes, allocation, primary vs consumed, profile swaps, save, air, invalid data");
+            Debug.Log("[DojoRules] OK ranked movement, reversible pairs, competing recipes, allocation, primary vs consumed, profile swaps, save, air, invalid data");
         }
     }
 }

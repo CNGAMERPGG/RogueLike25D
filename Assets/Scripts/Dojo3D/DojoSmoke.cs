@@ -275,12 +275,12 @@ namespace Moonwell.Dojo3D
                 dojo.Loadout.shift=new List<DojoSlot>{slam};
                 foreach (var wait in Tap(Key.LeftShift)) yield return wait;
                 float peak=0;
-                while (dojo.Active=="JD")
+                while (dojo.Active==slam.Clip)
                 {
                     peak=Mathf.Max(peak,dojo.Position.y);
                     yield return null;
                 }
-                Check(slam.rank==3 && slam.JumpRank==2 && Mathf.Abs(peak-.619f*1.2f*2)<.06f &&
+                Check(slam.rank==3 && slam.JumpRank==2 && Mathf.Abs(peak-.69f*1.2f*2)<.06f &&
                     dojo.Hits>0 && dojo.AirJumps==0, $"{slam.Row(0).id} first plays JD, height={peak:F3}, hits={dojo.Hits}");
             }
             foreach (var wait in ResetPlayer()) yield return wait;
@@ -389,7 +389,7 @@ namespace Moonwell.Dojo3D
             end=Time.realtimeSinceStartupAsDouble+2;
             while(dojo.Active!="idle" && Time.realtimeSinceStartupAsDouble<end) yield return null;
             foreach(var wait in Tap(Key.LeftShift)) yield return wait;
-            Check(dojo.Active=="JD" && dojo.AirJumps==1 && d.shift[0].JumpRank==3 && d.shift[0].rank==2,
+            Check(dojo.Active=="JD2" && dojo.AirJumps==1 && d.shift[0].JumpRank==3 && d.shift[0].rank==2,
                 "landing restores the untouched jump + cleave fusion");
 
             // Compare two identical taps, once on one slot and once on adjacent slots.
@@ -690,6 +690,11 @@ namespace Moonwell.Dojo3D
                 foreach (var wait in DuelChecks()) yield return wait;
                 yield break;
             }
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dojo3dMobilityOnly") >= 0)
+            {
+                foreach (var wait in CheckMobility()) yield return wait;
+                yield break;
+            }
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dojo3dFusionOnly") >= 0)
             {
                 foreach (var wait in CheckFusions()) yield return wait;
@@ -787,7 +792,7 @@ namespace Moonwell.Dojo3D
                 "swap moves both stacks of each fusion before the left-button combo");
             d.right = new List<DojoSlot> { new DojoSlot("charge"), new DojoSlot("rise",6) };
             foreach (var wait in ResetPlayer()) yield return wait;
-            foreach (var wait in Combo(MouseButton.Left,"FP","JD")) yield return wait;
+            foreach (var wait in Combo(MouseButton.Left,"FP3","JD2")) yield return wait;
             foreach (var wait in ResetPlayer()) yield return wait;
             foreach (var wait in Combo(MouseButton.Right,"charge","iaiUp6")) yield return wait;
             foreach (var wait in Travel(Key.Space, "jump")) yield return wait;

@@ -29,12 +29,18 @@ namespace Moonwell.Dojo3D
         {
             public string id, left, right;
 
-            internal string Clip(string dominant, int rank) =>
-                id + char.ToUpperInvariant(dominant[0]) + dominant.Substring(1) + rank;
+            internal bool Contains(string action) => action == left || action == right;
+
+            internal string Clip(string dominant, int rank, Recipe movement = null)
+            {
+                string clip = id + char.ToUpperInvariant(dominant[0]) + dominant.Substring(1) + rank;
+                return movement == null ? clip : movement.pairClip.Replace("{pair}", clip);
+            }
         }
         [Serializable] internal sealed class Recipe
         {
-            public string id, result, clip;
+            public string id, result, clip, pairClip;
+            public bool SupportsPairs => !string.IsNullOrEmpty(pairClip);
             public string[] needs;
             public int priority, fixedRank, grantWave;
             public float damageBonus;
@@ -139,6 +145,12 @@ namespace Moonwell.Dojo3D
                 string motion = DojoMotion.Motion(recipe.result);
                 Require(main != null && DojoTerms.Basic(main) && recipe.counts.ContainsKey(main)
                     && (motion == null || recipe.counts.ContainsKey(motion)), tag + " invalid result " + recipe.result);
+                // Only simple movement wrappers may reuse a paired attack.
+                // A fixed rank or extra cost would change its dominant timing or spend a copy twice.
+                if (recipe.SupportsPairs)
+                    Require(motion != null && DojoTerms.Strike(main) && recipe.fixedRank == 0 &&
+                        recipe.needs.Length == 2 && recipe.pairClip.Contains("{pair}") &&
+                        c.pairs != null && Array.Exists(c.pairs, p => p.Contains(main)), tag + " invalid pairClip");
             }
         }
 
@@ -169,12 +181,20 @@ namespace Moonwell.Dojo3D
                     }
             foreach (var rule in config.recipes)
             {
-                int start = rule.fixedRank > 0 ? rule.fixedRank : rule.counts[DojoMotion.Main(rule.result)];
+                string main = DojoMotion.Main(rule.result);
+                int start = rule.fixedRank > 0 ? rule.fixedRank : rule.counts[main];
                 int end = rule.fixedRank > 0 ? rule.fixedRank : DojoSlot.MaxRank;
                 for (int n = start; n <= end; n++)
                 {
                     string clip = Clip(rule.result,n,rule);
                     Require(contains(clip), Id + "/" + rule.id + " missing clip " + clip);
+                    if (!rule.SupportsPairs) continue;
+                    foreach (var pair in config.pairs)
+                    {
+                        if (!pair.Contains(main)) continue;
+                        string moving = pair.Clip(main, n, rule);
+                        Require(contains(moving), Id + "/" + rule.id + "/" + pair.id + " missing clip " + moving);
+                    }
                 }
             }
         }

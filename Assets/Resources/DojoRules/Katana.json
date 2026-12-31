@@ -31,18 +31,18 @@
         {"action":"b5","shape":"Ground","size":2.55}
     ],
     "recipes": [
-        {"id":"jump-slash","needs":["jump","slash"],"result":"JH"},
-        {"id":"jump-reverse","needs":["jump","reverse"],"result":"JR"},
-        {"id":"jump-rise","needs":["jump","rise"],"result":"JU"},
-        {"id":"jump-cleave","needs":["jump","cleave"],"result":"JD"},
-        {"id":"jump-thrust","needs":["jump","thrust"],"result":"JP"},
+        {"id":"jump-slash","needs":["jump","slash"],"result":"JH","clip":"JH{rank}","pairClip":"J{pair}"},
+        {"id":"jump-reverse","needs":["jump","reverse"],"result":"JR","clip":"JR{rank}","pairClip":"J{pair}"},
+        {"id":"jump-rise","needs":["jump","rise"],"result":"JU","clip":"JU{rank}","pairClip":"J{pair}"},
+        {"id":"jump-cleave","needs":["jump","cleave"],"result":"JD","clip":"JD{rank}","pairClip":"J{pair}"},
+        {"id":"jump-thrust","needs":["jump","thrust"],"result":"JP","clip":"JP{rank}","pairClip":"J{pair}"},
         {"id":"jump-charge","needs":["jump","charge"],"result":"JC"},
         {"id":"jump-dash","needs":["jump","dash"],"result":"JF"},
-        {"id":"dash-slash","needs":["dash","slash"],"result":"FH"},
-        {"id":"dash-reverse","needs":["dash","reverse"],"result":"FR"},
-        {"id":"dash-rise","needs":["dash","rise"],"result":"FU"},
-        {"id":"dash-cleave","needs":["dash","cleave"],"result":"FD"},
-        {"id":"dash-thrust","needs":["dash","thrust"],"result":"FP"},
+        {"id":"dash-slash","needs":["dash","slash"],"result":"FH","clip":"FH{rank}","pairClip":"F{pair}"},
+        {"id":"dash-reverse","needs":["dash","reverse"],"result":"FR","clip":"FR{rank}","pairClip":"F{pair}"},
+        {"id":"dash-rise","needs":["dash","rise"],"result":"FU","clip":"FU{rank}","pairClip":"F{pair}"},
+        {"id":"dash-cleave","needs":["dash","cleave"],"result":"FD","clip":"FD{rank}","pairClip":"F{pair}"},
+        {"id":"dash-thrust","needs":["dash","thrust"],"result":"FP","clip":"FP{rank}","pairClip":"F{pair}"},
         {"id":"dash-charge","needs":["dash","charge"],"result":"FC"}
     ]
 }

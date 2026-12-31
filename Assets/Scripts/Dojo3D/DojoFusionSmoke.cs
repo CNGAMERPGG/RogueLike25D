@@ -132,14 +132,14 @@ namespace Moonwell.Dojo3D
             foreach(var wait in Combo(MouseButton.Right,"reverse1")) yield return wait;
         }
 
-        IEnumerable SelectRecipe(int group, int index)
+        IEnumerable SelectRecipe(int group, int index, int count=3)
         {
             foreach (var wait in Tap(Key.Tab)) yield return wait;
             foreach (var rect in new[] { DojoPanel.TabRect(0), DojoPanel.Presets,
                 DojoPanel.GroupRect(group), DojoPanel.RecipeRect(index) })
                 foreach (var wait in Gesture(rect.center,rect.center)) yield return wait;
             foreach (var wait in Tap(Key.Tab)) yield return wait;
-            Check(!dojo.Editing && dojo.Loadout.left.Count==3,"preset "+group+"/"+index+" on left mouse");
+            Check(!dojo.Editing && dojo.Loadout.left.Count==count,"preset "+group+"/"+index+" on left mouse");
         }
     }
 }

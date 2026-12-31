@@ -95,7 +95,7 @@ namespace Moonwell.Dojo3D
                 return;
             }
 
-            if ((move.id=="dash" && clock<=.164f) || (move.id.Length==2 && move.id.Contains("F") && clock<=.09f))
+            if (move.Evading(move.MobileAttack ? fade : clock))
             {
                 if (real) Notify("闪避 · 无伤");
                 return;
