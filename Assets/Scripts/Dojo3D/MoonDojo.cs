@@ -58,6 +58,7 @@ namespace Moonwell.Dojo3D
 
         Move move,pose,air;
         Vector3 cameraFocus,ground,origin,aim,facing,cutStart;
+        DojoWaveCast activeWave;
         float leadEnd,leadRate;
         float clock,travel,airTime,airScale,residual,drawHeight,speed,fade,transition,pause,bonus,bonusLife,damageScale;
         int airJumps,serial,nextAction,actionRank,drawRank;
@@ -374,6 +375,8 @@ namespace Moonwell.Dojo3D
 
         void Begin(Move next,float blend)
         {
+            activeWave?.Finish(ground);
+            activeWave=null;
             actor.Capture();
             move=pose=next;
             guardImpact=false;
@@ -499,6 +502,8 @@ namespace Moonwell.Dojo3D
             facing=movement && walk.sqrMagnitude>0?walk:aim;
             if(clip.key=="iaiReturn")
                 facing=approach.sqrMagnitude>.0001f ? -approach.normalized : -priorFacing;
+            if(active.wave>0 && clip.cuts.Length>0)
+                activeWave=new DojoWaveCast(clip.key=="iaiReturn" ? ground-approach : ground,facing);
             if(clip.key is "iaiAir" or "iaiDive")
             {
                 // The airborne release inherits height, never a second takeoff or dash.
@@ -674,6 +679,9 @@ namespace Moonwell.Dojo3D
             var rot=Quaternion.LookRotation(facing);
             actor.Body.rotation=Quaternion.RotateTowards(actor.Body.rotation,rot,dt*(standing?1000:2700));
             fx.Blade(standing ? readyBlade : active.infusion.Mask, actor.Hilt, actor.Tip);
+            if (activeWave!=null && !activeWave.finished &&
+                (clock>=move.join || (clock>=move.cuts[^1].hit && Mathf.Abs(move.TravelAt(move.join)-travel)<.001f)))
+                activeWave.Finish(ground);
             combat.Step(dt);
             if (combat.Impact && soundGate <= 0) { Sound("hit"); soundGate=.09f; }
             if(move.id=="jump" || move.id=="dash" || move.key=="charge" || move.id=="guard" || move.id=="perfect" || move.id=="thrust6")
@@ -730,13 +738,34 @@ namespace Moonwell.Dojo3D
 
         partial void ObserveStrike(DojoStrike strike);
 
+        Vector3 WaveProjection(int index,Vector3 direction)
+        {
+            if (move.LandingSlam(index)) return ground;
+            if (move.motion=="jump" && move.key=="thrust")
+            {
+                var landing=ground+facing*((move.TravelAt(move.landing)-travel)*dashScale);
+                return OnCrag ? Boundary.Move(ground,landing,FossilRim.BodyRadius)
+                    : MoonCourt.ClampToFloor(stage,landing);
+            }
+            if (move.key is "cleave" or "b5")
+            {
+                Vector3 tip=actor.Tip-ground;
+                tip.y=0;
+                if (Vector3.Dot(tip,direction)>.65f)
+                    return ground+Vector3.ClampMagnitude(tip,2.6f);
+            }
+            return ground+direction*1.42f;
+        }
+
         void Strike(int index,int damage)
         {
             // A thrust only sweeps the distance since its previous beat. A
             // returning edge turns its hitbox and wave, never the locomotion.
             Vector3 direction=CutFacing(move.cuts[index]);
             var strike=new DojoStrike(move,actionRank,index,Mathf.RoundToInt(damage*damageScale*active.PowerScale),
-                move.MobileAttack?cutStart:origin,ground,direction,active);
+                move.MobileAttack?cutStart:origin,ground,direction,active,activeWave,Position.y,
+                activeWave!=null ? WaveProjection(index,direction) : null);
+            if(activeWave!=null && move.key=="thrust") fx.TipFlash(actor.Tip);
             cutStart=ground;
             bool airborneImpact=move.motion=="jump" && (move.key is "cleave" or "b5") && index<move.cuts.Length-1;
             if(!airborneImpact) fx.Hit(move.LandingSlam(index)?"JD":move.key,actionRank,origin,Position,direction);

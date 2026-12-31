@@ -16,23 +16,22 @@ namespace Moonwell.Dojo3D
             public string mark;
         }
 
-        struct WaveCue
+        struct SegmentCue
         {
+            public DojoBladeSegment path;
             public E elements;
-            public Vector3 point, dir;
-            public float radius, progress;
-            public DojoWave shape;
+            public float progress, offset, length;
         }
 
+        readonly List<SegmentCue> waveSegments = new List<SegmentCue>(256);
         readonly List<ElementCue> effects = new List<ElementCue>(64);
-        readonly List<WaveCue> waves = new List<WaveCue>(24);
         E blade;
         Vector3 bladeBase, bladeEnd;
 
         void BeginElementStep()
         {
             blade = E.None;
-            waves.Clear();
+            waveSegments.Clear();
             for (int i = effects.Count - 1; i >= 0; i--)
                 if (time - effects[i].start >= effects[i].life) effects.RemoveAt(i);
             PrepareInk();
@@ -46,12 +45,23 @@ namespace Moonwell.Dojo3D
             dirty = true;
         }
 
-        internal void Wave(DojoWave shape, E elements, Vector3 center, Vector3 direction,
-            float radius, float progress)
+        // Geometry comes from the hit test. Carry the colour and dash pattern
+        // across adjoining edges, even when an arc consists of very short chords.
+        internal void WaveSegment(in DojoBladeSegment segment, E elements, float progress)
         {
-            if (radius <= 0 || waves.Count == 24) return;
-            waves.Add(new WaveCue { shape = shape, elements = elements, point = center,
-                dir = Facing(direction), radius = radius, progress = Clamp01(progress) });
+            float offset = 0;
+            if (waveSegments.Count > 0)
+            {
+                var last = waveSegments[waveSegments.Count - 1];
+                if (elements == last.elements && segment.phase == last.path.phase &&
+                    segment.visualOnly == last.path.visualOnly && (last.path.b - segment.a).sqrMagnitude < .000001f)
+                    offset = last.offset + last.length;
+            }
+            waveSegments.Add(new SegmentCue
+            {
+                path = segment, elements = elements, progress = Clamp01(progress),
+                offset = offset, length = (segment.b - segment.a).magnitude
+            });
             dirty = true;
         }
 
@@ -107,8 +117,7 @@ namespace Moonwell.Dojo3D
         {
             // Budget the shared 16-bit mesh. The blade, live projectiles and actual
             // lightning links have priority over repeated impact decorations.
-            for (int i = waves.Count - 1; i >= 0 && points.Count < 39000; --i)
-                DrawWave(waves[i]);
+            DrawWaveSegments();
             for (int i = effects.Count - 1; i >= 0 && points.Count < 48000; --i)
             {
                 var c = effects[i];
@@ -153,50 +162,109 @@ namespace Moonwell.Dojo3D
             }
         }
 
-        void DrawWave(WaveCue w)
+        void DrawWaveSegments()
         {
-            float r = w.radius;
-            Vector3 dir = w.dir, side = Vector3.Cross(Y, dir);
-            if (w.shape == DojoWave.Ground)
+            // Keep a complete silhouette for each edge before adding pixels.
+            // Reserve room in the shared 16-bit mesh for lightning and hits.
+            int quads = (39000 - points.Count) / 4;
+            int count = Min(waveSegments.Count, quads);
+            if (count <= 0) return;
+            int extra = quads - count;
+
+            // Ground projection follows the same XZ coordinates, independently
+            // of the camera-facing stroke and without lowering the real blade.
+            for (int i = 0; i < count && extra > 0; ++i)
             {
-                var p = w.point + Y * .08f;
-                Wheel(p, r, Pigment(w.elements), 0, Tau, 2);
-                Wheel(p, r * .82f, Pigment(Pick(w.elements, 1)), w.progress, Tau, 1, 7);
-                for (int i = 0; i < 12; i++)
-                {
-                    var ray = Radial(i * Tau / 12);
-                    Detail(Pick(w.elements, i), p + ray * r, Y, .84f, i);
-                }
+                var s = waveSegments[i].path;
+                if (!s.shadow) continue;
+                Vector3 a = s.a, b = s.b;
+                a.y = b.y = .065f;
+                SegmentBand(a, b, Max(cell * .55f, s.width), Tint(Ink(0x0A1728), .64f));
+                --extra;
+            }
+
+            // A warning or tracer never paints over an active cutting edge.
+            int remaining = count;
+            for (int pass = 0; pass < 2; ++pass)
+            for (int i = 0; i < count; ++i)
+            {
+                var cue = waveSegments[i];
+                bool guide = cue.path.visualOnly || cue.path.phase == DojoWavePhase.Warning;
+                if (guide != (pass == 0)) continue;
+                int before = points.Count;
+                DrawSegment(cue, extra / remaining);
+                extra -= (points.Count - before) / 4 - 1;
+                --remaining;
+            }
+        }
+
+        // Only the ink width is billboarded. The centreline, including height
+        // and wall-clipped endpoints, is the original collision segment.
+        void SegmentBand(Vector3 a, Vector3 b, float radius, Color32 color)
+        {
+            var side = Vector3.Cross(b - a, forward);
+            if (side.sqrMagnitude < cell * cell * .25f)
+            {
+                // Pinpoint thrusts and blades viewed end-on still occupy a pixel.
+                var p = (a + b) * .5f;
+                var x = across * radius;
+                var y = up * radius;
+                Quad(p - x - y, p + x - y, p + x + y, p - x + y, color, color);
                 return;
             }
-            if (w.shape == DojoWave.Thrust)
+            side = side.normalized * radius;
+            Quad(a - side, b - side, b + side, a + side, color, color);
+        }
+
+        void DrawSegment(in SegmentCue cue, int extra)
+        {
+            var s = cue.path;
+            bool warning = s.phase == DojoWavePhase.Warning;
+            bool returning = s.phase == DojoWavePhase.Return;
+            bool trace = s.phase == DojoWavePhase.Trace;
+            float radius = Max(cell * .5f, s.width);
+            float opacity = warning ? .22f + .20f * cue.progress :
+                trace ? 1f - .72f * cue.progress : s.visualOnly ? .54f : .96f;
+            int seed = FloorToInt((cue.offset + cue.length * .5f) * density / 4);
+            var hue = Pigment(Pick(cue.elements, seed));
+
+            // Compact light pins (e.g. thrust trails) have no direction.
+            if (cue.length < cell * .5f)
             {
-                var back = w.point - dir * Max(.84f, r * 1.6f);
-                Splinter(back, w.point + dir * .52f, r * .32f, Pigment(w.elements));
-                for (int i = 0; i < 6; i++)
+                var p = (s.a + s.b) * .5f;
+                SegmentBand(p, p, radius, Tint(warning ? Gold : hue.mid, opacity));
+                if (extra >= 3 && s.visualOnly && !warning)
                 {
-                    float t = .33f + .33f * (i / 2);
-                    var p = Vector3.Lerp(w.point, back, t) + side * (i % 2 == 0 ? r : -r) * t;
-                    Line(w.point, p, Pigment(Pick(w.elements, i)).mid);
-                    Detail(Pick(w.elements, i), p, -dir, .78f, i);
+                    Tile(p, Tint(hue.light, opacity), 3);
+                    Tile(p, Tint(Pigment(Pick(cue.elements, seed + 1)).mid, opacity), 1, 3);
                 }
+                if (extra > 0) Tile(p, Tint(warning ? Gold : hue.hot, opacity));
                 return;
             }
-            bool vertical = w.shape == DojoWave.Rise;
-            if (vertical) side = Y;
-            int n = Clamp(CeilToInt(r * density * 2.8f), 18, 112);
+
+            SegmentBand(s.a, s.b, radius, Tint(warning ? Gold : hue.mid, opacity));
+            if (extra == 0) return;
+            int n = Span(s.b - s.a);
+            // A solid fine edge survives a busy frame; finer samples alternate
+            // pigments instead of blending several elements into one grey hue.
+            if (extra < n + 1)
+            {
+                SegmentBand(s.a, s.b, radius * .44f,
+                    Tint(warning ? Lemon : returning ? Gold : hue.hot, opacity));
+                return;
+            }
+            int drift = (returning ? 1 : -1) * FloorToInt(cue.progress * 18) + 24;
+            float strength = warning ? .65f + .35f * cue.progress : opacity;
             for (int i = 0; i <= n; i++)
             {
-                float u = i * 2f / n - 1f;
-                var p = w.point + side * (u * r) - dir * ((vertical ? .43f : .62f) * u * u * r);
-                var element = Pick(w.elements, i / 6);
-                var hue = Pigment(element);
-                float width = 1 - u * u;
-                var inward = -(dir + side * u).normalized;
-                Tile(p + inward * (.22f * width), hue.dark, 2, 2);
-                Tile(p + inward * (.11f * width), hue.mid, 2, 2);
-                Tile(p, i % 4 == 1 ? hue.light : hue.hot);
-                if (i % 5 == 2) Detail(element, p + inward * .10f, inward, .60f + .65f * width, i);
+                float t = (float)i / n;
+                int pixel = FloorToInt((cue.offset + cue.length * t) * density);
+                int step = (pixel + drift) % 8;
+                if ((warning && step >= 4) || (trace && step >= 6)) continue;
+                var tone = Pigment(Pick(cue.elements, pixel / 4));
+                var ink = warning ? (step == 0 ? Lemon : tone.light) :
+                    returning ? (step < 3 ? Gold : tone.hot) : step < 2 ? tone.hot : tone.light;
+                Tile(Vector3.LerpUnclamped(s.a, s.b, t), Tint(ink, strength));
             }
         }
 

@@ -17,7 +17,7 @@
 太刀的 `pairs` 先用首个攻击向下找第一个可配对的攻击。每条配方有唯一的 `b数字` 编号和两个不同的攻击 `left`、`right`。输入顺序可逆，同份时优先 `left`。主导动作消耗其全部份数并决定节拍，另一种消耗一份决定刀路。双攻击的动画名按编号、主导动作首字母大写和等级拼接，例如 `b2Reverse6`。配置新组合时需同时提供两种主导、每种六档的片段，并同步命中形状和衔接键。带移动时根据主导攻击匹配移动配方，保留 `Plan.Pair` 和 `slot.Fused`。失效的跳跃移除后重新解析，不改存档原始行。
 
 - 以闪避＋逆横斩 ×6＋下劈为例，旧存档投影仍为 `FR`，编译后的 `RecipeId` 是 `dash-b2`，实际播放 `Fb2Reverse6`。单攻模板 `FR{rank}` 区分六档，双攻模板 `F{pair}` 在地面双攻片段前加移动前缀。跳攻对应 `J`。同一组合的两种主导都应提供模板。
-- `slot.RankedMotion` 表示应按每刀结算。旧武器只提供未分级位移片段时保留单刀倍率兼容。带移动的片段按 `motion` 区分滑步与跳攻，`landing` 记录跳攻触地秒数，`cuts[].yaw` 只改变这一刀的攻击判定和剑气朝向。
+- `slot.RankedMotion` 表示应按每刀结算。旧武器只提供未分级位移片段时保留单刀倍率兼容。带移动的片段按 `motion` 区分滑步与跳攻，`landing` 记录跳攻触地秒数，`cuts[].yaw` 只改变这一刀的攻击朝向。通用剑气取末刀方向，专属滑行剑气跟随真实起止点。
 - 位移烘焙使用相同的骨骼序和地面攻击采样。更新 `tools/Dojo3D/source/katana-jumps.js` 或 `katana-slides.js` 后运行 `npm run bake`。每个攻击只能有一条移动路径，最后一刀结束与落地均不得晚于 `join`。
 
 其余配方按下列规则匹配。
@@ -31,6 +31,25 @@
 - 默认主动作按全部投入份数定级。`fixedRank` 为 1～6 时固定招式等级，主攻击只扣配方需要的份数。融合的移动部分按实际移动份数定级。攻击的威力倍率为 `1 + damageBonus + Power 总份数 × powerPerSpare`，后两项系数均非负。太刀的 `powerPerSpare` 为 0，多余攻击留作备选。
 - `ordered` 保留格内元素顺序和原有反应。`dominant` 只附着投入最多的一种元素，同份数按 `elementOrder` 从前往后取，四元素必须各列一次。元素按原始投入判定，已计入配方的元素也参与附着，不重复记入分配。
 - `grantWave` 额外给予 0～6 份剑气。多个修饰指向同一效果时共享 6 份上限，先算配方赠送，再按行顺序分配。`waves` 按动作键选择 `shape` 和正数 `size`，必须有 `default`。形状名与 `DojoWave` 枚举一致。
+
+## 配置剑气
+
+`waveRoutes` 可选。按实际出招的 `action` 和 `motion` 精确匹配，空值代表非位移攻击。同一套武器里，出招组合和路线编号都不能重复。留空时继续使用 `waves` 的四种基础形状。带滑步或跳跃的双攻不会误用地面的 B 路线，成招的居合直接查 `iai…` 键。
+
+```json
+{
+  "waveRoutes": [
+    {"action":"reverse","route":"A2"},
+    {"action":"reverse","motion":"dash","route":"F2"},
+    {"action":"iaiReturn","route":"I3"}
+  ]
+}
+```
+
+- 从 `MoonDojo` 的一次实际出招建立 `DojoWaveCast`，冻结方向，在收势或切招前记录实际终点。多段共用它，延迟出波保留当次的武器、元素和落点。
+- `DojoSwordWaves` 处理首尾刀或末刀、落脚时机与预警。每次出招只计算一次剑气命中名单，回程可打中新进入的目标。追加伤害不会再次发波。
+- `DojoGroundWaves`、`DojoMotionWaves` 只计算世界坐标线段。扩展路线时在 `DojoWaveRoute`、几何分发和武器配置登记。新增轨迹沿用 `DojoWaveFrame.VisibleFrom` 统一裁切、`Touches` 判定与 `DojoElementFX` 绘制。警告段一律没有伤害，`shadow` 只增加地面投影。
+- 用 `-dojo3dWavesOnly` 检查 36 条动作路线的六档剑气、回程、预设、遮挡、木桩和月卫。设计表见 [太刀剑气](KatanaBuild-v1.md#04--剑气由刀尖走出的路径决定)。
 
 ## 独立试验配置
 

@@ -358,7 +358,7 @@ namespace Moonwell.Dojo3D
             bool Click(Rect r) => r.Contains(down) && r.Contains(pointer);
             if (Click(Close) || Click(Finish)) { Open=false; return; }
             if (Click(UndoButton)) { Undo(data); return; }
-            if (Click(Presets)) { recipes=!recipes; recipeGroup=KatanaPresets(data.Profile)?5:2; cursor=-1; return; }
+            if (Click(Presets)) { recipes=!recipes; recipeGroup=KatanaPresets(data.Profile)?1:2; cursor=-1; return; }
             if (Click(ModeRect)) { SwitchMode?.Invoke(); return; }
             if (Click(ArenaRect)) { SwitchArena?.Invoke(); return; }
             for (int i=0; i<GroupCount(data.Profile); i++)
@@ -379,11 +379,21 @@ namespace Moonwell.Dojo3D
                 if (Click(Reset)) reset();
                 return;
             }
-            for (int i=0; i<ActiveRecipes.Length; i++)
+            bool waves=recipeGroup==1 && KatanaPresets(data.Profile);
+            if (waves && PickWave(Click)) return;
+            bool special=waves && wavePage<wavePages.Length;
+            int length=special ? wavePages[wavePage].Length : ActiveRecipes.Length;
+            for (int i=0; i<length; i++)
                 if (Click(RecipeRect(i)))
                 {
                     var preset = new List<DojoSlot>();
-                    foreach (var slot in ActiveRecipes[i]) preset.Add(slot.WithProfile(data.Profile));
+                    var selected=special ? wavePages[wavePage][i].slots : ActiveRecipes[i];
+                    for (int j=0;j<selected.Length;++j)
+                    {
+                        var slot=selected[j].WithProfile(data.Profile);
+                        if (special && j==selected.Length-1) slot=slot.Add("wave",sampleRank);
+                        preset.Add(slot);
+                    }
                     Commit(data.Bar(side),preset);
                     recipes=false;
                     Say("已替换"+Tabs[side]+"，可撤销或完成并试招");

@@ -13,9 +13,13 @@ namespace Moonwell.Dojo3D
         public readonly int actionRank, damage, index;
         public readonly Vector3 origin, ground, facing;
         public readonly DojoAffixes mods;
+        public readonly DojoWaveCast cast;
+        public readonly Vector3 projection;
+        public readonly float height;
 
         public DojoStrike(Move move, int rank, int index, int damage, Vector3 origin,
-            Vector3 ground, Vector3 facing, DojoAffixes mods)
+            Vector3 ground, Vector3 facing, DojoAffixes mods,
+            DojoWaveCast cast = null, float height = 0, Vector3? projection = null)
         {
             this.move = move;
             actionRank = rank;
@@ -25,6 +29,14 @@ namespace Moonwell.Dojo3D
             this.ground = ground;
             this.facing = facing;
             this.mods = mods;
+            this.height = height;
+            this.projection = projection ?? ground + facing*1.42f;
+            this.cast = cast;
+            if (mods.wave > 0 && cast == null)
+            {
+                this.cast = new DojoWaveCast(origin,facing);
+                this.cast.Finish(ground);
+            }
         }
 
         public bool Heavy => actionRank >= 3 || move.key is "iaiUp" or "iaiWide" or "iaiAir" or "iaiReturn" or "iaiTurn" or "iaiDive" || move.LandingSlam(index);
@@ -79,7 +91,7 @@ namespace Moonwell.Dojo3D
         }
     }
 
-    internal sealed class DojoCombat
+    internal sealed partial class DojoCombat
     {
         struct Pending
         {
@@ -93,14 +105,6 @@ namespace Moonwell.Dojo3D
             public float wait;
             public DojoStatus owner;
             public Vector3 direction;
-        }
-
-        struct Wave
-        {
-            public DojoWave shape;
-            public DojoStrike strike;
-            public float time, duration, distance, radius;
-            public int touched, melee;
         }
 
         readonly List<Pending> delayed = new List<Pending>(12);
@@ -129,6 +133,7 @@ namespace Moonwell.Dojo3D
             waves.Clear();
             reactions.Reset();
             WavesCast = 0;
+            LastRoute = DojoWaveRoute.Generic;
             Impact = false;
         }
 
@@ -166,14 +171,7 @@ namespace Moonwell.Dojo3D
                     delayed.RemoveAt(i);
                 }
             }
-            for (int i = waves.Count-1; i >= 0; i--)
-            {
-                var wave = waves[i];
-                wave.time += dt;
-                Advance(ref wave);
-                if (wave.time >= wave.duration) waves.RemoveAt(i);
-                else waves[i] = wave;
-            }
+            StepWaves(dt);
         }
 
         public bool Strike(DojoStrike strike)
@@ -209,69 +207,6 @@ namespace Moonwell.Dojo3D
                 Vector3 delta = center - targets.Position(i);
                 if (delta.sqrMagnitude <= range * range && targets.Clear(center,targets.Position(i)))
                     targets.Displace(i, Vector3.ClampMagnitude(delta*.78f, .7f + .45f*rank));
-            }
-        }
-
-        void Launch(DojoStrike strike, int melee)
-        {
-            var rules = strike.mods.profile ?? DojoWeaponRules.Default;
-            var (shape,size) = rules.WaveFor(strike.move.key);
-            int extra = strike.mods.wave - 1;
-            float distance = 8.6f + 1.28f * extra;
-            waves.Add(new Wave
-            {
-                shape = shape, strike = strike, melee = melee, distance = distance,
-                radius = size * (1 + .11f*extra) * strike.mods.infusion.Scale,
-                duration = shape == DojoWave.Ground ? .39f : distance / (shape == DojoWave.Thrust ? 21 : 15)
-            });
-            WavesCast++;
-        }
-
-        void Advance(ref Wave w)
-        {
-            var s = w.strike;
-            float t = Clamp01(w.time / w.duration);
-            bool ground = w.shape == DojoWave.Ground;
-            float radius = ground ? w.radius * (1 - (1-t)*(1-t)) : w.radius;
-            var pos = ground ? s.Center : s.ground + s.facing * (.74f + t*w.distance);
-            if (!targets.Clear(s.ground,pos))
-            {
-                w.time = w.duration;
-                return;
-            }
-            float y = ground ? 0 : w.shape == DojoWave.Rise ? .78f + .6f*t + radius*.36f : 1.04f;
-            fx.Wave(w.shape, s.mods.infusion.Mask, pos + Vector3.up*y, s.facing, radius, t);
-
-            // Fixed substeps <= 1/90s move less than the smallest target radius.
-            // The curved slash uses the same parabolic spine as the pixel effect.
-            for (int i = 0; i < targets.Count; i++)
-            {
-                int bit = 1 << i;
-                if (!targets.CanHit(i) || (w.touched & bit) != 0) continue;
-                Vector3 delta = targets.Position(i) - pos;
-                if (ground)
-                {
-                    if (delta.magnitude > radius + .44f) continue;
-                }
-                else
-                {
-                    float along = Vector3.Dot(delta, s.facing);
-                    float across = (delta - s.facing*along).magnitude;
-                    float width = w.shape == DojoWave.Rise ? radius*.34f : radius;
-                    if (across > width + .44f) continue;
-                    float curve = w.shape == DojoWave.Arc ? .62f*Min(radius, across*across/radius) : 0;
-                    if (Abs(along + curve) > .58f) continue;
-                }
-                if (!targets.Clear(s.ground,targets.Position(i))) continue;
-                w.touched |= bit;
-                int damage = Max(1, RoundToInt(s.damage * (.46f + .12f*s.mods.wave)));
-                // A close target can take wave damage too, but cannot consume
-                // the same elemental mark or spawn secondary taps twice.
-                if ((w.melee & bit) == 0)
-                    Contact(i, s, damage, true);
-                else
-                    targets.Hit(i, damage, s.facing, 0, 0, false, s.mods.infusion.Mask, secondary:true);
-                Impact = true;
             }
         }
 

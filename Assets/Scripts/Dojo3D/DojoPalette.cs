@@ -184,6 +184,7 @@ namespace Moonwell.Dojo3D
                 if (DojoTerms.EffectOf(id)==DojoEffect.Expand) return "扩大需与剑气或元素同格";
                 return "当前配方未使用这条词条";
             }
+            if (id=="wave" && KatanaPresets(s.Profile)) return "随刀路出波  ·  ×3 预警后回程  ·  ×6 合拢  ·  每招对同一目标只命中一次";
             return DojoTerms.Lookup(id)?.help ?? "";
         }
 
@@ -217,7 +218,15 @@ namespace Moonwell.Dojo3D
                 Button(GroupRect(i),recipes ? RecipeGroups[i] : Groups[i].name,i==(recipes?recipeGroup:group),true,18);
             if (recipes)
             {
-                Text(830,434,254,45,"＋ 同格   → 分格   可撤销",16,Sub,false,TextAnchor.MiddleRight);
+                bool waves=recipeGroup==1 && KatanaPresets(profile);
+                if (waves) WavePicker();
+                if (waves && wavePage<wavePages.Length)
+                {
+                    var row=wavePages[wavePage];
+                    for (int i=0; i<row.Length; ++i) Button(RecipeRect(i),row[i].label,false,true,17);
+                    return;
+                }
+                if (!waves) Text(830,434,254,45,"＋ 同格   → 分格   可撤销",16,Sub,false,TextAnchor.MiddleRight);
                 var list=ActiveRecipes;
                 for (int i=0; i<list.Length; i++)
                 {

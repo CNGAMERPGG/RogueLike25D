@@ -13,6 +13,28 @@
         {"id":"b4","left":"reverse","right":"thrust"},
         {"id":"b5","left":"thrust","right":"cleave"}
     ],
+    "waveRoutes": [
+        {"action":"slash","route":"A1"},
+        {"action":"reverse","route":"A2"},
+        {"action":"rise","route":"A3"},
+        {"action":"cleave","route":"A4"},
+        {"action":"thrust","route":"A5"},
+        {"action":"b1","route":"B1"},
+        {"action":"b2","route":"B2"},
+        {"action":"b3","route":"B3"},
+        {"action":"b4","route":"B4"},
+        {"action":"b5","route":"B5"},
+        {"action":"slash","motion":"dash","route":"F1"},
+        {"action":"reverse","motion":"dash","route":"F2"},
+        {"action":"thrust","motion":"dash","route":"F5"},
+        {"action":"slash","motion":"jump","route":"J1"},
+        {"action":"cleave","motion":"jump","route":"J4"},
+        {"action":"thrust","motion":"jump","route":"J5"},
+        {"action":"iaiWide","route":"I1"},
+        {"action":"iaiUp","route":"I2"},
+        {"action":"iaiReturn","route":"I3"},
+        {"action":"iaiDive","route":"I6"}
+    ],
     "waves": [
         {"action":"default","shape":"Arc","size":1.48},
         {"action":"thrust","shape":"Thrust","size":0.5},

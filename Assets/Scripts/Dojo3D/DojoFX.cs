@@ -89,7 +89,7 @@ namespace Moonwell.Dojo3D
             strokes.Clear();
             cues.Clear();
             effects.Clear();
-            waves.Clear();
+            waveSegments.Clear();
             blade = DojoElement.None;
             points.Clear();
             indices.Clear();
@@ -245,6 +245,9 @@ namespace Moonwell.Dojo3D
                 Tint(dim, opacity), Tint(bright, opacity));
         }
 
+        internal void TipFlash(Vector3 point) =>
+            Queue("waveTip",1,point,point,Vector3.forward,.17f);
+
         public void Impact(Vector3 point, bool heavy)
         {
             Queue("impact", heavy ? 6 : 1, point, point, Vector3.forward, heavy ? .27f : .185f);
@@ -285,6 +288,9 @@ namespace Moonwell.Dojo3D
             var spark = infused ? hue.light : Gold;
             switch (c.key)
             {
+                case "waveTip":
+                    Star(c.pos,.22f*f,bright);
+                    break;
                 case "dashLink":
                     KickOff(c, right, t, f);
                     break;

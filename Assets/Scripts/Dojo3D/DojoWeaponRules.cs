@@ -15,6 +15,7 @@ namespace Moonwell.Dojo3D
             public bool preferFirstAction;
             public float powerPerSpare;
             public WaveRow[] waves;
+            public RouteRow[] waveRoutes;
             public Recipe[] recipes;
             public Pair[] pairs;
         }
@@ -22,6 +23,10 @@ namespace Moonwell.Dojo3D
         {
             public string action, shape;
             public float size;
+        }
+        [Serializable] sealed class RouteRow
+        {
+            public string action, motion, route;
         }
         // left wins ties independently of drag order. Each dominant action
         // has its own baked timing, even when a rank shares its clip's pose.
@@ -56,6 +61,7 @@ namespace Moonwell.Dojo3D
 
         readonly Config config;
         readonly Dictionary<(string, string), Pair> pairs = new();
+        readonly Dictionary<(string action,string motion),DojoWaveRoute> routes = new();
         readonly Dictionary<string,(DojoWave shape,float size)> waves = new();
         internal string Id => config.id;
         internal DojoTransitionRules Transitions { get; }
@@ -125,6 +131,17 @@ namespace Moonwell.Dojo3D
                 waves.Add(row.action,(shape,row.size));
             }
             Require(waves.ContainsKey("default"), c.id + " needs a default wave");
+            var used = new HashSet<DojoWaveRoute>();
+            foreach (var row in c.waveRoutes ?? Array.Empty<RouteRow>())
+            {
+                Require(row != null && !string.IsNullOrEmpty(row.action) &&
+                    (DojoTerms.Strike(row.action) || ids.Contains(row.action) || Transitions.IsDrawKey(row.action))
+                    && (string.IsNullOrEmpty(row.motion) || row.motion is "dash" or "jump"),
+                    c.id + " invalid wave route binding");
+                Require(Enum.TryParse<DojoWaveRoute>(row.route, out var route) && route != DojoWaveRoute.Generic &&
+                    route.ToString() == row.route && Enum.IsDefined(typeof(DojoWaveRoute),route) && used.Add(route)
+                    && routes.TryAdd((row.action,row.motion ?? ""),route), c.id + " invalid or duplicate wave route: " + row.route);
+            }
             foreach (var recipe in c.recipes)
             {
                 Require(recipe != null && !string.IsNullOrWhiteSpace(recipe.id) && ids.Add(recipe.id),
@@ -153,6 +170,9 @@ namespace Moonwell.Dojo3D
                         c.pairs != null && Array.Exists(c.pairs, p => p.Contains(main)), tag + " invalid pairClip");
             }
         }
+
+        internal DojoWaveRoute RouteFor(string action, string motion) =>
+            routes.TryGetValue((action,motion ?? ""),out var route) ? route : DojoWaveRoute.Generic;
 
         internal (DojoWave shape,float size) WaveFor(string action) =>
             waves.TryGetValue(action,out var wave) ? wave : waves["default"];

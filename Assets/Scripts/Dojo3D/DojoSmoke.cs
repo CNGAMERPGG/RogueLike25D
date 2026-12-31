@@ -690,6 +690,11 @@ namespace Moonwell.Dojo3D
                 foreach (var wait in DuelChecks()) yield return wait;
                 yield break;
             }
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dojo3dWavesOnly") >= 0)
+            {
+                foreach (var wait in CheckWaves()) yield return wait;
+                yield break;
+            }
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dojo3dMobilityOnly") >= 0)
             {
                 foreach (var wait in CheckMobility()) yield return wait;

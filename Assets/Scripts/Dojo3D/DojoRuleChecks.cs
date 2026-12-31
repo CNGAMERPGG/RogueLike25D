@@ -214,6 +214,13 @@ namespace Moonwell.Dojo3D
             Reject(() => DojoWeaponRules.FromJson(Fixture.Replace("cleave","not-a-move")), "unknown action");
             Reject(() => DojoWeaponRules.FromJson(Fixture.Replace("99","100")), "priority over 99");
             Reject(() => DojoWeaponRules.FromJson(Fixture.Replace("default","bad-key")), "unknown wave action");
+            DojoWeaponRules WithWave(string rows) => DojoWeaponRules.FromJson(
+                Fixture.Replace("\"waves\":", "\"waveRoutes\":["+rows+"],\"waves\":"));
+            const string wave = @"{""action"":""slash"",""motion"":""jump"",""route"":""J1""}";
+            Reject(() => WithWave(wave.Replace("J1","J7")), "unknown blade path");
+            Reject(() => WithWave(wave.Replace("jump","charge")), "invalid blade locomotion");
+            Reject(() => WithWave(wave+","+wave.Replace("J1","J4")), "ambiguous blade path");
+            Check(WithWave(wave).RouteFor("slash",null)==DojoWaveRoute.Generic, "aerial binding leaves ground slash alone");
             Reject(() => katana.ValidateClips(id => id != "iaiWide4"), "missing draw clip");
             Reject(() => katana.ValidateClips(id => id != "b4Thrust1"), "missing second pair clip");
             Reject(() => katana.ValidateClips(id => id != "FR6"), "missing ranked movement clip");
