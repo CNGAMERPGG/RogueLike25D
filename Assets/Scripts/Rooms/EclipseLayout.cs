@@ -85,13 +85,17 @@ namespace RogueLike25D.Rooms
 
         public bool Validate(out string error) => Validate(pattern,out error);
 
+        static bool Unit(float value) => value>=0 && value<=1;
+
         public bool Validate(Pattern choice,out string error)
         {
             error=null;
             var points=Positions(choice);
             if (!Grid.Valid || accents<0 || accents>20) error="房间尺寸或铺砖参数无效";
             else if ((uint)choice>(uint)Pattern.Ring) error="未知柱阵预设";
-            else if (litter<0 || litter>100 || !(breeze>=0 && breeze<=1)) error="装饰参数无效";
+            else if (litter<0 || litter>100 || !Unit(breeze)) error="装饰参数无效";
+            else if(!Unit(mist) || !Unit(lightPower) || !Unit(motes) || !Unit(footsteps) ||
+                !Unit(windVolume) || !Unit(stepVolume)) error="环境效果和音量应在 0 到 1 之间";
             else if (!Grid.Inside(spawn,Inset)) error="出生点越过行走边界";
             else if (points==null || points.Length>MaxPosts) error="水晶柱最多 16 根";
             else for (int i=0;i<points.Length;i++)

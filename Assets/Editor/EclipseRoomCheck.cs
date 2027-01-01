@@ -57,6 +57,7 @@ namespace RogueLike25D.Editor
                 Require(room && room.PieceCount >= 9,"Missing pieces");
                 var camera = Camera.main;
                 Capture(camera,true);
+                CheckLayoutFile();
                 CheckPatterns(room);
                 var layout=ScriptableObject.CreateInstance<EclipseLayout>();
                 Require(room.ApplyLayout(layout),"Reference layout");
@@ -163,6 +164,44 @@ namespace RogueLike25D.Editor
                 RenderTexture.ReleaseTemporary(rt);
                 UnityEngine.Object.Destroy(shot);
             }
+        }
+
+        static void CheckLayoutFile()
+        {
+            var original=ScriptableObject.CreateInstance<EclipseLayout>();
+            var copy=ScriptableObject.CreateInstance<EclipseLayout>();
+            original.columns=EclipseLayout.Span.Large;
+            original.pattern=EclipseLayout.Pattern.Aisle;
+            original.spawn=new Vector2(12.25f,-3);
+            original.mist=.7f;
+            original.posts[0]=new Vector2(-420,62);
+            original.banners=false;
+            string json=EclipseLayoutFile.Export(original);
+            EclipseLayoutFile.Import(json,copy);
+            Require(json==EclipseLayoutFile.Export(copy) && original.mist==copy.mist &&
+                original.spawn==copy.spawn && json.Contains("\"云雾\": 0.7,"),"JSON round trip");
+            var changed=JsonUtility.FromJson<EclipseLayoutFile>(json);
+            changed.版本=8;
+            var unknown=JsonUtility.ToJson(changed);
+            changed.版本=1;
+            changed.云雾=5;
+            foreach(string broken in new[]{ "{}",unknown,JsonUtility.ToJson(changed),json.Substring(0,30) })
+            {
+                bool rejected=false;
+                try { EclipseLayoutFile.Import(broken,copy); }
+                catch(Exception) { rejected=true; }
+                Require(rejected && json==EclipseLayoutFile.Export(copy),"Invalid JSON must preserve layout: "+broken);
+            }
+            File.WriteAllText("Build/EclipseLayout.json",json);
+            foreach(string name in new[]{"01-QuietNave","02-Moonwalk","03-RitualRing"})
+            {
+                var path=Path.Combine(Application.dataPath,"../Design/MapEditor/Rooms",name+".json");
+                EclipseLayoutFile.Import(File.ReadAllText(path),copy);
+                Require(copy.Validate(out _) && copy.Validate(EclipseLayout.Pattern.Manual,out _),name);
+            }
+            UnityEngine.Object.Destroy(original);
+            UnityEngine.Object.Destroy(copy);
+            Debug.Log("ECLIPSE JSON OK roundtrip, 4 invalid inputs, 3 templates");
         }
 
         static void CheckPatterns(EclipseRoom room)

@@ -8,6 +8,78 @@ namespace RogueLike25D.Editor
     public sealed class EclipseLayoutInspector : UnityEditor.Editor
     {
         int selected = -2;
+        bool transfer;
+        string json="",notice="";
+        Vector2 jsonScroll;
+        bool failed;
+        string[] files,names;
+
+        void Transfer(EclipseLayout layout)
+        {
+            bool wasOpen=transfer;
+            transfer=EditorGUILayout.Foldout(transfer,"保存和载入布局 · JSON",true);
+            if(!transfer) return;
+            if(!wasOpen) files=null;
+            EditorGUILayout.HelpBox("导出后可复制下方文字或保存为新文件。粘贴或读取文件后，点应用才会改动布局，可撤销。",MessageType.Info);
+            var folder=System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath,"../Design/MapEditor/Rooms"));
+            try
+            {
+                using(new EditorGUILayout.HorizontalScope())
+                {
+                    if(GUILayout.Button("导出到文本"))
+                    {
+                        json=EclipseLayoutFile.Export(layout);
+                        failed=false;
+                        notice="已导出当前布局";
+                    }
+                    if(GUILayout.Button("保存新文件"))
+                    {
+                        var data=EclipseLayoutFile.Export(layout);
+                        System.IO.Directory.CreateDirectory(folder);
+                        string name=System.DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+".json";
+                        using(var file=new System.IO.FileStream(System.IO.Path.Combine(folder,name),System.IO.FileMode.CreateNew))
+                        using(var writer=new System.IO.StreamWriter(file)) writer.Write(data);
+                        files=null;
+                        failed=false;
+                        notice="已保存到 Design/MapEditor/Rooms/"+name;
+                    }
+                }
+                if(files==null)
+                {
+                    files=System.IO.Directory.Exists(folder) ? System.IO.Directory.GetFiles(folder,"*.json") : System.Array.Empty<string>();
+                    System.Array.Sort(files,System.StringComparer.Ordinal);
+                    names=new string[files.Length+1];
+                    names[0]="选择布局文件以读取到文本";
+                    for(int i=0;i<files.Length;i++) names[i+1]=System.IO.Path.GetFileName(files[i]);
+                }
+                int choice=EditorGUILayout.Popup(0,names);
+                if(choice>0)
+                {
+                    var path=files[choice-1];
+                    if(new System.IO.FileInfo(path).Length>262144) throw new System.IO.InvalidDataException("布局文件过大");
+                    json=System.IO.File.ReadAllText(path);
+                    failed=false;
+                    notice="已读取 "+names[choice]+"，尚未应用";
+                }
+                using(var scroll=new EditorGUILayout.ScrollViewScope(jsonScroll,GUILayout.Height(190)))
+                {
+                    jsonScroll=scroll.scrollPosition;
+                    json=EditorGUILayout.TextArea(json,GUILayout.ExpandHeight(true));
+                }
+                if(GUILayout.Button("应用文本中的布局"))
+                {
+                    EclipseLayoutFile.Import(json,layout);
+                    failed=false;
+                    notice="已应用，可撤销";
+                }
+            }
+            catch(System.Exception ex) when(!(ex is ExitGUIException))
+            {
+                notice=ex.Message;
+                failed=true;
+            }
+            if(notice.Length>0) EditorGUILayout.HelpBox(notice,failed ? MessageType.Error : MessageType.Info);
+        }
 
         [MenuItem("MoonForge/Select Sanctuary Layout")]
         static void SelectLayout() => Selection.activeObject=Resources.Load<EclipseLayout>("EclipseRoom/Layout");
@@ -16,6 +88,7 @@ namespace RogueLike25D.Editor
         {
             var layout=(EclipseLayout)target;
             EditorGUILayout.LabelField("月蚀圣堂 · 布局",EditorStyles.boldLabel);
+            Transfer(layout);
             EditorGUILayout.HelpBox("拖动绿色出生点，手工模式可拖动紫色水晶柱。修改会保存在布局资源中。Play 临时预览按 2 空旷、3 双列、4 环形，1 返回保存的布局。",MessageType.Info);
             var points=layout.Positions(layout.pattern);
             bool manual=layout.pattern==EclipseLayout.Pattern.Manual;

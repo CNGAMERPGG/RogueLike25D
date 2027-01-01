@@ -1,0 +1,114 @@
+using System;
+using System.IO;
+using System.Globalization;
+using System.Linq;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
+using System.Text;
+using System.Text.RegularExpressions;
+using RogueLike25D.Rooms;
+using UnityEditor;
+using UnityEngine;
+
+namespace RogueLike25D.Editor
+{
+    // Serializable DTOs keep editor references and transient preview state out of the file.
+    [Serializable, DataContract]
+    internal sealed class EclipseLayoutFile
+    {
+        const int Schema=1;
+        static readonly string[] Patterns={"手工布局","空旷大厅","双列长廊","环形祭坛"};
+
+        [Serializable, DataContract]
+        public struct Point
+        {
+            [DataMember(IsRequired=true)] public float x;
+            [DataMember(IsRequired=true)] public float y;
+            public Point(Vector2 p) { x=p.x; y=p.y; }
+            public Vector2 Value => new(x,y);
+        }
+
+        [DataMember(IsRequired=true)] public int 版本;
+        [DataMember(IsRequired=true)] public int 左墙格数;
+        [DataMember(IsRequired=true)] public int 右墙格数;
+        [DataMember(IsRequired=true)] public string 柱阵;
+        [DataMember(IsRequired=true)] public Point 出生点;
+        [DataMember(IsRequired=true)] public Point[] 手工柱位;
+        [DataMember(IsRequired=true)] public int 铺砖种子;
+        [DataMember(IsRequired=true)] public int 雕花比例;
+        [DataMember(IsRequired=true)] public int 装饰种子;
+        [DataMember(IsRequired=true)] public bool 入口地毯;
+        [DataMember(IsRequired=true)] public bool 挂旗;
+        [DataMember(IsRequired=true)] public float 旗摆;
+        [DataMember(IsRequired=true)] public int 碎石落叶;
+        [DataMember(IsRequired=true)] public float 云雾;
+        [DataMember(IsRequired=true)] public float 月光;
+        [DataMember(IsRequired=true)] public float 光尘;
+        [DataMember(IsRequired=true)] public float 脚步尘屑;
+        [DataMember(IsRequired=true)] public float 风声;
+        [DataMember(IsRequired=true)] public float 脚步声;
+
+        internal static string Export(EclipseLayout l)
+        {
+            if(!l.Validate(out var error)) throw new InvalidDataException(error);
+            string json=JsonUtility.ToJson(new EclipseLayoutFile {
+                版本=Schema,左墙格数=(int)l.rows,右墙格数=(int)l.columns,柱阵=Patterns[(int)l.pattern],
+                出生点=new Point(l.spawn),手工柱位=l.posts.Select(p=>new Point(p)).ToArray(),
+                铺砖种子=l.pavingSeed,雕花比例=l.accents,装饰种子=l.decorSeed,入口地毯=l.carpet,
+                挂旗=l.banners,旗摆=l.breeze,碎石落叶=l.litter,云雾=l.mist,月光=l.lightPower,
+                光尘=l.motes,脚步尘屑=l.footsteps,风声=l.windVolume,脚步声=l.stepVolume
+            },true);
+            // JsonUtility promotes Single to Double. Shorten only floating point values,
+            // never seed integers. Use the culture-independent round-trip format.
+            return Regex.Replace(json,@"(?<=: )-?\d+\.\d+(?:[eE][+-]?\d+)?",m=>
+                float.Parse(m.Value,CultureInfo.InvariantCulture).ToString("R",CultureInfo.InvariantCulture));
+        }
+
+        void Fill(EclipseLayout l)
+        {
+            if(版本!=Schema) throw new InvalidDataException("仅支持月蚀圣堂布局版本 1");
+            int index=Array.IndexOf(Patterns,柱阵);
+            if(index<0) throw new InvalidDataException("无法识别柱阵名称");
+            if(手工柱位==null || 手工柱位.Length>EclipseLayout.MaxPosts)
+                throw new InvalidDataException("手工柱位应为最多 16 个坐标组成的数组");
+            l.rows=(EclipseLayout.Span)左墙格数;
+            l.columns=(EclipseLayout.Span)右墙格数;
+            l.pattern=(EclipseLayout.Pattern)index;
+            l.spawn=出生点.Value;
+            l.posts=手工柱位.Select(p=>p.Value).ToArray();
+            l.pavingSeed=铺砖种子;
+            l.accents=雕花比例;
+            l.decorSeed=装饰种子;
+            l.carpet=入口地毯;
+            l.banners=挂旗;
+            l.breeze=旗摆;
+            l.litter=碎石落叶;
+            l.mist=云雾;
+            l.lightPower=月光;
+            l.motes=光尘;
+            l.footsteps=脚步尘屑;
+            l.windVolume=风声;
+            l.stepVolume=脚步声;
+        }
+
+        internal static void Import(string text,EclipseLayout target)
+        {
+            if(string.IsNullOrWhiteSpace(text) || text.Length>65536)
+                throw new InvalidDataException("请提供 1 至 65536 个字符的布局 JSON");
+            using var stream=new MemoryStream(Encoding.UTF8.GetBytes(text));
+            var serializer=new DataContractJsonSerializer(typeof(EclipseLayoutFile));
+            var file=serializer.ReadObject(stream) as EclipseLayoutFile;
+            if(file==null) throw new InvalidDataException("布局为空");
+            var test=ScriptableObject.CreateInstance<EclipseLayout>();
+            try
+            {
+                file.Fill(test);
+                if(!test.Validate(out var error)) throw new InvalidDataException(error);
+                Undo.RecordObject(target,"导入月蚀圣堂布局");
+                file.Fill(target);
+                EditorUtility.SetDirty(target);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(test); }
+        }
+    }
+}
