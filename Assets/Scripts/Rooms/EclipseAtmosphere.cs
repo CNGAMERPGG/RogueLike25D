@@ -39,7 +39,7 @@ namespace RogueLike25D.Rooms
             abyss=Layer("Distant vault",-300);
             abyss.EnableKeyword("ABYSS");
             veil=Layer("Moonlight and dust",-125);
-            for (int i=0;i<marks.Length;i++) marks[i].z=-5;
+            ClearTrails();
         }
 
         public void Configure(EclipseLayout source)
@@ -59,11 +59,17 @@ namespace RogueLike25D.Rooms
             return Settings.y*(.29f+.08f*Mathf.Sin(Time.time*2+phase)+near*.52f);
         }
 
-        public void Tick(Vector2 feet,float stride,float moved)
+        public void ClearTrails()
         {
-            if (Settings.w>0 && (int)(stride/42)!=(int)((stride+moved)/42))
+            for(int i=0;i<marks.Length;i++) marks[i].z=-5;
+            current=0;
+        }
+
+        public void Tick(Vector2 feet,int foot)
+        {
+            if (Settings.w>0 && foot>=0)
             {
-                marks[current]=new Vector4(feet.x+(current%2==0 ? 10 : -10),feet.y,Time.time,current);
+                marks[current]=new Vector4(feet.x+(foot==0 ? 10 : -10),feet.y,Time.time,current);
                 current=(current+1)%marks.Length;
             }
             veil.SetVectorArray(Trails,marks);

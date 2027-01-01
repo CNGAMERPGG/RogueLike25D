@@ -79,8 +79,8 @@ namespace RogueLike25D.Rooms
             if(resize)
             {
                 var gate=(grid.North-grid.East)*.5f;
-                var across=new Vector2(EclipseGrid.Dx,-EclipseGrid.Dy)*1.75f;
-                var along=new Vector2(EclipseGrid.Dx,EclipseGrid.Dy)*6;
+                var across=new Vector2(EclipseGrid.Dx,-EclipseGrid.Dy)*EclipseGrid.RunnerWidth;
+                var along=new Vector2(EclipseGrid.Dx,EclipseGrid.Dy)*EclipseGrid.RunnerLength;
                 carpet.Reset();
                 carpet.Quad(gate-across,gate+across,gate+across+along,gate-across+along,
                     Rect.MinMaxRect(.092f,.02f,.908f,.986f));
@@ -119,6 +119,8 @@ namespace RogueLike25D.Rooms
             frame=-1;
             Animate(Time.time);
         }
+
+        public bool OnCarpet(Vector2 feet) => carpet.Renderer.enabled && grid.OnRunner(feet);
 
         void Scatter()
         {

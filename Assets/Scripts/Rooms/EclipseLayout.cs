@@ -36,7 +36,7 @@ namespace RogueLike25D.Rooms
         [Range(0,1), InspectorName("脚步尘屑")] public float footsteps=.55f;
         public Vector4 Environment => new(mist,lightPower,motes,footsteps);
         [Range(0,1), InspectorName("深渊风声")] public float windVolume=.22f;
-        [Range(0,1), InspectorName("石砖脚步声")] public float stepVolume=.24f;
+        [Range(0,1), InspectorName("脚步声")] public float stepVolume=.24f;
         public Vector2 SoundLevels => new(windVolume,stepVolume);
         [Header("房间布局")]
         [InspectorName("柱阵预设")] public Pattern pattern;

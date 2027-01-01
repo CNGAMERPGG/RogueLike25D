@@ -75,6 +75,7 @@ namespace RogueLike25D.Editor
                 Debug.Log($"ECLIPSE FRAME lit={lit} pink={pink}");
                 Require(lit>250000 && pink<1000,"Blank or shader error");
                 CheckDecor(room,camera,layout,pixels);
+                CheckFootfalls(room,veil,layout);
                 var sources=room.GetComponents<AudioSource>();
                 var wind=sources.Single(s=>s.loop);
                 var samples=new float[wind.clip.samples];
@@ -299,6 +300,51 @@ namespace RogueLike25D.Editor
                 !room.transform.Find("Pennant").GetComponent<MeshRenderer>().enabled,"Disable decorations");
             Require(room.ApplyLayout(layout) && MeshOf("Debris").vertices.SequenceEqual(litter),"Restore decoration");
             UnityEngine.Object.Destroy(sample);
+        }
+
+        static void CheckFootfalls(EclipseRoom room,Material veil,EclipseLayout original)
+        {
+            var layout=ScriptableObject.CreateInstance<EclipseLayout>();
+            layout.pattern=EclipseLayout.Pattern.Open;
+            layout.carpet=layout.stairs=true;
+            layout.footsteps=layout.stepVolume=1;
+            var g=layout.Grid;
+            var down=g.Threshold.normalized;
+            var boots=room.GetComponents<AudioSource>().Single(s=>!s.loop);
+            int Marks()=>veil.GetVectorArray("_Trails").Count(v=>v.z>=0);
+            double Energy(Vector2 spawn,string surface)
+            {
+                layout.spawn=spawn;
+                Require(room.ApplyLayout(layout),"Step layout");
+                room.ResetRunner();
+                room.Advance(down,47);
+                Require(!boots.clip && Marks()==0,"Early step or stale trails");
+                // Start inside the safe spawn boundary and cross the threshold on the third beat.
+                if(surface=="Stair")
+                {
+                    room.Advance(down,1.1f);
+                    room.Advance(down,96);
+                    room.Advance(down,96);
+                }
+                else room.Advance(down,1.1f);
+                Require(room.Pose==2 && boots.clip && boots.clip.name==surface+" step 0" &&
+                    Marks()==(surface=="Carpet" ? 0 : surface=="Stair" ? 3 : 1),"Contact "+surface);
+                var samples=new float[boots.clip.samples];
+                Require(boots.clip.GetData(samples,0) && samples.All(s=>Math.Abs(s)<1),"Step samples "+surface);
+                return samples.Average(s=>s*s);
+            }
+            var runner=g.OnSteps(-g.Columns+3,0);
+            double cloth=Energy(runner,"Carpet");
+            layout.carpet=false;
+            double stone=Energy(runner,"Stone");
+            room.Advance(down,96);
+            Require(room.Pose==6 && boots.clip.name=="Stone step 1" && Marks()==2,"Alternating feet");
+            double stair=Energy(g.Threshold-down*(EclipseLayout.Inset*1.4f),"Stair");
+            Require(cloth>0 && cloth<stone && stair>stone,"Surface dynamics");
+            Debug.Log($"ECLIPSE CONTACT OK carpet={cloth:F6} stone={stone:F6} stair={stair:F6}");
+            Require(room.ApplyLayout(original),"Restore step layout");
+            room.ResetRunner();
+            UnityEngine.Object.Destroy(layout);
         }
 
         static void CheckEffects(EclipseRoom room,Camera camera)

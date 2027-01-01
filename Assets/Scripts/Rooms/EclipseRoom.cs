@@ -160,6 +160,8 @@ namespace RogueLike25D.Rooms
             feet=spawn;
             zoom=1;
             stride=0;
+            air.ClearTrails();
+            sound.ResetStep();
             Advance(Vector2.zero,0);
         }
 
@@ -275,11 +277,18 @@ namespace RogueLike25D.Rooms
             float moved=(feet-old).magnitude;
             if (direction.x!=0) left=direction.x<0;
             Vector2 visible=DisplayFeet;
-            air.Tick(visible,stride,moved);
-            decor.Animate(Time.time);
-            sound.Tick(moved,feet,grid);
+            // Two contacts per eight-frame cycle, on frames 2 and 6.
+            const float frameLength=24, interval=4*frameLength;
+            int before=(int)((stride+interval*.5f)/interval);
             stride+=moved;
-            Pose=moved>.01f ? (int)(stride/24)%8 : 0;
+            int after=(int)((stride+interval*.5f)/interval);
+            int foot=before==after ? -1 : 1-after%2;
+            stride%=2*interval;
+            bool carpet=decor.OnCarpet(feet);
+            air.Tick(visible,carpet ? -1 : foot);
+            decor.Animate(Time.time);
+            sound.Tick(feet,grid,foot,carpet);
+            Pose=moved>.01f ? (int)(stride/frameLength)%8 : 0;
             body.sharedMesh=poses[Pose];
             hero.transform.localScale=new Vector3(left ? -1 : 1,1,1);
             hero.transform.localPosition=shadow.localPosition=World(visible);

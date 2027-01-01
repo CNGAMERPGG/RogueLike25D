@@ -15,6 +15,13 @@ namespace RogueLike25D.Rooms
         public Vector2 North => Corner(0,0);
         public Vector2 East => Corner(Columns,0);
         public Vector2 Threshold => Project(Columns*.5f,0);
+        public const float RunnerWidth=1.75f, RunnerLength=6;
+        public bool OnRunner(Vector2 p)
+        {
+            var a=Axes(p);
+            float along=a.x+Columns*.5f;
+            return along>=0 && along<=RunnerLength && Mathf.Abs(a.y)<=RunnerWidth;
+        }
         public Vector2 Corner(int i,int j) => Project(i-Columns*.5f,j-Rows*.5f);
         static Vector2 Project(float u,float v) => new((u-v)*Dx,(u+v)*Dy);
         static Vector2 Axes(Vector2 p) => new((p.y/Dy+p.x/Dx)*.5f,(p.y/Dy-p.x/Dx)*.5f);

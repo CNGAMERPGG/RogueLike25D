@@ -11,9 +11,8 @@ namespace RogueLike25D.Rooms
     {
         const int Rate=22050;
         readonly AudioSource wind, boots;
-        readonly AudioClip[] taps=new AudioClip[2];
-        float distance;
-        int foot;
+        enum Surface { Stone, Carpet, Stair }
+        readonly AudioClip[,] taps=new AudioClip[3,2];
         public Vector2 Levels { get; private set; }
 
         public EclipseSound(GameObject host,List<Object> owned)
@@ -25,14 +24,16 @@ namespace RogueLike25D.Rooms
             wind.volume=0;
             wind.clip=Generate("Sanctuary draft",8*Rate,0);
             owned.Add(wind.clip);
+            foreach(Surface surface in Enum.GetValues(typeof(Surface)))
             for(int i=0;i<2;i++)
             {
-                taps[i]=Generate("Stone step",Rate/4,i+1);
-                owned.Add(taps[i]);
+                var clip=Generate(surface+" step "+i,Rate/5,i+1,surface);
+                taps[(int)surface,i]=clip;
+                owned.Add(clip);
             }
         }
 
-        static AudioClip Generate(string label,int length,int variant)
+        static AudioClip Generate(string label,int length,int variant,Surface surface=Surface.Stone)
         {
             var samples=new float[length];
             var random=new System.Random(301+variant);
@@ -52,8 +53,15 @@ namespace RogueLike25D.Rooms
                 {
                     float thud=Mathf.Sin((790+variant*68)*t)*Mathf.Exp(-48*t);
                     float grain=(high-low)*Mathf.Exp(-82*t);
-                    samples[i]=(.58f*thud+.43f*grain)*Mathf.Min(1,t*950);
-                    if(i>2600) samples[i]+=.14f*samples[i-2600];
+                    float hit=.58f*thud+.43f*grain;
+                    if(surface==Surface.Carpet)
+                        hit=.26f*thud*Mathf.Exp(-32*t)+.34f*low*Mathf.Exp(-22*t);
+                    else if(surface==Surface.Stair)
+                        hit+=.17f*Mathf.Sin(2280*t)*Mathf.Exp(-27*t);
+                    samples[i]=hit*Mathf.Min(1,t*950);
+                    if(surface!=Surface.Carpet && i>=2600) samples[i]+=.14f*samples[i-2600];
+                    if(surface==Surface.Stair && i>=1400) samples[i]+=.25f*samples[i-1400];
+                    samples[i]*=Mathf.Clamp01((length-i-1)/140f);
                 }
             }
             // Blend the final second into the first for a continuous, click-free loop.
@@ -74,15 +82,22 @@ namespace RogueLike25D.Rooms
             if(levels.y<=0) boots.Stop();
         }
 
-        public void Tick(float moved,Vector2 feet,EclipseGrid grid)
+        public void ResetStep()
+        {
+            boots.Stop();
+            boots.clip=null;
+        }
+
+        public void Tick(Vector2 feet,EclipseGrid grid,int foot,bool carpet)
         {
             float rim=1-Vector2.Distance(feet,grid.Clamp(feet,170))/110;
             wind.volume=Levels.x*Mathf.Lerp(1,.46f,Mathf.Clamp01(rim));
-            distance+=moved;
-            if(distance<74) return;
-            distance%=74;
-            if(Levels.y>0) boots.PlayOneShot(taps[foot]);
-            foot=1-foot;
+            if(foot<0 || Levels.y<=0) return;
+            float depth=grid.Progress(feet);
+            var surface=carpet ? Surface.Carpet :
+                depth>0 && depth<EclipseGrid.Steps*.5f ? Surface.Stair : Surface.Stone;
+            boots.clip=taps[(int)surface,foot];
+            boots.Play();
         }
     }
 }
