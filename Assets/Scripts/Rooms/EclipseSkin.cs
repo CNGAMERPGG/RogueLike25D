@@ -9,6 +9,12 @@ namespace RogueLike25D.Rooms
         public readonly EclipseTheme Theme;
         public EclipseSkin(EclipseLayout layout)
         {
+            if(layout.Custom)
+            {
+                Theme=new EclipseTheme();
+                Theme.Resolve();
+                return;
+            }
             string id=layout.DecorationId;
             if(!string.IsNullOrEmpty(id)) decorations=EclipseAtlas.Load(id,4);
             Theme=decorations?.场景;
@@ -26,14 +32,6 @@ namespace RogueLike25D.Rooms
             try
             {
                 _=new EclipseSkin(l);
-                if(l.Custom && l.plan.标记!=null)
-                {
-                    var points=l.plan.标记;
-                    if(System.Array.Exists(points,m=>m.类型=="门")) EclipseAtlas.Load("Architecture",16);
-                    if(System.Array.Exists(points,m=>m.类型=="开关" || m.类型=="事件")) EclipseAtlas.Load("Chambers",16);
-                    if(System.Array.Exists(points,m=>m.类型=="追兵") && !Resources.Load<Texture2D>("Moonwell/melee"))
-                        throw new InvalidDataException("缺少追兵图像 Moonwell/melee");
-                }
                 error=null;
                 return true;
             }

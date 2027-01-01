@@ -31,7 +31,10 @@ namespace RogueLike25D.Editor
             minSize=new Vector2(480,570);
             try
             {
-                drafts=new MoonForgeDrafts(Path.GetFullPath(Path.Combine(Application.dataPath,"../Library/MoonForge")));
+                string folder=Path.GetFullPath(Path.Combine(Application.dataPath,"../Library/MoonForge"));
+                bool fresh=!File.Exists(Path.Combine(folder,"drafts.json")) && !File.Exists(Path.Combine(folder,"drafts.json.bak"));
+                drafts=new MoonForgeDrafts(folder);
+                if(fresh) { drafts.Layout.plan=EclipsePlan.Rectangle(24,24); Record(); }
                 fields=new SerializedObject(drafts.Layout);
                 RefreshFiles();
                 if(drafts.Recovered) Info("草稿异常，已从上一版恢复。原文件会单独保留。");
@@ -117,7 +120,13 @@ namespace RogueLike25D.Editor
             using(new EditorGUILayout.HorizontalScope())
             {
                 titleText=EditorGUILayout.TextField(titleText,GUILayout.MinWidth(60));
-                if(GUILayout.Button("新建")) { drafts.Add(titleText); ResetView("已新建"); }
+                if(GUILayout.Button("新建"))
+                {
+                    var fresh=CreateInstance<EclipseLayout>();
+                    try { fresh.plan=EclipsePlan.Rectangle(24,24); drafts.Add(titleText,fresh); }
+                    finally { DestroyImmediate(fresh); }
+                    ResetView("已新建像素房间");
+                }
                 if(GUILayout.Button("复制草稿")) { drafts.Add(titleText,layout); ResetView("已复制"); }
                 if(GUILayout.Button("从游戏布局复制"))
                 {
@@ -185,10 +194,10 @@ namespace RogueLike25D.Editor
                         if(!room.TryLayout(layout,seat)) throw new InvalidDataException("布局无效，请按下方提示修正");
                         Info(layout.Custom ? $"P{seat+1} · 踩开关解封，空格试射，门口按 E 出门，R 重置" : $"从 P{seat+1} 出生点试玩，按 R 返回该点");
                     }
-                    if(GUILayout.Button("返回游戏布局"))
+                    if(GUILayout.Button("返回像素起点"))
                     {
-                        if(!room.Preview(null)) throw new InvalidDataException("当前游戏布局无效");
-                        Info("已恢复游戏布局");
+                        if(!room.StartJourney(MoonForge.Routes.Playable().Generate(EclipseRoom.FirstRun()))) throw new InvalidDataException("起点无效");
+                        Info("已回到四向起点");
                     }
                 }
             }
@@ -198,14 +207,14 @@ namespace RogueLike25D.Editor
             using var pane=new EditorGUILayout.ScrollViewScope(scroll);
             scroll=pane.scrollPosition;
             if(layout.Custom && canvas.Brush.Settings(layout.plan)) Record();
-            if(atlasPanel.Draw(layout)) Record();
+            if(!layout.Custom && atlasPanel.Draw(layout)) Record();
             fields.Update();
             var p=fields.GetIterator();
             bool enter=true;
             while(p.NextVisible(enter))
             {
                 enter=false;
-                if(layout.Custom && p.propertyPath is "columns" or "rows" or "stairs" or "carpet" or "banners" or "breeze") continue;
+                if(layout.Custom && p.propertyPath is "columns" or "rows" or "set" or "stairs" or "carpet" or "banners" or "breeze") continue;
                 if(p.propertyPath=="m_Script" || p.propertyPath=="atlas" || p.propertyPath=="jade" ||
                     (p.propertyPath=="posts" && layout.pattern!=EclipseLayout.Pattern.Manual)) continue;
                 EditorGUILayout.PropertyField(p,true);

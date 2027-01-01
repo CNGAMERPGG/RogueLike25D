@@ -83,17 +83,23 @@ namespace RogueLike25D.Rooms
                 if(plan!=null && !plan.Has(x,y)) continue;
                 int tile=plan==null ? Variant(x-grid.Columns/2,y-grid.Rows/2,seed,accents)
                     : EclipseDressing.Tile(plan,x,y,seed,accents);
+                if(plan!=null)
+                {
+                    float l=tile/19f,r=(tile+1)/19f;
+                    strip.Add(grid.Corner(x,y),grid.Corner(x+1,y),grid.Corner(x+1,y+1),grid.Corner(x,y+1),
+                        new(l,1),new(r,1),new(r,0),new(l,0));
+                    Vector2 down=new(0,52),corner=grid.Corner(x+1,y+1);
+                    void Face(Vector2 a,Vector2 b)=>faces.Add(a,b,b+down,a+down,new(0,1),new(1,1),new(1,0),new(0,0));
+                    if(!plan.Has(x+1,y)) Face(corner,grid.Corner(x+1,y));
+                    if(!plan.Has(x,y+1)) Face(grid.Corner(x,y+1),corner);
+                    continue;
+                }
                 Vector2 p=Stone[tile];
                 Vector2 center=new(p.x/1672,1-p.y/941);
                 var top=new Vector2(0,21f/941);
                 var right=new Vector2(42f/1672,0);
                 strip.Add(grid.Corner(x,y),grid.Corner(x+1,y),grid.Corner(x+1,y+1),grid.Corner(x,y+1),
                     center+top,center+right,center-top,center-right);
-                if(plan==null) continue;
-                Vector2 down=new(0,52), corner=grid.Corner(x+1,y+1);
-                void Face(Vector2 a,Vector2 b)=>faces.Add(a,b,b+down,a+down,center+top,center+right,center-top,center-right);
-                if(!plan.Has(x+1,y)) Face(corner,grid.Corner(x+1,y));
-                if(!plan.Has(x,y+1)) Face(grid.Corner(x,y+1),corner);
             }
             if(skirt) faces.Write(skirt);
             strip.Write(mesh);

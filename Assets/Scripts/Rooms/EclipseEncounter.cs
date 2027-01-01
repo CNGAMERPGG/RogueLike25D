@@ -10,11 +10,9 @@ namespace RogueLike25D.Rooms
         EclipsePlan plan;
         EclipseWalk walk;
         Vector2 aim=Vector2.right,shot,velocity;
-        Vector2Int? target;
+        readonly List<MeshRenderer> arrows=new();
         readonly List<MeshRenderer> icons=new(),pools=new();
         readonly HashSet<string> triggered=new(),locked=new();
-        EclipseAtlas gates,props;
-        Texture2D melee;
         public string ExitId { get; private set; }
         public event System.Action<string> ExitRequested,EventTriggered;
         public bool Shooting=>bolt && bolt.enabled;
@@ -28,6 +26,7 @@ namespace RogueLike25D.Rooms
                 if(!walk.Clear(feet,feet)) feet=spawn;
                 while(icons.Count<plan.标记.Length)
                 {
+                    arrows.Add(Piece("Exit direction",Box(-40,-20,80,40),Texture2D.whiteTexture,-70));
                     icons.Add(Piece("Room marker",Box(-.5f,-1,1,1),Texture2D.whiteTexture,-15));
                     pools.Add(Shade(default,106,42,Color.white,-90));
                 }
@@ -40,16 +39,18 @@ namespace RogueLike25D.Rooms
             ExitId=null;
             locked.Clear();
             triggered.Clear();
-            target=null;
             aim=Vector2.right;
             if(bolt) bolt.enabled=false;
             for(int i=0;i<icons.Count;i++)
             {
                 bool on=plan!=null && i<plan.标记.Length;
+                arrows[i].enabled=false;
+                on=on && plan.标记[i].类型!="追兵";
                 icons[i].enabled=pools[i].enabled=on;
                 if(!on) continue;
                 var m=plan.标记[i];
-                if(m.类型=="门" && m.封门) locked.Add(m.名称);
+                if(m.类型=="门" && m.封门 && !HasKey) locked.Add(m.名称);
+                if(HasKey && m.名称=="月钥") { icons[i].enabled=pools[i].enabled=false; continue; }
                 DrawMarker(i);
             }
         }
@@ -57,35 +58,38 @@ namespace RogueLike25D.Rooms
         void DrawMarker(int i)
         {
             var m=plan.标记[i];
-            bool door=m.类型=="门",enemy=m.类型=="追兵",closed=locked.Contains(m.名称);
-            var p=plan.Center(m.Cell);
-            if(door) p=EclipseBorder.DoorCenter(plan,m);
+            bool door=m.类型=="门",closed=locked.Contains(m.名称);
+            var p=door ? EclipseBorder.DoorCenter(plan,m) : plan.Center(m.Cell);
             var icon=icons[i];
             icon.transform.localPosition=pools[i].transform.localPosition=World(p);
             pools[i].transform.localScale=Vector3.one;
-            pools[i].sharedMaterial.color=closed || enemy ? new Color(1,.14f,.13f,.85f) :
+            pools[i].sharedMaterial.color=closed ? new Color(1,.14f,.13f,.85f) :
                 triggered.Contains(m.名称) ? new Color(.16f,1,.53f,.9f) : new Color(.58f,.39f,1,.88f);
-            var mat=icon.sharedMaterial;
-            if(enemy)
+            var mesh=icon.GetComponent<MeshFilter>().sharedMesh;
+            Vector2 half,up;
+            if(door)
             {
-                // Moonwell melee idle, original 442 x 439 frame and foot pivot.
-                melee??=Resources.Load<Texture2D>("Moonwell/melee");
-                mat.mainTexture=melee;
-                mat.mainTextureScale=new Vector2(442f/melee.width,439f/melee.height);
-                mat.mainTextureOffset=new Vector2(0,1-mat.mainTextureScale.y);
-                icon.transform.localScale=new Vector3(177,176,1);
-                icon.transform.localPosition+=Vector3.down*38;
-                return;
+                bool front=m.Normal.x+m.Normal.y>0;
+                half=new Vector2(EclipseGrid.Dx,m.Normal.x!=0 ? -EclipseGrid.Dy : EclipseGrid.Dy)*(m.门宽*.5f);
+                up=new Vector2(0,front ? 47 : 210);
+                PixelMaterial(icon,pixels.Door(m.门宽,closed,front));
+                var direction=plan.Center(m.Cell+m.Normal)-plan.Center(m.Cell);
+                arrows[i].transform.localPosition=World(p-direction*1.4f);
+                PixelMaterial(arrows[i],pixels.Arrow(m.Normal));
+                arrows[i].enabled=!closed;
+                icon.sortingOrder=front ? -14 : -165;
             }
-            var atlas=door ? (gates??=EclipseAtlas.Load("Architecture",16)) : (props??=EclipseAtlas.Load("Chambers",16));
-            var cut=atlas.切片[door ? (closed ? 0 : 2) : m.类型=="开关" ? 7 : 9];
-            var uv=cut.UV(atlas.图宽,atlas.图高);
-            mat.mainTexture=atlas.Texture;
-            mat.mainTextureScale=uv.size;
-            mat.mainTextureOffset=uv.min;
-            float h=door ? 180 : 82;
-            float width=door ? Mathf.Clamp(m.门宽*45+22,72,238) : h*cut.宽/cut.高;
-            icon.transform.localScale=new Vector3(door && m.Normal.x!=0 ? -width : width,h,1);
+            else
+            {
+                bool seal=m.类型=="开关";
+                half=new Vector2(seal ? 48 : 40,0);
+                up=new Vector2(0,seal ? 48 : 104);
+                if(seal) icon.transform.localPosition+=Vector3.down*24;
+                PixelMaterial(icon,seal ? pixels.Seal : pixels.Star);
+                icon.sortingOrder=-15;
+            }
+            mesh.vertices=new[]{World(-half-up),World(half-up),World(half),World(-half)};
+            mesh.RecalculateBounds();
         }
 
         public bool SetDoor(string id,bool sealedDoor)
@@ -112,6 +116,12 @@ namespace RogueLike25D.Rooms
                 for(int k=0;k<m.门宽;k++)
                     if(m.Part(k)==plan.Cell(feet))
                     {
+                        if(Journey!=null)
+                        {
+                            if(!Travel(m.名称)) return false;
+                            ExitRequested?.Invoke(m.名称);
+                            return true;
+                        }
                         ExitId=m.名称;
                         pools[i].sharedMaterial.color=new Color(.13f,1,.63f,1);
                         pools[i].transform.localScale=new Vector3(2,2,1);
@@ -132,6 +142,11 @@ namespace RogueLike25D.Rooms
                 foreach(var d in plan.标记)
                     if(d.类型=="门" && d.开关==m.名称) SetDoor(d.名称,false);
                 DrawMarker(i);
+                if(Journey!=null && m.名称=="月钥")
+                {
+                    CollectKey();
+                    icons[i].enabled=pools[i].enabled=false;
+                }
                 EventTriggered?.Invoke(m.名称);
                 return;
             }
@@ -175,15 +190,10 @@ namespace RogueLike25D.Rooms
             if(plan==null || ExitId!=null) return;
             for(int i=0;i<plan.标记.Length;i++)
             {
-                if(plan.标记[i].类型!="追兵" || !icons[i].enabled) continue;
-                if(seconds<=0) break;
-                if(target!=plan.Cell(feet)) { target=plan.Cell(feet); walk.Flood(feet); }
-                var p=MarkerPosition(i);
-                var q=Vector2.MoveTowards(p,walk.Next(p,feet),112*seconds);
-                if(Vector2.Distance(q,feet)<42 || !walk.Clear(p,q)) continue;
-                pools[i].transform.localPosition=World(q);
-                icons[i].transform.localPosition=World(q)+Vector3.down*38;
-                icons[i].sortingOrder=q.y>feet.y ? 8 : -15;
+                if(!arrows[i].enabled) continue;
+                float glow=.76f+.24f*Mathf.Sin(3.2f*Time.time+i);
+                arrows[i].sharedMaterial.color=new Color(1,1,1,glow);
+                pools[i].transform.localScale=new Vector3(2.1f,1.2f+glow*.4f,1);
             }
             if(!Shooting) return;
             int steps=Mathf.Max(1,Mathf.CeilToInt(seconds*760/8));
@@ -192,12 +202,6 @@ namespace RogueLike25D.Rooms
                 var next=shot+velocity*(seconds/steps);
                 if(!walk.Clear(shot,next,true)) { bolt.enabled=false; return; }
                 shot=next;
-                for(int i=0;i<plan.标记.Length;i++)
-                    if(plan.标记[i].类型=="追兵" && icons[i].enabled && Vector2.Distance(shot,MarkerPosition(i))<28)
-                    {
-                        icons[i].enabled=pools[i].enabled=bolt.enabled=false;
-                        return;
-                    }
             }
             bolt.transform.localPosition=World(shot)+Vector3.up*36;
         }

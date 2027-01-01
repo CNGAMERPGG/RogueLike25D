@@ -157,7 +157,8 @@ namespace RogueLike25D.Editor
                 }
                 foreach(var m in plan.标记)
                 {
-                    Handles.color=m.类型=="追兵" || m.封门 ? new Color(1,.42f,.34f) : Color.cyan;
+                    if(m.类型=="追兵") continue;
+                    Handles.color=m.封门 ? new Color(1,.42f,.34f) : Color.cyan;
                     var a=At(plan.Center(m.Cell));
                     Handles.DrawSolidDisc(a,Vector3.forward,5);
                     if(m.类型=="门")

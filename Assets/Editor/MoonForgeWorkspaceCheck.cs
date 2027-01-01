@@ -23,6 +23,7 @@ namespace RogueLike25D.Editor
             CheckPlacement(room);
             CheckDesign(room);
             CheckBorder(room);
+            CheckJourney(room);
             string root=Path.GetFullPath("Build/Workspace-"+Guid.NewGuid().ToString("N"));
             var saved=Resources.Load<EclipseLayout>("EclipseRoom/Layout");
             string snapshot=JsonUtility.ToJson(saved);

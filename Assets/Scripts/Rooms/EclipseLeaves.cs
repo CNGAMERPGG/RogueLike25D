@@ -16,6 +16,7 @@ namespace RogueLike25D.Rooms
         }
         readonly Mesh mesh=new Mesh {name="Loose leaves"};
         readonly MeshRenderer renderer;
+        readonly Texture2D original;
         EclipseGrid grid;
         Leaf[] leaves=Array.Empty<Leaf>();
         Vector3[] vertices=Array.Empty<Vector3>();
@@ -28,6 +29,7 @@ namespace RogueLike25D.Rooms
             var atlas=new Texture2D(12,16,TextureFormat.RGBA32,false) {
                 name="Copper leaf", filterMode=FilterMode.Point, wrapMode=TextureWrapMode.Clamp
             };
+            original=atlas;
             owned.Add(atlas);
             string[] rows={"........111.",".....112331.","...11234421.","..12334321..",
                            ".12344221...",".1442211....","141111......","1..........."};
@@ -45,8 +47,10 @@ namespace RogueLike25D.Rooms
         }
 
         bool custom;
-        public void Scatter(EclipseGrid next,List<Vector3> debris,bool area=false)
+        public void Scatter(EclipseGrid next,List<Vector3> debris,Texture2D petal=null)
         {
+            bool area=petal!=null;
+            renderer.sharedMaterial.mainTexture=area ? petal : original;
             grid=next;
             custom=area;
             int perCell=area ? 1 : 3;

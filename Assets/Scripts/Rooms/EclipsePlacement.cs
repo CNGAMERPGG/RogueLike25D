@@ -70,7 +70,7 @@ namespace RogueLike25D.Rooms
                 var center=side<2 ? grid.Corner(side==0 ? grid.Columns-3 : 3,grid.Rows/2+offset)
                     : grid.Corner(grid.Columns/2+offset,side==2 ? grid.Rows-3 : 3);
                 if(layout.Custom && (!layout.plan.Contains(center) || Array.Exists(layout.plan.标记,
-                    m=>m.类型!="门" && Vector2.Distance(layout.plan.Center(m.Cell),center)<=64))) continue;
+                    m=>m.类型!="门" && m.类型!="追兵" && Vector2.Distance(layout.plan.Center(m.Cell),center)<=64))) continue;
                 if(Array.Exists(old,z=>Vector2.Distance(z.center,center)<z.radius+64) ||
                     Array.Exists(posts,p=>Vector2.Distance(p,center)<EclipseLayout.Clearance+64)) continue;
                 bool occupied=false;
@@ -97,7 +97,7 @@ namespace RogueLike25D.Rooms
                 float angle=(ring==1 ? i*3 : i)*2*Mathf.PI/(ring*8);
                 Vector2 candidate=layout.spawn+(Vector2)Vector2Int.RoundToInt(
                     new Vector2(Mathf.Cos(angle),Mathf.Sin(angle))*(ring*120));
-                if(layout.Custom && Array.Exists(layout.plan.标记,m=>
+                if(layout.Custom && Array.Exists(layout.plan.标记,m=>m.类型!="追兵" &&
                     Vector2.Distance(layout.plan.Center(m.Cell),candidate)<Separation)) continue;
                 if(Conflict(layout,posts,candidate,next.Count+1,next)==null) next.Add(candidate);
             }

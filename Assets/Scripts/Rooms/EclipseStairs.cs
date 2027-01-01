@@ -29,13 +29,14 @@ namespace RogueLike25D.Rooms
 
         public void Configure(EclipseGrid grid,bool open,EclipseSkin skin)
         {
-            for(int i=0;i<parts.Length;i++) skin.Theme.BindSurface(parts[i],5,Brightness[i]);
+            if(open) for(int i=0;i<parts.Length;i++) skin.Theme.BindSurface(parts[i],5,Brightness[i]);
             Open=open;
             foreach(var part in parts) part.enabled=open;
             if(open) EclipseMasonry.Stairs(meshes[0],meshes[1],meshes[2],grid);
             for(int i=0;i<lanterns.Length;i++)
             {
                 lanterns[i].enabled=open;
+                if(!open) continue;
                 skin.Bind(lanterns[i],"pillar",0);
                 var point=grid.OnSteps(i<2 ? 0 : EclipseGrid.Steps*.5f+1.85f,
                     (i%2==0 ? -1 : 1)*EclipseGrid.HalfOpening);

@@ -14,6 +14,7 @@ namespace RogueLike25D.Rooms
         readonly Material abyss, veil;
         readonly Vector4[] marks=new Vector4[6];
         int current;
+        bool custom;
         public Vector4 Settings { get; private set; }
 
         public EclipseAtmosphere(Transform parent,List<Object> owned)
@@ -44,6 +45,7 @@ namespace RogueLike25D.Rooms
 
         public void Configure(EclipseLayout source)
         {
+            custom=source.Custom;
             Settings=source.Environment;
             var g=source.Grid;
             var size=new Vector4(g.Columns*EclipseGrid.Dy,g.Rows*EclipseGrid.Dy,
@@ -73,7 +75,7 @@ namespace RogueLike25D.Rooms
                 current=(current+1)%marks.Length;
             }
             veil.SetVectorArray(Trails,marks);
-            var travel=new Vector4(feet.x,feet.y);
+            var travel=new Vector4(feet.x,feet.y,custom ? 1 : 0);
             abyss.SetVector(Travel,travel);
             veil.SetVector(Travel,travel);
         }

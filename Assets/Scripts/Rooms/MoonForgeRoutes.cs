@@ -16,6 +16,49 @@ namespace MoonForge
             return m;
         }
 
+        public static Modules Playable()
+        {
+            var m=Create();
+            m.Register("回环地牢",1,Circuit,true,"坐标","随机数");
+            return m;
+        }
+
+        // A cycle plus two terminal leaves. The key is always outside the locked leaves.
+        static Node[] Circuit(Recipe c,Picks pick)
+        {
+            var g=new Graph();
+            var axes=new[]{(1,0),(0,1),(-1,0),(0,-1)};
+            foreach(var (x,y) in axes) g.Add(new Node(x,y),new[]{0},true);
+            int sx=pick.Next(2)==0 ? 1 : -1,sy=pick.Next(2)==0 ? 1 : -1;
+            g.Add(new Node(sx,sy),new[]{sx>0 ? 1 : 3,sy>0 ? 2 : 4},true);
+            int main=c.房间数-2;
+            while(g.nodes.Count<c.房间数)
+            {
+                var open=new List<(int parent,Node next)>();
+                for(int i=0;i<Math.Min(main,g.nodes.Count);i++)
+                foreach(var (dx,dy) in axes)
+                {
+                    var n=g.nodes[i];
+                    int x=n.x+dx,y=n.y+dy;
+                    if(!g.nodes.Any(v=>v.x==x && v.y==y)) open.Add((i,new Node(x,y)));
+                }
+                if(open.Count==0) throw new System.IO.InvalidDataException("没有可连接的空位");
+                if(g.nodes.Count==main || pick.Next(100)>=c.分支率)
+                {
+                    int far=open.Max(e=>Math.Abs(e.next.x)+Math.Abs(e.next.y));
+                    open.RemoveAll(e=>Math.Abs(e.next.x)+Math.Abs(e.next.y)!=far);
+                }
+                var link=open[pick.Next(open.Count)];
+                g.Add(link.next,new[]{link.parent},true);
+            }
+            var result=g.Finish(c.种子,main);
+            result[main+1].类型="密室";
+            int key=1+pick.Next(main-1);
+            if(result[key].类型=="商店") key=key%(main-1)+1;
+            result[key].类型="钥匙";
+            return result;
+        }
+
         sealed class Graph
         {
             public readonly List<Node> nodes=new List<Node>{new Node(0,0)};

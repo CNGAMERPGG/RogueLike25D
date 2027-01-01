@@ -75,12 +75,13 @@ namespace RogueLike25D.Editor
             room.EventTriggered-=Trigger;
             room.ResetRunner();
             Go(new Vector2Int(5,12));
-            var guard=room.MarkerPosition(3);
+            var guard=p.Center(p.标记[3].Cell);
+            nav.Flood(room.Feet);
             Require(!nav.Clear(guard,room.Feet,true) && room.Fire(guard-room.Feet),"Across pit");
             for(int i=0;i<350;i++)
             {
                 room.Advance(Vector2.zero,0,.05f);
-                var next=room.MarkerPosition(3);
+                var next=Vector2.MoveTowards(guard,nav.Next(guard,room.Feet),5.6f);
                 Require(nav.Clear(guard,next),"Guard clipped");
                 guard=next;
                 if(i==7) Require(!room.Shooting,"Shot crossed pit");

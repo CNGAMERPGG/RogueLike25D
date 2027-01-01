@@ -30,7 +30,7 @@ namespace RogueLike25D.Rooms
             {
                 Mesh=new Mesh { name=name };
                 owned.Add(Mesh);
-                Renderer=create(name,Mesh,Resources.Load<Texture2D>("EclipseRoom/"+name),order);
+                Renderer=create(name,Mesh,Texture2D.whiteTexture,order);
             }
 
             public void Reset()
@@ -76,7 +76,7 @@ namespace RogueLike25D.Rooms
             custom!=layout.Custom || seed!=layout.decorSeed || density!=layout.litter || breeze!=layout.breeze || reactive!=layout.disturbLeaves ||
             carpet.Renderer.enabled!=(!layout.Custom && layout.carpet) || flags.Renderer.enabled!=(!layout.Custom && layout.banners);
 
-        public void Configure(EclipseLayout data,EclipseSkin skin,Vector2[] posts)
+        public void Configure(EclipseLayout data,EclipseSkin skin,Vector2[] posts,EclipsePixels pixels)
         {
             var next=data.Grid;
             bool resize=grid.Columns!=next.Columns || grid.Rows!=next.Rows;
@@ -117,13 +117,23 @@ namespace RogueLike25D.Rooms
                 seed=data.decorSeed;
                 density=data.litter;
                 custom=data.Custom;
-                if(custom) ScatterArea(data,posts);
+                if(custom) ScatterArea(data,posts,pixels);
                 else Scatter();
             }
             carpet.Renderer.enabled=!data.Custom && data.carpet;
-            skin.Bind(carpet.Renderer,"Runner",1);
-            skin.Bind(flags.Renderer,"Pennant",2);
-            skin.Bind(leaves.Renderer,"Debris",3);
+            if(!custom)
+            {
+                skin.Bind(carpet.Renderer,"Runner",1);
+                skin.Bind(flags.Renderer,"Pennant",2);
+            }
+            if(custom)
+            {
+                var mat=leaves.Renderer.sharedMaterial;
+                mat.mainTexture=pixels.Debris;
+                mat.mainTextureScale=Vector2.one;
+                mat.mainTextureOffset=Vector2.zero;
+            }
+            else skin.Bind(leaves.Renderer,"Debris",3);
             reactive=data.disturbLeaves;
             if(!reactive) ResetLeaves();
             flags.Renderer.enabled=!data.Custom && data.banners;
@@ -134,7 +144,7 @@ namespace RogueLike25D.Rooms
 
         public bool OnCarpet(Vector2 feet) => carpet.Renderer.enabled && grid.OnRunner(feet);
 
-        void ScatterArea(EclipseLayout data,Vector2[] posts)
+        void ScatterArea(EclipseLayout data,Vector2[] posts,EclipsePixels pixels)
         {
             leaves.Reset();
             for(int y=0;y<grid.Rows;y++)
@@ -147,7 +157,7 @@ namespace RogueLike25D.Rooms
                 leaves.Quad(center-dx-dy,center+dx-dy,center+dx+dy,center-dx+dy,Rect.MinMaxRect(.05f,.23f,.95f,.81f));
             }
             leaves.Upload();
-            loose.Scatter(grid,leaves.Points,true);
+            loose.Scatter(grid,leaves.Points,pixels.Leaf);
         }
 
         void Scatter()

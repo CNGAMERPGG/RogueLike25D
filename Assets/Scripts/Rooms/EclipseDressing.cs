@@ -39,6 +39,7 @@ namespace RogueLike25D.Rooms
             for(int i=0;i<l.PlayerCount;i++) if((l.StartAt(i)-v).sqrMagnitude<74*74) return false;
             foreach(var z in l.reserves) if(Vector2.Distance(v,z.center)<z.radius+26) return false;
             foreach(var m in p.标记)
+                if(m.类型!="追兵")
                 for(int i=0;i<(m.类型=="门" ? m.门宽 : 1);i++)
                     if((p.Center(m.Part(i))-v).sqrMagnitude<95*95) return false;
             return true;

@@ -7,7 +7,7 @@ namespace RogueLike25D.Editor
 {
     internal sealed class MoonForgeBrush
     {
-        static readonly string[] Tools={"选择","挖空","铺地","门","开关","事件","追兵","擦标记"};
+        static readonly string[] Tools={"选择","挖空","铺地","门","开关","事件","擦标记"};
         static readonly string[] Directions={"左上","右上","右下","左下"};
         static readonly string[] Zones={"自动","清空装饰","铺雕花","铺碎叶","锁定","解锁"};
         const string Codes=".清纹饰锁解";
@@ -31,7 +31,7 @@ namespace RogueLike25D.Editor
             int choice=GUILayout.Toolbar(Zoning ? -1 : tool,Tools);
             if(choice>=0) tool=choice;
             if(GUILayout.Toggle(Zoning,"区域",EditorStyles.miniButton,GUILayout.Width(44))) tool=Tools.Length;
-            if(!GUILayout.Button(new GUIContent("标准","暂存自由轮廓，切回标准墙体"),GUILayout.Width(48))) return false;
+            if(!GUILayout.Button(new GUIContent("旧版","暂存自由轮廓，切回标准墙体"),GUILayout.Width(48))) return false;
             tool=0;
             l.plan.启用=false;
             return true;
@@ -87,7 +87,7 @@ namespace RogueLike25D.Editor
                 var m=p.标记[i];
                 using(new EditorGUILayout.HorizontalScope())
                 {
-                    m.名称=EditorGUILayout.TextField(m.类型+"  名称",m.名称);
+                    m.名称=EditorGUILayout.TextField(m.类型=="追兵" ? "追兵（已停用）" : m.类型+"  名称",m.名称);
                     if(GUILayout.Button("移除",GUILayout.Width(48)))
                     {
                         ArrayUtility.RemoveAt(ref p.标记,i);
@@ -112,7 +112,7 @@ namespace RogueLike25D.Editor
         public bool Apply(EclipseLayout layout,Vector2Int cell,bool drag)
         {
             var p=layout.plan;
-            if(!Active || (drag && tool>=3 && tool<=6)) return false;
+            if(!Active || (drag && tool>=3 && tool<=5)) return false;
             var start=drag ? last : cell;
             last=cell;
             if(cell.x<0 || cell.y<0 || cell.x>=p.Width || cell.y>=p.Height) return false;
@@ -150,6 +150,7 @@ namespace RogueLike25D.Editor
             for(int i=0;i<p.标记.Length;i++)
             {
                 var m=p.标记[i];
+                if(m.类型=="追兵") continue;
                 for(int k=0;k<(m.类型=="门" ? m.门宽 : 1);k++)
                 {
                     if(m.Part(k)!=c) continue;

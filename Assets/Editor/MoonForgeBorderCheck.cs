@@ -43,6 +43,7 @@ namespace RogueLike25D.Editor
                     Require(nav.Path(layout.StartAt(i),p.Center(m.Cell)).Count>0,"Route "+m.名称);
             }
             Require(room.TryLayout(layout),"Moon court");
+            CheckPixelArt(room);
             var meshes=room.GetComponentsInChildren<MeshFilter>();
             int Quads(string name)=>meshes.Where(f=>f.name==name).Sum(f=>f.sharedMesh.vertexCount/4);
             int cells=p.地形.Sum(row=>row.Count(c=>c=='.'));

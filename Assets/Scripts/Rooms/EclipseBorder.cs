@@ -76,8 +76,6 @@ namespace RogueLike25D.Rooms
             var rim=new EclipseMasonry.Strip(counts[0]+counts[1]+counts[2]+counts[3]);
             var caps=new EclipseMasonry.Strip(Joints.Count*3);
             Vector2 World(Vector2Int v)=>grid.Corner(v.x,v.y);
-            // Repeat the side bays of the same 24-cell wall art as the rectangular room.
-            // Crop away the baked central gate. Only actual sockets interrupt the masonry.
             foreach(var edge in Edges)
             {
                 if(edge.Opening) continue;
@@ -85,17 +83,13 @@ namespace RogueLike25D.Rooms
                 bool rail=side>=2;
                 var a=World(edge.A);
                 var b=World(edge.B);
-                var down=new Vector2(0,rail ? 615 : 417);
-                int index=(side==0 || side==3 ? grid.Rows-edge.A.y : edge.A.x)%4;
-                float l=(2+index)/24f,r=l+1f/24;
-                float u0=rail ? .034f : side==0 ? .018f : .03f;
-                float u1=rail ? .948f : side==0 ? .986f : .973f;
-                float h0=rail ? .175f : side==0 ? .95f : .74f;
-                float h1=rail ? .635f : side==0 ? .63f : .95f;
-                float u=Mathf.Lerp(u0,u1,l),v=Mathf.Lerp(u0,u1,r);
-                var left=a-down*Mathf.Lerp(h0,h1,l);
-                var right=b-down*Mathf.Lerp(h0,h1,r);
-                walls[side].Add(left,right,right+down,left+down,new(u,1),new(v,1),new(v,0),new(u,0));
+                // Texture columns follow the projected tangent. The bottom edge is the exact seam.
+                int period=rail ? 2 : 4;
+                int index=(side==0 || side==3 ? grid.Rows-edge.A.y : edge.A.x)%period;
+                float u=index/(float)period,v=(index+1f)/period;
+                var rise=new Vector2(0,rail ? 0 : 210);
+                var drop=new Vector2(0,rail ? 105 : 0);
+                walls[side].Add(a-rise,b-rise,b+drop,a+drop,new(u,1),new(v,1),new(v,0),new(u,0));
                 var lift=new Vector2(0,rail ? 9 : 5);
                 Block(rim,a-lift,b-lift,b,a);
             }
@@ -119,8 +113,7 @@ namespace RogueLike25D.Rooms
 
         static void Block(EclipseMasonry.Strip strip,Vector2 a,Vector2 b,Vector2 c,Vector2 d)
         {
-            Vector2 p=new(1326f/1672,1-346f/941),u=new(41f/1672,0),v=new(0,20f/941);
-            strip.Add(a,b,c,d,p+v,p+u,p-v,p-u);
+            strip.Add(a,b,c,d,new(0,1),new(1,1),new(1,0),new(0,0));
         }
     }
 }

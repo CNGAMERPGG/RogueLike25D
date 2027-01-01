@@ -56,6 +56,9 @@ namespace RogueLike25D.Editor
                 var room = UnityEngine.Object.FindAnyObjectByType<EclipseRoom>();
                 Require(room && room.PieceCount >= 9,"Missing pieces");
                 var camera = Camera.main;
+                Require(room.Journey!=null && room.RoomIndex==0 && room.Journey.房间[0].出口.Length==4,"Pixel cold start");
+                CheckPixelArt(room);
+                Require(room.Preview(null),"Legacy layout for compatibility checks");
                 if(SessionState.GetBool(WorkspaceKey,false))
                 {
                     SessionState.SetBool(WorkspaceKey,false);

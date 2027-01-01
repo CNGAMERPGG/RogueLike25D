@@ -58,7 +58,6 @@ namespace RogueLike25D.Rooms
         public bool TryingLayout { get; private set; }
 
         static Vector3 World(Vector2 point) => new(point.x,-point.y,0);
-        static Texture2D Art(string asset) => Resources.Load<Texture2D>("EclipseRoom/" + asset);
 
         Mesh Quad(Vector2 a, Vector2 b, Vector2 c, Vector2 d, Rect uv)
         {
@@ -102,14 +101,27 @@ namespace RogueLike25D.Rooms
         {
             shell[index]=new Mesh { name=asset };
             owned.Add(shell[index]);
-            surfaces[index]=Piece(asset,shell[index],Art(asset),order);
+            surfaces[index]=Piece(asset,shell[index],Texture2D.whiteTexture,order);
         }
 
+        EclipsePixels pixels;
+        readonly Mesh[] pixelPoses=new Mesh[8];
         Mesh borderRim,borderCaps;
-        MeshRenderer rimLayer,capLayer;
+        MeshRenderer rimLayer,capLayer,medallion;
         static readonly int[] StandardOrders={-200,-150,-149,1000,1001};
 
-        void BuildBorder(EclipsePlan shape,EclipseSkin skin)
+        static void PixelMaterial(MeshRenderer r,Texture2D texture,float brightness=1)
+        {
+            var mat=r.sharedMaterial;
+            mat.mainTexture=texture;
+            mat.mainTextureScale=Vector2.one;
+            mat.mainTextureOffset=Vector2.zero;
+            mat.color=new Color(brightness,brightness,brightness,1);
+            mat.SetVector("_AtlasAdjust",Vector4.zero);
+            mat.SetFloat("_Mortar",0);
+        }
+
+        void BuildBorder(EclipsePlan shape)
         {
             if(!rimLayer)
             {
@@ -117,11 +129,13 @@ namespace RogueLike25D.Rooms
                 borderCaps=new Mesh {name="Corner and door posts"};
                 owned.Add(borderRim);
                 owned.Add(borderCaps);
-                rimLayer=Piece(borderRim.name,borderRim,Art("floor"),-180);
-                capLayer=Piece(borderCaps.name,borderCaps,Art("floor"),-179);
+                rimLayer=Piece(borderRim.name,borderRim,pixels.Stone,-180);
+                capLayer=Piece(borderCaps.name,borderCaps,pixels.Stone,-179);
             }
-            skin.Theme.BindSurface(rimLayer,0,1.24f);
-            skin.Theme.BindSurface(capLayer,0,1.48f);
+            PixelMaterial(rimLayer,pixels.Stone);
+            PixelMaterial(capLayer,pixels.Stone,1.2f);
+            PixelMaterial(surfaces[0],pixels.Tiles);
+            for(int i=1;i<=4;i++) PixelMaterial(surfaces[i],i<=2 ? pixels.Wall : pixels.Rail,i%2==0 ? .87f : 1);
             rimLayer.enabled=capLayer.enabled=true;
             // Paint the silhouettes behind the floor so walls inside a pit never cover players.
             for(int i=1;i<=4;i++) surfaces[i].sortingOrder=i<=2 ? -221+i : -209+i;
@@ -141,15 +155,14 @@ namespace RogueLike25D.Rooms
                 {
                     edges=new Mesh();
                     owned.Add(edges);
-                    edgeRenderer=Piece("Foundation",edges,Art("floor"),-210);
+                    edgeRenderer=Piece("Foundation",edges,pixels.Stone,-210);
                 }
-                skin.Theme.BindSurface(edgeRenderer,0);
-                edgeRenderer.sharedMaterial.color=new Color(.42f,.39f,.48f);
+                PixelMaterial(edgeRenderer,pixels.Stone,.48f);
                 grid=next;
                 seed=data.pavingSeed;
                 accents=data.accents;
                 EclipseMasonry.Floor(shell[0],grid,seed,accents,data.plan,edges);
-                BuildBorder(data.plan,skin);
+                BuildBorder(data.plan);
                 stairs.Configure(grid,false,skin);
                 return;
             }
@@ -179,40 +192,48 @@ namespace RogueLike25D.Rooms
         {
             view = Camera.main;
             shader = Resources.Load<Shader>("EclipseRoom/Layer");
+            pixels=new EclipsePixels(owned);
             Surface(0,"floor",-200);
             Surface(1,"gate",-150);
             Surface(2,"moon",-149);
             Surface(3,"rail",1000);
             Surface(4,"rail",1001);
-            stairs=new EclipseStairs(Piece,Box(-63,-120,126,129),Art("floor"),Art("pillar"),owned);
+            stairs=new EclipseStairs(Piece,Box(-63,-120,126,129),pixels.Stone,pixels.Post,owned);
             decor=new EclipseDecor(Piece,owned);
             air=new EclipseAtmosphere(transform,owned);
             sound=new EclipseSound(gameObject,owned);
             flames=new EclipseFlames(Piece,Box(-.5f,-.5f,1,1));
             layout=Resources.Load<EclipseLayout>("EclipseRoom/Layout");
-            if (!ApplyLayout())
-            {
-                Debug.LogWarning("布局无效，本次先使用默认布局。请修正 EclipseRoom/Layout");
-                var fallback=ScriptableObject.CreateInstance<EclipseLayout>();
-                owned.Add(fallback);
-                ApplyLayout(fallback);
-            }
-            sheet = Resources.Load<Texture2D>("Moonwell/run");
             for (int i=0;i<8;i++)
             {
-                float x=Frames[i,0], y=Frames[i,1], right=Frames[i,2], bottom=Frames[i,3];
-                const float scale = .405f;
-                poses[i]=Box((x-Frames[i,4])*scale,(y-Frames[i,5])*scale,(right-x)*scale,(bottom-y)*scale);
-                float u=x/sheet.width, v=1-y/sheet.height, u1=right/sheet.width, v1=1-bottom/sheet.height;
-                poses[i].uv = new Vector2[] {new(u,v),new(u1,v),new(u1,v1),new(u,v1)};
+                pixelPoses[i]=Box(-48,-114,96,120);
+                float u0=i/8f,u2=(i+1)/8f;
+                pixelPoses[i].uv=new Vector2[]{new(u0,1),new(u2,1),new(u2,0),new(u0,0)};
             }
-            hero = Piece("Moonwell runner",poses[0],sheet,0);
-            cast=Piece("Moonwell cast",poses[0],sheet,-85);
+            hero = Piece("Moonwell runner",pixelPoses[0],pixels.Runner,0);
+            cast=Piece("Moonwell cast",pixelPoses[0],pixels.Runner,-85);
             silhouette=cast.GetComponent<MeshFilter>();
             body = hero.GetComponent<MeshFilter>();
             footShadow=Shade(default,118,38,new Color(.07f,.03f,.12f,.88f),-10);
             shadow=footShadow.transform;
-            ResetRunner();
+            medallion=Piece("Eclipse inlay",Box(-240,-100,480,200),pixels.Medallion,-191);
+            medallion.enabled=false;
+            if(!StartJourney(MoonForge.Routes.Playable().Generate(FirstRun())))
+                throw new System.InvalidOperationException("月蚀圣堂起点无效");
+        }
+
+        void LoadLegacyRunner()
+        {
+            if(sheet) return;
+            sheet=Resources.Load<Texture2D>("Moonwell/run");
+            for(int i=0;i<8;i++)
+            {
+                float x=Frames[i,0],y=Frames[i,1],right=Frames[i,2],bottom=Frames[i,3];
+                const float scale=.405f;
+                poses[i]=Box((x-Frames[i,4])*scale,(y-Frames[i,5])*scale,(right-x)*scale,(bottom-y)*scale);
+                float u=x/sheet.width,v=1-y/sheet.height,u1=right/sheet.width,v1=1-bottom/sheet.height;
+                poses[i].uv=new Vector2[]{new(u,v),new(u1,v),new(u1,v1),new(u,v1)};
+            }
         }
 
         public void ResetRunner()
@@ -236,16 +257,23 @@ namespace RogueLike25D.Rooms
         bool ApplyPattern(EclipseLayout source,EclipseLayout.Pattern choice)
         {
             if (!source.Validate(choice,out _)) return false;
+            medallion.enabled=false;
+            Journey=null;
+            HasKey=false;
             lastPattern=source.pattern;
             var skin=new EclipseSkin(source);
-            for(int i=0;i<surfaces.Length;i++) skin.Theme.BindSurface(surfaces[i],i);
+            if(!source.Custom)
+            {
+                LoadLegacyRunner();
+                for(int i=0;i<surfaces.Length;i++) skin.Theme.BindSurface(surfaces[i],i);
+            }
             lightTint=skin.Theme.Light;
             Resize(source,skin);
             decorationId=source.DecorationId;
             configuredAtlas=source.atlas;
             configuredJade=source.jade;
             set=source.set;
-            decor.Configure(source,skin,source.Positions(choice));
+            decor.Configure(source,skin,source.Positions(choice),pixels);
             air.Configure(source);
             sound.Configure(source.SoundLevels);
             spawn=source.spawn;
@@ -254,14 +282,19 @@ namespace RogueLike25D.Rooms
             {
                 bases.Add(Shade(default,150,52,new Color(.08f,.04f,.15f,.8f),-105));
                 lights.Add(Shade(default,266,128,Color.white,-110));
-                pillars.Add(Piece("Moon pedestal",Box(-87,-166,174,178),Art("pillar"),10));
+                pillars.Add(Piece("Moon pedestal",Box(-87,-166,174,178),pixels.Post,10));
             }
             for (int i=0;i<pillars.Count;i++)
             {
                 bool active=i<posts.Length;
                 pillars[i].enabled=bases[i].enabled=lights[i].enabled=active;
                 if (!active) continue;
-                skin.Bind(pillars[i],"pillar",0,set==EclipseLayout.Set.Default ? -1 : ((int)set-1)*4+i%4);
+                if(source.Custom)
+                {
+                    PixelMaterial(pillars[i],pixels.Post);
+                    pillars[i].transform.localScale=new Vector3(.8f,1,1);
+                }
+                else skin.Bind(pillars[i],"pillar",0,set==EclipseLayout.Set.Default ? -1 : ((int)set-1)*4+i%4);
                 pillars[i].transform.localPosition=bases[i].transform.localPosition=
                     lights[i].transform.localPosition=World(posts[i]);
                 if (Vector2.Distance(feet,posts[i])<EclipseLayout.Clearance) feet=spawn;
@@ -314,10 +347,10 @@ namespace RogueLike25D.Rooms
             var dir=Vector2.zero;
             if (k!=null)
             {
-                if (k.digit1Key.wasPressedThisFrame) Preview(null);
-                if (k.digit2Key.wasPressedThisFrame) Preview(EclipseLayout.Pattern.Open);
-                if (k.digit3Key.wasPressedThisFrame) Preview(EclipseLayout.Pattern.Aisle);
-                if (k.digit4Key.wasPressedThisFrame) Preview(EclipseLayout.Pattern.Ring);
+                if (k.digit1Key.wasPressedThisFrame) StartJourney(MoonForge.Routes.Playable().Generate(FirstRun()));
+                if (plan==null && k.digit2Key.wasPressedThisFrame) Preview(EclipseLayout.Pattern.Open);
+                if (plan==null && k.digit3Key.wasPressedThisFrame) Preview(EclipseLayout.Pattern.Aisle);
+                if (plan==null && k.digit4Key.wasPressedThisFrame) Preview(EclipseLayout.Pattern.Ring);
                 if (k.aKey.isPressed || k.leftArrowKey.isPressed) dir.x--;
                 if (k.dKey.isPressed || k.rightArrowKey.isPressed) dir.x++;
                 if (k.wKey.isPressed || k.upArrowKey.isPressed) dir.y--;
@@ -378,7 +411,10 @@ namespace RogueLike25D.Rooms
             decor.Disturb(feet,feet-old,seconds);
             sound.Tick(feet,grid,foot,carpet);
             Pose=moved>.01f ? (int)(stride/frameLength)%8 : 0;
-            body.sharedMesh=poses[Pose];
+            body.sharedMesh=plan==null ? poses[Pose] : pixelPoses[Pose];
+            var sprite=plan==null ? sheet : pixels.Runner;
+            if(hero.sharedMaterial.mainTexture!=sprite)
+                hero.sharedMaterial.mainTexture=cast.sharedMaterial.mainTexture=sprite;
             hero.transform.localScale=new Vector3(left ? -1 : 1,1,1);
             hero.transform.localPosition=shadow.localPosition=World(visible);
             stairs.UpdateDepth(grid,feet,hero,footShadow,air.Settings.y);

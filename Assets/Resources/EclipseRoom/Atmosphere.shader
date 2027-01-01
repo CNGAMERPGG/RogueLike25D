@@ -95,6 +95,7 @@ Shader "MoonForge/SanctuaryAtmosphere"
                     float radius=length(local);
                     float arc=(1-smoothstep(1,6,abs(radius-32-72*phase)))*step(8,min(abs(local.x),abs(local.y)));
                     magic+=approach*_Strength.y*(spill*.48+arc*(1-phase)*step(0,edge));
+                    magic*=1-_Travel.z;
                     float flecks=glint(p+float2(6*sin(t),t*11),t)*_Strength.z;
                     float dust=0;
                     [unroll] for(int j=0;j<6;j++)

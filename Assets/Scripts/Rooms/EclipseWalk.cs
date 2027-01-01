@@ -136,6 +136,7 @@ namespace RogueLike25D.Rooms
             for(int i=0;i<layout.PlayerCount;i++)
                 if(Anchor(layout.StartAt(i),true)<0) return $"P{i+1} 无法到达主区域";
             foreach(var m in plan.标记)
+                if(m.类型!="追兵")
                 for(int k=0;k<(m.类型=="门" ? m.门宽 : 1);k++)
                     if(parent[Id(m.Part(k))]<0) return m.名称+" 无法到达";
             for(int i=0;i<parent.Length;i++)

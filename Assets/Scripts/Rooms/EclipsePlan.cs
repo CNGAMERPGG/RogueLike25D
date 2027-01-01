@@ -84,6 +84,7 @@ namespace RogueLike25D.Rooms
                 if(string.IsNullOrWhiteSpace(mark.名称) || mark.名称.Length>48 || !names.Add(mark.名称)) return "标记名称须唯一且不超过 48 字";
                 if(door && (mark.Normal==Vector2Int.zero || mark.门宽<1 || mark.门宽>8)) return mark.名称+" 的朝向或门宽无效";
                 if(mark.类型=="追兵" && ++enemies>16) return "追兵最多 16 个";
+                if(mark.类型=="追兵") continue;
                 for(int k=0;k<(door ? mark.门宽 : 1);k++)
                 {
                     var c=mark.Part(k);
@@ -95,8 +96,7 @@ namespace RogueLike25D.Rooms
                         foreach(var z in layout.reserves)
                             if(Vector2.Distance(z.center,p)<=z.radius) return mark.名称+" 落入禁放区";
                     for(int i=0;i<layout.PlayerCount;i++)
-                        if(Cell(layout.StartAt(i))==c || (mark.类型=="追兵" &&
-                            Vector2.Distance(layout.StartAt(i),p)<EclipsePlacement.Separation))
+                        if(Cell(layout.StartAt(i))==c)
                             return mark.名称+" 与出生点冲突";
                 }
             }
