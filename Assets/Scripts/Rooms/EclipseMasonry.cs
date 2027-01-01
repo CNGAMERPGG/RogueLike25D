@@ -38,6 +38,7 @@ namespace RogueLike25D.Rooms
             public void Write(Mesh mesh)
             {
                 mesh.Clear();
+                if(points.Length>65535) mesh.indexFormat=UnityEngine.Rendering.IndexFormat.UInt32;
                 mesh.vertices=points;
                 mesh.uv=uv;
                 var local=new Vector2[points.Length];
@@ -53,7 +54,7 @@ namespace RogueLike25D.Rooms
         }
 
         // Address each tile separately so an unrelated art change never advances gameplay RNG.
-        static int Variant(int x,int y,int seed,int accents)
+        internal static int Variant(int x,int y,int seed,int accents)
         {
             uint h=unchecked((uint)(seed+x*1274126177+y*668265263));
             h=unchecked((h^(h>>16))*2246822519u);
@@ -80,7 +81,9 @@ namespace RogueLike25D.Rooms
             for (int y=0;y<grid.Rows;y++)
             {
                 if(plan!=null && !plan.Has(x,y)) continue;
-                Vector2 p=Stone[Variant(x-grid.Columns/2,y-grid.Rows/2,seed,accents)];
+                int tile=plan==null ? Variant(x-grid.Columns/2,y-grid.Rows/2,seed,accents)
+                    : EclipseDressing.Tile(plan,x,y,seed,accents);
+                Vector2 p=Stone[tile];
                 Vector2 center=new(p.x/1672,1-p.y/941);
                 var top=new Vector2(0,21f/941);
                 var right=new Vector2(42f/1672,0);

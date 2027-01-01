@@ -97,6 +97,8 @@ namespace RogueLike25D.Editor
             l.plan=房间设计 ?? new EclipsePlan();
             l.plan.标记??=Array.Empty<EclipsePoint>();
             l.plan.地形??=Array.Empty<string>();
+            l.plan.区域??=Array.Empty<string>();
+            if(!l.Custom && !EclipseDressing.Valid(l.plan)) throw new InvalidDataException("暂存区域图无效");
             if(!l.Custom && l.plan.Height>0 && (!l.plan.Grid.Valid || l.plan.地形.Any(row=>row==null || row.Length!=l.plan.Width)))
                 throw new InvalidDataException("暂存轮廓的尺寸或行宽无效");
             l.teammates=队友出生点?.Select(p=>p.Value).ToArray() ?? Array.Empty<Vector2>();

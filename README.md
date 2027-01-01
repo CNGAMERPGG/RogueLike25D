@@ -35,6 +35,8 @@ Windows 可按 **M** 在枯骨断崖和月泉台之间切换，按 **G** 切换�
 
 ## 主线开发进度
 
+- **月铸地图工具 · P08**　在房间工作区加载 [07-MoonCourt](Design/MapEditor/Rooms/07-MoonCourt.json)，打开「墙线」查看四向门洞和墙角。点「区域」画雕花、碎叶或锁定局部，再点「Play 临时试玩」检查自动拼接。仅在 Unity 工程内提供。
+
 - **3D 演武场**　打开 [MoonwellDojo3D.unity](Assets/Scenes/MoonwellDojo3D.unity) 后按 Play，进入可换人的对练场。
 - **月铸地图工具 · P07**　打开 [EclipseRoom.unity](Assets/Scenes/EclipseRoom.unity) 并按 Play，在 **MoonForge → 房间工作区** 读取 [06-MoonSeal](Design/MapEditor/Rooms/06-MoonSeal.json)。可画自由轮廓、设门和开关、调整禁放区，任选一个出生位点「Play 临时试玩」。踩月印解封，空格试射，门口按 E 出门，R 重置。双端演武场发布版不含地图编辑工具，见[工作区说明](Design/MapEditor/PLAN.md)和[路线试玩](Design/MapEditor/M1.md)。
 

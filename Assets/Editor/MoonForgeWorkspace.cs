@@ -65,6 +65,7 @@ namespace RogueLike25D.Editor
         void Record()
         {
             needsCheck=true;
+            canvas.InvalidateOutline();
             drafts.Record();
             flushAt=EditorApplication.timeSinceStartup+.45;
             Info("");
@@ -148,6 +149,7 @@ namespace RogueLike25D.Editor
                 }
             }
             if(canvas.Brush.Toolbar(layout)) Record();
+            if(layout.Custom) canvas.Brush.ZoneBar();
             if(canvas.Draw(layout,Mathf.Clamp(position.height*.39f,156,480))) Record();
             using(new EditorGUILayout.HorizontalScope())
             {
@@ -203,7 +205,7 @@ namespace RogueLike25D.Editor
             while(p.NextVisible(enter))
             {
                 enter=false;
-                if(layout.Custom && p.propertyPath is "columns" or "rows" or "stairs" or "carpet" or "banners" or "breeze" or "litter" or "decorSeed" or "disturbLeaves") continue;
+                if(layout.Custom && p.propertyPath is "columns" or "rows" or "stairs" or "carpet" or "banners" or "breeze") continue;
                 if(p.propertyPath=="m_Script" || p.propertyPath=="atlas" || p.propertyPath=="jade" ||
                     (p.propertyPath=="posts" && layout.pattern!=EclipseLayout.Pattern.Manual)) continue;
                 EditorGUILayout.PropertyField(p,true);

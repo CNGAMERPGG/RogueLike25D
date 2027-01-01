@@ -59,7 +59,7 @@ namespace RogueLike25D.Rooms
             var m=plan.标记[i];
             bool door=m.类型=="门",enemy=m.类型=="追兵",closed=locked.Contains(m.名称);
             var p=plan.Center(m.Cell);
-            if(door) p=(p+plan.Center(m.Part(m.门宽-1)))*.5f;
+            if(door) p=EclipseBorder.DoorCenter(plan,m);
             var icon=icons[i];
             icon.transform.localPosition=pools[i].transform.localPosition=World(p);
             pools[i].transform.localScale=Vector3.one;
@@ -84,7 +84,8 @@ namespace RogueLike25D.Rooms
             mat.mainTextureScale=uv.size;
             mat.mainTextureOffset=uv.min;
             float h=door ? 180 : 82;
-            icon.transform.localScale=new Vector3(h*cut.宽/cut.高,h,1);
+            float width=door ? Mathf.Clamp(m.门宽*45+22,72,238) : h*cut.宽/cut.高;
+            icon.transform.localScale=new Vector3(door && m.Normal.x!=0 ? -width : width,h,1);
         }
 
         public bool SetDoor(string id,bool sealedDoor)

@@ -75,6 +75,11 @@ namespace RogueLike25D.Editor
             using(var book=new MoonForgeDrafts(folder)) book.Add("旧版",layout);
             string file=Path.Combine(folder,"drafts.json");
             string old=File.ReadAllText(file);
+            string previous=old.Replace(",\\\"区域\\\":[]","");
+            Require(previous!=old,"P07 fixture");
+            File.WriteAllText(file,previous);
+            using(var book=new MoonForgeDrafts(folder))
+                Require(!book.Recovered && book.Layout.plan.区域.Length==0 && book.Layout.set==layout.set,"P07 migration");
             string planField=(",\"plan\":"+JsonUtility.ToJson(new EclipsePlan())).Replace("\"","\\\"");
             string migrated=old.Replace(planField,"").Replace(",\\\"atlas\\\":\\\"\\\",\\\"teammates\\\":[],\\\"reserves\\\":[]","");
             Require(migrated!=old,"Old fixture");

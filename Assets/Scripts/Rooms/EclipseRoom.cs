@@ -105,11 +105,35 @@ namespace RogueLike25D.Rooms
             surfaces[index]=Piece(asset,shell[index],Art(asset),order);
         }
 
+        Mesh borderRim,borderCaps;
+        MeshRenderer rimLayer,capLayer;
+        static readonly int[] StandardOrders={-200,-150,-149,1000,1001};
+
+        void BuildBorder(EclipsePlan shape,EclipseSkin skin)
+        {
+            if(!rimLayer)
+            {
+                borderRim=new Mesh {name="Wall coping"};
+                borderCaps=new Mesh {name="Corner and door posts"};
+                owned.Add(borderRim);
+                owned.Add(borderCaps);
+                rimLayer=Piece(borderRim.name,borderRim,Art("floor"),-180);
+                capLayer=Piece(borderCaps.name,borderCaps,Art("floor"),-179);
+            }
+            skin.Theme.BindSurface(rimLayer,0,1.24f);
+            skin.Theme.BindSurface(capLayer,0,1.48f);
+            rimLayer.enabled=capLayer.enabled=true;
+            // Paint the silhouettes behind the floor so walls inside a pit never cover players.
+            for(int i=1;i<=4;i++) surfaces[i].sortingOrder=i<=2 ? -221+i : -209+i;
+            new EclipseBorder(shape).Build(grid,shell,borderRim,borderCaps);
+        }
+
         void Resize(EclipseLayout data,EclipseSkin skin)
         {
             var next=data.Grid;
             bool resize=plan!=null || grid.Columns!=next.Columns || grid.Rows!=next.Rows;
-            for(int i=1;i<surfaces.Length;i++) surfaces[i].enabled=!data.Custom;
+            if(rimLayer) rimLayer.enabled=capLayer.enabled=false;
+            for(int i=1;i<surfaces.Length;i++) surfaces[i].sortingOrder=StandardOrders[i];
             if(edgeRenderer) edgeRenderer.enabled=data.Custom;
             if(data.Custom)
             {
@@ -125,6 +149,7 @@ namespace RogueLike25D.Rooms
                 seed=data.pavingSeed;
                 accents=data.accents;
                 EclipseMasonry.Floor(shell[0],grid,seed,accents,data.plan,edges);
+                BuildBorder(data.plan,skin);
                 stairs.Configure(grid,false,skin);
                 return;
             }
@@ -220,7 +245,7 @@ namespace RogueLike25D.Rooms
             configuredAtlas=source.atlas;
             configuredJade=source.jade;
             set=source.set;
-            decor.Configure(source,skin);
+            decor.Configure(source,skin,source.Positions(choice));
             air.Configure(source);
             sound.Configure(source.SoundLevels);
             spawn=source.spawn;

@@ -12,7 +12,9 @@ namespace RogueLike25D.Editor
         float zoom=1;
         Vector2 pan,origin;
         int anchor;
-        bool panning,painting,painted;
+        bool panning,painting,painted,showEdges=true;
+        EclipseBorder outline;
+        public void InvalidateOutline()=>outline=null;
         public readonly MoonForgeBrush Brush=new();
         Vector2[] before;
         Vector2[] team;
@@ -24,6 +26,7 @@ namespace RogueLike25D.Editor
         public bool Dragging=>painting || before!=null;
         public void Reset(bool keepView=false)
         {
+            InvalidateOutline();
             painting=painted=false;
             selected.Clear();
             before=null;
@@ -73,7 +76,8 @@ namespace RogueLike25D.Editor
                 showGrid=GUILayout.Toggle(showGrid,"格线",EditorStyles.toolbarButton);
                 showPosts=GUILayout.Toggle(showPosts,"柱位",EditorStyles.toolbarButton);
                 showSpawn=GUILayout.Toggle(showSpawn,"出生",EditorStyles.toolbarButton);
-                showZones=GUILayout.Toggle(showZones,"禁放",EditorStyles.toolbarButton);
+                showZones=GUILayout.Toggle(showZones,"区域/禁放",EditorStyles.toolbarButton);
+                if(layout.Custom) showEdges=GUILayout.Toggle(showEdges,"墙线",EditorStyles.toolbarButton);
                 showLimits=GUILayout.Toggle(showLimits,"碰撞",EditorStyles.toolbarButton);
                 snap=GUILayout.Toggle(snap,"吸附",EditorStyles.toolbarButton);
                 GUILayout.FlexibleSpace();
@@ -124,6 +128,32 @@ namespace RogueLike25D.Editor
                     while(x+1<plan.Width && !plan.Has(x+1,y)) x++;
                     Handles.DrawAAConvexPolygon(At(grid.Corner(start,y)),At(grid.Corner(x+1,y)),
                         At(grid.Corner(x+1,y+1)),At(grid.Corner(start,y+1)));
+                }
+                if(showZones && plan.区域!=null && plan.区域.Length>0)
+                for(int y=0;y<plan.Height;y++)
+                for(int x=0;x<plan.Width;x++)
+                {
+                    char code=plan.区域[y][x];
+                    if(code=='.') continue;
+                    Handles.color=code switch {
+                        '清'=>new Color(.6f,.6f,.6f,.6f),'饰'=>new Color(.3f,.8f,.45f,.7f),
+                        '纹'=>new Color(.73f,.38f,1,.62f),_=>new Color(1,.74f,.2f,.78f)
+                    };
+                    Handles.DrawAAConvexPolygon(At(grid.Corner(x,y)),At(grid.Corner(x+1,y)),
+                        At(grid.Corner(x+1,y+1)),At(grid.Corner(x,y+1)));
+                }
+                if(showEdges && e.type==EventType.Repaint)
+                {
+                    if(outline==null || painting) outline=new EclipseBorder(plan);
+                    foreach(var edge in outline.Edges)
+                    {
+                        Handles.color=edge.Opening ? Color.cyan : new Color(.8f,.72f,.94f,.9f);
+                        Handles.DrawLine(At(grid.Corner(edge.A.x,edge.A.y)),At(grid.Corner(edge.B.x,edge.B.y)),edge.Opening ? 4 : 2);
+                    }
+                    Handles.color=new Color(1,.76f,.3f);
+                    foreach(var pair in outline.Joints)
+                        if(pair.Value==EclipseBorder.Joint.Jamb)
+                            Handles.DrawSolidDisc(At(grid.Corner(pair.Key.x,pair.Key.y)),Vector3.forward,3);
                 }
                 foreach(var m in plan.标记)
                 {
@@ -195,7 +225,7 @@ namespace RogueLike25D.Editor
                 painting=e.button==0 && layout.Custom && Brush.Active;
                 panning=e.button==2 || hit==None;
                 if(painting)
-                    painted=Brush.Apply(layout.plan,layout.plan.Cell((e.mousePosition-rect.center-pan)/scale),false);
+                    painted=Brush.Apply(layout,layout.plan.Cell((e.mousePosition-rect.center-pan)/scale),false);
                 else if(panning)
                 {
                     if(e.button==0 && !e.shift) selected.Clear();
@@ -224,7 +254,7 @@ namespace RogueLike25D.Editor
                 {
                     if(painting)
                     {
-                        if(over) painted|=Brush.Apply(layout.plan,layout.plan.Cell((e.mousePosition-rect.center-pan)/scale),true);
+                        if(over) painted|=Brush.Apply(layout,layout.plan.Cell((e.mousePosition-rect.center-pan)/scale),true);
                     }
                     else if(panning) pan+=e.delta;
                     else if(Dragging) Move(layout,selected,before,spawn,anchor,(e.mousePosition-origin)/scale,snap,team,zones);

@@ -44,20 +44,23 @@ namespace RogueLike25D.Rooms
             renderer=create(mesh.name,mesh,atlas,-182);
         }
 
-        public void Scatter(EclipseGrid next,List<Vector3> debris)
+        bool custom;
+        public void Scatter(EclipseGrid next,List<Vector3> debris,bool area=false)
         {
             grid=next;
-            leaves=new Leaf[debris.Count/4*3];
+            custom=area;
+            int perCell=area ? 1 : 3;
+            leaves=new Leaf[debris.Count/4*perCell];
             vertices=new Vector3[leaves.Length*8];
             var uv=new Vector2[vertices.Length];
             var indices=new int[leaves.Length*12];
             for(int i=0;i<leaves.Length;i++)
             {
-                int k=i/3*4;
+                int k=i/perCell*4;
                 Vector2 p=(debris[k]+debris[k+2])*.5f;
                 p.y=-p.y;
                 int slot=i%3-1;
-                leaves[i].home=grid.Clamp(p+new Vector2(slot*24,Mathf.Sin(p.x+i%3)*10),18);
+                leaves[i].home=area ? p : grid.Clamp(p+new Vector2(slot*24,Mathf.Sin(p.x+i%3)*10),18);
                 for(int layer=0;layer<2;layer++)
                 {
                     int q=i+layer*leaves.Length, v=q*4, j=q*6;
@@ -69,6 +72,7 @@ namespace RogueLike25D.Rooms
                 }
             }
             mesh.Clear();
+            if(vertices.Length>65535) mesh.indexFormat=UnityEngine.Rendering.IndexFormat.UInt32;
             Reset();
             mesh.uv=uv;
             mesh.triangles=indices;
@@ -122,8 +126,8 @@ namespace RogueLike25D.Rooms
             var leaf=leaves[i];
             float t=leaf.age, lift=4*t*(1-t);
             float phase=Mathf.Sin(leaf.home.x);
-            Vector2 p=grid.Clamp(leaf.home+lift*(leaf.impulse+
-                new Vector2(12*Mathf.Sin(9*t+phase),0)),18);
+            Vector2 wind=lift*(leaf.impulse+new Vector2(12*Mathf.Sin(9*t+phase),0));
+            Vector2 p=custom ? leaf.home+Vector2.ClampMagnitude(wind,6) : grid.Clamp(leaf.home+wind,18);
             p=new Vector2(Mathf.Round(p.x),-Mathf.Round(p.y));
             float size=8+phase*2;
             Quad(i,p-new Vector2(0,2),new(size,0),new(0,2));

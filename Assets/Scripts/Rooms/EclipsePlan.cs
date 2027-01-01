@@ -32,6 +32,7 @@ namespace RogueLike25D.Rooms
         [DataMember] public EclipsePoint[] 标记=Array.Empty<EclipsePoint>();
         [DataMember] public float 镜头半高=470;
         [DataMember] public bool 固定镜头;
+        [DataMember] public string[] 区域=Array.Empty<string>();
         public int Width=>Height>0 ? 地形[0]?.Length ?? 0 : 0;
         public int Height=>地形?.Length ?? 0;
         public EclipseGrid Grid=>new(Width,Height);
@@ -66,6 +67,7 @@ namespace RogueLike25D.Rooms
                 !(镜头半高>=220 && 镜头半高<=1250)) return "轮廓宽高应为 16～96 格，镜头半高 220～1250";
             foreach(string row in 地形)
                 if(row==null || row.Length!=Width || row.Trim('.','#').Length!=0) return "地形每行应等宽，只能使用 . 和 #";
+            if(!EclipseDressing.Valid(this)) return "区域图需与地形等宽等高，仅可在地板上绘制区域";
             if(标记==null || 标记.Length>64) return "标记上限为 64 个";
             for(int i=0;i<posts.Length;i++)
                 if(!Contains(posts[i],.65f)) return $"柱位 {i+1} 超出地面";
@@ -102,7 +104,7 @@ namespace RogueLike25D.Rooms
                 if(m.类型=="门" && !string.IsNullOrEmpty(m.开关) &&
                     !Array.Exists(标记,s=>s.类型=="开关" && s.名称==m.开关))
                     return m.名称+" 缺少开关 "+m.开关;
-            return nav.CheckReachable(layout);
+            return EclipseDressing.CheckLocks(layout,posts) ?? nav.CheckReachable(layout);
         }
     }
 }

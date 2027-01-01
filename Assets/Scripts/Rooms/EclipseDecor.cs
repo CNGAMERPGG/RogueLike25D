@@ -70,11 +70,13 @@ namespace RogueLike25D.Rooms
             flags.Mesh.MarkDynamic();
         }
 
+        bool custom;
+
         public bool Changed(EclipseLayout layout) =>
-            seed!=layout.decorSeed || density!=(layout.Custom ? 0 : layout.litter) || breeze!=layout.breeze || reactive!=layout.disturbLeaves ||
+            custom!=layout.Custom || seed!=layout.decorSeed || density!=layout.litter || breeze!=layout.breeze || reactive!=layout.disturbLeaves ||
             carpet.Renderer.enabled!=(!layout.Custom && layout.carpet) || flags.Renderer.enabled!=(!layout.Custom && layout.banners);
 
-        public void Configure(EclipseLayout data,EclipseSkin skin)
+        public void Configure(EclipseLayout data,EclipseSkin skin,Vector2[] posts)
         {
             var next=data.Grid;
             bool resize=grid.Columns!=next.Columns || grid.Rows!=next.Rows;
@@ -110,11 +112,13 @@ namespace RogueLike25D.Rooms
                 }
                 flags.Upload();
             }
-            if(resize || seed!=data.decorSeed || density!=(data.Custom ? 0 : data.litter))
+            if(data.Custom || custom || resize || seed!=data.decorSeed || density!=data.litter)
             {
                 seed=data.decorSeed;
-                density=data.Custom ? 0 : data.litter;
-                Scatter();
+                density=data.litter;
+                custom=data.Custom;
+                if(custom) ScatterArea(data,posts);
+                else Scatter();
             }
             carpet.Renderer.enabled=!data.Custom && data.carpet;
             skin.Bind(carpet.Renderer,"Runner",1);
@@ -129,6 +133,22 @@ namespace RogueLike25D.Rooms
         }
 
         public bool OnCarpet(Vector2 feet) => carpet.Renderer.enabled && grid.OnRunner(feet);
+
+        void ScatterArea(EclipseLayout data,Vector2[] posts)
+        {
+            leaves.Reset();
+            for(int y=0;y<grid.Rows;y++)
+            for(int x=0;x<grid.Columns;x++)
+            {
+                if(!EclipseDressing.Debris(data,posts,x,y)) continue;
+                var center=data.plan.Center(new Vector2Int(x,y));
+                var dx=new Vector2((x+y)%2==0 ? 24 : -24,0);
+                var dy=new Vector2(0,6);
+                leaves.Quad(center-dx-dy,center+dx-dy,center+dx+dy,center-dx+dy,Rect.MinMaxRect(.05f,.23f,.95f,.81f));
+            }
+            leaves.Upload();
+            loose.Scatter(grid,leaves.Points,true);
+        }
 
         void Scatter()
         {

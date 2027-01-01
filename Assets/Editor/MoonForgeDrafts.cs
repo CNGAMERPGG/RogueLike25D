@@ -81,7 +81,9 @@ namespace RogueLike25D.Editor
                     string prior=canonical.Substring(0,canonical.LastIndexOf(",\"plan\":",StringComparison.Ordinal))+"}";
                     const string addition=",\"teammates\":[],\"reserves\":[]}";
                     string previous=page.data.Substring(0,page.data.Length-1);
-                    if(canonical!=page.data && prior!=page.data && prior!=previous+addition &&
+                    string p07=canonical.EndsWith(",\"区域\":[]}}",StringComparison.Ordinal)
+                        ? canonical.Substring(0,canonical.Length-",\"区域\":[]}}".Length)+"}}" : canonical;
+                    if(canonical!=page.data && p07!=page.data && prior!=page.data && prior!=previous+addition &&
                         prior!=previous+",\"atlas\":\"\""+addition)
                         throw new InvalidDataException("草稿字段不完整");
                     page.data=canonical;

@@ -9,10 +9,14 @@ namespace RogueLike25D.Editor
     {
         static readonly string[] Tools={"选择","挖空","铺地","门","开关","事件","追兵","擦标记"};
         static readonly string[] Directions={"左上","右上","右下","左下"};
-        int tool;
+        static readonly string[] Zones={"自动","清空装饰","铺雕花","铺碎叶","锁定","解锁"};
+        const string Codes=".清纹饰锁解";
+        int zone,tool;
         Vector2Int last;
         bool expanded=true;
+        EclipsePlan blocked;
         public bool Active=>tool!=0;
+        public bool Zoning=>tool==Tools.Length;
 
         public bool Toolbar(EclipseLayout l)
         {
@@ -24,19 +28,40 @@ namespace RogueLike25D.Editor
                 l.plan.启用=true;
                 return true;
             }
-            tool=GUILayout.Toolbar(tool,Tools);
+            int choice=GUILayout.Toolbar(Zoning ? -1 : tool,Tools);
+            if(choice>=0) tool=choice;
+            if(GUILayout.Toggle(Zoning,"区域",EditorStyles.miniButton,GUILayout.Width(44))) tool=Tools.Length;
             if(!GUILayout.Button(new GUIContent("标准","暂存自由轮廓，切回标准墙体"),GUILayout.Width(48))) return false;
             tool=0;
             l.plan.启用=false;
             return true;
         }
 
-        internal static void Resize(EclipsePlan p,int w,int h)
+        public void ZoneBar()
         {
+            if(!Zoning) return;
+            zone=GUILayout.Toolbar(zone,Zones);
+            EditorGUILayout.LabelField("灰色清空 · 紫色雕花 · 绿色碎叶 · 金色锁定。解锁后恢复自动。",EditorStyles.miniLabel);
+        }
+
+        internal static bool Resize(EclipsePlan p,int w,int h)
+        {
+            if(p.区域!=null && p.区域.Length>0)
+                for(int y=0;y<p.Height;y++)
+                    for(int x=y>=h ? 0 : w;x<p.Width;x++)
+                        if(EclipseDressing.Locked(p.区域[y][x])) return false;
             var rows=new string[h];
             for(int y=0;y<h;y++)
                 rows[y]=y<p.Height ? p.地形[y].PadRight(w,'.').Substring(0,w) : new string('.',w);
+            if(p.区域!=null && p.区域.Length>0)
+            {
+                var zones=new string[h];
+                for(int y=0;y<h;y++)
+                    zones[y]=y<p.Height ? p.区域[y].PadRight(w,'.').Substring(0,w) : new string('.',w);
+                p.区域=zones;
+            }
             p.地形=rows;
+            return true;
         }
 
         public bool Settings(EclipsePlan p)
@@ -49,9 +74,10 @@ namespace RogueLike25D.Editor
                 int w=Mathf.Clamp(EditorGUILayout.DelayedIntField(p.Width),16,96);
                 GUILayout.Label("行",GUILayout.Width(22));
                 int h=Mathf.Clamp(EditorGUILayout.DelayedIntField(p.Height),16,96);
-                if(w!=p.Width || h!=p.Height) Resize(p,w,h);
+                if(w!=p.Width || h!=p.Height) blocked=Resize(p,w,h) ? null : p;
                 p.固定镜头=GUILayout.Toggle(p.固定镜头,"固定镜头");
             }
+            if(blocked==p) EditorGUILayout.HelpBox("上次缩小会裁掉锁定格，已保留原尺寸。请先解锁再试。",MessageType.Warning);
             p.镜头半高=EditorGUILayout.Slider("镜头半高",p.镜头半高,220,1250);
             expanded=EditorGUILayout.Foldout(expanded,"标记与连接点 · "+p.标记.Length,true);
             if(expanded)
@@ -83,8 +109,9 @@ namespace RogueLike25D.Editor
             return EditorGUI.EndChangeCheck();
         }
 
-        public bool Apply(EclipsePlan p,Vector2Int cell,bool drag)
+        public bool Apply(EclipseLayout layout,Vector2Int cell,bool drag)
         {
+            var p=layout.plan;
             if(!Active || (drag && tool>=3 && tool<=6)) return false;
             var start=drag ? last : cell;
             last=cell;
@@ -95,7 +122,7 @@ namespace RogueLike25D.Editor
             for(int i=1;i<=steps;i++)
             {
                 var c=Vector2Int.RoundToInt(Vector2.Lerp(start,cell,(float)i/steps));
-                changed|=Paint(p,c,Tools[tool]);
+                changed|=Zoning ? EclipseDressing.Paint(layout,c.x,c.y,Codes[zone]) : Paint(p,c,Tools[tool]);
             }
             return changed;
         }
@@ -108,6 +135,13 @@ namespace RogueLike25D.Editor
             {
                 char ch=action=="挖空" ? '#' : '.';
                 if(p.地形[y][x]==ch) return false;
+                if(EclipseDressing.Locked(EclipseDressing.Zone(p,x,y))) return false;
+                if(p.区域!=null && p.区域.Length>0)
+                {
+                    var zones=p.区域[y].ToCharArray();
+                    zones[x]='.';
+                    p.区域[y]=new string(zones);
+                }
                 var row=p.地形[y].ToCharArray();
                 row[x]=ch;
                 p.地形[y]=new string(row);
