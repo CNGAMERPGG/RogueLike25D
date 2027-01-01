@@ -67,7 +67,9 @@ namespace RogueLike25D.Rooms
                 current=(current+1)%marks.Length;
             }
             veil.SetVectorArray(Trails,marks);
-            abyss.SetVector(Travel,new Vector4(feet.x,feet.y));
+            var travel=new Vector4(feet.x,feet.y);
+            abyss.SetVector(Travel,travel);
+            veil.SetVector(Travel,travel);
         }
     }
 }

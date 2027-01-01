@@ -129,6 +129,7 @@ namespace RogueLike25D.Editor
                 room.Advance(new Vector2(0,1),80);
                 Require(Mathf.Abs(room.Feet.y)<.5f,"Remove collision");
                 CheckMasonry(room,layout,veil);
+                CheckStairs(room,layout,camera,veil);
                 UnityEngine.Object.Destroy(layout);
                 Debug.Log("ECLIPSE LAYOUT OK move shadow light collision occlusion spawn reject disable");
                 Debug.Log("ECLIPSE PLAY OK movement camera pose pillar fade walls");
@@ -176,9 +177,10 @@ namespace RogueLike25D.Editor
             original.mist=.7f;
             original.posts[0]=new Vector2(-420,62);
             original.banners=false;
+            original.stairs=false;
             string json=EclipseLayoutFile.Export(original);
             EclipseLayoutFile.Import(json,copy);
-            Require(json==EclipseLayoutFile.Export(copy) && original.mist==copy.mist &&
+            Require(json==EclipseLayoutFile.Export(copy) && !copy.stairs && original.mist==copy.mist &&
                 original.spawn==copy.spawn && json.Contains("\"云雾\": 0.7,"),"JSON round trip");
             var changed=JsonUtility.FromJson<EclipseLayoutFile>(json);
             changed.版本=8;
@@ -203,7 +205,7 @@ namespace RogueLike25D.Editor
                 var path=Path.Combine(Application.dataPath,"../Design/MapEditor/Rooms",name+".json");
                 string data=File.ReadAllText(path);
                 EclipseLayoutFile.Import(data,copy);
-                Require(copy.Validate(out _) && copy.Validate(EclipseLayout.Pattern.Manual,out _),name);
+                Require(copy.stairs && copy.Validate(out _) && copy.Validate(EclipseLayout.Pattern.Manual,out _),name);
                 EclipseLayoutFile.Import(data,saved,room);
                 Require(room.TryingLayout && room.Feet==copy.spawn &&
                     floor.vertexCount==4*copy.Grid.Columns*copy.Grid.Rows,"Preview data "+name);
@@ -249,6 +251,12 @@ namespace RogueLike25D.Editor
                 room.Advance(count==0 ? Vector2.right : first.normalized,count==0 ? 200 : first.magnitude);
                 Require(count==0 ? room.Feet.x>199 : Mathf.Abs(Vector2.Distance(room.Feet,first)-60)<.1f,
                     "Incorrect pattern collision "+pattern);
+                room.ResetRunner();
+                var g=sample.Grid;
+                room.Advance(g.Threshold.normalized,1500);
+                Require(Mathf.Abs(g.Progress(room.Feet)-5.25f)<.01f,"Blocked approach "+pattern);
+                room.Advance(-g.Threshold.normalized,room.Feet.magnitude);
+                Require(room.Feet.magnitude<.1f,"Blocked return "+pattern);
                 cases++;
             }
             Require(original.SequenceEqual(sample.posts),"Authored positions changed");
@@ -320,6 +328,67 @@ namespace RogueLike25D.Editor
                 Require(changed>5,"Effect did not render: "+channel);
             }
             UnityEngine.Object.Destroy(settings);
+        }
+
+        static void CheckStairs(EclipseRoom room,EclipseLayout layout,Camera camera,Material veil)
+        {
+            layout.pattern=EclipseLayout.Pattern.Open;
+            layout.spawn=Vector2.zero;
+            layout.lightPower=.8f;
+            var side=new Vector2(-EclipseGrid.Dx,EclipseGrid.Dy).normalized;
+            var mesh=room.transform.Find("Stone steps").GetComponent<MeshFilter>().sharedMesh;
+            int cases=0;
+            foreach(EclipseLayout.Span cols in Enum.GetValues(typeof(EclipseLayout.Span)))
+            foreach(EclipseLayout.Span rows in Enum.GetValues(typeof(EclipseLayout.Span)))
+            {
+                layout.columns=cols;
+                layout.rows=rows;
+                layout.stairs=true;
+                Require(room.ApplyLayout(layout),"Stair setup");
+                room.ResetRunner();
+                var g=layout.Grid;
+                var down=g.Threshold.normalized;
+                Require(mesh.vertexCount==144,"Stair strips");
+                room.Advance(down,g.Threshold.magnitude);
+                Require(Vector2.Distance(room.Feet,g.Threshold)<.1f,"Reach threshold");
+                float run=new Vector2(EclipseGrid.Dx,EclipseGrid.Dy).magnitude;
+                for(int i=1;i<=EclipseGrid.Steps;i++)
+                {
+                    room.Advance(down,run*.5f);
+                    Require(Mathf.Abs(room.DisplayFeet.y-room.Feet.y-i*EclipseGrid.StepRise)<.1f,"Step "+i);
+                }
+                room.Advance(down,240);
+                Require(Mathf.Abs(g.Progress(room.Feet)-5.25f)<.01f,"Landing boundary");
+                if(cols==EclipseLayout.Span.Standard && rows==cols) Capture(camera,"EclipseStairs");
+                room.Advance(side,280);
+                Require(Mathf.Abs(g.Side(room.Feet)-EclipseGrid.Lane)<.01f,"Stair side");
+                room.Advance(-side,480);
+                Require(Mathf.Abs(g.Side(room.Feet)+EclipseGrid.Lane)<.01f,"Other stair side");
+                room.Advance(side,run*EclipseGrid.Lane);
+                room.Advance(-down,run*5.25f+g.Threshold.magnitude);
+                Require(room.Feet.magnitude<.1f,"Return from landing");
+                room.Advance(down,g.Threshold.magnitude+run*2);
+                layout.stairs=false;
+                Require(room.ApplyLayout(layout),"Close stairs");
+                room.Advance(down,200);
+                Require(!room.GetComponentsInChildren<MeshRenderer>().Any(r=>r.enabled &&
+                    (r.name=="Stair beacon" || r.name=="Stone steps" || r.name=="Stone risers" || r.name=="Stair supports")),
+                    "Part left after closing");
+                Require(g.Inside(room.Feet,EclipseLayout.Inset-.01f) && room.DisplayFeet==room.Feet,
+                    "Closed rail collision");
+                cases++;
+            }
+            room.ResetRunner();
+            room.Advance(-layout.Grid.Threshold.normalized,2000);
+            var lit=Capture(camera);
+            var travel=veil.GetVector("_Travel");
+            veil.SetVector("_Travel",Vector4.zero);
+            var dark=Capture(camera);
+            veil.SetVector("_Travel",travel);
+            int delta=0;
+            for(int i=0;i<lit.Length;i++) if(Math.Abs(lit[i].b-dark[i].b)>5) delta++;
+            Require(delta>100,"Gate did not respond");
+            Debug.Log($"ECLIPSE STAIRS OK sizes={cases} gatePixels={delta}");
         }
 
         static void CheckMasonry(EclipseRoom room,EclipseLayout layout,Material veil)

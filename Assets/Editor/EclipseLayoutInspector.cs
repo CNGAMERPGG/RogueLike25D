@@ -122,6 +122,12 @@ namespace RogueLike25D.Editor
             Color previous=Handles.color;
             Handles.color=new Color(.32f,.26f,.41f);
             Handles.DrawAAConvexPolygon(ToPanel(grid.North),ToPanel(grid.East),ToPanel(-grid.North),ToPanel(-grid.East));
+            if(layout.stairs)
+            {
+                Handles.color=new Color(.94f,.74f,.43f);
+                Handles.DrawAAPolyLine(4,ToPanel(grid.OnSteps(0,-EclipseGrid.HalfOpening)),
+                    ToPanel(grid.OnSteps(0,EclipseGrid.HalfOpening)));
+            }
             Handles.color=new Color(.8f,.7f,1,.16f);
             for(int i=2;i<grid.Columns;i+=2)
                 Handles.DrawLine(ToPanel(grid.Corner(i,0)),ToPanel(grid.Corner(i,grid.Rows)));

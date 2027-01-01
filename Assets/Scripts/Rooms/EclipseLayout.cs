@@ -23,6 +23,7 @@ namespace RogueLike25D.Rooms
         [InspectorName("雕花砖比例"),Range(0,20)] public int accents=4;
         public EclipseGrid Grid => new EclipseGrid((int)columns,(int)rows);
         [Header("圣堂装饰")]
+        [InspectorName("右下石阶")] public bool stairs=true;
         [InspectorName("入口月纹地毯")] public bool carpet=true;
         [InspectorName("月纹挂旗")] public bool banners=true;
         [Range(0,1),InspectorName("旗摆幅度")] public float breeze=.6f;

@@ -12,7 +12,7 @@ namespace RogueLike25D.Rooms
             new(958,200),new(1540,496),new(596,694),new(224,314)
         };
 
-        sealed class Strip
+        internal sealed class Strip
         {
             readonly Vector3[] points;
             readonly Vector2[] uv;
@@ -71,13 +71,55 @@ namespace RogueLike25D.Rooms
             strip.Write(mesh);
         }
 
+        // Horizontal strips, darker risers and side foundations share the floor atlas.
+        // A tread runs half a cell, then drops by StepRise. The last four form a landing.
+        public static void Stairs(Mesh treads,Mesh risers,Mesh foundation,EclipseGrid grid)
+        {
+            const int count=EclipseGrid.Steps, runs=count+4;
+            const int half=(int)EclipseGrid.HalfOpening;
+            var tops=new Strip(runs*half);
+            var fronts=new Strip(count*half);
+            var sides=new Strip(runs+half);
+            var top=new Vector2(0,19f/941);
+            var right=new Vector2(38f/1672,0);
+            var drop=new Vector2(0,EclipseGrid.StepRise);
+            var baseLine=new Vector2(0,245);
+            Vector2 Point(int step,int side) => grid.OnSteps(step*.5f,side)+drop*Mathf.Min(step,count);
+            Vector2 Sample(int index)
+            {
+                Vector2 c=Stone[index%15];
+                return new Vector2(c.x/1672,1-c.y/941);
+            }
+            for(int i=0;i<runs;i++)
+            {
+                for(int j=-half;j<half;j+=2)
+                {
+                    Vector2 a=Point(i,j), b=Point(i+1,j), c=Point(i+1,j+2), d=Point(i,j+2);
+                    var uv=Sample(i*3+j+half);
+                    var rise=i<count ? drop : Vector2.zero;
+                    tops.Add(a,b-rise,c-rise,d,uv+top,uv+right,uv-top,uv-right);
+                    if(i<count)
+                        fronts.Add(b-rise,b,c,c-rise,uv+top,uv+right,uv-top,uv-right);
+                    if(i==runs-1)
+                        sides.Add(b,b+baseLine,c+baseLine,c,uv+top,uv+right,uv-top,uv-right);
+                }
+                var p=Point(i,half);
+                var q=Point(i+1,half);
+                var tile=Sample(i);
+                sides.Add(p,q,q+baseLine,p+baseLine,tile+top,tile+right,tile-top,tile-right);
+            }
+            tops.Write(treads);
+            fronts.Write(risers);
+            sides.Write(foundation);
+        }
+
         // Keep end caps and the 16-cell central feature at native width.
         // Duplicate two-cell side bays in pairs to extend the wall without scaling the doorway.
         public static void Wall(Mesh mesh,int length,Vector2 a,Vector2 b,
-            float u0,float u1,float base0,float base1,float height)
+            float u0,float u1,float base0,float base1,float height,bool opening=false)
         {
             int repeats=(length-20)/4;
-            var strip=new Strip(3+repeats*2);
+            var strip=new Strip((opening?4:3)+repeats*2);
             float cursor=0;
             void Segment(int start,int end)
             {
@@ -91,7 +133,14 @@ namespace RogueLike25D.Rooms
             }
             Segment(0,2);
             for (int i=0;i<repeats;i++) Segment(2,4);
-            Segment(4,20);
+            if(opening)
+            {
+                int half=(int)EclipseGrid.HalfOpening;
+                Segment(4,12-half);
+                cursor+=half*2;
+                Segment(12+half,20);
+            }
+            else Segment(4,20);
             for (int i=0;i<repeats;i++) Segment(20,22);
             Segment(22,24);
             strip.Write(mesh);

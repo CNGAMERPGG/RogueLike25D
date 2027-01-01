@@ -137,7 +137,8 @@ namespace RogueLike25D.Rooms
                     int inset=random.Next(48,81);
                     int width=random.Next(62,115);
                     bool flip=random.Next(2)==0;
-                    if(random.Next(100)>=density || (side==0 && Mathf.Abs(f-.5f)<.16f)) continue;
+                    if(random.Next(100)>=density || (side==0 && Mathf.Abs(f-.5f)<.16f) ||
+                        (side==3 && Mathf.Abs(f-.5f)*grid.Rows<4)) continue;
                     var p=Vector2.Lerp(start,end,f)+new Vector2(0,side<2 ? inset : -inset);
                     var dx=new Vector2(width*.5f,0);
                     var dy=new Vector2(0,width*.13f);

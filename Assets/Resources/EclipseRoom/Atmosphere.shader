@@ -88,6 +88,13 @@ Shader "MoonForge/SanctuaryAtmosphere"
                     float spill=saturate(1-length((p-gate-float2(30,-18))*float2(.004,.006)));
                     float halo=saturate(1-length((p-moon+float2(0,125))*.0048));
                     float magic=(spill*spill*(.29+.05*sin(t*2.4))+halo*halo*(.32+.08*sin(t*1.5)))*_Strength.y;
+                    // A broken ring sweeps out over the runner when the player reaches the gate.
+                    float approach=1-smoothstep(90,335,length(_Travel.xy-gate));
+                    float phase=frac(t*.48);
+                    float2 local=(p-gate-float2(109,45))*float2(1,2.4);
+                    float radius=length(local);
+                    float arc=(1-smoothstep(1,6,abs(radius-32-72*phase)))*step(8,min(abs(local.x),abs(local.y)));
+                    magic+=approach*_Strength.y*(spill*.48+arc*(1-phase)*step(0,edge));
                     float flecks=glint(p+float2(6*sin(t),t*11),t)*_Strength.z;
                     float dust=0;
                     [unroll] for(int j=0;j<6;j++)

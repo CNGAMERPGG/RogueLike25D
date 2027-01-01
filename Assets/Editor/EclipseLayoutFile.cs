@@ -38,6 +38,7 @@ namespace RogueLike25D.Editor
         [DataMember(IsRequired=true)] public int 雕花比例;
         [DataMember(IsRequired=true)] public int 装饰种子;
         [DataMember(IsRequired=true)] public bool 入口地毯;
+        [DataMember] public string 右下出口;
         [DataMember(IsRequired=true)] public bool 挂旗;
         [DataMember(IsRequired=true)] public float 旗摆;
         [DataMember(IsRequired=true)] public int 碎石落叶;
@@ -54,7 +55,7 @@ namespace RogueLike25D.Editor
             string json=JsonUtility.ToJson(new EclipseLayoutFile {
                 版本=Schema,左墙格数=(int)l.rows,右墙格数=(int)l.columns,柱阵=Patterns[(int)l.pattern],
                 出生点=new Point(l.spawn),手工柱位=l.posts.Select(p=>new Point(p)).ToArray(),
-                铺砖种子=l.pavingSeed,雕花比例=l.accents,装饰种子=l.decorSeed,入口地毯=l.carpet,
+                铺砖种子=l.pavingSeed,雕花比例=l.accents,装饰种子=l.decorSeed,入口地毯=l.carpet,右下出口=l.stairs ? "石阶" : "栏杆",
                 挂旗=l.banners,旗摆=l.breeze,碎石落叶=l.litter,云雾=l.mist,月光=l.lightPower,
                 光尘=l.motes,脚步尘屑=l.footsteps,风声=l.windVolume,脚步声=l.stepVolume
             },true);
@@ -80,6 +81,9 @@ namespace RogueLike25D.Editor
             l.accents=雕花比例;
             l.decorSeed=装饰种子;
             l.carpet=入口地毯;
+            if(右下出口!=null && 右下出口!="石阶" && 右下出口!="栏杆")
+                throw new InvalidDataException("右下出口可选石阶或栏杆");
+            l.stairs=右下出口!="栏杆";
             l.banners=挂旗;
             l.breeze=旗摆;
             l.litter=碎石落叶;

@@ -14,6 +14,8 @@ namespace RogueLike25D.Rooms
         EclipseSound sound;
         EclipseDecor decor;
         EclipseLayout layout;
+        EclipseStairs stairs;
+        MeshRenderer footShadow;
         EclipseLayout.Pattern? preview;
         EclipseLayout.Pattern lastPattern;
         Vector2[] posts;
@@ -41,6 +43,7 @@ namespace RogueLike25D.Rooms
         bool left;
 
         public Vector2 Feet => feet;
+        public Vector2 DisplayFeet => stairs.Open ? grid.Display(feet) : feet;
         public int Pose { get; private set; }
         public int PieceCount => transform.childCount;
         public bool TryingLayout { get; private set; }
@@ -103,14 +106,15 @@ namespace RogueLike25D.Rooms
                 accents=data.accents;
                 EclipseMasonry.Floor(shell[0],next,seed,accents);
             }
-            if (!resize) return;
+            if (!resize && data.stairs==stairs.Open) return;
             grid=next;
             var n=grid.North;
             var e=grid.East;
             EclipseMasonry.Wall(shell[1],grid.Rows,-e+new Vector2(-20,8),n+new Vector2(32,0),.018f,.986f,.95f,.63f,417);
             EclipseMasonry.Wall(shell[2],grid.Columns,n-new Vector2(30,0),e+new Vector2(20,0),.03f,.973f,.74f,.95f,418);
             EclipseMasonry.Wall(shell[3],grid.Columns,-e,-n+new Vector2(18,0),.034f,.948f,.175f,.635f,615);
-            EclipseMasonry.Wall(shell[4],grid.Rows,e,-n-new Vector2(18,0),.034f,.948f,.175f,.635f,615);
+            EclipseMasonry.Wall(shell[4],grid.Rows,e,-n-new Vector2(18,0),.034f,.948f,.175f,.635f,615,data.stairs);
+            stairs.Configure(grid,data.stairs);
             feet=grid.Clamp(feet,EclipseLayout.Inset);
         }
 
@@ -123,6 +127,7 @@ namespace RogueLike25D.Rooms
             Surface(2,"moon",-149);
             Surface(3,"rail",1000);
             Surface(4,"rail",1001);
+            stairs=new EclipseStairs(Piece,Box(-63,-120,126,129),Art("floor"),Art("pillar"),owned);
             decor=new EclipseDecor(Piece,owned);
             air=new EclipseAtmosphere(transform,owned);
             sound=new EclipseSound(gameObject,owned);
@@ -145,7 +150,8 @@ namespace RogueLike25D.Rooms
             }
             hero = Piece("Moonwell runner",poses[0],sheet,0);
             body = hero.GetComponent<MeshFilter>();
-            shadow = Shade(default,118,38,new Color(.07f,.03f,.12f,.88f),-10).transform;
+            footShadow=Shade(default,118,38,new Color(.07f,.03f,.12f,.88f),-10);
+            shadow=footShadow.transform;
             ResetRunner();
         }
 
@@ -220,7 +226,7 @@ namespace RogueLike25D.Rooms
         {
 #if UNITY_EDITOR
             if(layout && layout.pattern!=lastPattern) preview=null;
-            if (!TryingLayout && layout && (layout.pattern!=lastPattern || layout.spawn!=spawn ||
+            if (!TryingLayout && layout && (layout.pattern!=lastPattern || layout.spawn!=spawn || stairs.Open!=layout.stairs ||
                 grid.Columns!=(int)layout.columns || grid.Rows!=(int)layout.rows ||
                 seed!=layout.pavingSeed || accents!=layout.accents || air.Settings!=layout.Environment ||
                 sound.Levels!=layout.SoundLevels || decor.Changed(layout) ||
@@ -255,7 +261,7 @@ namespace RogueLike25D.Rooms
             {
                 var previous=feet;
                 feet += direction*(travel/count);
-                feet=grid.Clamp(feet,EclipseLayout.Inset);
+                feet=grid.Move(previous,feet,stairs.Open);
                 foreach(var p in posts)
                 {
                     var delta=feet-p;
@@ -268,14 +274,16 @@ namespace RogueLike25D.Rooms
             }
             float moved=(feet-old).magnitude;
             if (direction.x!=0) left=direction.x<0;
-            air.Tick(feet,stride,moved);
+            Vector2 visible=DisplayFeet;
+            air.Tick(visible,stride,moved);
             decor.Animate(Time.time);
             sound.Tick(moved,feet,grid);
             stride+=moved;
             Pose=moved>.01f ? (int)(stride/24)%8 : 0;
             body.sharedMesh=poses[Pose];
             hero.transform.localScale=new Vector3(left ? -1 : 1,1,1);
-            hero.transform.localPosition=shadow.localPosition=World(feet);
+            hero.transform.localPosition=shadow.localPosition=World(visible);
+            stairs.UpdateDepth(grid,feet,hero,footShadow,air.Settings.y);
             for(int i=0;i<posts.Length;i++)
             {
                 var delta=posts[i]-feet;
@@ -285,7 +293,7 @@ namespace RogueLike25D.Rooms
                 lights[i].sharedMaterial.color=new Color(.71f,.34f,1,air.Brightness(delta,i));
             }
             view.orthographicSize=470*zoom;
-            view.transform.position=new Vector3(feet.x*.62f,70-feet.y*.65f,-10);
+            view.transform.position=new Vector3(visible.x*.62f,70-visible.y*.65f,-10);
         }
 
         void OnDestroy()
