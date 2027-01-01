@@ -117,6 +117,9 @@ namespace RogueLike25D.Rooms
                 Scatter();
             }
             carpet.Renderer.enabled=data.carpet;
+            EclipseSkin.Bind(carpet.Renderer,"Runner",1,data.jade);
+            EclipseSkin.Bind(flags.Renderer,"Pennant",2,data.jade);
+            EclipseSkin.Bind(leaves.Renderer,"Debris",3,data.jade);
             reactive=data.disturbLeaves;
             if(!reactive) ResetLeaves();
             flags.Renderer.enabled=data.banners;

@@ -5,6 +5,7 @@ Shader "MoonForge/SanctuaryLayer"
         _MainTex ("Image", 2D) = "white" {}
         _Color ("Tint", Color) = (1,1,1,1)
         _Soft ("Radial falloff", Float) = 0
+        _Cast ("Ground projection", Vector) = (0,0,0,0)
     }
     SubShader
     {
@@ -19,14 +20,17 @@ Shader "MoonForge/SanctuaryLayer"
             #pragma fragment frag
             #include "UnityCG.cginc"
             sampler2D _MainTex;
+            float4 _MainTex_ST;
             float4 _Color;
+            float4 _Cast;
             float _Soft;
             struct Varyings { float4 position:SV_POSITION; float2 uv:TEXCOORD0; };
             Varyings vert(float4 position:POSITION, float2 uv:TEXCOORD0)
             {
                 Varyings o;
+                if(_Cast.z>0) position.xy=float2(position.x*.69,0)+position.y*_Cast.xy;
                 o.position = UnityObjectToClipPos(position);
-                o.uv = uv;
+                o.uv = TRANSFORM_TEX(uv,_MainTex);
                 return o;
             }
             half4 frag(Varyings i):SV_Target

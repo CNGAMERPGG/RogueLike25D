@@ -22,7 +22,13 @@ namespace RogueLike25D.Rooms
         [InspectorName("铺砖种子")] public int pavingSeed=48109;
         [InspectorName("雕花砖比例"),Range(0,20)] public int accents=4;
         public EclipseGrid Grid => new EclipseGrid((int)columns,(int)rows);
+        public enum Set { [InspectorName("水晶柱")] Default,[InspectorName("商店")] Shop,
+            [InspectorName("精英")] Elite,[InspectorName("首领")] Boss,[InspectorName("通道")] Passage,
+            [InspectorName("门洞")] Doors,[InspectorName("墙角")] Corners,
+            [InspectorName("平台")] Platforms,[InspectorName("台座")] Plinths }
         [Header("圣堂装饰")]
+        [InspectorName("翡翠手绘装饰")] public bool jade;
+        [InspectorName("柱位拆件组")] public Set set;
         [InspectorName("右下石阶")] public bool stairs=true;
         [InspectorName("入口月纹地毯")] public bool carpet=true;
         [InspectorName("月纹挂旗")] public bool banners=true;
@@ -95,7 +101,8 @@ namespace RogueLike25D.Rooms
             var points=Positions(choice);
             if (!Grid.Valid || accents<0 || accents>20) error="房间尺寸或铺砖参数无效";
             else if ((uint)choice>(uint)Pattern.Ring) error="未知柱阵预设";
-            else if (litter<0 || litter>100 || !Unit(breeze)) error="装饰参数无效";
+            else if (litter<0 || litter>100 || !Unit(breeze) || (uint)set>(uint)Set.Plinths) error="装饰参数无效";
+            else if(!EclipseSkin.Available(this,out error)) return false;
             else if(!Unit(mist) || !Unit(lightPower) || !Unit(motes) || !Unit(footsteps) ||
                 !Unit(windVolume) || !Unit(stepVolume)) error="环境效果和音量应在 0 到 1 之间";
             else if (!Grid.Inside(spawn,Inset)) error="出生点越过行走边界";

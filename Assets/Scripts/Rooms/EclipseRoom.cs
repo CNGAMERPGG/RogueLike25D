@@ -9,6 +9,8 @@ namespace RogueLike25D.Rooms
     {
         EclipseGrid grid;
         int seed, accents;
+        bool jade;
+        EclipseLayout.Set set;
         readonly Mesh[] shell = new Mesh[5];
         EclipseAtmosphere air;
         EclipseSound sound;
@@ -35,6 +37,8 @@ namespace RogueLike25D.Rooms
         Camera view;
         Shader shader;
         MeshRenderer hero;
+        MeshRenderer cast;
+        MeshFilter silhouette;
         MeshFilter body;
         Texture2D sheet;
         Transform shadow;
@@ -106,7 +110,11 @@ namespace RogueLike25D.Rooms
                 accents=data.accents;
                 EclipseMasonry.Floor(shell[0],next,seed,accents);
             }
-            if (!resize && data.stairs==stairs.Open) return;
+            if (!resize && data.stairs==stairs.Open)
+            {
+                if(jade!=data.jade) stairs.Configure(grid,data.stairs,data.jade);
+                return;
+            }
             grid=next;
             var n=grid.North;
             var e=grid.East;
@@ -114,7 +122,7 @@ namespace RogueLike25D.Rooms
             EclipseMasonry.Wall(shell[2],grid.Columns,n-new Vector2(30,0),e+new Vector2(20,0),.03f,.973f,.74f,.95f,418);
             EclipseMasonry.Wall(shell[3],grid.Columns,-e,-n+new Vector2(18,0),.034f,.948f,.175f,.635f,615);
             EclipseMasonry.Wall(shell[4],grid.Rows,e,-n-new Vector2(18,0),.034f,.948f,.175f,.635f,615,data.stairs);
-            stairs.Configure(grid,data.stairs);
+            stairs.Configure(grid,data.stairs,data.jade);
             feet=grid.Clamp(feet,EclipseLayout.Inset);
         }
 
@@ -149,6 +157,8 @@ namespace RogueLike25D.Rooms
                 poses[i].uv = new Vector2[] {new(u,v),new(u1,v),new(u1,v1),new(u,v1)};
             }
             hero = Piece("Moonwell runner",poses[0],sheet,0);
+            cast=Piece("Moonwell cast",poses[0],sheet,-85);
+            silhouette=cast.GetComponent<MeshFilter>();
             body = hero.GetComponent<MeshFilter>();
             footShadow=Shade(default,118,38,new Color(.07f,.03f,.12f,.88f),-10);
             shadow=footShadow.transform;
@@ -177,6 +187,8 @@ namespace RogueLike25D.Rooms
             if (!source.Validate(choice,out _)) return false;
             lastPattern=source.pattern;
             Resize(source);
+            jade=source.jade;
+            set=source.set;
             decor.Configure(source);
             air.Configure(source);
             sound.Configure(source.SoundLevels);
@@ -193,6 +205,7 @@ namespace RogueLike25D.Rooms
                 bool active=i<posts.Length;
                 pillars[i].enabled=bases[i].enabled=lights[i].enabled=active;
                 if (!active) continue;
+                EclipseSkin.Bind(pillars[i],"pillar",0,jade,set==EclipseLayout.Set.Default ? -1 : ((int)set-1)*4+i%4);
                 pillars[i].transform.localPosition=bases[i].transform.localPosition=
                     lights[i].transform.localPosition=World(posts[i]);
                 if (Vector2.Distance(feet,posts[i])<EclipseLayout.Clearance) feet=spawn;
@@ -231,7 +244,7 @@ namespace RogueLike25D.Rooms
             if(layout && layout.pattern!=lastPattern) preview=null;
             if (!TryingLayout && layout && (layout.pattern!=lastPattern || layout.spawn!=spawn || stairs.Open!=layout.stairs ||
                 grid.Columns!=(int)layout.columns || grid.Rows!=(int)layout.rows ||
-                seed!=layout.pavingSeed || accents!=layout.accents || air.Settings!=layout.Environment ||
+                seed!=layout.pavingSeed || accents!=layout.accents || jade!=layout.jade || set!=layout.set || air.Settings!=layout.Environment ||
                 sound.Levels!=layout.SoundLevels || decor.Changed(layout) ||
                 !System.MemoryExtensions.SequenceEqual<Vector2>(layout.Positions(preview ?? layout.pattern),posts)))
                 ApplyPattern(layout,preview ?? layout.pattern);
@@ -297,13 +310,30 @@ namespace RogueLike25D.Rooms
             hero.transform.localScale=new Vector3(left ? -1 : 1,1,1);
             hero.transform.localPosition=shadow.localPosition=World(visible);
             stairs.UpdateDepth(grid,feet,hero,footShadow,air.Settings.y);
+            // Foreshortened moonlight, bent away from nearby crystals. Fade before
+            // the edge so the flat silhouette never bridges a vertical drop.
+            Vector2 ray=new(-.24f,-.25f);
             for(int i=0;i<posts.Length;i++)
             {
                 var delta=posts[i]-feet;
+                float weight=Mathf.Clamp01(1-delta.magnitude/350);
+                ray+=new Vector2(-delta.x,delta.y*.5f).normalized*(weight*.74f);
                 pillars[i].sortingOrder=delta.y>0 ? 10 : -20;
                 pillars[i].sharedMaterial.color = new Color(1,1,1,
                     delta.y>0 && delta.y<158 && Mathf.Abs(delta.x)<83 ? .38f : 1);
                 lights[i].sharedMaterial.color=new Color(.71f,.34f,1,air.Brightness(delta,i));
+            }
+            float clearance=Mathf.Min(-grid.Progress(feet),grid.Rows*.5f-Mathf.Abs(grid.Side(feet)));
+            clearance=Mathf.Min(clearance,grid.Progress(feet)+grid.Columns)*2*EclipseGrid.Dy;
+            float opacity=air.Settings.y*.53f*Mathf.InverseLerp(66,158,clearance);
+            cast.enabled=opacity>.001f;
+            if(cast.enabled)
+            {
+                silhouette.sharedMesh=body.sharedMesh;
+                cast.transform.localPosition=hero.transform.localPosition;
+                cast.transform.localScale=hero.transform.localScale;
+                cast.sharedMaterial.SetVector("_Cast",new Vector4(left ? -ray.x : ray.x,ray.y,1,0));
+                cast.sharedMaterial.color=new Color(.038f,.019f,.083f,opacity);
             }
             view.orthographicSize=470*zoom;
             view.transform.position=new Vector3(visible.x*.62f,70-visible.y*.65f,-10);

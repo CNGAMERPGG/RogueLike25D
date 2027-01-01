@@ -23,7 +23,11 @@ namespace RogueLike25D.Rooms
             return along>=0 && along<=RunnerLength && Mathf.Abs(a.y)<=RunnerWidth;
         }
         public Vector2 Corner(int i,int j) => Project(i-Columns*.5f,j-Rows*.5f);
-        static Vector2 Project(float u,float v) => new((u-v)*Dx,(u+v)*Dy);
+        static Vector2 Project(float u,float v)
+        {
+            MoonForge.Geometry.Project(u,v,out float x,out float y);
+            return new(x,y);
+        }
         static Vector2 Axes(Vector2 p) => new((p.y/Dy+p.x/Dx)*.5f,(p.y/Dy-p.x/Dx)*.5f);
 
         public bool Inside(Vector2 p,float margin)

@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace RogueLike25D.Editor
 {
-    public static class EclipseRoomCheck
+    public static partial class EclipseRoomCheck
     {
         const string Scene = "Assets/Scenes/EclipseRoom.unity";
         const string Key = "EclipseRoom.PlayCheck";
@@ -132,6 +132,7 @@ namespace RogueLike25D.Editor
                 Require(Mathf.Abs(room.Feet.y)<.5f,"Remove collision");
                 CheckMasonry(room,layout,veil);
                 CheckStairs(room,layout,camera,veil);
+                CheckMilestone(room,camera);
                 UnityEngine.Object.Destroy(layout);
                 Debug.Log("ECLIPSE LAYOUT OK move shadow light collision occlusion spawn reject disable");
                 Debug.Log("ECLIPSE PLAY OK movement camera pose pillar fade walls");
@@ -181,9 +182,12 @@ namespace RogueLike25D.Editor
             original.banners=false;
             original.stairs=false;
             original.disturbLeaves=false;
+            original.jade=true;
+            original.set=EclipseLayout.Set.Corners;
             string json=EclipseLayoutFile.Export(original);
             EclipseLayoutFile.Import(json,copy);
-            Require(json==EclipseLayoutFile.Export(copy) && !copy.stairs && !copy.disturbLeaves && original.mist==copy.mist &&
+            Require(json==EclipseLayoutFile.Export(copy) && !copy.stairs && !copy.disturbLeaves &&
+                copy.jade && copy.set==original.set && original.mist==copy.mist &&
                 original.spawn==copy.spawn && json.Contains("\"云雾\": 0.7,"),"JSON round trip");
             var changed=JsonUtility.FromJson<EclipseLayoutFile>(json);
             changed.版本=8;
@@ -208,7 +212,8 @@ namespace RogueLike25D.Editor
                 var path=Path.Combine(Application.dataPath,"../Design/MapEditor/Rooms",name+".json");
                 string data=File.ReadAllText(path);
                 EclipseLayoutFile.Import(data,copy);
-                Require(copy.disturbLeaves && copy.stairs && copy.Validate(out _) && copy.Validate(EclipseLayout.Pattern.Manual,out _),name);
+                Require(!copy.jade && copy.set==EclipseLayout.Set.Default && copy.disturbLeaves && copy.stairs &&
+                    copy.Validate(out _) && copy.Validate(EclipseLayout.Pattern.Manual,out _),name);
                 EclipseLayoutFile.Import(data,saved,room);
                 Require(room.TryingLayout && room.Feet==copy.spawn &&
                     floor.vertexCount==4*copy.Grid.Columns*copy.Grid.Rows,"Preview data "+name);
