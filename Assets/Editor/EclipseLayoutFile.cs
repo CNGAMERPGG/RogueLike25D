@@ -95,6 +95,9 @@ namespace RogueLike25D.Editor
             l.pattern=(EclipseLayout.Pattern)index;
             l.spawn=出生点.Value;
             l.plan=房间设计 ?? new EclipsePlan();
+            l.plan.房间名??="";
+            if(string.IsNullOrWhiteSpace(l.plan.房间类型)) l.plan.房间类型="战斗";
+            l.plan.物件规则??=Array.Empty<EclipsePostRule>();
             l.plan.标记??=Array.Empty<EclipsePoint>();
             l.plan.地形??=Array.Empty<string>();
             l.plan.区域??=Array.Empty<string>();

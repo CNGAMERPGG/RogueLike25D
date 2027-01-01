@@ -25,6 +25,14 @@ namespace RogueLike25D.Rooms
     }
 
     [Serializable,DataContract]
+    public struct EclipsePostRule
+    {
+        [DataMember] public bool 允许通行;
+        [DataMember] public bool 弹道穿透;
+        [DataMember] public bool 锁定;
+    }
+
+    [Serializable,DataContract]
     public sealed class EclipsePlan
     {
         [DataMember] public bool 启用;
@@ -33,6 +41,10 @@ namespace RogueLike25D.Rooms
         [DataMember] public float 镜头半高=470;
         [DataMember] public bool 固定镜头;
         [DataMember] public string[] 区域=Array.Empty<string>();
+        [DataMember] public string 房间名="";
+        [DataMember] public string 房间类型="战斗";
+        [DataMember] public EclipsePostRule[] 物件规则=Array.Empty<EclipsePostRule>();
+        public EclipsePostRule Rule(int i)=>i>=0 && i<(物件规则?.Length ?? 0) ? 物件规则[i] : default;
         public int Width=>Height>0 ? 地形[0]?.Length ?? 0 : 0;
         public int Height=>地形?.Length ?? 0;
         public EclipseGrid Grid=>new(Width,Height);
@@ -68,6 +80,7 @@ namespace RogueLike25D.Rooms
             foreach(string row in 地形)
                 if(row==null || row.Length!=Width || row.Trim('.','#').Length!=0) return "地形每行应等宽，只能使用 . 和 #";
             if(!EclipseDressing.Valid(this)) return "区域图需与地形等宽等高，仅可在地板上绘制区域";
+            if(物件规则!=null && 物件规则.Length>posts.Length) return "物件规则数量超过柱位";
             if(标记==null || 标记.Length>64) return "标记上限为 64 个";
             for(int i=0;i<posts.Length;i++)
                 if(!Contains(posts[i],.65f)) return $"柱位 {i+1} 超出地面";

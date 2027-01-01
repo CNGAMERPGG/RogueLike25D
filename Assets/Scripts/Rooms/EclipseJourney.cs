@@ -36,6 +36,8 @@ namespace RogueLike25D.Rooms
             room.decorSeed=seed*3;
             room.accents=6;
             var map=room.plan=EclipsePlan.Rectangle(size,size);
+            map.房间类型=node.类型;
+            map.房间名=node.类型+" "+(id+1);
             int mid=size/2;
             map.镜头半高=id==0 ? 590 : 475;
             map.固定镜头=id==0;

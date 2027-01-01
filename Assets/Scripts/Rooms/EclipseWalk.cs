@@ -35,8 +35,11 @@ namespace RogueLike25D.Rooms
             if(!plan.Contains(from,pad) || !plan.Contains(to,pad)) return false;
             Vector2 delta=to-from;
             float length=delta.sqrMagnitude;
-            foreach(Vector2 p in posts)
+            for(int i=0;i<posts.Length;i++)
             {
+                var rule=plan.Rule(i);
+                if(projectile ? rule.弹道穿透 : rule.允许通行) continue;
+                var p=posts[i];
                 float u=length==0 ? 0 : Mathf.Clamp01(Vector2.Dot(p-from,delta)/length);
                 if((from+u*delta-p).sqrMagnitude<EclipseLayout.Clearance*EclipseLayout.Clearance) return false;
             }

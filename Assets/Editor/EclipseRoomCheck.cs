@@ -14,7 +14,7 @@ namespace RogueLike25D.Editor
         const string Scene = "Assets/Scenes/EclipseRoom.unity";
         const string Key = "EclipseRoom.PlayCheck";
 
-        [MenuItem("MoonForge/Build Sanctuary Preview")]
+        [MenuItem("MoonForge/开发者工具/构建圣堂预览")]
         public static void Build()
         {
             var report = BuildPipeline.BuildPlayer(new[] { Scene },

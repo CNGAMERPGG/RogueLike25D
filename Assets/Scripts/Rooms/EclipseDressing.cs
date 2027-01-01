@@ -28,7 +28,18 @@ namespace RogueLike25D.Rooms
         {
             char zone=Zone(p,x,y);
             if(Locked(zone)) return char.ToUpperInvariant(zone)-'A';
-            return EclipseMasonry.Variant(x-p.Width/2,y-p.Height/2,seed,zone=='纹' ? 100 : zone=='清' ? 0 : accents);
+            int dx=Math.Abs(2*x+1-p.Width),dy=Math.Abs(2*y+1-p.Height);
+            // Only automatic cells participate. Explicit paint and locked variants survive edits.
+            bool motif=p.房间类型 switch
+            {
+                "商店" or "宝箱"=>Math.Max(dx,dy)==7,
+                "首领" or "精英"=>dx+dy==12 || dx+dy==16,
+                "事件" or "钥匙"=>dx==dy && dx<10,
+                "起点"=>Math.Max(dx,dy)==9 && Math.Min(dx,dy)<4,
+                _=>false
+            };
+            int weight=zone=='纹' || (zone=='.' && motif) ? 100 : zone=='清' ? 0 : accents;
+            return EclipseMasonry.Variant(x-p.Width/2,y-p.Height/2,seed,weight);
         }
 
         static bool Free(EclipseLayout l,Vector2[] posts,int x,int y)

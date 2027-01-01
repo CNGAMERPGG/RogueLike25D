@@ -26,8 +26,9 @@ namespace RogueLike25D.Editor
         readonly string path;
         public readonly EclipseLayout Layout;
         Page Current=>book.pages[book.index];
+        public string Title=>Layout.Custom && !string.IsNullOrWhiteSpace(Layout.plan.房间名) ? Layout.plan.房间名 : Current.title;
         public int Index=>book.index;
-        public string[] Names=>book.pages.Select((p,i)=>(i+1)+" · "+p.title).ToArray();
+        public string[] Names=>book.pages.Select((p,i)=>(i+1)+" · "+(i==Index ? Title : p.title)).ToArray();
         public bool CanUndo=>Current.undo.Count>0;
         public bool CanRedo=>Current.redo.Count>0;
         public bool HasBackup=>File.Exists(path+".bak");
@@ -81,9 +82,13 @@ namespace RogueLike25D.Editor
                     string prior=canonical.Substring(0,canonical.LastIndexOf(",\"plan\":",StringComparison.Ordinal))+"}";
                     const string addition=",\"teammates\":[],\"reserves\":[]}";
                     string previous=page.data.Substring(0,page.data.Length-1);
-                    string p07=canonical.EndsWith(",\"区域\":[]}}",StringComparison.Ordinal)
-                        ? canonical.Substring(0,canonical.Length-",\"区域\":[]}}".Length)+"}}" : canonical;
-                    if(canonical!=page.data && p07!=page.data && prior!=page.data && prior!=previous+addition &&
+                    const string options=",\"房间名\":\"\",\"房间类型\":\"战斗\",\"物件规则\":[]}}";
+                    string p08=canonical.EndsWith(options,StringComparison.Ordinal)
+                        ? canonical.Substring(0,canonical.Length-options.Length)+"}}" : canonical;
+                    const string area=",\"区域\":[]}}";
+                    string p07=p08.EndsWith(area,StringComparison.Ordinal)
+                        ? p08.Substring(0,p08.Length-area.Length)+"}}" : p08;
+                    if(canonical!=page.data && p08!=page.data && p07!=page.data && prior!=page.data && prior!=previous+addition &&
                         prior!=previous+",\"atlas\":\"\""+addition)
                         throw new InvalidDataException("草稿字段不完整");
                     page.data=canonical;
@@ -142,6 +147,7 @@ namespace RogueLike25D.Editor
 
         public void Record()
         {
+            Current.title=Title;
             string data=JsonUtility.ToJson(Layout);
             if(data==Current.data) return;
             Current.undo.Add(Current.data);
@@ -168,7 +174,7 @@ namespace RogueLike25D.Editor
         {
             string data=EclipseLayoutFile.Export(Layout);
             var invalid=Path.GetInvalidFileNameChars();
-            var label=new string(Current.title.Take(40).Select(c=>invalid.Contains(c) ? '_' : c).ToArray());
+            var label=new string(Title.Take(40).Select(c=>invalid.Contains(c) ? '_' : c).ToArray());
             Directory.CreateDirectory(folder);
             string output=Path.Combine(folder,DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+"-"+label+".json");
             using(var file=new FileStream(output,FileMode.CreateNew,FileAccess.Write))

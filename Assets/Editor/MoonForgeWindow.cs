@@ -8,20 +8,21 @@ using UnityEngine;
 
 namespace RogueLike25D.Editor
 {
-    public sealed class MoonForgeWindow : EditorWindow
+    [Serializable]
+    internal sealed class MoonForgeWindow : IDisposable
     {
         [SerializeField] Recipe recipe=EclipseRoom.FirstRun();
         [SerializeField] int selected;
         [SerializeField] string json="";
         readonly Modules modules=Routes.Playable();
         readonly MoonForgeCompare compare=new MoonForgeCompare();
-        void OnDisable() => compare.Dispose();
+        public void Dispose() => compare.Dispose();
         Route route;
         Vector2 scroll,view;
         string notice="";
         bool transfer,settings;
         [SerializeField] string[] paused=Array.Empty<string>();
-        void OnEnable()
+        public void Enable()
         {
             foreach(var name in paused)
                 if(modules.Modes.Contains(name)) modules.Enable(name,false);
@@ -33,9 +34,6 @@ namespace RogueLike25D.Editor
             observed=selected=index;
             notice="已开始新路线，在门槛按 E 切换房间";
         }
-        [MenuItem("MoonForge/路线工坊")]
-        static void Open() => GetWindow<MoonForgeWindow>("路线工坊");
-
         void Rebuild()
         {
             observed=-1;
@@ -46,82 +44,99 @@ namespace RogueLike25D.Editor
         internal static EclipseLayout Template(Route data,int id,bool painted)=>EclipseRoom.Chamber(data,id);
 
         int observed=-1;
-        void Update()
+        [SerializeField] bool pinned;
+        public bool Sync()
         {
-            if(!Application.isPlaying || route==null) return;
+            if(!Application.isPlaying || route==null) return false;
             var room=UnityEngine.Object.FindAnyObjectByType<EclipseRoom>();
-            if(!room || room.Journey!=route || observed==room.RoomIndex) return;
+            if(!room || room.Journey!=route || observed==room.RoomIndex) return false;
             observed=selected=room.RoomIndex;
-            Repaint();
+            return true;
         }
 
-        void OnGUI()
+        static readonly string[] Levels={"少","适中","多","自定义"};
+        static readonly int[] Rates={20,55,85};
+        bool precise;
+        public void Draw(float height,Action<EclipseLayout> edit)
         {
-            try { Draw(); }
-            catch(Exception ex) when(!(ex is ExitGUIException)) { notice=ex.Message; }
-            if(!string.IsNullOrEmpty(notice)) EditorGUILayout.HelpBox(notice,MessageType.Info);
+            var names=modules.Modes.Where(modules.Enabled).ToArray();
+            using(new EditorGUILayout.HorizontalScope())
+            {
+                using(new EditorGUILayout.VerticalScope(GUILayout.ExpandWidth(true)))
+                {
+                    if(route==null && names.Contains(recipe.模式)) Rebuild();
+                    if(route!=null && modules.Enabled(route.配置.模式)) Graph(height);
+                    else EditorGUILayout.HelpBox("请在右侧选择可用的生成模式。",MessageType.Info);
+                }
+                using var pane=new EditorGUILayout.ScrollViewScope(scroll,GUILayout.Width(245),GUILayout.Height(height));
+                scroll=pane.scrollPosition;
+                float old=EditorGUIUtility.labelWidth;
+                EditorGUIUtility.labelWidth=76;
+                try
+                {
+                    EditorGUILayout.LabelField("生成设置",EditorStyles.boldLabel);
+                    EditorGUI.BeginChangeCheck();
+                    int mode=EditorGUILayout.Popup("模式",Array.IndexOf(names,recipe.模式),names);
+                    if(mode>=0)
+                    {
+                        recipe.模式=names[mode];
+                        recipe.算法版本=modules.Version(recipe.模式);
+                    }
+                    recipe.房间数=EditorGUILayout.IntSlider("房间数",recipe.房间数,8,36);
+                    int i=Array.IndexOf(Rates,recipe.分支率);
+                    int level=EditorGUILayout.Popup("分支",precise || i<0 ? 3 : i,Levels);
+                    precise=level==3;
+                    recipe.分支率=precise ? EditorGUILayout.IntSlider("分支率",recipe.分支率,0,100) : Rates[level];
+                    recipe.种子=Mathf.Clamp(EditorGUILayout.DelayedIntField("种子",recipe.种子),0,999999);
+                    bool changed=EditorGUI.EndChangeCheck();
+                    pinned=EditorGUILayout.Toggle("固定种子",pinned);
+                    using(new EditorGUI.DisabledScope(mode<0))
+                    if(GUILayout.Button(pinned ? "按原种子生成" : "换一张地图",GUILayout.Height(28)))
+                    {
+                        if(!pinned) recipe.种子=(recipe.种子+new System.Random().Next(1,1000000))%1000000;
+                        changed=true;
+                    }
+                    if(changed && mode>=0) { Rebuild(); selected=0; notice=""; }
+                    if(mode>=0 && route!=null)
+                    {
+                        var node=route.房间[selected];
+                        var room=Application.isPlaying ? UnityEngine.Object.FindAnyObjectByType<EclipseRoom>() : null;
+                        EditorGUILayout.Space(12);
+                        EditorGUILayout.LabelField($"房间 {selected+1}  ·  {node.类型}",EditorStyles.boldLabel);
+                        foreach(int id in node.出口)
+                            if(GUILayout.Button(EclipseRoom.Facing(route,selected,id)+"   →   "+(id+1)+" "+route.房间[id].类型))
+                                selected=id;
+                        if(GUILayout.Button("复制到房间编辑"))
+                        {
+                            var l=EclipseRoom.Chamber(route,selected);
+                            try { edit(l); } finally { UnityEngine.Object.DestroyImmediate(l); }
+                        }
+                        using(new EditorGUI.DisabledScope(!room))
+                            if(GUILayout.Button("从这里试玩",GUILayout.Height(28))) Play(room,selected);
+                        if(!room) EditorGUILayout.HelpBox("在 EclipseRoom 进入 Play 后可试玩。",MessageType.Info);
+                        if(room && room.Journey==route) EditorGUILayout.LabelField($"实机房间 {room.RoomIndex+1}    {(room.HasKey ? "持有月钥" : "")}");
+                    }
+                    if(!string.IsNullOrEmpty(notice)) EditorGUILayout.HelpBox(notice,MessageType.Info);
+                    EditorGUILayout.Space(12);
+                    settings=EditorGUILayout.Foldout(settings,"开发者工具",true);
+                    if(settings) DeveloperTools();
+                }
+                finally { EditorGUIUtility.labelWidth=old; }
+            }
         }
 
-        void Draw()
+        void DeveloperTools()
         {
-            using var page=new EditorGUILayout.ScrollViewScope(scroll);
-            scroll=page.scrollPosition;
-            GUILayout.Label("月铸工坊   /   房间路线",EditorStyles.boldLabel);
-            settings=EditorGUILayout.Foldout(settings,"算法模块",true);
-            if(settings)
             foreach(string id in modules.Modes)
             {
                 bool enabled=EditorGUILayout.ToggleLeft(id+"   v"+modules.Version(id),modules.Enabled(id));
                 if(enabled==modules.Enabled(id)) continue;
                 modules.Enable(id,enabled);
                 paused=modules.Modes.Where(name=>!modules.Enabled(name)).ToArray();
-                notice=enabled ? "已恢复 "+id : "已停用 "+id+"，原设置仍保留";
             }
-            if(!modules.Modes.Contains(recipe.模式) || !modules.Enabled(recipe.模式))
-                EditorGUILayout.HelpBox("当前生成器已停用。恢复模块可继续，切换模式会沿用生成参数。",MessageType.Warning);
-            var names=modules.Modes.Where(modules.Enabled).ToArray();
-            if(names.Length==0) return;
-            EditorGUI.BeginChangeCheck();
-            int mode=EditorGUILayout.Popup("生成方式",Array.IndexOf(names,recipe.模式),names);
-            if(mode>=0)
-            {
-                recipe.模式=names[mode];
-                recipe.算法版本=modules.Version(recipe.模式);
-            }
-            recipe.种子=Mathf.Clamp(EditorGUILayout.IntField("种子",recipe.种子),0,999999);
-            recipe.房间数=EditorGUILayout.IntSlider("房间数",recipe.房间数,8,36);
-            recipe.分支率=EditorGUILayout.IntSlider("分支率 %",recipe.分支率,0,100);
-            bool changed=EditorGUI.EndChangeCheck();
-            if(mode<0) return;
-            if(changed || route==null) Rebuild();
-            if(changed) notice="";
-            GUILayout.Label(recipe.模式!="冒险路线" ? "沿箭头按 E 往返 · 回环地牢先拾取月钥再进红门" : "从左向右前进，分支会重新汇合",EditorStyles.miniLabel);
-            Graph();
-            var node=route.房间[selected];
-            var room=Application.isPlaying ? UnityEngine.Object.FindAnyObjectByType<EclipseRoom>() : null;
-            GUILayout.Label($"房间 {selected+1}  ·  {node.类型}    坐标 ({node.x}, {node.y})",EditorStyles.boldLabel);
-            using(new EditorGUILayout.HorizontalScope())
-            {
-                GUILayout.Label("出口",GUILayout.Width(36));
-                foreach(int id in node.出口)
-                    if(GUILayout.Button(EclipseRoom.Facing(route,selected,id)+" · "+(id+1)+" "+route.房间[id].类型))
-                    {
-                        selected=id;
-                    }
-                if(node.出口.Length==0) GUILayout.Label("已抵达终点");
-            }
-            if(room && room.Journey==route)
-                EditorGUILayout.LabelField($"实机房间 {room.RoomIndex+1}    {(room.HasKey ? "持有月钥" : "")}");
-            using(new EditorGUI.DisabledScope(!room))
-            using(new EditorGUILayout.HorizontalScope())
-            {
-                if(GUILayout.Button("从选中房间开始新路线")) Play(room,selected);
-                if(GUILayout.Button("回到路线起点")) Play(room,0);
-            }
-            if(!room) EditorGUILayout.HelpBox("在 EclipseRoom 场景按 Play 后可临时试玩。",MessageType.None);
-            else EditorGUILayout.HelpBox("点图或出口切换选择。新路线重置钥匙，实机过门保留钥匙。",MessageType.None);
-            compare.Draw(room);
-            transfer=EditorGUILayout.Foldout(transfer,"导入导出路线 · JSON",true);
+            if(route==null || !modules.Enabled(route.配置.模式)) return;
+            compare.Draw(Application.isPlaying ? UnityEngine.Object.FindAnyObjectByType<EclipseRoom>() : null);
+            transfer=EditorGUILayout.Foldout(transfer,"路线 JSON",true);
             if(!transfer) return;
             if(GUILayout.Button("当前路线写入文本框")) json=modules.Export(route);
             json=EditorGUILayout.TextArea(json,GUILayout.Height(92));
@@ -158,16 +173,17 @@ namespace RogueLike25D.Editor
             }
         }
 
-        void Graph()
+        void Graph(float available)
         {
             bool grid=recipe.模式!="冒险路线";
             var nodes=route.房间.Select(n=>grid ? new Node(n.x-n.y,n.x+n.y){类型=n.类型,出口=n.出口} : n).ToArray();
             int minX=nodes.Min(n=>n.x),minY=nodes.Min(n=>n.y);
             float width=(nodes.Max(n=>n.x)-minX+1)*92,height=(nodes.Max(n=>n.y)-minY+1)*60;
             Vector2 Center(Node n)=>new((n.x-minX)*92+46,(n.y-minY)*60+30);
-            using var canvas=new EditorGUILayout.ScrollViewScope(view,GUILayout.Height(Mathf.Clamp(height+22,140,340)));
+            using var canvas=new EditorGUILayout.ScrollViewScope(view,GUILayout.Height(available));
             view=canvas.scrollPosition;
-            Rect rect=GUILayoutUtility.GetRect(width,height,GUILayout.ExpandWidth(false));
+            Rect rect=GUILayoutUtility.GetRect(width,height,GUILayout.ExpandWidth(true),GUILayout.ExpandHeight(true));
+            var offset=new Vector2((rect.width-width)*.5f,(rect.height-height)*.5f);
             EditorGUI.DrawRect(rect,new Color(.085f,.07f,.13f));
             Handles.BeginGUI();
             var old=Handles.color;
@@ -176,7 +192,7 @@ namespace RogueLike25D.Editor
             {
                 bool hot=i==selected || to==selected;
                 Handles.color=hot ? new Color(1,.77f,.38f) : new Color(.51f,.44f,.65f);
-                Handles.DrawAAPolyLine(hot ? 3 : 2,rect.position+Center(nodes[i]),rect.position+Center(nodes[to]));
+                Handles.DrawAAPolyLine(hot ? 3 : 2,rect.position+offset+Center(nodes[i]),rect.position+offset+Center(nodes[to]));
             }
             Handles.color=old;
             Handles.EndGUI();
@@ -185,7 +201,7 @@ namespace RogueLike25D.Editor
             {
                 GUI.backgroundColor=i==selected ? new Color(1,.73f,.32f) :
                     nodes[i].类型=="首领" ? new Color(.95f,.32f,.45f) : new Color(.62f,.54f,.85f);
-                var box=new Rect(rect.position+Center(nodes[i])-new Vector2(35,15),new Vector2(70,30));
+                var box=new Rect(rect.position+offset+Center(nodes[i])-new Vector2(35,15),new Vector2(70,30));
                 if(GUI.Button(box,(i+1)+" "+nodes[i].类型)) selected=i;
             }
             GUI.backgroundColor=bg;

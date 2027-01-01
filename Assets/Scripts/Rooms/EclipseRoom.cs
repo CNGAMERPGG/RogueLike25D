@@ -78,6 +78,7 @@ namespace RogueLike25D.Rooms
         {
             if (!texture || !shader) throw new System.InvalidOperationException("Missing room art: " + label);
             var obj = new GameObject(label, typeof(MeshFilter), typeof(MeshRenderer));
+            if(editorPreview) obj.hideFlags=HideFlags.HideAndDontSave;
             obj.transform.SetParent(transform,false);
             obj.GetComponent<MeshFilter>().sharedMesh = mesh;
             var renderer = obj.GetComponent<MeshRenderer>();
@@ -188,9 +189,30 @@ namespace RogueLike25D.Rooms
             feet=grid.Clamp(feet,EclipseLayout.Inset);
         }
 
+        bool editorPreview;
+
         void Awake()
         {
-            view = Camera.main;
+            if(editorPreview) return;
+            Initialize(Camera.main,false);
+            if(!StartJourney(MoonForge.Routes.Playable().Generate(FirstRun())))
+                throw new System.InvalidOperationException("月蚀圣堂起点无效");
+        }
+
+#if UNITY_EDITOR
+        public void InitializePreview(Camera camera)
+        {
+            if(view || !camera || camera.gameObject.scene!=gameObject.scene ||
+                !UnityEditor.SceneManagement.EditorSceneManager.IsPreviewScene(gameObject.scene))
+                throw new System.InvalidOperationException("编辑预览需要独立预览场景");
+            enabled=false;
+            Initialize(camera,true);
+        }
+#endif
+        void Initialize(Camera camera,bool previewOnly)
+        {
+            editorPreview=previewOnly;
+            view=camera;
             shader = Resources.Load<Shader>("EclipseRoom/Layer");
             pixels=new EclipsePixels(owned);
             Surface(0,"floor",-200);
@@ -201,7 +223,7 @@ namespace RogueLike25D.Rooms
             stairs=new EclipseStairs(Piece,Box(-63,-120,126,129),pixels.Stone,pixels.Post,owned);
             decor=new EclipseDecor(Piece,owned);
             air=new EclipseAtmosphere(transform,owned);
-            sound=new EclipseSound(gameObject,owned);
+            if(!editorPreview) sound=new EclipseSound(gameObject,owned);
             flames=new EclipseFlames(Piece,Box(-.5f,-.5f,1,1));
             layout=Resources.Load<EclipseLayout>("EclipseRoom/Layout");
             for (int i=0;i<8;i++)
@@ -218,8 +240,6 @@ namespace RogueLike25D.Rooms
             shadow=footShadow.transform;
             medallion=Piece("Eclipse inlay",Box(-240,-100,480,200),pixels.Medallion,-191);
             medallion.enabled=false;
-            if(!StartJourney(MoonForge.Routes.Playable().Generate(FirstRun())))
-                throw new System.InvalidOperationException("月蚀圣堂起点无效");
         }
 
         void LoadLegacyRunner()
@@ -243,7 +263,7 @@ namespace RogueLike25D.Rooms
             zoom=1;
             stride=0;
             air.ClearTrails();
-            sound.ResetStep();
+            sound?.ResetStep();
             decor.ResetLeaves();
             Advance(Vector2.zero,0,0);
         }
@@ -275,7 +295,7 @@ namespace RogueLike25D.Rooms
             set=source.set;
             decor.Configure(source,skin,source.Positions(choice),pixels);
             air.Configure(source);
-            sound.Configure(source.SoundLevels);
+            sound?.Configure(source.SoundLevels);
             spawn=source.spawn;
             posts=(Vector2[])source.Positions(choice).Clone();
             while (pillars.Count<posts.Length)
@@ -409,7 +429,7 @@ namespace RogueLike25D.Rooms
             air.Tick(visible,carpet ? -1 : foot);
             decor.Animate(Time.time);
             decor.Disturb(feet,feet-old,seconds);
-            sound.Tick(feet,grid,foot,carpet);
+            sound?.Tick(feet,grid,foot,carpet);
             Pose=moved>.01f ? (int)(stride/frameLength)%8 : 0;
             body.sharedMesh=plan==null ? poses[Pose] : pixelPoses[Pose];
             var sprite=plan==null ? sheet : pixels.Runner;
@@ -456,7 +476,12 @@ namespace RogueLike25D.Rooms
 
         void OnDestroy()
         {
-            foreach(var item in owned) if(item) Destroy(item);
+            foreach(var item in owned) if(item)
+            {
+                if(editorPreview) DestroyImmediate(item);
+                else Destroy(item);
+            }
+            owned.Clear();
         }
     }
 }

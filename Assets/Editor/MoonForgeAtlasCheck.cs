@@ -75,7 +75,8 @@ namespace RogueLike25D.Editor
             using(var book=new MoonForgeDrafts(folder)) book.Add("旧版",layout);
             string file=Path.Combine(folder,"drafts.json");
             string old=File.ReadAllText(file);
-            string previous=old.Replace(",\\\"区域\\\":[]","");
+            var extra=",\"房间名\":\"\",\"房间类型\":\"战斗\",\"物件规则\":[]".Replace("\"","\\\"");
+            string previous=old.Replace(extra,"").Replace(",\\\"区域\\\":[]","");
             Require(previous!=old,"P07 fixture");
             File.WriteAllText(file,previous);
             using(var book=new MoonForgeDrafts(folder))
