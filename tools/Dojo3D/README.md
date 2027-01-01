@@ -1,5 +1,7 @@
 # 月泉演武场 3D
 
+[v4 下载与校验](https://github.com/CNGAMERPGG/RogueLike25D/releases/tag/dojo3d-v4) · [安卓操作](Android.md)
+
 独立版解压后运行 `Moonwell-Dojo3D.exe`，直接进入 3D 演武场，默认进入枯骨断崖的木桩模式。两张地图共用同一场景。编辑器中可打开 `Assets/Scenes/MoonwellDojo3D.unity`，或选择 `RogueLike25D → Open Moonwell Dojo 3D` 再 Play。原版月泉的初始加点界面仍提供入口。
 
 | 操作 | 效果 |

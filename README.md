@@ -1,5 +1,38 @@
 # RogueLike25D
 
+在月泉演武场里选择太刀剑士或星轨术士，自由编排动作，在木桩或会反击的月卫身上试招。项目使用 Unity 6000.7.1f1 和 URP。
+
+## 已发布 · 月泉演武场 3D v4
+
+[发布说明与 SHA-256 校验文件](https://github.com/CNGAMERPGG/RogueLike25D/releases/tag/dojo3d-v4) · [本版源码](https://github.com/CNGAMERPGG/RogueLike25D/tree/dojo3d-v4)
+
+| 平台 | 下载与启动 | 换人 |
+| --- | --- | --- |
+| Windows x64 | [下载 ZIP](https://github.com/CNGAMERPGG/RogueLike25D/releases/download/dojo3d-v4/Moonwell-Dojo3D-v4-Windows-x64.zip)，完整解压后运行 `Moonwell-Dojo3D.exe` | 按 Esc → 换人 |
+| Android ARM64 | [下载 APK](https://github.com/CNGAMERPGG/RogueLike25D/releases/download/dojo3d-v4/Moonwell-Dojo3D-Android-v2.apk)，Android 8.0 及以上，测试签名，应用版本 1.1.0 | 点顶部「演武设置」→ 换人 |
+
+Windows 可按 **M** 在枯骨断崖和月泉台之间切换，按 **G** 切换木桩和月卫。安卓包只包含月泉台。两位角色分别保存配招，换人会重置当前对练。
+
+### 试试星轨术士
+
+1. 选择星轨术士。用 WASD 或左摇杆移动，松开后保留朝向。右键开护盾，空格起飞，左 Shift 跃迁。触屏默认依次对应技能 2、3、4。
+2. 长按左键或技能 1，依次打出推射、横挥、上托、下压、握爆。连续顺接三次，会额外降下星雨。
+3. 按 Tab 或点右上角编织，选左键或技能 1，载入「星核坍缩」预设。聚能后，握爆与下压会先聚拢敌人，再落下流星并引发回响。
+
+**同格融合，分格连招。** 五个攻击动作两两组合成十种法术。同名攻击叠到 ×3、×6 时，地面和空中的动作都会升阶。追踪能修正弹道和落点，回响会延迟重放法术。
+
+[全部配方与键位](tools/Dojo3D/README.md) · [安卓触屏与构建说明](tools/Dojo3D/Android.md)
+
+## 主线开发进度
+
+- **3D 演武场**　打开 [MoonwellDojo3D.unity](Assets/Scenes/MoonwellDojo3D.unity) 后按 Play，进入可换人的对练场。
+- **月铸地图工具**　打开 [EclipseRoom.unity](Assets/Scenes/EclipseRoom.unity)，从 **MoonForge → 房间工作区** 编辑四人出生点、禁放区和房间装饰，或进入路线工坊试玩。这些工具在 v4 发布后加入主线，见[工作区说明](Design/MapEditor/PLAN.md)和[路线试玩](Design/MapEditor/M1.md)。
+
+## 旧版生存模式
+
+<details>
+<summary>展开查看 GASDemo 的操作、强化、开发记录和早期职业设计</summary>
+
 Unity 6000.7.1f1 / URP，俯视角 2.5D 猫猫战士生存原型。
 
 打开 `Assets/Scenes/GASDemo.unity` 后 Play。怪物从屏幕外随机出现并追击，随生存时间增加数量和强度。击杀掉落经验，靠近自动拾取；升级暂停世界并从三张强化卡中选择一张。
@@ -182,3 +215,5 @@ SootGAS.exe -warrior-verify <报告目录> -logFile <日志>
 枪手伤害已再次提高，当前系数与验证见 [v3 数值更新](Design/Characters/Gunner/v3/README.md)。
 
 枪手另有 [火药游侠重设计提案](Design/Characters/Gunner/Redesign-v1/README.md)：基础破片、接力装填、轰退突围、快投回枪与可靠炮击。该提案尚未接入，当前运行时仍为 v3。
+
+</details>
