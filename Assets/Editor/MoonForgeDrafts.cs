@@ -72,10 +72,15 @@ namespace RogueLike25D.Editor
                     if(page==null || string.IsNullOrWhiteSpace(page.title) || string.IsNullOrEmpty(page.data))
                         throw new InvalidDataException("草稿缺少内容");
                     check.atlas="";
+                    check.teammates=Array.Empty<Vector2>();
+                    check.reserves=Array.Empty<EclipseReserve>();
                     JsonUtility.FromJsonOverwrite(page.data,check);
                     string canonical=JsonUtility.ToJson(check);
-                    // P05 pages end at posts. Accept only the exact old field set.
-                    if(canonical!=page.data && canonical!=page.data.TrimEnd('}')+",\"atlas\":\"\"}")
+                    // Only accept exact P05 (ends at posts) and P06 (ends at atlas) schemas.
+                    const string addition=",\"teammates\":[],\"reserves\":[]}";
+                    string previous=page.data.Substring(0,page.data.Length-1);
+                    if(canonical!=page.data && canonical!=previous+addition &&
+                        canonical!=previous+",\"atlas\":\"\""+addition)
                         throw new InvalidDataException("草稿字段不完整");
                     page.data=canonical;
                     page.undo=new(); page.redo=new();

@@ -21,6 +21,7 @@ namespace RogueLike25D.Editor
         string[] files=Array.Empty<string>();
         bool error;
         double flushAt;
+        int seat;
         static string Rooms=>Path.GetFullPath(Path.Combine(Application.dataPath,"../Design/MapEditor/Rooms"));
 
         void OnEnable()
@@ -145,6 +146,24 @@ namespace RogueLike25D.Editor
             if(canvas.Draw(layout,Mathf.Clamp(position.height*.39f,156,480))) Record();
             using(new EditorGUILayout.HorizontalScope())
             {
+                using(new EditorGUI.DisabledScope(layout.PlayerCount>=EclipsePlacement.MaxPlayers))
+                if(GUILayout.Button("补齐四人出生点"))
+                {
+                    if(EclipsePlacement.Complete(layout,out var errorMessage)) Record();
+                    else { notice=errorMessage; error=true; }
+                }
+                using(new EditorGUI.DisabledScope(layout.reserves.Length>=EclipsePlacement.MaxZones))
+                if(GUILayout.Button("添加禁放区"))
+                {
+                    if(EclipsePlacement.AddReserve(layout,out var reasonText)) Record();
+                    else { notice=reasonText; error=true; }
+                }
+                int players=Mathf.Min(layout.PlayerCount,EclipsePlacement.MaxPlayers);
+                seat=Mathf.Clamp(seat,0,players-1);
+                seat=EditorGUILayout.Popup(seat,Enumerable.Range(1,players).Select(i=>"试玩 P"+i).ToArray(),GUILayout.Width(90));
+            }
+            using(new EditorGUILayout.HorizontalScope())
+            {
                 if(layout.pattern!=EclipseLayout.Pattern.Manual && GUILayout.Button("将预设转为可编辑柱位"))
                 {
                     layout.posts=(Vector2[])layout.Positions(layout.pattern).Clone();
@@ -156,8 +175,8 @@ namespace RogueLike25D.Editor
                 {
                     if(GUILayout.Button("Play 临时试玩"))
                     {
-                        if(!room.TryLayout(layout)) throw new InvalidDataException("布局无效，请按下方提示修正");
-                        Info("正在试玩草稿，未改动游戏布局");
+                        if(!room.TryLayout(layout,seat)) throw new InvalidDataException("布局无效，请按下方提示修正");
+                        Info($"从 P{seat+1} 出生点试玩，按 R 返回该点");
                     }
                     if(GUILayout.Button("返回游戏布局"))
                     {

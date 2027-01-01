@@ -52,8 +52,15 @@ namespace RogueLike25D.Rooms
             new(-760,36), new(755,46), new(-310,241), new(315,244)
         };
 
+        [Tooltip("留空使用翡翠开关，0 在没有同名图集时也视为留空。")]
         [InspectorName("自定义装饰图集（优先）")] public string atlas="";
-        public string DecorationId=>!string.IsNullOrEmpty(atlas) ? atlas : jade ? "Jade" : "";
+        [InspectorName("队友出生点（P2 起）")] public Vector2[] teammates=System.Array.Empty<Vector2>();
+        [InspectorName("禁放区")] public EclipseReserve[] reserves=System.Array.Empty<EclipseReserve>();
+        public int PlayerCount=>1+teammates.Length;
+        public Vector2 StartAt(int seat)=>seat==0 ? spawn : teammates[seat-1];
+        public string DecorationId=>!string.IsNullOrEmpty(atlas) &&
+            (atlas!="0" || Resources.Load<TextAsset>(EclipseAtlas.Root+EclipseAtlas.Prefix+"0"))
+            ? atlas : jade ? "Jade" : "";
 
         // The generated coordinates are transient. Changing presets never rewrites the authored array.
         [System.NonSerialized] Vector2[] generated;
@@ -108,12 +115,10 @@ namespace RogueLike25D.Rooms
             else if(!EclipseSkin.Available(this,out error)) return false;
             else if(!Unit(mist) || !Unit(lightPower) || !Unit(motes) || !Unit(footsteps) ||
                 !Unit(windVolume) || !Unit(stepVolume)) error="环境效果和音量应在 0 到 1 之间";
-            else if (!Grid.Inside(spawn,Inset)) error="出生点越过行走边界";
             else if (points==null || points.Length>MaxPosts) error="水晶柱最多 16 根";
             else for (int i=0;i<points.Length;i++)
             {
                 if (!Grid.Inside(points[i],70)) error=$"第 {i+1} 根柱子太靠近墙边，可用下方按钮收回柱子";
-                else if (Vector2.Distance(points[i],spawn)<Clearance) error=$"第 {i+1} 根柱子挡住出生点";
                 else for (int j=0;j<i;j++)
                     if (Vector2.Distance(points[i],points[j])<Clearance*2)
                     {
@@ -122,6 +127,7 @@ namespace RogueLike25D.Rooms
                     }
                 if (error!=null) break;
             }
+            error??=EclipsePlacement.Check(this,points);
             return error==null;
         }
     }

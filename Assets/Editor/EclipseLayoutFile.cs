@@ -33,6 +33,14 @@ namespace RogueLike25D.Editor
         [DataMember(IsRequired=true)] public int 右墙格数;
         [DataMember(IsRequired=true)] public string 柱阵;
         [DataMember(IsRequired=true)] public Point 出生点;
+        [Serializable, DataContract]
+        public struct Zone
+        {
+            [DataMember(IsRequired=true)] public Point 中心;
+            [DataMember(IsRequired=true)] public float 半径;
+        }
+        [DataMember] public Point[] 队友出生点;
+        [DataMember] public Zone[] 禁放区;
         [DataMember(IsRequired=true)] public Point[] 手工柱位;
         [DataMember(IsRequired=true)] public int 铺砖种子;
         [DataMember(IsRequired=true)] public int 雕花比例;
@@ -61,6 +69,8 @@ namespace RogueLike25D.Editor
                 版本=Schema,左墙格数=(int)l.rows,右墙格数=(int)l.columns,柱阵=Patterns[(int)l.pattern],
                 翡翠手绘装饰=l.jade,装饰图集=l.atlas ?? "",柱位拆件组=Sets[(int)l.set],
                 出生点=new Point(l.spawn),手工柱位=l.posts.Select(p=>new Point(p)).ToArray(),
+                队友出生点=l.teammates.Select(p=>new Point(p)).ToArray(),
+                禁放区=l.reserves.Select(z=>new Zone{中心=new Point(z.center),半径=z.radius}).ToArray(),
                 铺砖种子=l.pavingSeed,雕花比例=l.accents,装饰种子=l.decorSeed,入口地毯=l.carpet,右下出口=l.stairs ? "石阶" : "栏杆",
                 挂旗=l.banners,旗摆=l.breeze,碎石落叶=l.litter,固定落叶=!l.disturbLeaves,云雾=l.mist,月光=l.lightPower,
                 光尘=l.motes,脚步尘屑=l.footsteps,风声=l.windVolume,脚步声=l.stepVolume
@@ -82,6 +92,8 @@ namespace RogueLike25D.Editor
             l.columns=(EclipseLayout.Span)右墙格数;
             l.pattern=(EclipseLayout.Pattern)index;
             l.spawn=出生点.Value;
+            l.teammates=队友出生点?.Select(p=>p.Value).ToArray() ?? Array.Empty<Vector2>();
+            l.reserves=禁放区?.Select(z=>new EclipseReserve{center=z.中心.Value,radius=z.半径}).ToArray() ?? Array.Empty<EclipseReserve>();
             l.posts=手工柱位.Select(p=>p.Value).ToArray();
             l.pavingSeed=铺砖种子;
             l.accents=雕花比例;

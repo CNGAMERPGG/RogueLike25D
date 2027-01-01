@@ -10,6 +10,8 @@ namespace RogueLike25D.Rooms
         EclipseGrid grid;
         int seed, accents;
         string decorationId;
+        string configuredAtlas;
+        bool configuredJade;
         EclipseLayout.Set set;
         readonly Mesh[] shell = new Mesh[5];
         readonly MeshRenderer[] surfaces=new MeshRenderer[5];
@@ -195,6 +197,8 @@ namespace RogueLike25D.Rooms
             lightTint=skin.Theme.Light;
             Resize(source,skin);
             decorationId=source.DecorationId;
+            configuredAtlas=source.atlas;
+            configuredJade=source.jade;
             set=source.set;
             decor.Configure(source,skin);
             air.Configure(source);
@@ -224,9 +228,10 @@ namespace RogueLike25D.Rooms
 
         // All runtime modules copy the values they use. The editor can release the
         // temporary input immediately and keep the saved asset untouched.
-        public bool TryLayout(EclipseLayout candidate)
+        public bool TryLayout(EclipseLayout candidate,int seat=0)
         {
-            if(!candidate || !ApplyLayout(candidate)) return false;
+            if(!candidate || candidate.teammates==null || seat<0 || seat>=candidate.PlayerCount || !ApplyLayout(candidate)) return false;
+            spawn=candidate.StartAt(seat);
             preview=null;
             TryingLayout=true;
             ResetRunner();
@@ -253,7 +258,8 @@ namespace RogueLike25D.Rooms
             if(layout && layout.pattern!=lastPattern) preview=null;
             if (!TryingLayout && layout && (layout.pattern!=lastPattern || layout.spawn!=spawn || stairs.Open!=layout.stairs ||
                 grid.Columns!=(int)layout.columns || grid.Rows!=(int)layout.rows ||
-                seed!=layout.pavingSeed || accents!=layout.accents || decorationId!=layout.DecorationId || set!=layout.set || air.Settings!=layout.Environment ||
+                seed!=layout.pavingSeed || accents!=layout.accents || configuredAtlas!=layout.atlas || configuredJade!=layout.jade ||
+                set!=layout.set || air.Settings!=layout.Environment ||
                 sound.Levels!=layout.SoundLevels || decor.Changed(layout) ||
                 !System.MemoryExtensions.SequenceEqual<Vector2>(layout.Positions(preview ?? layout.pattern),posts)))
                 ApplyPattern(layout,preview ?? layout.pattern);

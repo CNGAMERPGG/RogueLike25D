@@ -20,6 +20,7 @@ namespace RogueLike25D.Editor
 
         static void CheckWorkspace(EclipseRoom room)
         {
+            CheckPlacement(room);
             string root=Path.GetFullPath("Build/Workspace-"+Guid.NewGuid().ToString("N"));
             var saved=Resources.Load<EclipseLayout>("EclipseRoom/Layout");
             string snapshot=JsonUtility.ToJson(saved);
@@ -82,6 +83,76 @@ namespace RogueLike25D.Editor
             }
             Require(JsonUtility.ToJson(saved)==snapshot && room.Preview(null),"Game layout unchanged");
             Debug.Log("ECLIPSE WORKSPACE OK 32x32 posts=16 snap zoom undo redo publish switch reopen backup corrupt isolate preview");
+        }
+
+        static void CheckPlacement(EclipseRoom room)
+        {
+            var layout=EclipseLayoutFile.Read(File.ReadAllText("Design/MapEditor/Rooms/05-FourStarts.json"));
+            Require(layout.PlayerCount==4 && layout.reserves.Length==2,"Party template");
+            string json=EclipseLayoutFile.Export(layout);
+            var clone=EclipseLayoutFile.Read(json);
+            Require(EclipseLayoutFile.Export(clone)==json,"Party JSON");
+            Object.Destroy(clone);
+            for(int i=0;i<4;i++)
+            {
+                var expected=layout.StartAt(i);
+                Require(room.TryLayout(layout,i) && room.Feet==expected,"Seat "+i);
+                room.Advance(Vector2.right,18);
+                Require(room.Feet==expected+Vector2.right*18,"Move "+i);
+                room.ResetRunner();
+                Require(room.Feet==expected,"Reset "+i);
+            }
+            var toZone=layout.reserves[0].center-room.Feet;
+            room.Advance(toZone.normalized,toZone.magnitude);
+            Require(Vector2.Distance(room.Feet,layout.reserves[0].center)<.1f,"Reserved zone became solid");
+            room.Advance(layout.Grid.Threshold.normalized,220);
+            Require(room.Feet!=room.DisplayFeet,"Stair access");
+            Vector2 previous=room.Feet;
+            Require(!room.TryLayout(layout,4) && room.Feet==previous,"Bad seat");
+            var team=(Vector2[])layout.teammates.Clone();
+            var zones=(EclipseReserve[])layout.reserves.Clone();
+            MoonForgeCanvas.Move(layout,new[]{-2,-5},layout.posts,layout.spawn,-2,Vector2.right*20,false,team,zones);
+            Require(layout.teammates[0]==team[0]+Vector2.right*20 &&
+                layout.reserves[0].center==zones[0].center+Vector2.right*20,"Group placement");
+            layout.reserves=zones;
+            foreach(var bad in new[]{layout.spawn,layout.posts[0],zones[0].center,new Vector2(3000,0)})
+            {
+                layout.teammates[0]=bad;
+                Require(!room.TryLayout(layout) && room.Feet==previous,"Seat conflict or room changed");
+            }
+            layout.teammates=team;
+            layout.posts[0]=zones[0].center+Vector2.left*(zones[0].radius+10);
+            Require(!layout.Validate(out string error) && error.Contains("禁放区"),"Intersecting pillar");
+            layout.pattern=EclipseLayout.Pattern.Open;
+            layout.spawn=Vector2.zero;
+            layout.teammates=Array.Empty<Vector2>();
+            layout.reserves=Array.Empty<EclipseReserve>();
+            int cases=0;
+            foreach(EclipseLayout.Span cols in Enum.GetValues(typeof(EclipseLayout.Span)))
+            foreach(EclipseLayout.Span rows in Enum.GetValues(typeof(EclipseLayout.Span)))
+            foreach(var mode in new[]{EclipseLayout.Pattern.Open,EclipseLayout.Pattern.Aisle,EclipseLayout.Pattern.Ring})
+            {
+                layout.columns=cols; layout.rows=rows; layout.pattern=mode;
+                layout.teammates=Array.Empty<Vector2>();
+                Require(EclipsePlacement.Complete(layout,out error) && layout.PlayerCount==4 &&
+                    layout.Validate(out error),"Find seats "+error);
+                cases++;
+            }
+            layout.pattern=EclipseLayout.Pattern.Open;
+            layout.teammates=Array.Empty<Vector2>();
+            Require(EclipsePlacement.AddReserve(layout,out _) && EclipsePlacement.AddReserve(layout,out _) &&
+                layout.reserves[0].center==layout.Grid.OnSteps(-3,0) &&
+                layout.reserves[1].center==-layout.reserves[0].center,"Reserve both entrances");
+            // Cover the diagonal candidates at radius 480 too, leaving P1 untouched.
+            layout.reserves=new[]{new EclipseReserve{center=Vector2.right*400,radius=399},
+                new EclipseReserve{center=Vector2.left*400,radius=399},
+                new EclipseReserve{center=Vector2.up*400,radius=399},
+                new EclipseReserve{center=Vector2.down*400,radius=399}};
+            Require(layout.Validate(out _) && !EclipsePlacement.Complete(layout,out _) &&
+                layout.PlayerCount==1,"Keep original if no seats fit");
+            Require(room.Preview(null),"Return from seat preview");
+            Object.Destroy(layout);
+            Debug.Log($"ECLIPSE PLACEMENT OK seats=4 presets={cases} walk stairs group reject rollback JSON");
         }
     }
 }
