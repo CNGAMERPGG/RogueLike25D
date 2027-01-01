@@ -2,16 +2,26 @@
 
 在月泉演武场里选择太刀剑士或星轨术士，自由编排动作，在木桩或会反击的月卫身上试招。项目使用 Unity 6000.7.1f1 和 URP。
 
-## 已发布 · 月泉演武场 3D v4
+## 已发布 · 月泉演武场 3D v5
 
-[发布说明与 SHA-256 校验文件](https://github.com/CNGAMERPGG/RogueLike25D/releases/tag/dojo3d-v4) · [本版源码](https://github.com/CNGAMERPGG/RogueLike25D/tree/dojo3d-v4)
+[发布说明与 SHA-256 校验文件](https://github.com/CNGAMERPGG/RogueLike25D/releases/tag/dojo3d-v5) · [本版源码](https://github.com/CNGAMERPGG/RogueLike25D/tree/dojo3d-v5)
 
 | 平台 | 下载与启动 | 换人 |
 | --- | --- | --- |
-| Windows x64 | [下载 ZIP](https://github.com/CNGAMERPGG/RogueLike25D/releases/download/dojo3d-v4/Moonwell-Dojo3D-v4-Windows-x64.zip)，完整解压后运行 `Moonwell-Dojo3D.exe` | 按 Esc → 换人 |
-| Android ARM64 | [下载 APK](https://github.com/CNGAMERPGG/RogueLike25D/releases/download/dojo3d-v4/Moonwell-Dojo3D-Android-v2.apk)，Android 8.0 及以上，测试签名，应用版本 1.1.0 | 点顶部「演武设置」→ 换人 |
+| Windows x64 | [下载 ZIP](https://github.com/CNGAMERPGG/RogueLike25D/releases/download/dojo3d-v5/Moonwell-Dojo3D-v5-Windows-x64.zip)，完整解压后运行 `Moonwell-Dojo3D.exe` | 按 Esc → 换人 |
+| Android ARM64 | [下载 APK](https://github.com/CNGAMERPGG/RogueLike25D/releases/download/dojo3d-v5/Moonwell-Dojo3D-Android-v3.apk)，Android 8.0 及以上，测试签名，应用版本 1.2.0 | 点顶部「演武设置」→ 换人 |
 
 Windows 可按 **M** 在枯骨断崖和月泉台之间切换，按 **G** 切换木桩和月卫。安卓包只包含月泉台。两位角色分别保存配招，换人会重置当前对练。
+
+### v5 · 刀劲与星灵
+
+在编织里选同一格，把动作从 ×1 依次调到 ×3、×6，比较三个阶段。
+
+- **太刀剑士**　试「横斩＋火焰＋剑气」。火沿刀锋向外甩出，中阶多一道内侧压痕，高阶刀压分层，剑气边缘迸出火星。换成下劈看落地碎石和地裂。战士不会召出元素之灵。
+- **星轨术士**　试「下压＋火焰」。低阶以火舌和落点为主，中阶展开太阳仪。下压叠到 ×6，再把握爆拖入同一格，火凤会俯冲向落点。也可以直接试「星核坍缩」预设。
+- **更换元素**　火焰、寒霜、雷电、飓风对应火凤、冰鹿、雷龙、风狼。高阶单系法术保留星盘，达成融合或触发元素反应才会显灵。详见[触发条件与对照配方](tools/Dojo3D/README.md#元素特效分阶)。
+
+本次调整保留原有攻击判定、伤害、元素反应顺序与配招存档。
 
 ### 试试星轨术士
 
@@ -26,7 +36,7 @@ Windows 可按 **M** 在枯骨断崖和月泉台之间切换，按 **G** 切换�
 ## 主线开发进度
 
 - **3D 演武场**　打开 [MoonwellDojo3D.unity](Assets/Scenes/MoonwellDojo3D.unity) 后按 Play，进入可换人的对练场。
-- **月铸地图工具**　打开 [EclipseRoom.unity](Assets/Scenes/EclipseRoom.unity)，从 **MoonForge → 房间工作区** 编辑四人出生点、禁放区和房间装饰，或进入路线工坊试玩。这些工具在 v4 发布后加入主线，见[工作区说明](Design/MapEditor/PLAN.md)和[路线试玩](Design/MapEditor/M1.md)。
+- **月铸地图工具**　打开 [EclipseRoom.unity](Assets/Scenes/EclipseRoom.unity)，从 **MoonForge → 房间工作区** 编辑四人出生点、禁放区和房间装饰，或进入路线工坊试玩。本次双端演武场不含地图编辑工具，见[工作区说明](Design/MapEditor/PLAN.md)和[路线试玩](Design/MapEditor/M1.md)。
 
 ## 旧版生存模式
 

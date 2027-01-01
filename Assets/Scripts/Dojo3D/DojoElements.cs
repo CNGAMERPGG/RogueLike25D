@@ -50,6 +50,24 @@ namespace Moonwell.Dojo3D
             return new DojoInfusion(this, element, rank);
         }
 
+        // Visual rank only. Keep the equipped order for tied elements and do
+        // not reorder the payload that is consumed by the reaction resolver.
+        internal DojoElement Dominant
+        {
+            get
+            {
+                int best=0;
+                for(int i=1;i<Count;i++) if(RankAt(i)>RankAt(best)) best=i;
+                return At(best);
+            }
+        }
+
+        internal int VisualTier(int rank)
+        {
+            for(int i=0;i<Count;i++) rank=Mathf.Max(rank,RankAt(i));
+            return rank>=6 ? 3 : rank>=3 ? 2 : 1;
+        }
+
         public DojoElement At(int i) => (uint)i < Count ? (DojoElement)(rows >> (8*i) & 15) : DojoElement.None;
         public int RankAt(int i) => (uint)i < Count ? (int)(rows >> (8*i + 4) & 15) : 0;
     }

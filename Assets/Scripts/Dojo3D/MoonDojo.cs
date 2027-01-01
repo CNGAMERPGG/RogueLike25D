@@ -720,7 +720,8 @@ namespace Moonwell.Dojo3D
             actor.Body.position=ground+Vector3.up*y;
             var rot=Quaternion.LookRotation(facing);
             actor.Body.rotation=Quaternion.RotateTowards(actor.Body.rotation,rot,dt*(standing?1000:2700));
-            fx.Blade(standing ? readyBlade : active.infusion.Mask, actor.Hilt, actor.Tip);
+            fx.Blade(standing ? readyBlade : active.infusion.Mask, actor.Hilt, actor.Tip,
+                standing ? 1 : active.infusion.VisualTier(actionRank));
             fx.Gather(art,move,clock);
             if (activeWave!=null && !activeWave.finished &&
                 (art.art==DojoArt.Fan ? clock>=move.landing :

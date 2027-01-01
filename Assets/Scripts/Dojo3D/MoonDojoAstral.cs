@@ -297,7 +297,7 @@ namespace Moonwell.Dojo3D
             TickSpells(dt);
             if(targets.Hits>before && soundGate<=0){Sound("hit");soundGate=.095f;}
             fx.Astral(Position,origin,actor.Tip,facing,move,clock,altitude,shieldHits,shieldFlash,
-                chargeRank>0,standing?readyBlade:active.infusion.Mask);
+                chargeRank>0,standing?readyBlade:active.infusion.Mask,active.infusion);
             if(targets.Fighting)
             {
                 int contact=targets.AdvanceFoes(dt,Position,duelSound);

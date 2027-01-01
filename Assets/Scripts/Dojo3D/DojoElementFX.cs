@@ -20,6 +20,7 @@ namespace Moonwell.Dojo3D
         {
             public DojoBladeSegment path;
             public E elements;
+            public int tier;
             public float progress, offset, length;
         }
 
@@ -39,15 +40,15 @@ namespace Moonwell.Dojo3D
 
         // Current pose and projectile geometry are replaced by each substep. Render
         // only the last sample, while short-lived hits survive skipped render frames.
-        internal void Blade(E elements, Vector3 hilt, Vector3 tip)
+        internal void Blade(E elements, Vector3 hilt, Vector3 tip, int tier=1)
         {
-            blade = elements; bladeBase = hilt; bladeEnd = tip;
+            bladeTier = tier; blade = elements; bladeBase = hilt; bladeEnd = tip;
             dirty = true;
         }
 
         // Geometry comes from the hit test. Carry the colour and dash pattern
         // across adjoining edges, even when an arc consists of very short chords.
-        internal void WaveSegment(in DojoBladeSegment segment, E elements, float progress)
+        internal void WaveSegment(in DojoBladeSegment segment, E elements, float progress, int tier=1)
         {
             float offset = 0;
             if (waveSegments.Count > 0)
@@ -59,7 +60,7 @@ namespace Moonwell.Dojo3D
             }
             waveSegments.Add(new SegmentCue
             {
-                path = segment, elements = elements, progress = Clamp01(progress),
+                path = segment, elements = elements, tier = tier, progress = Clamp01(progress),
                 offset = offset, length = (segment.b - segment.a).magnitude
             });
             dirty = true;
@@ -195,28 +196,7 @@ namespace Moonwell.Dojo3D
                 else DrawReaction(c, age);
             }
             if (blade != E.None && (bladeEnd - bladeBase).sqrMagnitude > .01f)
-                DrawBlade();
-        }
-
-        void DrawBlade()
-        {
-            var start = Vector3.Lerp(bladeBase, bladeEnd, .12f) + nudge;
-            var ray = bladeEnd - start;
-            int n = Span(ray);
-            for (int i = 0; i <= n; i++)
-            {
-                var p = start + ray * ((float)i / n);
-                var hue = Pigment(Pick(blade, i / 4));
-                Tile(p, hue.mid, 3, 3);
-                Tile(p, hue.hot);
-            }
-            int count = Clamp(n / 3, 4, 7);
-            for (int i = 0; i < count; i++)
-            {
-                var p = start + ray * ((i + .51f) / count);
-                var direction = (up * (.8f + .4f * Sin(beat + i)) + across * (i % 2 == 0 ? -.75f : .75f)).normalized;
-                Detail(Pick(blade, i), p, direction, .70f + .21f * Sin(i * 2 + beat), i);
-            }
+                DrawForgedBlade();
         }
 
         void DrawWaveSegments()
@@ -299,6 +279,8 @@ namespace Moonwell.Dojo3D
                 return;
             }
 
+            if(!warning && !trace && !s.visualOnly && cue.tier>1 && cue.elements!=E.None && extra>=4)
+                extra-=PressureEdge(cue,hue,radius,extra);
             SegmentBand(s.a, s.b, radius, Tint(warning ? Gold : hue.mid, opacity));
             if (extra == 0) return;
             int n = Span(s.b - s.a);
@@ -323,6 +305,54 @@ namespace Moonwell.Dojo3D
                     returning ? (step < 3 ? Gold : tone.hot) : step < 2 ? tone.hot : tone.light;
                 Tile(Vector3.LerpUnclamped(s.a, s.b, t), Tint(ink, strength));
             }
+        }
+
+        // Back the live edge with compressed dark ink, then shear chips off
+        // in screen space. Never change the segment endpoints, shadow or hit
+        // envelope. Every quad comes out of this chord's share of the budget.
+        int PressureEdge(in SegmentCue cue, Ramp hue, float radius, int budget)
+        {
+            int before=points.Count;
+            bool heavy=cue.tier==3;
+            var a=cue.path.a;
+            var b=cue.path.b;
+            var side=Vector3.Cross(b-a,forward).normalized;
+            float edge=radius+cell*(heavy?1.55f:.82f);
+            SegmentBand(a,b,edge,Tint(hue.dark,heavy?.72f:.51f));
+            if(heavy) SegmentBand(a,b,radius+.66f*cell,Tint(hue.light,.89f));
+            // Sample by cumulative screen density so tessellating a curve
+            // doesn't multiply debris or leave a dotted seam on each chord.
+            int step=heavy?5:8;
+            float begin=cue.offset*density, span=cue.length*density;
+            for(int k=CeilToInt(begin/step); k*step<begin+span && (points.Count-before)/4+4<=budget; k++)
+            {
+                float t=(k*step-begin)/span;
+                float flutter=.5f+.5f*Sin(k*17+cue.progress*16);
+                var ray=side*((k&1)==0?1:-1);
+                var basePoint=Vector3.Lerp(a,b,t)+ray*(edge-cell*.4f);
+                var point=basePoint+ray*cell*(.7f+flutter*(heavy?3:1.5f));
+                var element=Pick(cue.elements,k);
+                var tone=Pigment(element);
+                if(element==E.Fire) {
+                    SegmentBand(basePoint,point+dy,cell*.73f,tone.mid);
+                    Tile(point+dy,tone.light);
+                    Tile(point+dy*3+dx,tone.mid);
+                } else if(element==E.Thunder) {
+                    var elbow=(basePoint+point)*.5f+dx*((k%3)-1)*2;
+                    SegmentBand(basePoint,elbow,cell*.69f,tone.mid);
+                    SegmentBand(elbow,point,cell*.46f,tone.hot);
+                    Tile(point,tone.light);
+                } else if(element==E.Frost) {
+                    SegmentBand(basePoint,point,cell*.96f,tone.mid);
+                    SegmentBand(basePoint,point,cell*.42f,tone.light);
+                    Tile(point+ray*cell,tone.hot);
+                } else {
+                    SegmentBand(point,point-(b-a).normalized*cell*(2+flutter*3),cell*.52f,tone.light);
+                    Tile(point+dy,tone.mid,2);
+                    Tile(point-dy*2,Ink(0xCDFF87));
+                }
+            }
+            return (points.Count-before)/4;
         }
 
         static Vector3 Radial(float angle) => new Vector3(Cos(angle), 0, Sin(angle));

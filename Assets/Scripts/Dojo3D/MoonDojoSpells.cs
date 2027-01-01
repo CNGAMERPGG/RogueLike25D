@@ -15,11 +15,15 @@ namespace Moonwell.Dojo3D
         internal Vector3 origin, tip, dir, center;
         internal int damage, hitMask;
         internal float age, scale, radius, reach, delay, arc;
-        internal bool repeat, landed, echo, charged, fused, burst, conductor, aftershock;
+        internal bool repeat, landed, echo, charged, fused, burst, conductor, aftershock, lead;
         internal int tier, target;
         internal DojoStatus owner;
         internal Vector3 lockPoint;
         internal float impact;
+        internal DojoElement Element => mods.infusion.Dominant;
+        internal int VisualTier => Max(tier,mods.infusion.VisualTier(1));
+        internal bool Manifest => lead && !repeat && !aftershock && Element!=DojoElement.None &&
+            VisualTier>=3 && (fused || mods.infusion.Count>=2);
         internal float Distance => reach * Clamp01(age / delay);
         internal Vector3 Ray(float distance) => origin + dir * distance;
         internal Vector3 Head(float distance) => Vector3.Lerp(tip, Ray(distance) + Vector3.up * 1.05f,
@@ -31,10 +35,11 @@ namespace Moonwell.Dojo3D
         readonly List<DojoSpellCast> spells = new(96);
         internal int SpellCount => spells.Count;
         internal int Convergences { get; private set; }
-        void ClearSpells() {spells.Clear();Convergences=0;}
+        void ClearSpells() {spells.Clear();spirits.Clear();Convergences=0;}
 
         void DrawSpells()
         {
+            DrawSpirits();
             // The simulation substeps at 90 Hz. Draw a heavy spell storm only
             // once per rendered frame, including on lower-powered phones.
             for(int i=0;i<spells.Count;i++)
@@ -107,6 +112,13 @@ namespace Moonwell.Dojo3D
 
         void TickSpells(float dt)
         {
+            for(int i=spirits.Count-1;i>=0;i--)
+            {
+                var pulse=spirits[i];
+                pulse.age+=dt;
+                if(pulse.age>=SpiritDuration) spirits.RemoveAt(i);
+                else spirits[i]=pulse;
+            }
             // Oldest first so a fire opener and its frost finisher retain their
             // order even on a slow frame.
             int kept = 0;

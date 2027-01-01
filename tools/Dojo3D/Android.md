@@ -16,4 +16,6 @@
 ./tools/Dojo3D/Build-DojoAndroid.ps1 -Editor 'C:\Program Files\Unity\Hub\Editor\6000.7.1f1\Editor\Unity.exe' -ProjectPath 'E:\Unity\DojoAndroidStage'
 ```
 
-脚本仅复制演武场依赖及选定的音频，拒绝打入额外场景和断崖贴图。输出在副本的 `Build/Moonwell-Dojo3D-Android-v2.apk`，构建日志为 `DojoAndroidBuild.log`。开发验证可用 `-dojo3dVerify -dojo3dTouchOnly` 在桌面开发播放器运行虚拟触控用例。
+v3（1.2.0）沿用月泉台单图及触屏布局。技能 1 至 4 与桌面共用元素分阶、显灵条件及像素渲染。切换角色或重置对练会清除显灵。
+
+脚本只在构建副本的包清单中排除依赖完整工程 DLL 的 Unity MCP 插件，保留主工程的编辑器配置。脚本仅复制演武场依赖及选定的音频，拒绝打入额外场景和断崖贴图。输出在副本的 `Build/Moonwell-Dojo3D-Android-v3.apk`，构建日志为 `DojoAndroidBuild.log`。开发验证可用 `-dojo3dVerify -dojo3dTouchOnly` 在桌面开发播放器运行虚拟触控用例。

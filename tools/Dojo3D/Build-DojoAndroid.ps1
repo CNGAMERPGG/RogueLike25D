@@ -46,6 +46,17 @@ foreach ($file in $files) {
     [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($dest)) | Out-Null
     Copy-Item -LiteralPath (Join-Path $repo $file) -Destination $dest -Force
 }
+# The MCP editor integration needs additional DLLs from the full project.
+# Do not import it (or the editor-only DLLs) into this standalone scene.
+foreach ($packageFile in @('manifest.json','packages-lock.json')) {
+    $manifestPath=Join-Path $stage "Packages/$packageFile"
+    $manifest=Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($manifest.dependencies.PSObject.Properties['com.ivanmurzak.unity.mcp']) {
+        $manifest.dependencies.PSObject.Properties.Remove('com.ivanmurzak.unity.mcp')
+        $json=$manifest | ConvertTo-Json -Depth 64
+        [IO.File]::WriteAllText($manifestPath,$json,[Text.UTF8Encoding]::new($false))
+    }
+}
 if ($StageOnly) { return }
 $log=Join-Path $stage 'DojoAndroidBuild.log'
 $process=Start-Process -FilePath $Editor -ArgumentList @(
@@ -53,4 +64,4 @@ $process=Start-Process -FilePath $Editor -ArgumentList @(
     '-logFile',('"{0}"' -f $log),'-executeMethod','Moonwell.Dojo3D.Editor.DojoAndroidBuild.Run'
 ) -WindowStyle Hidden -Wait -PassThru
 if ($process.ExitCode) { throw "Android build failed. See $log" }
-Get-Item -LiteralPath (Join-Path $stage 'Build/Moonwell-Dojo3D-Android-v2.apk')
+Get-Item -LiteralPath (Join-Path $stage 'Build/Moonwell-Dojo3D-Android-v3.apk')
