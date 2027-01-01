@@ -14,6 +14,8 @@ namespace RogueLike25D.Rooms
         EclipseSound sound;
         EclipseDecor decor;
         EclipseLayout layout;
+        EclipseLayout.Pattern? preview;
+        EclipseLayout.Pattern lastPattern;
         Vector2[] posts;
         Vector2 spawn;
         // Approved Moonwell run sheet, source bounds and foot pivots.
@@ -157,13 +159,19 @@ namespace RogueLike25D.Rooms
         public bool ApplyLayout(EclipseLayout source=null)
         {
             if (!source) source=layout;
-            if (!source || !source.Validate(out _)) return false;
+            return source && ApplyPattern(source,source.pattern);
+        }
+
+        bool ApplyPattern(EclipseLayout source,EclipseLayout.Pattern choice)
+        {
+            if (!source.Validate(choice,out _)) return false;
+            lastPattern=source.pattern;
             Resize(source);
             decor.Configure(source);
             air.Configure(source);
             sound.Configure(source.SoundLevels);
             spawn=source.spawn;
-            posts=(Vector2[])source.posts.Clone();
+            posts=(Vector2[])source.Positions(choice).Clone();
             while (pillars.Count<posts.Length)
             {
                 bases.Add(Shade(default,150,52,new Color(.08f,.04f,.15f,.8f),-105));
@@ -182,20 +190,38 @@ namespace RogueLike25D.Rooms
             return true;
         }
 
+        public bool Preview(EclipseLayout.Pattern? pattern)
+        {
+            if (!layout) return false;
+            if (!ApplyPattern(layout,pattern ?? layout.pattern))
+            {
+                Debug.LogWarning("预览与当前出生点或尺寸冲突，已保留当前房间");
+                return false;
+            }
+            preview=pattern;
+            ResetRunner();
+            return true;
+        }
+
         void Update()
         {
 #if UNITY_EDITOR
-            if (layout && layout.posts!=null && (layout.spawn!=spawn ||
+            if(layout && layout.pattern!=lastPattern) preview=null;
+            if (layout && (layout.pattern!=lastPattern || layout.spawn!=spawn ||
                 grid.Columns!=(int)layout.columns || grid.Rows!=(int)layout.rows ||
                 seed!=layout.pavingSeed || accents!=layout.accents || air.Settings!=layout.Environment ||
                 sound.Levels!=layout.SoundLevels || decor.Changed(layout) ||
-                !System.MemoryExtensions.SequenceEqual<Vector2>(layout.posts,posts)))
-                ApplyLayout();
+                !System.MemoryExtensions.SequenceEqual<Vector2>(layout.Positions(preview ?? layout.pattern),posts)))
+                ApplyPattern(layout,preview ?? layout.pattern);
 #endif
             var k=Keyboard.current;
             var dir=Vector2.zero;
             if (k!=null)
             {
+                if (k.digit1Key.wasPressedThisFrame) Preview(null);
+                if (k.digit2Key.wasPressedThisFrame) Preview(EclipseLayout.Pattern.Open);
+                if (k.digit3Key.wasPressedThisFrame) Preview(EclipseLayout.Pattern.Aisle);
+                if (k.digit4Key.wasPressedThisFrame) Preview(EclipseLayout.Pattern.Ring);
                 if (k.aKey.isPressed || k.leftArrowKey.isPressed) dir.x--;
                 if (k.dKey.isPressed || k.rightArrowKey.isPressed) dir.x++;
                 if (k.wKey.isPressed || k.upArrowKey.isPressed) dir.y--;

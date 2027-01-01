@@ -55,14 +55,16 @@ namespace RogueLike25D.Editor
             {
                 var room = UnityEngine.Object.FindAnyObjectByType<EclipseRoom>();
                 Require(room && room.PieceCount >= 9,"Missing pieces");
+                var camera = Camera.main;
+                Capture(camera,true);
+                CheckPatterns(room);
                 var layout=ScriptableObject.CreateInstance<EclipseLayout>();
                 Require(room.ApplyLayout(layout),"Reference layout");
                 room.ResetRunner();
                 var post=room.transform.Find("Moon pedestal").GetComponent<MeshRenderer>();
                 var veil=room.transform.Find("Moonlight and dust").GetComponent<MeshRenderer>().sharedMaterial;
                 Require(!ShaderUtil.ShaderHasError(veil.shader),"Atmosphere shader");
-                var camera = Camera.main;
-                var pixels=Capture(camera,true);
+                var pixels=Capture(camera);
                 int lit=0, pink=0;
                 foreach (var pixel in pixels)
                 {
@@ -161,6 +163,44 @@ namespace RogueLike25D.Editor
                 RenderTexture.ReleaseTemporary(rt);
                 UnityEngine.Object.Destroy(shot);
             }
+        }
+
+        static void CheckPatterns(EclipseRoom room)
+        {
+            var source=Resources.Load<EclipseLayout>("EclipseRoom/Layout");
+            string before=JsonUtility.ToJson(source);
+            int ActivePosts() => room.GetComponentsInChildren<MeshRenderer>()
+                .Count(r=>r.enabled && r.name=="Moon pedestal");
+            foreach(var pattern in new[]{EclipseLayout.Pattern.Open,EclipseLayout.Pattern.Aisle,EclipseLayout.Pattern.Ring})
+            {
+                if(!source.Validate(pattern,out _)) continue;
+                Require(room.Preview(pattern) && ActivePosts()==source.Positions(pattern).Length,"Preview "+pattern);
+            }
+            Require(room.Preview(null) && ActivePosts()==source.Positions(source.pattern).Length &&
+                JsonUtility.ToJson(source)==before,"Manual layout changed");
+            var sample=ScriptableObject.CreateInstance<EclipseLayout>();
+            var original=sample.posts.ToArray();
+            int cases=0;
+            foreach(EclipseLayout.Span cols in Enum.GetValues(typeof(EclipseLayout.Span)))
+            foreach(EclipseLayout.Span rows in Enum.GetValues(typeof(EclipseLayout.Span)))
+            foreach(var pattern in new[]{EclipseLayout.Pattern.Open,EclipseLayout.Pattern.Aisle,EclipseLayout.Pattern.Ring})
+            {
+                sample.columns=cols;
+                sample.rows=rows;
+                sample.pattern=pattern;
+                Require(room.ApplyLayout(sample),"Pattern rejected: "+pattern);
+                room.ResetRunner();
+                var count=pattern==EclipseLayout.Pattern.Ring ? 8 : pattern==EclipseLayout.Pattern.Open ? 0 : 6;
+                Require(ActivePosts()==count,"Stale posts");
+                var first=sample.Positions(pattern).FirstOrDefault();
+                room.Advance(count==0 ? Vector2.right : first.normalized,count==0 ? 200 : first.magnitude);
+                Require(count==0 ? room.Feet.x>199 : Mathf.Abs(Vector2.Distance(room.Feet,first)-60)<.1f,
+                    "Incorrect pattern collision "+pattern);
+                cases++;
+            }
+            Require(original.SequenceEqual(sample.posts),"Authored positions changed");
+            UnityEngine.Object.Destroy(sample);
+            Debug.Log($"ECLIPSE PATTERNS OK cases={cases} preview restore collision count");
         }
 
         static void CheckDecor(EclipseRoom room,Camera camera,EclipseLayout layout,Color32[] original)

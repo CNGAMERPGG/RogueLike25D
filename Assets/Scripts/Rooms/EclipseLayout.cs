@@ -7,6 +7,13 @@ namespace RogueLike25D.Rooms
     {
         public const float Clearance=60, Inset=66;
         public const int MaxPosts=16;
+        public enum Pattern
+        {
+            [InspectorName("手工布局")] Manual,
+            [InspectorName("空旷大厅")] Open,
+            [InspectorName("双列长廊")] Aisle,
+            [InspectorName("环形祭坛")] Ring
+        }
 
         public enum Span { [InspectorName("20 格")] Small=20, [InspectorName("24 格")] Standard=24,
             [InspectorName("28 格")] Large=28, [InspectorName("32 格")] Grand=32 }
@@ -30,24 +37,69 @@ namespace RogueLike25D.Rooms
         [Range(0,1), InspectorName("深渊风声")] public float windVolume=.22f;
         [Range(0,1), InspectorName("石砖脚步声")] public float stepVolume=.24f;
         public Vector2 SoundLevels => new(windVolume,stepVolume);
+        [Header("房间布局")]
+        [InspectorName("柱阵预设")] public Pattern pattern;
         [InspectorName("出生点")] public Vector2 spawn;
-        [InspectorName("水晶柱坐标")] public Vector2[] posts = {
+        [InspectorName("手工水晶柱坐标")] public Vector2[] posts = {
             new(-760,36), new(755,46), new(-310,241), new(315,244)
         };
 
-        public bool Validate(out string error)
+        // The generated coordinates are transient. Changing presets never rewrites the authored array.
+        [System.NonSerialized] Vector2[] generated;
+        [System.NonSerialized] Pattern cachedPattern;
+        [System.NonSerialized] Span cachedColumns,cachedRows;
+
+        public Vector2[] Positions(Pattern choice)
+        {
+            if(choice==Pattern.Manual) return posts;
+            if(choice==Pattern.Open) return System.Array.Empty<Vector2>();
+            if(generated!=null && cachedColumns==columns && cachedRows==rows && cachedPattern==choice)
+                return generated;
+            cachedPattern=choice;
+            cachedColumns=columns;
+            cachedRows=rows;
+            float radius=Mathf.Min((int)columns,(int)rows)*EclipseGrid.Dy;
+            if(choice==Pattern.Aisle)
+            {
+                // Parallel to the threshold-to-centre line. Leave the middle lane free.
+                generated=new Vector2[6];
+                for(int j=0;j<6;j++)
+                {
+                    float u=(j/2-1)*.47f;
+                    float v=j%2==0 ? -.42f : .42f;
+                    generated[j]=new Vector2((u-v)*EclipseGrid.Dx,(u+v)*EclipseGrid.Dy)
+                        *(radius/(2*EclipseGrid.Dy));
+                }
+            }
+            else
+            {
+                generated=new Vector2[8];
+                for(int j=0;j<8;j++)
+                {
+                    float angle=(j+.5f)*Mathf.PI/4;
+                    generated[j]=new Vector2(1.26f*Mathf.Cos(angle),.525f*Mathf.Sin(angle))*radius;
+                }
+            }
+            return generated;
+        }
+
+        public bool Validate(out string error) => Validate(pattern,out error);
+
+        public bool Validate(Pattern choice,out string error)
         {
             error=null;
+            var points=Positions(choice);
             if (!Grid.Valid || accents<0 || accents>20) error="房间尺寸或铺砖参数无效";
+            else if ((uint)choice>(uint)Pattern.Ring) error="未知柱阵预设";
             else if (litter<0 || litter>100 || !(breeze>=0 && breeze<=1)) error="装饰参数无效";
             else if (!Grid.Inside(spawn,Inset)) error="出生点越过行走边界";
-            else if (posts==null || posts.Length>MaxPosts) error="水晶柱最多 16 根";
-            else for (int i=0;i<posts.Length;i++)
+            else if (points==null || points.Length>MaxPosts) error="水晶柱最多 16 根";
+            else for (int i=0;i<points.Length;i++)
             {
-                if (!Grid.Inside(posts[i],70)) error=$"第 {i+1} 根柱子太靠近墙边，可用下方按钮收回柱子";
-                else if (Vector2.Distance(posts[i],spawn)<Clearance) error=$"第 {i+1} 根柱子挡住出生点";
+                if (!Grid.Inside(points[i],70)) error=$"第 {i+1} 根柱子太靠近墙边，可用下方按钮收回柱子";
+                else if (Vector2.Distance(points[i],spawn)<Clearance) error=$"第 {i+1} 根柱子挡住出生点";
                 else for (int j=0;j<i;j++)
-                    if (Vector2.Distance(posts[i],posts[j])<Clearance*2)
+                    if (Vector2.Distance(points[i],points[j])<Clearance*2)
                     {
                         error=$"第 {i+1} 和 {j+1} 根柱子间距不足";
                         break;
