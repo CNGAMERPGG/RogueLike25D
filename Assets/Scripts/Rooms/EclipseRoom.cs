@@ -1,0 +1,187 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace RogueLike25D.Rooms
+{
+    // Layout coordinates are in artwork pixels, positive Y down. The actor position is its feet.
+    public sealed class EclipseRoom : MonoBehaviour
+    {
+        const float X = 1080, Y = 450, Radius = 22;
+        static readonly Vector2[] Posts = {
+            new(-760, 36), new(755, 46), new(-310, 241), new(315, 244)
+        };
+        // Approved Moonwell run sheet, source bounds and foot pivots.
+        static readonly int[,] Frames = {
+            {14,0,435,424,272,400}, {448,0,862,424,708,395},
+            {888,0,1289,424,1145,395}, {1346,0,1748,424,1580,411},
+            {13,460,435,865,269,837}, {448,460,855,868,704,833},
+            {892,460,1292,867,1148,833}, {1344,460,1745,865,1582,845}
+        };
+        readonly List<Object> owned = new();
+        readonly MeshRenderer[] pillars = new MeshRenderer[Posts.Length];
+        readonly Material[] lights = new Material[Posts.Length];
+        readonly Mesh[] poses = new Mesh[8];
+        Camera view;
+        Shader shader;
+        MeshRenderer hero;
+        MeshFilter body;
+        Texture2D sheet;
+        Transform shadow;
+        Vector2 feet;
+        float stride, zoom = 1;
+        bool left;
+
+        public Vector2 Feet => feet;
+        public int Pose { get; private set; }
+        public int PieceCount => transform.childCount;
+
+        static Vector3 World(Vector2 point) => new(point.x,-point.y,0);
+        static Texture2D Art(string asset) => Resources.Load<Texture2D>("EclipseRoom/" + asset);
+
+        Mesh Quad(Vector2 a, Vector2 b, Vector2 c, Vector2 d, Rect uv)
+        {
+            var m = new Mesh {
+                vertices = new[] { World(a), World(b), World(c), World(d) },
+                uv = new Vector2[] {new(uv.xMin,uv.yMax),new(uv.xMax,uv.yMax),
+                                    new(uv.xMax,uv.yMin),new(uv.xMin,uv.yMin)},
+                triangles = new[] {0,1,2,0,2,3}
+            };
+            owned.Add(m);
+            return m;
+        }
+
+        Mesh Box(float x,float y,float w,float h) =>
+            Quad(new(x,y),new(x+w,y),new(x+w,y+h),new(x,y+h),new Rect(0,0,1,1));
+
+        MeshRenderer Piece(string label, Mesh mesh, Texture texture, int order)
+        {
+            if (!texture || !shader) throw new System.InvalidOperationException("Missing room art: " + label);
+            var obj = new GameObject(label, typeof(MeshFilter), typeof(MeshRenderer));
+            obj.transform.SetParent(transform,false);
+            obj.GetComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = obj.GetComponent<MeshRenderer>();
+            var mat = new Material(shader) { mainTexture = texture };
+            owned.Add(mat);
+            renderer.sharedMaterial = mat;
+            renderer.sortingOrder = order;
+            return renderer;
+        }
+
+        MeshRenderer Shade(Vector2 center,float w,float h,Color color,int order)
+        {
+            var r = Piece("Pool of light or shadow",Box(-w/2,-h/2,w,h),Texture2D.whiteTexture,order);
+            r.transform.localPosition = World(center);
+            r.sharedMaterial.color = color;
+            r.sharedMaterial.SetFloat("_Soft", 2);
+            return r;
+        }
+
+        // Each cutout has a different slope and alpha padding. Register both ends of
+        // its stone contact line to an edge of the diamond without tilting verticals.
+        void Edge(string asset,Vector2 a,Vector2 b,float u0,float u1,float base0,float base1,float height,int layer)
+        {
+            Vector2 start = a - Vector2.up * (height * base0);
+            Vector2 end = b - Vector2.up * (height * base1);
+            var down = Vector2.up * height;
+            Piece(asset,Quad(start,end,end+down,start+down,new Rect(u0,0,u1-u0,1)),Art(asset),layer);
+        }
+
+        void Awake()
+        {
+            view = Camera.main;
+            shader = Resources.Load<Shader>("EclipseRoom/Layer");
+            var n = new Vector2(0,-Y);
+            var e = new Vector2(X,0);
+            var s = -n;
+            var w = -e;
+            var floor = Quad(n,e,s,w,new Rect(0,0,1,1));
+            floor.uv = new Vector2[] {new(.5f,1),new(1,.5f),new(.5f,0),new(0,.5f)};
+            Piece("Flagstones",floor,Art("floor"),-200);
+            Edge("gate",w-new Vector2(20,-8),n+new Vector2(32,0),.018f,.986f,.95f,.63f,417,-150);
+            Edge("moon",n-new Vector2(30,0),e+new Vector2(20,0),.03f,.973f,.74f,.95f,418,-149);
+            Edge("rail",w,s+new Vector2(18,0),.034f,.948f,.175f,.635f,615,1000);
+            Edge("rail",e,s-new Vector2(18,0),.034f,.948f,.175f,.635f,615,1001);
+            for (int i = 0; i < Posts.Length; i++)
+            {
+                var p = Posts[i];
+                Shade(p,150,52,new Color(.08f,.04f,.15f,.8f),-105);
+                lights[i] = Shade(p,266,128,Color.white,-110).sharedMaterial;
+                pillars[i] = Piece("Moon pedestal",Box(-87,-166,174,178),Art("pillar"),10);
+                pillars[i].transform.localPosition = World(p);
+            }
+            sheet = Resources.Load<Texture2D>("Moonwell/run");
+            for (int i=0;i<8;i++)
+            {
+                float x=Frames[i,0], y=Frames[i,1], right=Frames[i,2], bottom=Frames[i,3];
+                const float scale = .405f;
+                poses[i]=Box((x-Frames[i,4])*scale,(y-Frames[i,5])*scale,(right-x)*scale,(bottom-y)*scale);
+                float u=x/sheet.width, v=1-y/sheet.height, u1=right/sheet.width, v1=1-bottom/sheet.height;
+                poses[i].uv = new Vector2[] {new(u,v),new(u1,v),new(u1,v1),new(u,v1)};
+            }
+            hero = Piece("Moonwell runner",poses[0],sheet,0);
+            body = hero.GetComponent<MeshFilter>();
+            shadow = Shade(default,118,38,new Color(.07f,.03f,.12f,.88f),-10).transform;
+            Advance(Vector2.zero,0);
+        }
+
+        void Update()
+        {
+            var k=Keyboard.current;
+            var dir=Vector2.zero;
+            if (k!=null)
+            {
+                if (k.aKey.isPressed || k.leftArrowKey.isPressed) dir.x--;
+                if (k.dKey.isPressed || k.rightArrowKey.isPressed) dir.x++;
+                if (k.wKey.isPressed || k.upArrowKey.isPressed) dir.y--;
+                if (k.sKey.isPressed || k.downArrowKey.isPressed) dir.y++;
+                if (k.rKey.wasPressedThisFrame) { feet=default; zoom=1; }
+            }
+            float scroll=Mouse.current?.scroll.y.ReadValue() ?? 0;
+            if (scroll!=0) zoom=Mathf.Clamp(zoom-Mathf.Sign(scroll)*.08f,.74f,1.55f);
+            Advance(dir.normalized,Mathf.Min(Time.deltaTime,.08f)*(k!=null && k.leftShiftKey.isPressed ? 490 : 300));
+        }
+
+        public void Advance(Vector2 direction, float travel)
+        {
+            var old=feet;
+            // Substeps also cover fast movement at low frame rates.
+            int count=Mathf.Max(1,Mathf.CeilToInt(travel/8));
+            for(int j=0;j<count;j++)
+            {
+                feet += direction*(travel/count);
+                float extent=Y-66;
+                float a=Mathf.Clamp(feet.x*Y/X + feet.y,-extent,extent);
+                float b=Mathf.Clamp(feet.x*Y/X - feet.y,-extent,extent);
+                feet=new Vector2((a+b)*.5f*X/Y,(a-b)*.5f);
+                foreach(var p in Posts)
+                {
+                    var delta=feet-p;
+                    if (delta.sqrMagnitude < (Radius+38)*(Radius+38)) feet=p+delta.normalized*(Radius+38);
+                }
+            }
+            float moved=(feet-old).magnitude;
+            if (direction.x!=0) left=direction.x<0;
+            stride+=moved;
+            Pose=moved>.01f ? (int)(stride/24)%8 : 0;
+            body.sharedMesh=poses[Pose];
+            hero.transform.localScale=new Vector3(left ? -1 : 1,1,1);
+            hero.transform.localPosition=shadow.localPosition=World(feet);
+            for(int i=0;i<Posts.Length;i++)
+            {
+                var delta=Posts[i]-feet;
+                pillars[i].sortingOrder=delta.y>0 ? 10 : -20;
+                pillars[i].sharedMaterial.color = new Color(1,1,1,
+                    delta.y>0 && delta.y<158 && Mathf.Abs(delta.x)<83 ? .38f : 1);
+                lights[i].color=new Color(.71f,.34f,1,.24f+.07f*Mathf.Sin(Time.time*2+i));
+            }
+            view.orthographicSize=470*zoom;
+            view.transform.position=new Vector3(feet.x*.62f,70-feet.y*.65f,-10);
+        }
+
+        void OnDestroy()
+        {
+            foreach(var item in owned) if(item) Destroy(item);
+        }
+    }
+}
