@@ -17,17 +17,23 @@ namespace RogueLike25D.Editor
             var layout=(EclipseLayout)target;
             EditorGUILayout.LabelField("月蚀圣堂 · 布局",EditorStyles.boldLabel);
             EditorGUILayout.HelpBox("拖动绿色出生点或紫色水晶柱。Play 时实时生效，R 返回出生点。修改会保存在布局资源中。", MessageType.Info);
-            var rect=GUILayoutUtility.GetAspectRect(EclipseLayout.HalfWidth/EclipseLayout.HalfHeight);
+            var grid=layout.Grid;
+            if(!grid.Valid) { DrawDefaultInspector(); return; }
+            var rect=GUILayoutUtility.GetAspectRect(grid.Width/grid.Height);
             EditorGUI.DrawRect(rect,new Color(.09f,.08f,.14f));
-            var scale=rect.width/(2*EclipseLayout.HalfWidth);
+            var scale=rect.width/grid.Width;
             Vector2 ToPanel(Vector2 p) => rect.center+p*scale;
             var evt=Event.current;
             int id=GUIUtility.GetControlID(FocusType.Passive);
             Handles.BeginGUI();
             Color previous=Handles.color;
             Handles.color=new Color(.32f,.26f,.41f);
-            Handles.DrawAAConvexPolygon(new Vector2(rect.center.x,rect.y),new Vector2(rect.xMax,rect.center.y),
-                new Vector2(rect.center.x,rect.yMax),new Vector2(rect.x,rect.center.y));
+            Handles.DrawAAConvexPolygon(ToPanel(grid.North),ToPanel(grid.East),ToPanel(-grid.North),ToPanel(-grid.East));
+            Handles.color=new Color(.8f,.7f,1,.16f);
+            for(int i=2;i<grid.Columns;i+=2)
+                Handles.DrawLine(ToPanel(grid.Corner(i,0)),ToPanel(grid.Corner(i,grid.Rows)));
+            for(int i=2;i<grid.Rows;i+=2)
+                Handles.DrawLine(ToPanel(grid.Corner(0,i)),ToPanel(grid.Corner(grid.Columns,i)));
             for(int i=-1;i<layout.posts.Length;i++)
             {
                 Vector2 p=ToPanel(i<0 ? layout.spawn : layout.posts[i]);
@@ -62,8 +68,18 @@ namespace RogueLike25D.Editor
                 }
             }
             DrawDefaultInspector();
+            EditorGUILayout.LabelField($"地面共 {layout.Grid.Columns*layout.Grid.Rows} 格");
             if(!layout.Validate(out string error))
+            {
                 EditorGUILayout.HelpBox(error+"。游戏将保留上一次有效布局，请调整或撤销。",MessageType.Warning);
+                if(GUILayout.Button("把越界点收回室内"))
+                {
+                    Undo.RecordObject(layout,"收回越界点");
+                    layout.spawn=layout.Grid.Clamp(layout.spawn,68);
+                    for(int i=0;i<layout.posts.Length;i++) layout.posts[i]=layout.Grid.Clamp(layout.posts[i],75);
+                    EditorUtility.SetDirty(layout);
+                }
+            }
         }
     }
 }

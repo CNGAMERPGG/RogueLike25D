@@ -12,6 +12,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d97a98aa47054a03b10042a375f267df, type: 3}
   m_Name: Layout
   m_EditorClassIdentifier: Assembly-CSharp::RogueLike25D.Rooms.EclipseLayout
+  columns: 24
+  rows: 24
+  pavingSeed: 48109
+  accents: 4
+  mist: 0.52
+  lightPower: 0.68
+  motes: 0.48
+  footsteps: 0.55
+  windVolume: 0.22
+  stepVolume: 0.24
   spawn: {x: 0, y: 0}
   posts:
   - {x: -760, y: 36}

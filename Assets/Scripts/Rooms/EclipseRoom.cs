@@ -7,7 +7,11 @@ namespace RogueLike25D.Rooms
     // Layout coordinates are in artwork pixels, positive Y down. The actor position is its feet.
     public sealed class EclipseRoom : MonoBehaviour
     {
-        const float X = EclipseLayout.HalfWidth, Y = EclipseLayout.HalfHeight;
+        EclipseGrid grid;
+        int seed, accents;
+        readonly Mesh[] shell = new Mesh[5];
+        EclipseAtmosphere air;
+        EclipseSound sound;
         EclipseLayout layout;
         Vector2[] posts;
         Vector2 spawn;
@@ -78,31 +82,45 @@ namespace RogueLike25D.Rooms
             return r;
         }
 
-        // Each cutout has a different slope and alpha padding. Register both ends of
-        // its stone contact line to an edge of the diamond without tilting verticals.
-        void Edge(string asset,Vector2 a,Vector2 b,float u0,float u1,float base0,float base1,float height,int layer)
+        void Surface(int index,string asset,int order)
         {
-            Vector2 start = a - Vector2.up * (height * base0);
-            Vector2 end = b - Vector2.up * (height * base1);
-            var down = Vector2.up * height;
-            Piece(asset,Quad(start,end,end+down,start+down,new Rect(u0,0,u1-u0,1)),Art(asset),layer);
+            shell[index]=new Mesh { name=asset };
+            owned.Add(shell[index]);
+            Piece(asset,shell[index],Art(asset),order);
+        }
+
+        void Resize(EclipseLayout data)
+        {
+            var next=data.Grid;
+            bool resize=grid.Columns!=next.Columns || grid.Rows!=next.Rows;
+            if (resize || seed!=data.pavingSeed || accents!=data.accents)
+            {
+                seed=data.pavingSeed;
+                accents=data.accents;
+                EclipseMasonry.Floor(shell[0],next,seed,accents);
+            }
+            if (!resize) return;
+            grid=next;
+            var n=grid.North;
+            var e=grid.East;
+            EclipseMasonry.Wall(shell[1],grid.Rows,-e+new Vector2(-20,8),n+new Vector2(32,0),.018f,.986f,.95f,.63f,417);
+            EclipseMasonry.Wall(shell[2],grid.Columns,n-new Vector2(30,0),e+new Vector2(20,0),.03f,.973f,.74f,.95f,418);
+            EclipseMasonry.Wall(shell[3],grid.Columns,-e,-n+new Vector2(18,0),.034f,.948f,.175f,.635f,615);
+            EclipseMasonry.Wall(shell[4],grid.Rows,e,-n-new Vector2(18,0),.034f,.948f,.175f,.635f,615);
+            feet=grid.Clamp(feet,EclipseLayout.Inset);
         }
 
         void Awake()
         {
             view = Camera.main;
             shader = Resources.Load<Shader>("EclipseRoom/Layer");
-            var n = new Vector2(0,-Y);
-            var e = new Vector2(X,0);
-            var s = -n;
-            var w = -e;
-            var floor = Quad(n,e,s,w,new Rect(0,0,1,1));
-            floor.uv = new Vector2[] {new(.5f,1),new(1,.5f),new(.5f,0),new(0,.5f)};
-            Piece("Flagstones",floor,Art("floor"),-200);
-            Edge("gate",w-new Vector2(20,-8),n+new Vector2(32,0),.018f,.986f,.95f,.63f,417,-150);
-            Edge("moon",n-new Vector2(30,0),e+new Vector2(20,0),.03f,.973f,.74f,.95f,418,-149);
-            Edge("rail",w,s+new Vector2(18,0),.034f,.948f,.175f,.635f,615,1000);
-            Edge("rail",e,s-new Vector2(18,0),.034f,.948f,.175f,.635f,615,1001);
+            Surface(0,"floor",-200);
+            Surface(1,"gate",-150);
+            Surface(2,"moon",-149);
+            Surface(3,"rail",1000);
+            Surface(4,"rail",1001);
+            air=new EclipseAtmosphere(transform,owned);
+            sound=new EclipseSound(gameObject,owned);
             layout=Resources.Load<EclipseLayout>("EclipseRoom/Layout");
             if (!ApplyLayout())
             {
@@ -111,7 +129,6 @@ namespace RogueLike25D.Rooms
                 owned.Add(fallback);
                 ApplyLayout(fallback);
             }
-            feet=spawn;
             sheet = Resources.Load<Texture2D>("Moonwell/run");
             for (int i=0;i<8;i++)
             {
@@ -124,6 +141,14 @@ namespace RogueLike25D.Rooms
             hero = Piece("Moonwell runner",poses[0],sheet,0);
             body = hero.GetComponent<MeshFilter>();
             shadow = Shade(default,118,38,new Color(.07f,.03f,.12f,.88f),-10).transform;
+            ResetRunner();
+        }
+
+        public void ResetRunner()
+        {
+            feet=spawn;
+            zoom=1;
+            stride=0;
             Advance(Vector2.zero,0);
         }
 
@@ -131,6 +156,9 @@ namespace RogueLike25D.Rooms
         {
             if (!source) source=layout;
             if (!source || !source.Validate(out _)) return false;
+            Resize(source);
+            air.Configure(source);
+            sound.Configure(source.SoundLevels);
             spawn=source.spawn;
             posts=(Vector2[])source.posts.Clone();
             while (pillars.Count<posts.Length)
@@ -155,6 +183,9 @@ namespace RogueLike25D.Rooms
         {
 #if UNITY_EDITOR
             if (layout && layout.posts!=null && (layout.spawn!=spawn ||
+                grid.Columns!=(int)layout.columns || grid.Rows!=(int)layout.rows ||
+                seed!=layout.pavingSeed || accents!=layout.accents || air.Settings!=layout.Environment ||
+                sound.Levels!=layout.SoundLevels ||
                 !System.MemoryExtensions.SequenceEqual<Vector2>(layout.posts,posts)))
                 ApplyLayout();
 #endif
@@ -166,7 +197,7 @@ namespace RogueLike25D.Rooms
                 if (k.dKey.isPressed || k.rightArrowKey.isPressed) dir.x++;
                 if (k.wKey.isPressed || k.upArrowKey.isPressed) dir.y--;
                 if (k.sKey.isPressed || k.downArrowKey.isPressed) dir.y++;
-                if (k.rKey.wasPressedThisFrame) { feet=spawn; zoom=1; }
+                if (k.rKey.wasPressedThisFrame) ResetRunner();
             }
             float scroll=Mouse.current?.scroll.y.ReadValue() ?? 0;
             if (scroll!=0) zoom=Mathf.Clamp(zoom-Mathf.Sign(scroll)*.08f,.74f,1.55f);
@@ -182,22 +213,21 @@ namespace RogueLike25D.Rooms
             {
                 var previous=feet;
                 feet += direction*(travel/count);
-                float extent=Y-EclipseLayout.Inset;
-                float a=Mathf.Clamp(feet.x*Y/X + feet.y,-extent,extent);
-                float b=Mathf.Clamp(feet.x*Y/X - feet.y,-extent,extent);
-                feet=new Vector2((a+b)*.5f*X/Y,(a-b)*.5f);
+                feet=grid.Clamp(feet,EclipseLayout.Inset);
                 foreach(var p in posts)
                 {
                     var delta=feet-p;
                     if (delta.sqrMagnitude < EclipseLayout.Clearance*EclipseLayout.Clearance)
                     {
                         var edge=p+delta.normalized*EclipseLayout.Clearance;
-                        feet=EclipseLayout.Inside(edge,EclipseLayout.Inset) ? edge : previous;
+                        feet=grid.Inside(edge,EclipseLayout.Inset) ? edge : previous;
                     }
                 }
             }
             float moved=(feet-old).magnitude;
             if (direction.x!=0) left=direction.x<0;
+            air.Tick(feet,stride,moved);
+            sound.Tick(moved,feet,grid);
             stride+=moved;
             Pose=moved>.01f ? (int)(stride/24)%8 : 0;
             body.sharedMesh=poses[Pose];
@@ -209,7 +239,7 @@ namespace RogueLike25D.Rooms
                 pillars[i].sortingOrder=delta.y>0 ? 10 : -20;
                 pillars[i].sharedMaterial.color = new Color(1,1,1,
                     delta.y>0 && delta.y<158 && Mathf.Abs(delta.x)<83 ? .38f : 1);
-                lights[i].sharedMaterial.color=new Color(.71f,.34f,1,.24f+.07f*Mathf.Sin(Time.time*2+i));
+                lights[i].sharedMaterial.color=new Color(.71f,.34f,1,air.Brightness(delta,i));
             }
             view.orthographicSize=470*zoom;
             view.transform.position=new Vector3(feet.x*.62f,70-feet.y*.65f,-10);

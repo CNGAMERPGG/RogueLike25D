@@ -1,0 +1,115 @@
+Shader "MoonForge/SanctuaryAtmosphere"
+{
+    SubShader
+    {
+        Tags { "Queue"="Transparent" "RenderType"="Transparent" }
+        ZWrite Off
+        Cull Off
+        Blend SrcAlpha OneMinusSrcAlpha
+        Pass
+        {
+            CGPROGRAM
+            #pragma target 3.0
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile_local _ ABYSS
+            #include "UnityCG.cginc"
+            float4 _Grid, _Strength, _Travel, _Trails[6];
+            struct Varyings { float4 pos:SV_POSITION; float2 p:TEXCOORD0; };
+            Varyings vert(float4 pos:POSITION)
+            {
+                Varyings o;
+                o.pos=UnityObjectToClipPos(pos);
+                o.p=pos.xy*float2(1,-1);
+                return o;
+            }
+            float hash(float2 p)
+            {
+                float3 q=frac(p.xyx*float3(.1031,.1030,.0973));
+                q+=dot(q,q.yzx+33.33);
+                return frac((q.x+q.y)*q.z);
+            }
+            float noise(float2 p)
+            {
+                float2 i=floor(p),f=frac(p);
+                f=f*f*(3-2*f);
+                return lerp(lerp(hash(i),hash(i+float2(1,0)),f.x),
+                            lerp(hash(i+float2(0,1)),hash(i+1),f.x),f.y);
+            }
+            float clouds(float2 p,float t)
+            {
+                float2 uv=p*float2(.003,.009);
+                float n=noise(uv+float2(.055*t,0))*.63+noise(uv*2.43-float2(.08*t,.035*t))*.37;
+                return floor(smoothstep(.28,.84,n)*10)/10;
+            }
+            float glint(float2 p,float t)
+            {
+                float2 cell=floor(p/120);
+                float2 offset=float2(hash(cell),hash(cell+3));
+                float2 d=abs(frac(p/120)-.15-offset*.7)*120;
+                float pulse=saturate(sin(t*1.7+offset.x*31));
+                return pulse*(step(max(d.x,d.y),1.65)+.28*saturate(1-length(d)*.12));
+            }
+            half4 frag(Varyings i):SV_Target
+            {
+                float t=_Time.y;
+                float2 p=floor(i.p*.5)*2;
+                #if defined(ABYSS)
+                    // Parallax silhouettes of pointed vaults in two receding tiers.
+                    float2 q=p-_Travel.xy*.36;
+                    float3 rgb=float3(.012,.007,.025);
+                    [unroll] for(int k=0;k<2;k++)
+                    {
+                        float2 uv=(q+float2(148*k,89*k)+_Travel.xy*(k*.19))/float2(225+110*k,380+140*k);
+                        float x=abs(frac(uv.x)-.5)*2;
+                        float arch=frac(uv.y+.14*uv.x)-.10-.36*pow(x,1.6);
+                        float stone=1-step(.0,arch)*step(x,.82);
+                        rgb=lerp(rgb,float3(.026,.017,.049)*(1-.27*k),stone);
+                    }
+                    rgb+=float3(.058,.031,.108)*clouds(q,t)*_Strength.x;
+                    rgb+=float3(.52,.26,.84)*glint(q+float2(0,9*t),t)*_Strength.z;
+                    return half4(rgb,1);
+                #else
+                    float2 axes=p.y+float2(1,-1)*p.x*_Grid.z;
+                    float2 rear=axes+_Grid.xy;
+                    float edge=min(rear.x,rear.y);
+                    float front=min(_Grid.x-axes.x,_Grid.y-axes.y);
+                    float shadow=.54*(1-smoothstep(0,85,min(edge,front)))*step(-6,min(edge,front));
+                    float fog=0;
+                    if (edge>-105 && edge<125 && front>0 && _Strength.x>0)
+                        fog=clouds(p,t)*saturate(1-abs(edge-14)*.009)*.39*_Strength.x;
+                    float beam=p.x+.38*p.y;
+                    float shafts=(smoothstep(.83,1,noise(float2(beam*.008,t*.04)))+
+                        .26*smoothstep(.55,1,noise(float2(beam*.02,t*.07))))*
+                        saturate(.58-p.y/_Grid.w)*_Strength.y*.22;
+                    // Local light follows the middle bay when either wall changes length.
+                    float2 gate=float2(-_Grid.x/_Grid.z,-_Grid.x)*.5;
+                    float2 moon=float2(_Grid.y/_Grid.z,-_Grid.y)*.5;
+                    float spill=saturate(1-length((p-gate-float2(30,-18))*float2(.004,.006)));
+                    float halo=saturate(1-length((p-moon+float2(0,125))*.0048));
+                    float magic=(spill*spill*(.29+.05*sin(t*2.4))+halo*halo*(.32+.08*sin(t*1.5)))*_Strength.y;
+                    float flecks=glint(p+float2(6*sin(t),t*11),t)*_Strength.z;
+                    float dust=0;
+                    [unroll] for(int j=0;j<6;j++)
+                    {
+                        float age=t-_Trails[j].z;
+                        if(age>=0 && age<.52)
+                        {
+                            float2 d=p-_Trails[j].xy;
+                            d.y+=age*32;
+                            float fade=saturate(1-length(d*float2(1,1.7))/(10+age*38));
+                            dust+=fade*(1-age*1.92)*step(.32,hash(floor(p/3)+j));
+                        }
+                    }
+                    dust*=_Strength.w*.62;
+                    float alpha=shadow+fog+shafts+flecks+dust+magic;
+                    float3 color=float3(.009,.004,.015)*shadow+float3(.35,.23,.56)*fog+
+                        float3(.56,.15,.95)*magic+
+                        float3(.58,.48,.88)*shafts+float3(.97,.78,1)*flecks+float3(.54,.41,.61)*dust;
+                    return half4(color/max(alpha,.001),saturate(alpha));
+                #endif
+            }
+            ENDCG
+        }
+    }
+}

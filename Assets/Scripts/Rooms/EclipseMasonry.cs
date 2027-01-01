@@ -1,0 +1,100 @@
+using UnityEngine;
+
+namespace RogueLike25D.Rooms
+{
+    // Source pixels are measured from the top left of each original texture.
+    internal static class EclipseMasonry
+    {
+        static readonly Vector2[] Stone = {
+            new(1418,476),new(1326,346),new(848,104),new(320,180),new(1102,234),
+            new(598,234),new(944,578),new(356,282),new(638,170),new(344,106),
+            new(676,868),new(346,616),new(554,296),new(1436,652),new(1470,250),
+            new(958,200),new(1540,496),new(596,694),new(224,314)
+        };
+
+        sealed class Strip
+        {
+            readonly Vector3[] points;
+            readonly Vector2[] uv;
+            readonly int[] indices;
+            int count;
+            public Strip(int size)
+            {
+                points=new Vector3[size*4];
+                uv=new Vector2[size*4];
+                indices=new int[size*6];
+            }
+            public void Add(Vector2 a,Vector2 b,Vector2 c,Vector2 d,
+                Vector2 ta,Vector2 tb,Vector2 tc,Vector2 td)
+            {
+                int i=count*4, j=count*6;
+                points[i]=World(a); points[i+1]=World(b); points[i+2]=World(c); points[i+3]=World(d);
+                uv[i]=ta; uv[i+1]=tb; uv[i+2]=tc; uv[i+3]=td;
+                indices[j]=i; indices[j+1]=i+1; indices[j+2]=i+2;
+                indices[j+3]=i; indices[j+4]=i+2; indices[j+5]=i+3;
+                count++;
+            }
+            static Vector3 World(Vector2 p) => new(p.x,-p.y,0);
+            public void Write(Mesh mesh)
+            {
+                mesh.Clear();
+                mesh.vertices=points;
+                mesh.uv=uv;
+                mesh.triangles=indices;
+            }
+        }
+
+        // Address each tile separately so an unrelated art change never advances gameplay RNG.
+        static int Variant(int x,int y,int seed,int accents)
+        {
+            uint h=unchecked((uint)(seed+x*1274126177+y*668265263));
+            h=unchecked((h^(h>>16))*2246822519u);
+            h=unchecked((h^(h>>13))*3266489917u);
+            h^=h>>16;
+            if (h%100<accents) return 15+(int)((h>>8)%4);
+            return (int)((h>>8)%15);
+        }
+
+        public static void Floor(Mesh mesh,EclipseGrid grid,int seed,int accents)
+        {
+            var strip=new Strip(grid.Columns*grid.Rows);
+            for (int x=0;x<grid.Columns;x++)
+            for (int y=0;y<grid.Rows;y++)
+            {
+                Vector2 p=Stone[Variant(x-grid.Columns/2,y-grid.Rows/2,seed,accents)];
+                Vector2 center=new(p.x/1672,1-p.y/941);
+                var top=new Vector2(0,21f/941);
+                var right=new Vector2(42f/1672,0);
+                strip.Add(grid.Corner(x,y),grid.Corner(x+1,y),grid.Corner(x+1,y+1),grid.Corner(x,y+1),
+                    center+top,center+right,center-top,center-right);
+            }
+            strip.Write(mesh);
+        }
+
+        // Keep end caps and the 16-cell central feature at native width.
+        // Duplicate two-cell side bays in pairs to extend the wall without scaling the doorway.
+        public static void Wall(Mesh mesh,int length,Vector2 a,Vector2 b,
+            float u0,float u1,float base0,float base1,float height)
+        {
+            int repeats=(length-20)/4;
+            var strip=new Strip(3+repeats*2);
+            float cursor=0;
+            void Segment(int start,int end)
+            {
+                float f0=start/24f,f1=end/24f;
+                float l=Mathf.Lerp(u0,u1,f0),r=Mathf.Lerp(u0,u1,f1);
+                var down=new Vector2(0,height);
+                var left=Vector2.Lerp(a,b,cursor/length)-down*Mathf.Lerp(base0,base1,f0);
+                cursor+=end-start;
+                var right=Vector2.Lerp(a,b,cursor/length)-down*Mathf.Lerp(base0,base1,f1);
+                strip.Add(left,right,right+down,left+down,new(l,1),new(r,1),new(r,0),new(l,0));
+            }
+            Segment(0,2);
+            for (int i=0;i<repeats;i++) Segment(2,4);
+            Segment(4,20);
+            for (int i=0;i<repeats;i++) Segment(20,22);
+            Segment(22,24);
+            strip.Write(mesh);
+        }
+    }
+}

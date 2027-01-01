@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using RogueLike25D.Rooms;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
@@ -53,29 +54,38 @@ namespace RogueLike25D.Editor
             try
             {
                 var room = UnityEngine.Object.FindAnyObjectByType<EclipseRoom>();
-                Require(room && room.PieceCount == 19,"Missing pieces");
+                Require(room && room.PieceCount >= 9,"Missing pieces");
+                var layout=ScriptableObject.CreateInstance<EclipseLayout>();
+                Require(room.ApplyLayout(layout),"Reference layout");
+                room.ResetRunner();
+                var post=room.transform.Find("Moon pedestal").GetComponent<MeshRenderer>();
+                var veil=room.transform.Find("Moonlight and dust").GetComponent<MeshRenderer>().sharedMaterial;
+                Require(!ShaderUtil.ShaderHasError(veil.shader),"Atmosphere shader");
                 var camera = Camera.main;
-                var rt = RenderTexture.GetTemporary(1672,940,24);
-                var previous = RenderTexture.active;
-                var shot = new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
-                camera.targetTexture=rt;
-                camera.Render();
-                RenderTexture.active=rt;
-                shot.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
-                shot.Apply();
-                RenderTexture.active=previous;
-                camera.targetTexture=null;
-                RenderTexture.ReleaseTemporary(rt);
-                Directory.CreateDirectory("Build");
-                File.WriteAllBytes("Build/EclipseView.png",shot.EncodeToPNG());
+                var pixels=Capture(camera,true);
                 int lit=0, pink=0;
-                foreach (var pixel in shot.GetPixels32())
+                foreach (var pixel in pixels)
                 {
                     if (pixel.g>50) lit++;
                     if (pixel.r>240 && pixel.b>240 && pixel.g<10) pink++;
                 }
                 Debug.Log($"ECLIPSE FRAME lit={lit} pink={pink}");
                 Require(lit>250000 && pink<1000,"Blank or shader error");
+                var sources=room.GetComponents<AudioSource>();
+                var wind=sources.Single(s=>s.loop);
+                var samples=new float[wind.clip.samples];
+                Require(wind.clip.GetData(samples,0) && samples.Any(s=>Math.Abs(s)>.03f) &&
+                    samples.All(s=>Math.Abs(s)<1) && Math.Abs(samples[0]-samples[samples.Length-1])<.25f,"Wind loop");
+                var centerVolume=wind.volume;
+                room.Advance(Vector2.right,850);
+                Require(wind.volume>centerVolume,"Wind increases near the edge");
+                layout.windVolume=layout.stepVolume=0;
+                Require(room.ApplyLayout(layout) && sources.All(s=>!s.isPlaying),"Local audio mute");
+                Debug.Log("ECLIPSE AUDIO OK wind loop, edge response and independent mute");
+                room.ResetRunner();
+                CheckEffects(room,camera);
+                room.ApplyLayout(layout);
+                room.ResetRunner();
                 room.Advance(Vector2.right,90);
                 Require(room.Feet.x>89 && room.Pose!=0 && camera.transform.position.x>40,"Movement");
                 // Approach the centre line. A grazing approach is allowed to slide past.
@@ -83,7 +93,6 @@ namespace RogueLike25D.Editor
                 room.Advance(new Vector2(0,1),46);
                 room.Advance(Vector2.right,640);
                 Require(Mathf.Abs(room.Feet.x-695)<.5f,"Post collision: " + room.Feet);
-                var post=room.transform.Find("Moon pedestal").GetComponent<MeshRenderer>();
                 room.Advance(Vector2.left, room.Feet.x);
                 room.Advance(new Vector2(0,-1),106);
                 room.Advance(Vector2.left,760);
@@ -94,7 +103,6 @@ namespace RogueLike25D.Editor
                 Require(post.sharedMaterial.color.a>.9f,"Occlusion reset");
                 room.Advance(new Vector2(0,1),1800);
                 Require(room.Feet.y<=385 && room.Feet.y>380,"Railing collision");
-                var layout=ScriptableObject.CreateInstance<EclipseLayout>();
                 layout.spawn=new Vector2(100,0);
                 layout.posts=new[]{new Vector2(0,350)};
                 Require(room.ApplyLayout(layout) && room.Feet==layout.spawn,"Move player out of new obstacle");
@@ -116,12 +124,120 @@ namespace RogueLike25D.Editor
                 Require(room.ApplyLayout(layout) && !post.enabled,"Disable pedestal");
                 room.Advance(new Vector2(0,1),80);
                 Require(Mathf.Abs(room.Feet.y)<.5f,"Remove collision");
+                CheckMasonry(room,layout,veil);
                 UnityEngine.Object.Destroy(layout);
                 Debug.Log("ECLIPSE LAYOUT OK move shadow light collision occlusion spawn reject disable");
-                Debug.Log("ECLIPSE PLAY OK pieces=19 movement camera pose pillar fade walls");
+                Debug.Log("ECLIPSE PLAY OK movement camera pose pillar fade walls");
                 EditorApplication.Exit(0);
             }
             catch (Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
+        }
+
+        static Color32[] Capture(Camera camera,bool save=false)
+        {
+            var rt=RenderTexture.GetTemporary(1672,940,24);
+            var previous=RenderTexture.active;
+            var target=camera.targetTexture;
+            var shot=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
+            try
+            {
+                camera.targetTexture=rt;
+                camera.Render();
+                RenderTexture.active=rt;
+                shot.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
+                shot.Apply();
+                if(save)
+                {
+                    Directory.CreateDirectory("Build");
+                    File.WriteAllBytes("Build/EclipseView.png",shot.EncodeToPNG());
+                }
+                return shot.GetPixels32();
+            }
+            finally
+            {
+                RenderTexture.active=previous;
+                camera.targetTexture=target;
+                RenderTexture.ReleaseTemporary(rt);
+                UnityEngine.Object.Destroy(shot);
+            }
+        }
+
+        static void CheckEffects(EclipseRoom room,Camera camera)
+        {
+            // Same frame, pose and camera. Change a single channel at a time.
+            var settings=ScriptableObject.CreateInstance<EclipseLayout>();
+            room.Advance(Vector2.right,45);
+            room.Advance(Vector2.right,37);
+            Color32[] Sample(int channel)
+            {
+                settings.mist=channel==0 ? 1 : 0;
+                settings.lightPower=channel==1 ? 1 : 0;
+                settings.motes=channel==2 ? 1 : 0;
+                settings.footsteps=channel==3 ? 1 : 0;
+                Require(room.ApplyLayout(settings),"Effect layout");
+                room.Advance(Vector2.zero,0);
+                return Capture(camera);
+            }
+            var baseline=Sample(-1);
+            foreach(int channel in new[]{0,1,2,3})
+            {
+                var result=Sample(channel);
+                int changed=0;
+                for(int i=0;i<result.Length;i++)
+                    if(Math.Abs(result[i].b-baseline[i].b)>3) changed++;
+                Debug.Log($"ECLIPSE EFFECT channel={channel} changed={changed}");
+                Require(changed>5,"Effect did not render: "+channel);
+            }
+            UnityEngine.Object.Destroy(settings);
+        }
+
+        static void CheckMasonry(EclipseRoom room,EclipseLayout layout,Material veil)
+        {
+            Mesh MeshOf(string name) => room.transform.Find(name).GetComponent<MeshFilter>().sharedMesh;
+            var floor=MeshOf("floor");
+            var original=floor.uv;
+            var corners=floor.vertices;
+            layout.pavingSeed++;
+            Require(room.ApplyLayout(layout) && !original.SequenceEqual(floor.uv) &&
+                corners.SequenceEqual(floor.vertices),"Seed should change only UVs");
+            layout.pavingSeed--;
+            Require(room.ApplyLayout(layout) && original.SequenceEqual(floor.uv),"Seed repeatability");
+            var strength=veil.GetVector("_Strength");
+            layout.mist=layout.lightPower=layout.motes=layout.footsteps=0;
+            Require(strength!=Vector4.zero && room.ApplyLayout(layout) &&
+                veil.GetVector("_Strength")==Vector4.zero,"Atmosphere controls");
+            int joins=0;
+            foreach(EclipseLayout.Span cols in Enum.GetValues(typeof(EclipseLayout.Span)))
+            foreach(EclipseLayout.Span rows in Enum.GetValues(typeof(EclipseLayout.Span)))
+            {
+                layout.columns=cols;
+                layout.rows=rows;
+                Require(room.ApplyLayout(layout),"Resize");
+                var g=layout.Grid;
+                var pts=floor.vertices;
+                Require(pts.Length==g.Columns*g.Rows*4,"Tile count");
+                for(int i=0;i<g.Columns;i++)
+                for(int j=0;j<g.Rows;j++)
+                {
+                    int p=(i*g.Rows+j)*4;
+                    void Join(int a,int b,int c,int d)
+                    {
+                        Require(pts[a]==pts[b] && pts[c]==pts[d],"Gap between tiles");
+                        joins++;
+                    }
+                    if(i+1<g.Columns) Join(p+1,p+4*g.Rows,p+2,p+4*g.Rows+3);
+                    if(j+1<g.Rows) Join(p+3,p+4,p+2,p+5);
+                }
+                foreach(var name in new[]{"gate","moon","rail"})
+                {
+                    var wall=MeshOf(name).vertices;
+                    for(int i=4;i<wall.Length;i+=4)
+                        Require(Mathf.Abs(wall[i].x-wall[i-3].x)<.001f,"Wall gap");
+                }
+                room.Advance(Vector2.right,2800);
+                Require(g.Inside(room.Feet,65.98f) && !g.Inside(room.Feet,67),"Moving boundary");
+            }
+            Debug.Log($"ECLIPSE MASONRY OK sizes=16 sharedEdges={joins} seed walls environment bounds");
         }
     }
 }
