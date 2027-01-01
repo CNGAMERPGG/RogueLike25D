@@ -1,0 +1,183 @@
+using System;
+using System.IO;
+using System.Linq;
+using RogueLike25D.Rooms;
+using UnityEditor;
+using UnityEngine;
+
+namespace RogueLike25D.Editor
+{
+    public sealed class MoonForgeWorkspace : EditorWindow
+    {
+        [MenuItem("MoonForge/房间工作区")]
+        static void Open()=>GetWindow<MoonForgeWorkspace>("房间工作区");
+
+        readonly MoonForgeCanvas canvas=new();
+        MoonForgeDrafts drafts;
+        SerializedObject fields;
+        string titleText="新房间",notice="";
+        Vector2 scroll;
+        string[] files=Array.Empty<string>();
+        bool error;
+        double flushAt;
+        static string Rooms=>Path.GetFullPath(Path.Combine(Application.dataPath,"../Design/MapEditor/Rooms"));
+
+        void OnEnable()
+        {
+            minSize=new Vector2(480,490);
+            try
+            {
+                drafts=new MoonForgeDrafts(Path.GetFullPath(Path.Combine(Application.dataPath,"../Library/MoonForge")));
+                fields=new SerializedObject(drafts.Layout);
+                RefreshFiles();
+                if(drafts.Recovered) Info("草稿异常，已从上一版恢复。原文件会单独保留。");
+            }
+            catch(Exception ex) { Fail(ex); }
+        }
+
+        void OnDisable()
+        {
+            if(drafts==null) return;
+            try { drafts.Record(); drafts.Flush(); }
+            catch(Exception ex) { Debug.LogError("房间草稿写入失败 "+ex.Message); }
+            fields?.Dispose();
+            drafts.Dispose();
+            drafts=null;
+        }
+
+        void RefreshFiles()=>files=Directory.Exists(Rooms)
+            ? Directory.GetFiles(Rooms,"*.json").OrderBy(s=>s).ToArray() : Array.Empty<string>();
+        void Info(string text) { notice=text; error=false; }
+        void Fail(Exception ex) { notice=ex.Message; error=true; }
+
+        void Update()
+        {
+            if(drafts==null || !drafts.Pending || EditorApplication.timeSinceStartup<flushAt) return;
+            try { drafts.Flush(); }
+            catch(Exception ex) { Fail(ex); flushAt=EditorApplication.timeSinceStartup+3; }
+            Repaint();
+        }
+
+        void Record()
+        {
+            drafts.Record();
+            flushAt=EditorApplication.timeSinceStartup+.45;
+            Info("");
+        }
+
+        void ResetView(string text,bool keepView=false)
+        {
+            canvas.Reset(keepView);
+            GUI.FocusControl(null);
+            fields.Update();
+            Info(text);
+            Repaint();
+        }
+
+        void OnGUI()
+        {
+            try
+            {
+                if(drafts!=null && fields!=null) Draw();
+            }
+            catch(Exception ex) when(!(ex is ExitGUIException)) { Fail(ex); }
+            if(notice.Length!=0) EditorGUILayout.HelpBox(notice,error ? MessageType.Error : MessageType.Info);
+        }
+
+        void Draw()
+        {
+            var layout=drafts.Layout;
+            using(new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
+            {
+                int next=EditorGUILayout.Popup(drafts.Index,drafts.Names,EditorStyles.toolbarPopup);
+                if(next!=drafts.Index)
+                {
+                    drafts.Switch(next);
+                    ResetView("已切换草稿");
+                }
+                GUILayout.Label(drafts.Pending ? "待写入" : "本地草稿",EditorStyles.miniLabel);
+                using(new EditorGUI.DisabledScope(!drafts.CanUndo))
+                    if(GUILayout.Button("撤销",EditorStyles.toolbarButton)) { drafts.History(false); ResetView("已撤销",true); }
+                using(new EditorGUI.DisabledScope(!drafts.CanRedo))
+                    if(GUILayout.Button("重做",EditorStyles.toolbarButton)) { drafts.History(true); ResetView("已重做",true); }
+                using(new EditorGUI.DisabledScope(!drafts.HasBackup || drafts.Pending))
+                    if(GUILayout.Button(new GUIContent("恢复工作区上版","切换所有草稿到上一次本地写入前的状态，再点一次可还原"),EditorStyles.toolbarButton))
+                    {
+                        drafts.RestoreBackup();
+                        ResetView("已恢复整个工作区。再点一次可切回。");
+                    }
+            }
+            using(new EditorGUILayout.HorizontalScope())
+            {
+                titleText=EditorGUILayout.TextField(titleText,GUILayout.MinWidth(60));
+                if(GUILayout.Button("新建")) { drafts.Add(titleText); ResetView("已新建"); }
+                if(GUILayout.Button("复制草稿")) { drafts.Add(titleText,layout); ResetView("已复制"); }
+                if(GUILayout.Button("从游戏布局复制"))
+                {
+                    var saved=Resources.Load<EclipseLayout>("EclipseRoom/Layout");
+                    if(!saved) throw new FileNotFoundException("没有找到游戏布局");
+                    drafts.Add("游戏布局",saved);
+                    ResetView("已复制到工作区，原资源不受影响");
+                }
+            }
+            using(new EditorGUILayout.HorizontalScope())
+            {
+                string[] options=new[]{"从 JSON 打开为新草稿"}.Concat(files.Select(f=>Path.GetFileName(f))).ToArray();
+                int i=EditorGUILayout.Popup(0,options);
+                if(i>0)
+                {
+                    var file=files[i-1];
+                    if(new FileInfo(file).Length>262144) throw new InvalidDataException("布局文件过大");
+                    var parsed=EclipseLayoutFile.Read(File.ReadAllText(file));
+                    try { drafts.Add(Path.GetFileNameWithoutExtension(file),parsed); }
+                    finally { DestroyImmediate(parsed); }
+                    ResetView("已读取，保存会生成新文件");
+                }
+                if(GUILayout.Button("刷新",GUILayout.Width(48))) RefreshFiles();
+                if(GUILayout.Button("另存房间",GUILayout.Width(90)))
+                {
+                    string file=drafts.Publish(Rooms);
+                    RefreshFiles();
+                    Info("已保存 "+Path.GetFileName(file));
+                }
+            }
+            if(canvas.Draw(layout,Mathf.Clamp(position.height*.39f,156,480))) Record();
+            using(new EditorGUILayout.HorizontalScope())
+            {
+                if(layout.pattern!=EclipseLayout.Pattern.Manual && GUILayout.Button("将预设转为可编辑柱位"))
+                {
+                    layout.posts=(Vector2[])layout.Positions(layout.pattern).Clone();
+                    layout.pattern=EclipseLayout.Pattern.Manual;
+                    Record();
+                }
+                var room=Application.isPlaying ? UnityEngine.Object.FindAnyObjectByType<EclipseRoom>() : null;
+                using(new EditorGUI.DisabledScope(!room))
+                {
+                    if(GUILayout.Button("Play 临时试玩"))
+                    {
+                        if(!room.TryLayout(layout)) throw new InvalidDataException("布局无效，请按下方提示修正");
+                        Info("正在试玩草稿，未改动游戏布局");
+                    }
+                    if(GUILayout.Button("返回游戏布局"))
+                    {
+                        if(!room.Preview(null)) throw new InvalidDataException("当前游戏布局无效");
+                        Info("已恢复游戏布局");
+                    }
+                }
+            }
+            if(!layout.Validate(out var reason)) EditorGUILayout.HelpBox(reason+"。可保留草稿，修正后才能另存或试玩。",MessageType.Warning);
+            using var pane=new EditorGUILayout.ScrollViewScope(scroll);
+            scroll=pane.scrollPosition;
+            fields.Update();
+            var p=fields.GetIterator();
+            bool enter=true;
+            while(p.NextVisible(enter))
+            {
+                enter=false;
+                if(p.propertyPath=="m_Script" || (p.propertyPath=="posts" && layout.pattern!=EclipseLayout.Pattern.Manual)) continue;
+                EditorGUILayout.PropertyField(p,true);
+            }
+            if(fields.ApplyModifiedPropertiesWithoutUndo()) Record();
+        }
+    }
+}

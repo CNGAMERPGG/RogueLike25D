@@ -56,6 +56,14 @@ namespace RogueLike25D.Editor
                 var room = UnityEngine.Object.FindAnyObjectByType<EclipseRoom>();
                 Require(room && room.PieceCount >= 9,"Missing pieces");
                 var camera = Camera.main;
+                if(SessionState.GetBool(WorkspaceKey,false))
+                {
+                    SessionState.SetBool(WorkspaceKey,false);
+                    CheckWorkspace(room);
+                    CheckLayoutFile(room,camera);
+                    EditorApplication.Exit(0);
+                    return;
+                }
                 Capture(camera,"EclipseView");
                 CheckLayoutFile(room,camera);
                 CheckPatterns(room);

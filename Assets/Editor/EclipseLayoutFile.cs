@@ -103,7 +103,7 @@ namespace RogueLike25D.Editor
             l.stepVolume=脚步声;
         }
 
-        internal static void Import(string text,EclipseLayout target,EclipseRoom tryInRoom=null)
+        internal static EclipseLayout Read(string text)
         {
             if(string.IsNullOrWhiteSpace(text) || text.Length>65536)
                 throw new InvalidDataException("请提供 1 至 65536 个字符的布局 JSON");
@@ -116,13 +116,27 @@ namespace RogueLike25D.Editor
             {
                 file.Fill(test);
                 if(!test.Validate(out var error)) throw new InvalidDataException(error);
+                return test;
+            }
+            catch
+            {
+                UnityEngine.Object.DestroyImmediate(test);
+                throw;
+            }
+        }
+
+        internal static void Import(string text,EclipseLayout target,EclipseRoom tryInRoom=null)
+        {
+            var test=Read(text);
+            try
+            {
                 if(tryInRoom)
                 {
                     if(!tryInRoom.TryLayout(test)) throw new InvalidDataException("当前房间无法使用此布局");
                     return;
                 }
                 Undo.RecordObject(target,"导入月蚀圣堂布局");
-                file.Fill(target);
+                JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(test),target);
                 EditorUtility.SetDirty(target);
             }
             finally { UnityEngine.Object.DestroyImmediate(test); }
