@@ -14,7 +14,7 @@ namespace RogueLike25D.Editor
                 if(!r.sharedMaterial.HasProperty("_MainTex")) continue;
                 var tex=r.sharedMaterial.mainTexture;
                 Require(!tex || tex==Texture2D.whiteTexture ||
-                    tex.name.StartsWith("Luna/") && tex.filterMode==FilterMode.Point,"Old surface "+r.name+" "+tex?.name);
+                    (tex.name.StartsWith("Luna/") || tex.name is "Nocturne" or "Transept" or "Architecture" or "Chambers") && tex.filterMode==FilterMode.Point,"Old surface "+r.name+" "+tex?.name);
             }
         }
 
@@ -47,76 +47,60 @@ namespace RogueLike25D.Editor
             }
             var route=modules.Generate(EclipseRoom.FirstRun());
             Require(room.StartJourney(route),"Start journey");
-            var renderers=room.GetComponentsInChildren<MeshRenderer>();
             CheckPixelArt(room);
-            var image=Capture(Camera.main,"P09-Compass");
-            Require(image.Count(c=>c.b>65)>100000,"Compass render");
-            var gates=renderers.Where(r=>r.enabled && r.name=="Room marker").ToArray();
-            Require(gates.Length==4,"Four exits");
-            var initial=EclipseRoom.Chamber(route,0);
-            for(int i=0;i<4;i++)
+            var d=room.District;
+            var textures=room.GetComponentsInChildren<MeshRenderer>().Where(r=>r.enabled && r.sharedMaterial.HasProperty("_MainTex"))
+                .Select(r=>r.sharedMaterial.mainTexture?.name).ToArray();
+            foreach(var tex in new[]{"Nocturne","Transept","Architecture","Chambers"})
+                Require(textures.Contains(tex),"Missing "+tex);
+            Require(d.halls.Select(h=>h.style).Distinct().Count()==9,"Shape variations");
+            Capture(Camera.main,"P09F-Sanctuary");
+            void Walk(Vector2 target)
             {
-                var m=initial.plan.标记[i];
-                Vector2 edge=EclipseBorder.DoorCenter(initial.plan,m);
-                Vector3 anchor=gates[i].transform.localPosition;
-                var v=gates[i].GetComponent<MeshFilter>().sharedMesh.vertices;
-                Vector2 span=new Vector2(v[2].x-v[3].x,v[3].y-v[2].y);
-                Require(new Vector2(anchor.x,-anchor.y)==edge &&
-                    span==new Vector2(45,m.Normal.x!=0 ? -18.75f : 18.75f)*m.门宽,"Threshold "+m.朝向);
-            }
-            Object.DestroyImmediate(initial);
-            void Walk(EclipseLayout l,EclipsePoint goal)
-            {
-                var nav=new EclipseWalk(l.plan,l.posts);
-                var dest=l.plan.Center(goal.Cell);
-                foreach(var point in nav.Path(room.Feet,dest))
+                for(int i=0;i<350;i++)
                 {
-                    var d=point-room.Feet;
-                    room.Advance(d.normalized,d.magnitude,0);
+                    var diff=target-room.Feet;
+                    if(diff.magnitude<.05f) return;
+                    var camera=Camera.main.transform.position;
+                    var pos=room.Feet;
+                    room.Advance(diff.normalized,Mathf.Min(12,diff.magnitude),.04f);
+                    Require((room.Feet-pos).magnitude<=12.1f && Vector3.Distance(camera,Camera.main.transform.position)<=12.1f,"Jump");
                 }
-                Require(Vector2.Distance(room.Feet,dest)<.1f,"Reach "+goal.名称);
+                throw new System.Exception("Blocked "+room.Feet+" towards "+target);
             }
-            void Cross(int to,bool allowed=true)
+            Walk(d.Center(0));
+            int crossed=0;
+            foreach(var b in d.bridges.Where(v=>v.a==0 && !v.seal))
             {
-                int from=room.RoomIndex;
-                var l=EclipseRoom.Chamber(route,from,-1,room.HasKey);
-                Walk(l,l.plan.标记.First(m=>m.名称=="通道"+to));
-                Require(room.TryExit()==allowed && room.RoomIndex==(allowed ? to : from),"Travel "+from+" to "+to);
-                Object.DestroyImmediate(l);
-                if(!allowed) return;
-                var other=EclipseRoom.Chamber(route,to,from,room.HasKey);
-                var back=other.plan.标记.First(m=>m.名称=="通道"+from);
-                Require(other.plan.Cell(room.Feet)==back.Part(1)-back.Normal*2 && !room.TryExit(),"Entry side");
-                Object.DestroyImmediate(other);
+                Walk(d.Corner(b.start)+.5f*(d.Corner(b.start+b.step*b.length)-d.Corner(b.start)));
+                if(crossed++==0) Capture(Camera.main,"P09F-Bridge");
+                Walk(d.Center(b.b));
+                Require(room.RoomIndex==b.b && !room.TryExit() && room.District==d,"No reload");
+                if(crossed==1) Capture(Camera.main,"P09F-Annex");
+                Walk(d.Center(0));
+                Require(room.RoomIndex==0,"Return");
             }
-            foreach(int next in route.房间[0].出口) { Cross(next); Cross(0); }
-            int key=System.Array.FindIndex(route.房间,n=>n.类型=="钥匙");
-            int boss=System.Array.FindIndex(route.房间,n=>n.类型=="首领");
-            int before=route.房间[boss].出口.Single();
-            Require(room.StartJourney(route,before),"Locked approach");
-            Cross(boss,false);
-            Require(room.StartJourney(route,key),"Key chamber");
-            var keyRoom=EclipseRoom.Chamber(route,key);
-            Walk(keyRoom,keyRoom.plan.标记.First(m=>m.名称=="月钥"));
-            Object.DestroyImmediate(keyRoom);
-            Require(room.HasKey,"Collect");
-            // Walk the actual graph from the key through the previously locked gate.
-            var parent=Enumerable.Repeat(-1,route.房间.Length).ToArray();
-            var q=new System.Collections.Generic.Queue<int>();
-            q.Enqueue(key); parent[key]=key;
-            while(q.Count>0)
-            {
-                int at=q.Dequeue();
-                foreach(int n in route.房间[at].出口)
-                    if(parent[n]<0) { parent[n]=at; q.Enqueue(n); }
-            }
-            var path=new System.Collections.Generic.Stack<int>();
-            for(int n=boss;n!=key;n=parent[n]) path.Push(n);
-            foreach(int n in path) Cross(n);
-            Require(room.HasKey && room.RoomIndex==boss,"Key persisted");
-            Capture(Camera.main,"P09-Vault");
-            Require(room.Preview(null),"Reset journey");
-            Debug.Log("ECLIPSE P09 OK seeds=256 compass=4 returns=4 locked key boss pixels");
+            Require(crossed>=2,"Multiple paths");
+            var key=System.Array.FindIndex(route.房间,n=>n.类型=="钥匙");
+            Require(room.StartJourney(route,key),"Key start");
+            d=room.District;
+            var walk=new EclipseWalk(d.plan,d.posts);
+            var seal=d.bridges.First(b=>b.seal);
+            bool Open()=>walk.Clear(d.plan.Center(seal.At(-1,0)),d.plan.Center(seal.At(1,0)));
+            Require(!Open(),"Closed");
+            Walk(d.plan.Center(d.halls[key].center));
+            Require(room.HasKey && Open(),"Key opens passage");
+            var fork=modules.Generate(new Recipe{模式="冒险路线",房间数=8,分支率=100});
+            Require(room.StartJourney(fork),"Fork start");
+            var forkMap=room.District;
+            Walk(forkMap.Center(0));
+            Walk(forkMap.Center(1));
+            var back=forkMap.bridges.First(b=>b.a==0 && b.b==1);
+            Require(room.RoomIndex==1 && !new EclipseWalk(forkMap.plan,forkMap.posts).Clear(
+                forkMap.plan.Center(back.At(back.length-2,0)),forkMap.plan.Center(back.At(back.length,0))),"One way");
+            Walk(forkMap.Center(fork.房间[1].出口[0]));
+            Require(room.RoomIndex==fork.房间[1].出口[0],"Merge");
+            Debug.Log($"ECLIPSE_DISTRICT halls={d.halls.Length} bridges={d.bridges.Count} roundTrips={crossed} props={d.posts.Length}");
         }
     }
 }

@@ -85,9 +85,12 @@ namespace RogueLike25D.Rooms
                     : EclipseDressing.Tile(plan,x,y,seed,accents);
                 if(plan!=null)
                 {
-                    float l=tile/19f,r=(tile+1)/19f;
+                    int sample=tile%16;
+                    float l=(sample%4)*.125f+.001f,r=l+.123f,topV=1-(sample/4)*.125f-.001f;
+                    float lowV=topV-.123f;
+                    if(tile>=15) { l=.681f; r=.819f; topV=.319f; lowV=.181f; }
                     strip.Add(grid.Corner(x,y),grid.Corner(x+1,y),grid.Corner(x+1,y+1),grid.Corner(x,y+1),
-                        new(l,1),new(r,1),new(r,0),new(l,0));
+                        new(l,topV),new(r,topV),new(r,lowV),new(l,lowV));
                     Vector2 down=new(0,52),corner=grid.Corner(x+1,y+1);
                     void Face(Vector2 a,Vector2 b)=>faces.Add(a,b,b+down,a+down,new(0,1),new(1,1),new(1,0),new(0,0));
                     if(!plan.Has(x+1,y)) Face(corner,grid.Corner(x+1,y));

@@ -78,6 +78,9 @@ Shader "MoonForge/SanctuaryAtmosphere"
                     float fog=0;
                     if (edge>-105 && edge<125 && front>0 && _Strength.x>0)
                         fog=clouds(p,t)*saturate(1-abs(edge-14)*.009)*.39*_Strength.x;
+                    // Interior mist drifts through the district independently of its outer bounds.
+                    if (_Travel.z>.5 && _Strength.x>0)
+                        fog+=clouds(p*.74,t)*smoothstep(.28,.82,noise(p*.002+float2(.016*t,0)))*.125*_Strength.x;
                     float beam=p.x+.38*p.y;
                     float shafts=(smoothstep(.83,1,noise(float2(beam*.008,t*.04)))+
                         .26*smoothstep(.55,1,noise(float2(beam*.02,t*.07))))*

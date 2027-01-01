@@ -59,7 +59,8 @@ namespace RogueLike25D.Editor
         }
 
         void RefreshFiles()=>files=Directory.Exists(Rooms)
-            ? Directory.GetFiles(Rooms,"*.json").OrderBy(s=>s).ToArray() : Array.Empty<string>();
+            ? Directory.GetFiles(Rooms,"*.json").Where(path=>Path.GetFileNameWithoutExtension(path) is not
+                ("01-QuietNave" or "02-Moonwalk" or "03-RitualRing" or "04-JadeFire" or "05-FourStarts" or "06-MoonSeal" or "07-MoonCourt")).OrderBy(s=>s).ToArray() : Array.Empty<string>();
         void Info(string text) { notice=text; error=false; }
         void Fail(Exception ex) { notice=ex.Message; error=true; }
 
@@ -154,12 +155,6 @@ namespace RogueLike25D.Editor
                     ResetView("已打开为独立草稿");
                 });
             menu.AddSeparator("");
-            Item("从游戏布局复制",()=>{
-                var saved=Resources.Load<EclipseLayout>("EclipseRoom/Layout");
-                if(!saved) throw new FileNotFoundException("没有找到游戏布局");
-                drafts.Add("游戏布局",saved);
-                ResetView("已复制");
-            });
             if(drafts.HasBackup && !drafts.Pending) Item("恢复整个工作区上版",()=>{
                 drafts.RestoreBackup(); ResetView("已恢复工作区，再点一次可还原");
             });

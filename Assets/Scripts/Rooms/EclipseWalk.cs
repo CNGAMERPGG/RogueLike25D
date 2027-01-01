@@ -43,12 +43,12 @@ namespace RogueLike25D.Rooms
                 float u=length==0 ? 0 : Mathf.Clamp01(Vector2.Dot(p-from,delta)/length);
                 if((from+u*delta-p).sqrMagnitude<EclipseLayout.Clearance*EclipseLayout.Clearance) return false;
             }
-            var a=plan.Coordinates(from);
+            Vector2 a=plan.Coordinates(from);
             var b=plan.Coordinates(to);
             for(int y=(int)(Mathf.Min(a.y,b.y)-pad);y<=(int)(Mathf.Max(a.y,b.y)+pad);y++)
             for(int x=(int)(Mathf.Min(a.x,b.x)-pad);x<=(int)(Mathf.Max(a.x,b.x)+pad);x++)
             {
-                if(plan.Has(x,y)) continue;
+                if(plan.Walkable(x,y)) continue;
                 float lo=0,hi=1;
                 if(Axis(a.x,b.x-a.x,x-pad,x+1+pad,ref lo,ref hi) &&
                     Axis(a.y,b.y-a.y,y-pad,y+1+pad,ref lo,ref hi)) return false;

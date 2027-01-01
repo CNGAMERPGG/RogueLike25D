@@ -45,6 +45,11 @@ namespace RogueLike25D.Rooms
         [DataMember] public string 房间类型="战斗";
         [DataMember] public EclipsePostRule[] 物件规则=Array.Empty<EclipsePostRule>();
         public EclipsePostRule Rule(int i)=>i>=0 && i<(物件规则?.Length ?? 0) ? 物件规则[i] : default;
+        [NonSerialized] HashSet<Vector2Int> _rails;
+        internal HashSet<Vector2Int> rails=>_rails??=new();
+        [NonSerialized] HashSet<Vector2Int> _barriers;
+        internal HashSet<Vector2Int> barriers=>_barriers??=new();
+        internal bool Walkable(int x,int y)=>Has(x,y) && (barriers.Count==0 || !barriers.Contains(new Vector2Int(x,y)));
         public int Width=>Height>0 ? 地形[0]?.Length ?? 0 : 0;
         public int Height=>地形?.Length ?? 0;
         public EclipseGrid Grid=>new(Width,Height);

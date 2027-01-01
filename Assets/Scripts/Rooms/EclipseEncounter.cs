@@ -19,7 +19,7 @@ namespace RogueLike25D.Rooms
 
         void ConfigureEncounter(EclipseLayout data)
         {
-            plan=data.Custom ? JsonUtility.FromJson<EclipsePlan>(JsonUtility.ToJson(data.plan)) : null;
+            plan=District!=null ? District.plan : data.Custom ? JsonUtility.FromJson<EclipsePlan>(JsonUtility.ToJson(data.plan)) : null;
             walk=plan==null ? null : new EclipseWalk(plan,posts);
             if(plan!=null)
             {
@@ -116,12 +116,6 @@ namespace RogueLike25D.Rooms
                 for(int k=0;k<m.门宽;k++)
                     if(m.Part(k)==plan.Cell(feet))
                     {
-                        if(Journey!=null)
-                        {
-                            if(!Travel(m.名称)) return false;
-                            ExitRequested?.Invoke(m.名称);
-                            return true;
-                        }
                         ExitId=m.名称;
                         pools[i].sharedMaterial.color=new Color(.13f,1,.63f,1);
                         pools[i].transform.localScale=new Vector3(2,2,1);
@@ -135,6 +129,7 @@ namespace RogueLike25D.Rooms
 
         void Touch()
         {
+            if(District!=null) TrackHall();
             for(int i=0;i<plan.标记.Length;i++)
             {
                 var m=plan.标记[i];

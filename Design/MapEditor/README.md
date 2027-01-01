@@ -28,7 +28,9 @@
 
 ## 1. 地图数据独立于美术资源
 
-P09 的像素路线用 [LunaPalette.json](../../Assets/Resources/EclipseRoom/LunaPalette.json) 统一生成建筑、角色、门和装饰。房间出口沿墙面投影，门槛长度来自实际洞宽，箭头由出口法线决定。运行时在路线数据与场景间用 `EclipseJourney` 转换。操作见[阶段计划](PLAN.md)。
+P09-F 由 `EclipseDistrict` 把路线投影成同一层的房间、石桥与通行区域。`EclipseCathedral` 按房型和种子摆放美术。新套图 Nocturne、Transept 与既有 Architecture、Chambers 共用点采样、投影与光照。调色板 [LunaPalette.json](../../Assets/Resources/EclipseRoom/LunaPalette.json) 控制程序绘制的角色和细部，不会自动重绘图集。见[阶段计划](PLAN.md)。
+
+连续地图的房间以角色视野为尺度，边界外也要有建筑层次。相邻房间必须有能实际走过的连接段，移动期间保留坐标、镜头与关卡状态。布局、轮廓、陈设和主题焦点分开变化。旧地图退出默认生成，已制作的高精度单件按风格复用。
 
 地图记录物件类型、位置、朝向、占地和玩法属性。风格包负责把物件类型对应到具体素材。例如，地图只需记录一根占地 2×2 格的石柱，像素包和手绘包各自提供柱子的外观。
 

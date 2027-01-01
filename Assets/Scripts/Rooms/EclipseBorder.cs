@@ -33,6 +33,7 @@ namespace RogueLike25D.Rooms
             {
                 var normal=Normals[side];
                 if(plan.Has(cell+normal)) return;
+                if(side<2 && plan.rails.Contains(cell)) side=3-side;
                 bool gap=holes.TryGetValue((cell,normal),out var door);
                 Edges.Add(new Edge(a,b,side,gap));
                 if(!gap) counts[side]++;
@@ -43,11 +44,12 @@ namespace RogueLike25D.Rooms
                     if(!holes.TryGetValue((cell+tangent,normal),out var after) || after!=door) Joints[b]=Joint.Jamb;
                 }
             }
-            for(int y=0;y<=plan.Height;y++)
+            for(int y=0;y<=plan.Height;++y)
             for(int x=0;x<=plan.Width;x++)
             {
                 var c=new Vector2Int(x,y);
                 bool a=plan.Has(c),b=plan.Has(c-X),d=plan.Has(c-Y),e=plan.Has(c-X-Y);
+                if(!a && !b && !d && !e) continue;
                 int n=(a?1:0)+(b?1:0)+(d?1:0)+(e?1:0);
                 if(!Joints.ContainsKey(c))
                 {
@@ -84,12 +86,14 @@ namespace RogueLike25D.Rooms
                 var a=World(edge.A);
                 var b=World(edge.B);
                 // Texture columns follow the projected tangent. The bottom edge is the exact seam.
-                int period=rail ? 2 : 4;
+                int period=rail ? 2 : 6;
                 int index=(side==0 || side==3 ? grid.Rows-edge.A.y : edge.A.x)%period;
                 float u=index/(float)period,v=(index+1f)/period;
+                if(!rail) { u=.502f+.496f*u; v=.502f+.496f*v; }
                 var rise=new Vector2(0,rail ? 0 : 210);
                 var drop=new Vector2(0,rail ? 105 : 0);
-                walls[side].Add(a-rise,b-rise,b+drop,a+drop,new(u,1),new(v,1),new(v,0),new(u,0));
+                float bottom=rail ? 0 : .502f;
+                walls[side].Add(a-rise,b-rise,b+drop,a+drop,new(u,1),new(v,1),new(v,bottom),new(u,bottom));
                 var lift=new Vector2(0,rail ? 9 : 5);
                 Block(rim,a-lift,b-lift,b,a);
             }

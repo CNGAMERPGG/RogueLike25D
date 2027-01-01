@@ -135,8 +135,8 @@ namespace RogueLike25D.Rooms
             }
             PixelMaterial(rimLayer,pixels.Stone);
             PixelMaterial(capLayer,pixels.Stone,1.2f);
-            PixelMaterial(surfaces[0],pixels.Tiles);
-            for(int i=1;i<=4;i++) PixelMaterial(surfaces[i],i<=2 ? pixels.Wall : pixels.Rail,i%2==0 ? .87f : 1);
+            PixelMaterial(surfaces[0],transept);
+            for(int i=1;i<=4;i++) PixelMaterial(surfaces[i],i<=2 ? transept : pixels.Rail,i%2==0 ? .87f : 1);
             rimLayer.enabled=capLayer.enabled=true;
             // Paint the silhouettes behind the floor so walls inside a pit never cover players.
             for(int i=1;i<=4;i++) surfaces[i].sortingOrder=i<=2 ? -221+i : -209+i;
@@ -215,6 +215,7 @@ namespace RogueLike25D.Rooms
             view=camera;
             shader = Resources.Load<Shader>("EclipseRoom/Layer");
             pixels=new EclipsePixels(owned);
+            LoadCathedral();
             Surface(0,"floor",-200);
             Surface(1,"gate",-150);
             Surface(2,"moon",-149);
@@ -259,6 +260,7 @@ namespace RogueLike25D.Rooms
         public void ResetRunner()
         {
             feet=spawn;
+            District?.Reset(RoomIndex,HasKey);
             RestartEncounter();
             zoom=1;
             stride=0;
@@ -274,9 +276,11 @@ namespace RogueLike25D.Rooms
             return source && ApplyPattern(source,source.pattern);
         }
 
-        bool ApplyPattern(EclipseLayout source,EclipseLayout.Pattern choice)
+        bool ApplyPattern(EclipseLayout source,EclipseLayout.Pattern choice,EclipseDistrict generated=null)
         {
-            if (!source.Validate(choice,out _)) return false;
+            if(generated==null && !source.Validate(choice,out _)) return false;
+            District=generated;
+            ClearScenery();
             medallion.enabled=false;
             Journey=null;
             HasKey=false;
@@ -311,16 +315,20 @@ namespace RogueLike25D.Rooms
                 if (!active) continue;
                 if(source.Custom)
                 {
-                    PixelMaterial(pillars[i],pixels.Post);
-                    pillars[i].transform.localScale=new Vector3(.8f,1,1);
+                    BindFurniture(pillars[i],i,source);
                 }
-                else skin.Bind(pillars[i],"pillar",0,set==EclipseLayout.Set.Default ? -1 : ((int)set-1)*4+i%4);
+                else
+                {
+                    pillars[i].transform.localScale=Vector3.one;
+                    skin.Bind(pillars[i],"pillar",0,set==EclipseLayout.Set.Default ? -1 : ((int)set-1)*4+i%4);
+                }
                 pillars[i].transform.localPosition=bases[i].transform.localPosition=
                     lights[i].transform.localPosition=World(posts[i]);
                 if (Vector2.Distance(feet,posts[i])<EclipseLayout.Clearance) feet=spawn;
             }
             ConfigureEncounter(source);
-            flames.Configure(skin.Theme,pillars,stairs.Lanterns,set==EclipseLayout.Set.Default);
+            if(source.Custom) DressCathedral();
+            flames.Configure(skin.Theme,pillars,stairs.Lanterns,!source.Custom && set==EclipseLayout.Set.Default);
             flames.Tick(0,air.Settings.y);
             return true;
         }
@@ -425,7 +433,7 @@ namespace RogueLike25D.Rooms
             int after=(int)((stride+interval*.5f)/interval);
             int foot=before==after ? -1 : 1-after%2;
             stride%=2*interval;
-            bool carpet=decor.OnCarpet(feet);
+            bool carpet=District!=null ? plan.rails.Contains(plan.Cell(feet)) : decor.OnCarpet(feet);
             air.Tick(visible,carpet ? -1 : foot);
             decor.Animate(Time.time);
             decor.Disturb(feet,feet-old,seconds);
@@ -447,11 +455,12 @@ namespace RogueLike25D.Rooms
                 float weight=Mathf.Clamp01(1-delta.magnitude/350);
                 ray+=new Vector2(-delta.x,delta.y*.5f).normalized*(weight*.74f);
                 pillars[i].sortingOrder=delta.y>0 ? 10 : -20;
-                pillars[i].sharedMaterial.color = new Color(1,1,1,
+                pillars[i].sharedMaterial.color = new Color(.96f,.94f,1,
                     delta.y>0 && delta.y<158 && Mathf.Abs(delta.x)<83 ? .38f : 1);
                 lights[i].sharedMaterial.color=new Color(lightTint.r,lightTint.g,lightTint.b,air.Brightness(delta,i));
             }
             flames.Tick(seconds,air.Settings.y);
+            AnimateScenery(seconds);
             float clearance=Mathf.Min(-grid.Progress(feet),grid.Rows*.5f-Mathf.Abs(grid.Side(feet)));
             clearance=Mathf.Min(clearance,grid.Progress(feet)+grid.Columns)*2*EclipseGrid.Dy;
             float opacity=air.Settings.y*.53f*Mathf.InverseLerp(66,158,clearance);
@@ -466,8 +475,8 @@ namespace RogueLike25D.Rooms
             }
             if(plan!=null)
             {
-                view.orthographicSize=plan.镜头半高*zoom;
-                view.transform.position=plan.固定镜头 ? new Vector3(0,0,-10) : new Vector3(visible.x,60-visible.y,-10);
+                view.orthographicSize=District==null ? plan.镜头半高*zoom : Mathf.Min(410f,740f/Mathf.Max(1,view.aspect))*zoom;
+                view.transform.position=plan.固定镜头 ? new Vector3(0,0,-10) : new Vector3(visible.x,45-visible.y,-10);
                 return;
             }
             view.orthographicSize=470*zoom;

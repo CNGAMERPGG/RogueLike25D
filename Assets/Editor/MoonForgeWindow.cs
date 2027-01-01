@@ -32,7 +32,7 @@ namespace RogueLike25D.Editor
         {
             if(!room.StartJourney(route,index)) throw new InvalidDataException("路线载入失败");
             observed=selected=index;
-            notice="已开始新路线，在门槛按 E 切换房间";
+            notice="已开始新路线，沿铺毯石桥直接走入相邻房间";
         }
         void Rebuild()
         {
@@ -175,8 +175,8 @@ namespace RogueLike25D.Editor
 
         void Graph(float available)
         {
-            bool grid=recipe.模式!="冒险路线";
-            var nodes=route.房间.Select(n=>grid ? new Node(n.x-n.y,n.x+n.y){类型=n.类型,出口=n.出口} : n).ToArray();
+            var cells=EclipseDistrict.Coordinates(route);
+            var nodes=route.房间.Select((n,i)=>new Node(cells[i].x-cells[i].y,cells[i].x+cells[i].y){类型=n.类型,出口=n.出口}).ToArray();
             int minX=nodes.Min(n=>n.x),minY=nodes.Min(n=>n.y);
             float width=(nodes.Max(n=>n.x)-minX+1)*92,height=(nodes.Max(n=>n.y)-minY+1)*60;
             Vector2 Center(Node n)=>new((n.x-minX)*92+46,(n.y-minY)*60+30);
