@@ -94,6 +94,30 @@ namespace RogueLike25D.Editor
                 Require(post.sharedMaterial.color.a>.9f,"Occlusion reset");
                 room.Advance(new Vector2(0,1),1800);
                 Require(room.Feet.y<=385 && room.Feet.y>380,"Railing collision");
+                var layout=ScriptableObject.CreateInstance<EclipseLayout>();
+                layout.spawn=new Vector2(100,0);
+                layout.posts=new[]{new Vector2(0,350)};
+                Require(room.ApplyLayout(layout) && room.Feet==layout.spawn,"Move player out of new obstacle");
+                layout.posts[0]=new Vector2(300,0);
+                Require(room.ApplyLayout(layout) && post.transform.localPosition.x==300,"Move pedestal");
+                int effects=0;
+                foreach(Transform t in room.transform)
+                    if(t.localPosition.x==300 && t.GetComponent<MeshRenderer>().enabled) effects++;
+                Require(effects==3,"Pedestal, light and shadow must move together");
+                layout.posts[0]=layout.spawn;
+                Require(!room.ApplyLayout(layout),"Reject blocked spawn");
+                room.Advance(Vector2.right,280);
+                Require(Mathf.Abs(room.Feet.x-240)<.5f,"Preserve previous collision");
+                room.Advance(Vector2.left,100);
+                room.Advance(new Vector2(0,-1),80);
+                room.Advance(Vector2.right,160);
+                Require(post.sharedMaterial.color.a<.5f,"Moved pedestal occlusion");
+                layout.posts=Array.Empty<Vector2>();
+                Require(room.ApplyLayout(layout) && !post.enabled,"Disable pedestal");
+                room.Advance(new Vector2(0,1),80);
+                Require(Mathf.Abs(room.Feet.y)<.5f,"Remove collision");
+                UnityEngine.Object.Destroy(layout);
+                Debug.Log("ECLIPSE LAYOUT OK move shadow light collision occlusion spawn reject disable");
                 Debug.Log("ECLIPSE PLAY OK pieces=19 movement camera pose pillar fade walls");
                 EditorApplication.Exit(0);
             }
