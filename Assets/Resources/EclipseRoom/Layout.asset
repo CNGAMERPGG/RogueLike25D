@@ -16,12 +16,17 @@ MonoBehaviour:
   rows: 24
   pavingSeed: 48109
   accents: 4
-  mist: 0.52
-  lightPower: 0.68
+  carpet: 1
+  banners: 1
+  breeze: 0.6
+  decorSeed: 718
+  litter: 46
+  mist: 0.6
+  lightPower: 0.39
   motes: 0.48
-  footsteps: 0.55
-  windVolume: 0.22
-  stepVolume: 0.24
+  footsteps: 0.17
+  windVolume: 0.79
+  stepVolume: 0.02
   spawn: {x: 0, y: 0}
   posts:
   - {x: -760, y: 36}

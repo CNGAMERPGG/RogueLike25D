@@ -12,6 +12,7 @@ namespace RogueLike25D.Rooms
         readonly Mesh[] shell = new Mesh[5];
         EclipseAtmosphere air;
         EclipseSound sound;
+        EclipseDecor decor;
         EclipseLayout layout;
         Vector2[] posts;
         Vector2 spawn;
@@ -119,6 +120,7 @@ namespace RogueLike25D.Rooms
             Surface(2,"moon",-149);
             Surface(3,"rail",1000);
             Surface(4,"rail",1001);
+            decor=new EclipseDecor(Piece,owned);
             air=new EclipseAtmosphere(transform,owned);
             sound=new EclipseSound(gameObject,owned);
             layout=Resources.Load<EclipseLayout>("EclipseRoom/Layout");
@@ -157,6 +159,7 @@ namespace RogueLike25D.Rooms
             if (!source) source=layout;
             if (!source || !source.Validate(out _)) return false;
             Resize(source);
+            decor.Configure(source);
             air.Configure(source);
             sound.Configure(source.SoundLevels);
             spawn=source.spawn;
@@ -185,7 +188,7 @@ namespace RogueLike25D.Rooms
             if (layout && layout.posts!=null && (layout.spawn!=spawn ||
                 grid.Columns!=(int)layout.columns || grid.Rows!=(int)layout.rows ||
                 seed!=layout.pavingSeed || accents!=layout.accents || air.Settings!=layout.Environment ||
-                sound.Levels!=layout.SoundLevels ||
+                sound.Levels!=layout.SoundLevels || decor.Changed(layout) ||
                 !System.MemoryExtensions.SequenceEqual<Vector2>(layout.posts,posts)))
                 ApplyLayout();
 #endif
@@ -227,6 +230,7 @@ namespace RogueLike25D.Rooms
             float moved=(feet-old).magnitude;
             if (direction.x!=0) left=direction.x<0;
             air.Tick(feet,stride,moved);
+            decor.Animate(Time.time);
             sound.Tick(moved,feet,grid);
             stride+=moved;
             Pose=moved>.01f ? (int)(stride/24)%8 : 0;

@@ -71,6 +71,7 @@ namespace RogueLike25D.Editor
                 }
                 Debug.Log($"ECLIPSE FRAME lit={lit} pink={pink}");
                 Require(lit>250000 && pink<1000,"Blank or shader error");
+                CheckDecor(room,camera,layout,pixels);
                 var sources=room.GetComponents<AudioSource>();
                 var wind=sources.Single(s=>s.loop);
                 var samples=new float[wind.clip.samples];
@@ -162,6 +163,43 @@ namespace RogueLike25D.Editor
             }
         }
 
+        static void CheckDecor(EclipseRoom room,Camera camera,EclipseLayout layout,Color32[] original)
+        {
+            Mesh MeshOf(string name) => room.transform.Find(name).GetComponent<MeshFilter>().sharedMesh;
+            var floor=MeshOf("floor").uv;
+            var litter=MeshOf("Debris").vertices;
+            var cloth=MeshOf("Pennant").vertices;
+            var start=room.Feet;
+            foreach(string name in new[]{"Runner","Pennant","Debris"})
+            {
+                var renderer=room.transform.Find(name).GetComponent<MeshRenderer>();
+                Require(renderer.enabled && renderer.sharedMaterial.mainTexture!=null,"Missing "+name);
+                renderer.enabled=false;
+                var hidden=Capture(camera);
+                renderer.enabled=true;
+                int changed=0;
+                for(int i=0;i<hidden.Length;i++)
+                    if(Math.Abs(hidden[i].r-original[i].r)+Math.Abs(hidden[i].b-original[i].b)>8) changed++;
+                Debug.Log($"ECLIPSE DECOR {name} visiblePixels={changed}");
+                Require(changed>30,"Decoration not rendered: "+name);
+            }
+            var sample=UnityEngine.Object.Instantiate(layout);
+            sample.breeze=0;
+            sample.decorSeed++;
+            Require(room.ApplyLayout(sample),"Change decoration");
+            var still=MeshOf("Pennant").vertices;
+            Require(still[0]==cloth[0] && !cloth.SequenceEqual(still),"Fixed mount and moving cloth");
+            Require(!MeshOf("Debris").vertices.SequenceEqual(litter) && floor.SequenceEqual(MeshOf("floor").uv) &&
+                start==room.Feet,"Independent decoration seed");
+            sample.litter=0;
+            sample.banners=sample.carpet=false;
+            Require(room.ApplyLayout(sample) && MeshOf("Debris").vertexCount==0 &&
+                !room.transform.Find("Runner").GetComponent<MeshRenderer>().enabled &&
+                !room.transform.Find("Pennant").GetComponent<MeshRenderer>().enabled,"Disable decorations");
+            Require(room.ApplyLayout(layout) && MeshOf("Debris").vertices.SequenceEqual(litter),"Restore decoration");
+            UnityEngine.Object.Destroy(sample);
+        }
+
         static void CheckEffects(EclipseRoom room,Camera camera)
         {
             // Same frame, pose and camera. Change a single channel at a time.
@@ -214,6 +252,11 @@ namespace RogueLike25D.Editor
                 layout.rows=rows;
                 Require(room.ApplyLayout(layout),"Resize");
                 var g=layout.Grid;
+                var runner=MeshOf("Runner").vertices;
+                var gate=(g.North-g.East)*.5f;
+                Require(((runner[0]+runner[1])*.5f-new Vector3(gate.x,-gate.y)).sqrMagnitude<.01f,"Runner threshold");
+                foreach(var v in MeshOf("Debris").vertices)
+                    Require(g.Inside(new Vector2(v.x,-v.y),0),"Debris outside platform");
                 var pts=floor.vertices;
                 Require(pts.Length==g.Columns*g.Rows*4,"Tile count");
                 for(int i=0;i<g.Columns;i++)

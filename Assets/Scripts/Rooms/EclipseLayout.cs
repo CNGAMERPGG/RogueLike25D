@@ -15,6 +15,12 @@ namespace RogueLike25D.Rooms
         [InspectorName("铺砖种子")] public int pavingSeed=48109;
         [InspectorName("雕花砖比例"),Range(0,20)] public int accents=4;
         public EclipseGrid Grid => new EclipseGrid((int)columns,(int)rows);
+        [Header("圣堂装饰")]
+        [InspectorName("入口月纹地毯")] public bool carpet=true;
+        [InspectorName("月纹挂旗")] public bool banners=true;
+        [Range(0,1),InspectorName("旗摆幅度")] public float breeze=.6f;
+        [InspectorName("装饰种子")] public int decorSeed=718;
+        [Range(0,100), InspectorName("墙边碎石落叶")] public int litter=46;
         [Header("环境效果")]
         [Range(0,1), InspectorName("深渊云雾")] public float mist=.52f;
         [Range(0,1), InspectorName("月光与水晶")] public float lightPower=.68f;
@@ -33,6 +39,7 @@ namespace RogueLike25D.Rooms
         {
             error=null;
             if (!Grid.Valid || accents<0 || accents>20) error="房间尺寸或铺砖参数无效";
+            else if (litter<0 || litter>100 || !(breeze>=0 && breeze<=1)) error="装饰参数无效";
             else if (!Grid.Inside(spawn,Inset)) error="出生点越过行走边界";
             else if (posts==null || posts.Length>MaxPosts) error="水晶柱最多 16 根";
             else for (int i=0;i<posts.Length;i++)
