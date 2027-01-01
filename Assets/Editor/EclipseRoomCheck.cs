@@ -75,6 +75,7 @@ namespace RogueLike25D.Editor
                 Debug.Log($"ECLIPSE FRAME lit={lit} pink={pink}");
                 Require(lit>250000 && pink<1000,"Blank or shader error");
                 CheckDecor(room,camera,layout,pixels);
+                CheckLeaves(room,camera,layout);
                 CheckFootfalls(room,veil,layout);
                 var sources=room.GetComponents<AudioSource>();
                 var wind=sources.Single(s=>s.loop);
@@ -179,9 +180,10 @@ namespace RogueLike25D.Editor
             original.posts[0]=new Vector2(-420,62);
             original.banners=false;
             original.stairs=false;
+            original.disturbLeaves=false;
             string json=EclipseLayoutFile.Export(original);
             EclipseLayoutFile.Import(json,copy);
-            Require(json==EclipseLayoutFile.Export(copy) && !copy.stairs && original.mist==copy.mist &&
+            Require(json==EclipseLayoutFile.Export(copy) && !copy.stairs && !copy.disturbLeaves && original.mist==copy.mist &&
                 original.spawn==copy.spawn && json.Contains("\"云雾\": 0.7,"),"JSON round trip");
             var changed=JsonUtility.FromJson<EclipseLayoutFile>(json);
             changed.版本=8;
@@ -206,7 +208,7 @@ namespace RogueLike25D.Editor
                 var path=Path.Combine(Application.dataPath,"../Design/MapEditor/Rooms",name+".json");
                 string data=File.ReadAllText(path);
                 EclipseLayoutFile.Import(data,copy);
-                Require(copy.stairs && copy.Validate(out _) && copy.Validate(EclipseLayout.Pattern.Manual,out _),name);
+                Require(copy.disturbLeaves && copy.stairs && copy.Validate(out _) && copy.Validate(EclipseLayout.Pattern.Manual,out _),name);
                 EclipseLayoutFile.Import(data,saved,room);
                 Require(room.TryingLayout && room.Feet==copy.spawn &&
                     floor.vertexCount==4*copy.Grid.Columns*copy.Grid.Rows,"Preview data "+name);
@@ -300,6 +302,48 @@ namespace RogueLike25D.Editor
                 !room.transform.Find("Pennant").GetComponent<MeshRenderer>().enabled,"Disable decorations");
             Require(room.ApplyLayout(layout) && MeshOf("Debris").vertices.SequenceEqual(litter),"Restore decoration");
             UnityEngine.Object.Destroy(sample);
+        }
+
+        static void CheckLeaves(EclipseRoom room,Camera camera,EclipseLayout original)
+        {
+            var layout=UnityEngine.Object.Instantiate(original);
+            layout.litter=100;
+            layout.pattern=EclipseLayout.Pattern.Open;
+            layout.spawn=Vector2.zero;
+            Require(room.ApplyLayout(layout),"Leaf layout");
+            room.ResetRunner();
+            Mesh MeshOf(string name)=>room.transform.Find(name).GetComponent<MeshFilter>().sharedMesh;
+            var mesh=MeshOf("Loose leaves");
+            var rest=mesh.vertices;
+            var debris=MeshOf("Debris").vertices;
+            Require(rest.Length==debris.Length*6 && rest.Length>0,"Leaf count");
+            Vector2 center=(debris[8]+debris[10])*.5f;
+            var target=layout.Grid.Clamp(new Vector2(center.x,-center.y),EclipseLayout.Inset+2);
+            room.Advance(target.normalized,target.magnitude,.016f);
+            room.Advance(Vector2.zero,0,.26f);
+            var position=room.Feet;
+            var flying=mesh.vertices;
+            Require(flying.Zip(rest,(a,b)=>a.y-b.y).Max()>25 &&
+                debris.SequenceEqual(MeshOf("Debris").vertices),"Leaves rise without moving rubble");
+            var raised=Capture(camera,"EclipseLeaves");
+            room.Advance(Vector2.zero,0,1);
+            var settled=Capture(camera);
+            int changed=raised.Zip(settled,(a,b)=>Math.Abs(a.r-b.r)>5).Count(v=>v);
+            Require(changed>10 && rest.SequenceEqual(mesh.vertices),"Leaf landing and pixel change "+changed);
+            room.ResetRunner();
+            room.Advance(target.normalized,target.magnitude,.25f);
+            Require(!rest.SequenceEqual(mesh.vertices),"Leaf retrigger");
+            layout.disturbLeaves=false;
+            Require(room.ApplyLayout(layout) && rest.SequenceEqual(mesh.vertices),"Freeze mid flight");
+            room.ResetRunner();
+            room.Advance(target.normalized,target.magnitude,.25f);
+            Require(room.Feet==position && rest.SequenceEqual(mesh.vertices),"Fixed leaves and identical travel");
+            layout.litter=0;
+            Require(room.ApplyLayout(layout) && mesh.vertexCount==0,"Remove loose leaves");
+            Require(room.ApplyLayout(original),"Restore leaves");
+            room.ResetRunner();
+            UnityEngine.Object.Destroy(layout);
+            Debug.Log($"ECLIPSE LEAVES OK count={rest.Length/8} changed={changed}");
         }
 
         static void CheckFootfalls(EclipseRoom room,Material veil,EclipseLayout original)

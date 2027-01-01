@@ -42,6 +42,7 @@ namespace RogueLike25D.Editor
         [DataMember(IsRequired=true)] public bool 挂旗;
         [DataMember(IsRequired=true)] public float 旗摆;
         [DataMember(IsRequired=true)] public int 碎石落叶;
+        [DataMember] public bool 固定落叶;
         [DataMember(IsRequired=true)] public float 云雾;
         [DataMember(IsRequired=true)] public float 月光;
         [DataMember(IsRequired=true)] public float 光尘;
@@ -56,7 +57,7 @@ namespace RogueLike25D.Editor
                 版本=Schema,左墙格数=(int)l.rows,右墙格数=(int)l.columns,柱阵=Patterns[(int)l.pattern],
                 出生点=new Point(l.spawn),手工柱位=l.posts.Select(p=>new Point(p)).ToArray(),
                 铺砖种子=l.pavingSeed,雕花比例=l.accents,装饰种子=l.decorSeed,入口地毯=l.carpet,右下出口=l.stairs ? "石阶" : "栏杆",
-                挂旗=l.banners,旗摆=l.breeze,碎石落叶=l.litter,云雾=l.mist,月光=l.lightPower,
+                挂旗=l.banners,旗摆=l.breeze,碎石落叶=l.litter,固定落叶=!l.disturbLeaves,云雾=l.mist,月光=l.lightPower,
                 光尘=l.motes,脚步尘屑=l.footsteps,风声=l.windVolume,脚步声=l.stepVolume
             },true);
             // JsonUtility promotes Single to Double. Shorten only floating point values,
@@ -87,6 +88,7 @@ namespace RogueLike25D.Editor
             l.banners=挂旗;
             l.breeze=旗摆;
             l.litter=碎石落叶;
+            l.disturbLeaves=!固定落叶;
             l.mist=云雾;
             l.lightPower=月光;
             l.motes=光尘;

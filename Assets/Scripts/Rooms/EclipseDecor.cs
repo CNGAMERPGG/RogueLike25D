@@ -5,11 +5,13 @@ using Object = UnityEngine.Object;
 
 namespace RogueLike25D.Rooms
 {
-    // Each kind of decoration uses one mesh. Only the cloth buffer changes during play.
+    // Each kind of decoration uses one mesh. Keep static rubble separate from loose leaves.
     internal sealed class EclipseDecor
     {
         const int Strips=12;
         readonly Layer carpet, flags, leaves;
+        readonly EclipseLeaves loose;
+        bool reactive;
         readonly Vector3[] cloth=new Vector3[4*Strips*4];
         EclipseGrid grid;
         int seed, density;
@@ -63,12 +65,13 @@ namespace RogueLike25D.Rooms
         {
             carpet=new Layer("Runner",-190,create,owned);
             leaves=new Layer("Debris",-185,create,owned);
+            loose=new EclipseLeaves(create,owned);
             flags=new Layer("Pennant",-140,create,owned);
             flags.Mesh.MarkDynamic();
         }
 
         public bool Changed(EclipseLayout layout) =>
-            seed!=layout.decorSeed || density!=layout.litter || breeze!=layout.breeze ||
+            seed!=layout.decorSeed || density!=layout.litter || breeze!=layout.breeze || reactive!=layout.disturbLeaves ||
             carpet.Renderer.enabled!=layout.carpet || flags.Renderer.enabled!=layout.banners;
 
         public void Configure(EclipseLayout data)
@@ -114,6 +117,8 @@ namespace RogueLike25D.Rooms
                 Scatter();
             }
             carpet.Renderer.enabled=data.carpet;
+            reactive=data.disturbLeaves;
+            if(!reactive) ResetLeaves();
             flags.Renderer.enabled=data.banners;
             breeze=data.breeze;
             frame=-1;
@@ -151,6 +156,13 @@ namespace RogueLike25D.Rooms
                 }
             }
             leaves.Upload();
+            loose.Scatter(grid,leaves.Points);
+        }
+
+        public void ResetLeaves() => loose.Reset();
+        public void Disturb(Vector2 feet,Vector2 delta,float seconds)
+        {
+            if(reactive) loose.Tick(feet,delta,seconds);
         }
 
         public void Animate(float time)

@@ -29,6 +29,7 @@ namespace RogueLike25D.Rooms
         [Range(0,1),InspectorName("旗摆幅度")] public float breeze=.6f;
         [InspectorName("装饰种子")] public int decorSeed=718;
         [Range(0,100), InspectorName("墙边碎石落叶")] public int litter=46;
+        [InspectorName("经过时扬起落叶")] public bool disturbLeaves=true;
         [Header("环境效果")]
         [Range(0,1), InspectorName("深渊云雾")] public float mist=.52f;
         [Range(0,1), InspectorName("月光与水晶")] public float lightPower=.68f;

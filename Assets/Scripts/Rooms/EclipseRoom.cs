@@ -162,6 +162,7 @@ namespace RogueLike25D.Rooms
             stride=0;
             air.ClearTrails();
             sound.ResetStep();
+            decor.ResetLeaves();
             Advance(Vector2.zero,0);
         }
 
@@ -254,7 +255,9 @@ namespace RogueLike25D.Rooms
             Advance(dir.normalized,Mathf.Min(Time.deltaTime,.08f)*(k!=null && k.leftShiftKey.isPressed ? 490 : 300));
         }
 
-        public void Advance(Vector2 direction, float travel)
+        public void Advance(Vector2 direction, float travel) => Advance(direction,travel,Time.deltaTime);
+
+        public void Advance(Vector2 direction, float travel,float seconds)
         {
             var old=feet;
             // Substeps also cover fast movement at low frame rates.
@@ -287,6 +290,7 @@ namespace RogueLike25D.Rooms
             bool carpet=decor.OnCarpet(feet);
             air.Tick(visible,carpet ? -1 : foot);
             decor.Animate(Time.time);
+            decor.Disturb(feet,feet-old,seconds);
             sound.Tick(feet,grid,foot,carpet);
             Pose=moved>.01f ? (int)(stride/frameLength)%8 : 0;
             body.sharedMesh=poses[Pose];
