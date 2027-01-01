@@ -18,6 +18,7 @@ namespace RogueLike25D.Editor
         int grid,padding=3,active;
         EclipseAtlas preview;
         string error="";
+        bool themeOpen;
 
         internal static EclipseAtlas Slice(Texture2D texture,int columns,int padding)
         {
@@ -129,6 +130,54 @@ namespace RogueLike25D.Editor
             }
         }
 
+        static string Slot(string label,string key)
+        {
+            var old=string.IsNullOrEmpty(key) ? null : Resources.Load<Texture2D>(EclipseAtlas.Root+key);
+            var next=(Texture2D)EditorGUILayout.ObjectField(label,old,typeof(Texture2D),false);
+            if(next==old) return key;
+            if(!next) return "";
+            if(!EclipseAtlas.ValidName(next.name) || AssetDatabase.GetAssetPath(next)!=Folder+next.name+".png")
+                throw new InvalidDataException("请选择 "+Folder+" 内的 PNG");
+            return next.name;
+        }
+
+        void Theme(EclipseAtlas atlas)
+        {
+            themeOpen=EditorGUILayout.Foldout(themeOpen,"场景组合 · 墙地、灯色和动画",true);
+            if(!themeOpen) return;
+            var t=atlas.场景??=new EclipseTheme();
+            EditorGUILayout.HelpBox("空位沿用原图，石阶默认跟随地砖。左右墙需 3:1，前栏需 2:1，并保持原图透视和透明边。",MessageType.None);
+            t.地砖=Slot("地砖",t.地砖);
+            t.左墙=Slot("左墙 · 拱门",t.左墙);
+            t.右墙=Slot("右墙 · 浮雕",t.右墙);
+            t.前栏=Slot("前栏",t.前栏);
+            t.石阶=Slot("石阶",t.石阶);
+            t.刻砖缝=EditorGUILayout.Toggle("刻砖缝",t.刻砖缝);
+            string Tint(string label,string hex,Color fallback)
+            {
+                EditorGUI.BeginChangeCheck();
+                Color c=EditorGUILayout.ColorField(new GUIContent(label),EclipseTheme.Parse(hex,fallback),true,false,false);
+                return EditorGUI.EndChangeCheck() ? "#"+ColorUtility.ToHtmlStringRGB(c) : hex;
+            }
+            t.建筑色=Tint("建筑色",t.建筑色,Color.white);
+            t.灯光色=Tint("灯光色",t.灯光色,new Color(.71f,.34f,1));
+            t.火焰=Slot("柱灯动画",t.火焰);
+            if(string.IsNullOrEmpty(t.火焰)) return;
+            if(t.帧数==0)
+            {
+                t.列数=t.行数=2; t.帧数=4; t.每秒帧数=8;
+                t.火焰尺寸=88; t.高度偏移=-14; t.光晕=.36f;
+            }
+            var size=EditorGUILayout.Vector2IntField("列数和行数",new Vector2Int(t.列数,t.行数));
+            t.列数=Mathf.Clamp(size.x,1,32);
+            t.行数=Mathf.Clamp(size.y,1,32);
+            t.帧数=EditorGUILayout.IntSlider("播放帧数",t.帧数,1,t.列数*t.行数);
+            t.每秒帧数=EditorGUILayout.Slider("每秒帧数",t.每秒帧数,1,60);
+            t.火焰尺寸=EditorGUILayout.Slider("火焰尺寸",t.火焰尺寸,8,200);
+            t.高度偏移=EditorGUILayout.Slider("高度偏移",t.高度偏移,-100,100);
+            t.光晕=EditorGUILayout.Slider("光晕",t.光晕,0,1);
+        }
+
         static void Thumbnails(EclipseAtlas atlas)
         {
             using var row=new EditorGUILayout.HorizontalScope();
@@ -184,6 +233,7 @@ namespace RogueLike25D.Editor
                     {
                         Adjust(preview);
                         Thumbnails(preview);
+                        Theme(preview);
                         title=EditorGUILayout.TextField("新图集名称",title);
                         if(GUILayout.Button("创建新配置并预览"))
                         {
@@ -207,6 +257,9 @@ namespace RogueLike25D.Editor
                     if(preview!=null)
                     {
                         Thumbnails(preview);
+                        var t=preview.场景;
+                        if(t!=null && !string.IsNullOrEmpty(t.火焰))
+                            EditorGUILayout.LabelField($"地砖  {t.地砖}    ·    柱灯  {t.火焰}    ·    {t.帧数} 帧 / 每秒 {t.每秒帧数} 帧");
                         if(GUILayout.Button("复制切片并微调"))
                         {
                             source=preview.Texture;

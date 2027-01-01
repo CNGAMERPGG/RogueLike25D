@@ -40,6 +40,14 @@ namespace RogueLike25D.Rooms
                 mesh.Clear();
                 mesh.vertices=points;
                 mesh.uv=uv;
+                var local=new Vector2[points.Length];
+                for(int i=0;i<local.Length;i+=4)
+                {
+                    local[i+1]=Vector2.right;
+                    local[i+2]=Vector2.one;
+                    local[i+3]=Vector2.up;
+                }
+                mesh.uv2=local;
                 mesh.triangles=indices;
             }
         }

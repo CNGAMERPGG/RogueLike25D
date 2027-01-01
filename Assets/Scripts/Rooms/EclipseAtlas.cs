@@ -20,6 +20,7 @@ namespace RogueLike25D.Rooms
         public Slice[] 切片;
         public bool 自定义柱脚;
         public float 柱脚横向,柱脚纵向,柱灯增亮;
+        public EclipseTheme 场景;
         [NonSerialized] public Texture2D Texture;
         public const string Root="EclipseRoom/";
         public const string Prefix="Atlas-";
@@ -46,6 +47,7 @@ namespace RogueLike25D.Rooms
 
         public void Validate(int count)
         {
+            场景?.Resolve();
             if(版本!=1 || !ValidName(图像) || 图宽<=0 || 图高<=0 || 切片==null || 切片.Length!=count)
                 throw new InvalidDataException($"图集格式无效，需要版本 1 和 {count} 个切片");
             Texture=Resources.Load<Texture2D>(Root+图像);

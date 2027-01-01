@@ -12,6 +12,9 @@ namespace RogueLike25D.Rooms
         string decorationId;
         EclipseLayout.Set set;
         readonly Mesh[] shell = new Mesh[5];
+        readonly MeshRenderer[] surfaces=new MeshRenderer[5];
+        EclipseFlames flames;
+        Color lightTint;
         EclipseAtmosphere air;
         EclipseSound sound;
         EclipseDecor decor;
@@ -97,7 +100,7 @@ namespace RogueLike25D.Rooms
         {
             shell[index]=new Mesh { name=asset };
             owned.Add(shell[index]);
-            Piece(asset,shell[index],Art(asset),order);
+            surfaces[index]=Piece(asset,shell[index],Art(asset),order);
         }
 
         void Resize(EclipseLayout data,EclipseSkin skin)
@@ -139,6 +142,7 @@ namespace RogueLike25D.Rooms
             decor=new EclipseDecor(Piece,owned);
             air=new EclipseAtmosphere(transform,owned);
             sound=new EclipseSound(gameObject,owned);
+            flames=new EclipseFlames(Piece,Box(-.5f,-.5f,1,1));
             layout=Resources.Load<EclipseLayout>("EclipseRoom/Layout");
             if (!ApplyLayout())
             {
@@ -187,6 +191,8 @@ namespace RogueLike25D.Rooms
             if (!source.Validate(choice,out _)) return false;
             lastPattern=source.pattern;
             var skin=new EclipseSkin(source);
+            for(int i=0;i<surfaces.Length;i++) skin.Theme.BindSurface(surfaces[i],i);
+            lightTint=skin.Theme.Light;
             Resize(source,skin);
             decorationId=source.DecorationId;
             set=source.set;
@@ -211,6 +217,8 @@ namespace RogueLike25D.Rooms
                     lights[i].transform.localPosition=World(posts[i]);
                 if (Vector2.Distance(feet,posts[i])<EclipseLayout.Clearance) feet=spawn;
             }
+            flames.Configure(skin.Theme,pillars,stairs.Lanterns,set==EclipseLayout.Set.Default);
+            flames.Tick(0,air.Settings.y);
             return true;
         }
 
@@ -322,8 +330,9 @@ namespace RogueLike25D.Rooms
                 pillars[i].sortingOrder=delta.y>0 ? 10 : -20;
                 pillars[i].sharedMaterial.color = new Color(1,1,1,
                     delta.y>0 && delta.y<158 && Mathf.Abs(delta.x)<83 ? .38f : 1);
-                lights[i].sharedMaterial.color=new Color(.71f,.34f,1,air.Brightness(delta,i));
+                lights[i].sharedMaterial.color=new Color(lightTint.r,lightTint.g,lightTint.b,air.Brightness(delta,i));
             }
+            flames.Tick(seconds,air.Settings.y);
             float clearance=Mathf.Min(-grid.Progress(feet),grid.Rows*.5f-Mathf.Abs(grid.Side(feet)));
             clearance=Mathf.Min(clearance,grid.Progress(feet)+grid.Columns)*2*EclipseGrid.Dy;
             float opacity=air.Settings.y*.53f*Mathf.InverseLerp(66,158,clearance);

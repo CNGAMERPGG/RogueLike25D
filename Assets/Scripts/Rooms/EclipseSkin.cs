@@ -6,10 +6,17 @@ namespace RogueLike25D.Rooms
     internal sealed class EclipseSkin
     {
         readonly EclipseAtlas decorations,props;
+        public readonly EclipseTheme Theme;
         public EclipseSkin(EclipseLayout layout)
         {
             string id=layout.DecorationId;
             if(!string.IsNullOrEmpty(id)) decorations=EclipseAtlas.Load(id,4);
+            Theme=decorations?.场景;
+            if(Theme==null)
+            {
+                Theme=new EclipseTheme();
+                Theme.Resolve();
+            }
             if(layout.set!=EclipseLayout.Set.Default)
                 props=EclipseAtlas.Load(layout.set>=EclipseLayout.Set.Doors ? "Architecture" : "Chambers",16);
         }

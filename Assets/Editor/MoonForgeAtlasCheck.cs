@@ -20,6 +20,7 @@ namespace RogueLike25D.Editor
 
         static void CheckAtlas(EclipseRoom room,Camera camera)
         {
+            CheckTheme(room,camera);
             var layout=ScriptableObject.CreateInstance<EclipseLayout>();
             Require(room.TryLayout(layout),"Reference room");
             var normal=Capture(camera);
@@ -82,6 +83,72 @@ namespace RogueLike25D.Editor
             Require(room.Preview(null),"End atlas preview");
             Object.Destroy(layout);
             Debug.Log($"ECLIPSE ATLAS OK pixels={changed} slices=36 publish duplicate missing bounds legacy restore");
+        }
+
+        static void CheckTheme(EclipseRoom room,Camera camera)
+        {
+            var layout=EclipseLayoutFile.Read(File.ReadAllText("Design/MapEditor/Rooms/04-JadeFire.json"));
+            string preset=layout.atlas;
+            Require(preset=="碧火圣堂","Theme template");
+            layout.atlas="";
+            Require(room.TryLayout(layout),"Theme baseline");
+            MeshRenderer Find(string label)=>room.transform.Find(label).GetComponent<MeshRenderer>();
+            var floor=Find("floor");
+            var vertices=floor.GetComponent<MeshFilter>().sharedMesh.vertices;
+            var original=Capture(camera);
+            layout.atlas=preset;
+            Require(layout.Validate(out var reason) && room.TryLayout(layout),"Theme load "+reason);
+            var theme=EclipseAtlas.Load(layout.atlas,4).场景;
+            Require(floor.sharedMaterial.mainTexture.name=="JadeStone" &&
+                Find("Stone steps").sharedMaterial.mainTexture.name=="JadeStone" &&
+                Find("gate").sharedMaterial.color.g>Find("gate").sharedMaterial.color.r &&
+                vertices.SequenceEqual(floor.GetComponent<MeshFilter>().sharedMesh.vertices),"Skin geometry");
+            var fires=room.GetComponentsInChildren<MeshRenderer>().Where(r=>r.name=="Lamp flame").ToArray();
+            Require(fires.Length==8 && fires.All(r=>r.enabled),"Lamp pool");
+            var first=Capture(camera,"P06-JadeFire");
+            int pixels=original.Zip(first,(a,b)=>Math.Abs(a.g-b.g)>5).Count(x=>x);
+            Require(pixels>10000,"Custom stone invisible");
+            var origin=fires[0].transform.localPosition;
+            for(int i=0;i<=4;i++)
+            {
+                Require(fires[0].sharedMaterial.mainTextureOffset==theme.Frame(i).min &&
+                    fires[0].transform.localPosition==origin,"Frame "+i);
+                if(i==4) break;
+                room.Advance(Vector2.zero,0,1f/8);
+            }
+            foreach(var r in fires) r.enabled=false;
+            var hidden=Capture(camera);
+            int flamePixels=first.Zip(hidden,(a,b)=>Math.Abs(a.g-b.g)>5).Count(x=>x);
+            Require(flamePixels>100,"Flame not drawn");
+            layout.lightPower=0;
+            Require(room.TryLayout(layout) && fires.All(r=>!r.enabled) && !Find("Lamp aura").enabled,"Lights off");
+            layout.lightPower=1;
+            layout.stairs=false;
+            Require(room.TryLayout(layout) && fires.Count(r=>r.enabled)==4,"Closed stairs lamps");
+            layout.set=EclipseLayout.Set.Shop;
+            Require(room.TryLayout(layout) && fires.All(r=>!r.enabled),"No flame on shop props");
+            layout.set=EclipseLayout.Set.Default;
+            layout.pattern=EclipseLayout.Pattern.Open;
+            layout.stairs=true;
+            Require(room.TryLayout(layout),"Theme stairs");
+            room.Advance(layout.Grid.Threshold.normalized,layout.Grid.Threshold.magnitude+100);
+            var position=room.DisplayFeet;
+            Require(position!=room.Feet,"Step height");
+            layout.atlas="";
+            Require(room.ApplyLayout(layout) && room.DisplayFeet==position && fires.All(r=>!r.enabled) &&
+                floor.sharedMaterial.mainTexture.name=="floor" && floor.sharedMaterial.GetFloat("_Mortar")==0 &&
+                Find("Stone steps").sharedMaterial.mainTexture.name=="floor","Steps rollback");
+            void Reject()
+            {
+                bool rejected=false;
+                try { theme.Resolve(); } catch(InvalidDataException) { rejected=true; }
+                Require(rejected,"Invalid theme accepted");
+            }
+            theme.帧数=5; Reject();
+            theme.帧数=4; theme.前栏="Jade"; Reject();
+            theme.前栏="rail"; theme.地砖="MissingThemeFloor"; Reject();
+            Object.Destroy(layout);
+            Debug.Log($"ECLIPSE THEME OK changed={pixels} fire={flamePixels} frames=4 lamps=8 stairs restore missing bounds");
         }
     }
 }
