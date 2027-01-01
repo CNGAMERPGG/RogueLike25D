@@ -71,8 +71,8 @@ namespace RogueLike25D.Rooms
         }
 
         public bool Changed(EclipseLayout layout) =>
-            seed!=layout.decorSeed || density!=layout.litter || breeze!=layout.breeze || reactive!=layout.disturbLeaves ||
-            carpet.Renderer.enabled!=layout.carpet || flags.Renderer.enabled!=layout.banners;
+            seed!=layout.decorSeed || density!=(layout.Custom ? 0 : layout.litter) || breeze!=layout.breeze || reactive!=layout.disturbLeaves ||
+            carpet.Renderer.enabled!=(!layout.Custom && layout.carpet) || flags.Renderer.enabled!=(!layout.Custom && layout.banners);
 
         public void Configure(EclipseLayout data,EclipseSkin skin)
         {
@@ -110,19 +110,19 @@ namespace RogueLike25D.Rooms
                 }
                 flags.Upload();
             }
-            if(resize || seed!=data.decorSeed || density!=data.litter)
+            if(resize || seed!=data.decorSeed || density!=(data.Custom ? 0 : data.litter))
             {
                 seed=data.decorSeed;
-                density=data.litter;
+                density=data.Custom ? 0 : data.litter;
                 Scatter();
             }
-            carpet.Renderer.enabled=data.carpet;
+            carpet.Renderer.enabled=!data.Custom && data.carpet;
             skin.Bind(carpet.Renderer,"Runner",1);
             skin.Bind(flags.Renderer,"Pennant",2);
             skin.Bind(leaves.Renderer,"Debris",3);
             reactive=data.disturbLeaves;
             if(!reactive) ResetLeaves();
-            flags.Renderer.enabled=data.banners;
+            flags.Renderer.enabled=!data.Custom && data.banners;
             breeze=data.breeze;
             frame=-1;
             Animate(Time.time);

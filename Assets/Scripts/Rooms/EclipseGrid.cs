@@ -8,7 +8,7 @@ namespace RogueLike25D.Rooms
         public readonly int Columns, Rows;
         public const float Dx=45, Dy=18.75f;
         public EclipseGrid(int columns,int rows) { Columns=columns; Rows=rows; }
-        static bool Allowed(int n) => n>=20 && n<=32 && n%4==0;
+        static bool Allowed(int n) => n>=16 && n<=96;
         public bool Valid => Allowed(Columns) && Allowed(Rows);
         public float Width => (Columns+Rows)*Dx;
         public float Height => (Columns+Rows)*Dy;

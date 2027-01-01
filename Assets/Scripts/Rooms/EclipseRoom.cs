@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 namespace RogueLike25D.Rooms
 {
     // Layout coordinates are in artwork pixels, positive Y down. The actor position is its feet.
-    public sealed class EclipseRoom : MonoBehaviour
+    public sealed partial class EclipseRoom : MonoBehaviour
     {
         EclipseGrid grid;
         int seed, accents;
@@ -108,7 +108,26 @@ namespace RogueLike25D.Rooms
         void Resize(EclipseLayout data,EclipseSkin skin)
         {
             var next=data.Grid;
-            bool resize=grid.Columns!=next.Columns || grid.Rows!=next.Rows;
+            bool resize=plan!=null || grid.Columns!=next.Columns || grid.Rows!=next.Rows;
+            for(int i=1;i<surfaces.Length;i++) surfaces[i].enabled=!data.Custom;
+            if(edgeRenderer) edgeRenderer.enabled=data.Custom;
+            if(data.Custom)
+            {
+                if(!edgeRenderer)
+                {
+                    edges=new Mesh();
+                    owned.Add(edges);
+                    edgeRenderer=Piece("Foundation",edges,Art("floor"),-210);
+                }
+                skin.Theme.BindSurface(edgeRenderer,0);
+                edgeRenderer.sharedMaterial.color=new Color(.42f,.39f,.48f);
+                grid=next;
+                seed=data.pavingSeed;
+                accents=data.accents;
+                EclipseMasonry.Floor(shell[0],grid,seed,accents,data.plan,edges);
+                stairs.Configure(grid,false,skin);
+                return;
+            }
             if (resize || seed!=data.pavingSeed || accents!=data.accents)
             {
                 seed=data.pavingSeed;
@@ -174,12 +193,13 @@ namespace RogueLike25D.Rooms
         public void ResetRunner()
         {
             feet=spawn;
+            RestartEncounter();
             zoom=1;
             stride=0;
             air.ClearTrails();
             sound.ResetStep();
             decor.ResetLeaves();
-            Advance(Vector2.zero,0);
+            Advance(Vector2.zero,0,0);
         }
 
         public bool ApplyLayout(EclipseLayout source=null)
@@ -221,6 +241,7 @@ namespace RogueLike25D.Rooms
                     lights[i].transform.localPosition=World(posts[i]);
                 if (Vector2.Distance(feet,posts[i])<EclipseLayout.Clearance) feet=spawn;
             }
+            ConfigureEncounter(source);
             flames.Configure(skin.Theme,pillars,stairs.Lanterns,set==EclipseLayout.Set.Default);
             flames.Tick(0,air.Settings.y);
             return true;
@@ -256,8 +277,8 @@ namespace RogueLike25D.Rooms
         {
 #if UNITY_EDITOR
             if(layout && layout.pattern!=lastPattern) preview=null;
-            if (!TryingLayout && layout && (layout.pattern!=lastPattern || layout.spawn!=spawn || stairs.Open!=layout.stairs ||
-                grid.Columns!=(int)layout.columns || grid.Rows!=(int)layout.rows ||
+            if (!TryingLayout && layout && (layout.pattern!=lastPattern || layout.spawn!=spawn || stairs.Open!=(!layout.Custom && layout.stairs) ||
+                layout.Custom!=(plan!=null) || grid.Columns!=layout.Grid.Columns || grid.Rows!=layout.Grid.Rows ||
                 seed!=layout.pavingSeed || accents!=layout.accents || configuredAtlas!=layout.atlas || configuredJade!=layout.jade ||
                 set!=layout.set || air.Settings!=layout.Environment ||
                 sound.Levels!=layout.SoundLevels || decor.Changed(layout) ||
@@ -276,6 +297,8 @@ namespace RogueLike25D.Rooms
                 if (k.dKey.isPressed || k.rightArrowKey.isPressed) dir.x++;
                 if (k.wKey.isPressed || k.upArrowKey.isPressed) dir.y--;
                 if (k.sKey.isPressed || k.downArrowKey.isPressed) dir.y++;
+                if(k.eKey.wasPressedThisFrame) TryExit();
+                if(k.spaceKey.wasPressedThisFrame) Fire(dir==Vector2.zero ? aim : dir);
                 if (k.rKey.wasPressedThisFrame) ResetRunner();
             }
             float scroll=Mouse.current?.scroll.y.ReadValue() ?? 0;
@@ -287,6 +310,8 @@ namespace RogueLike25D.Rooms
 
         public void Advance(Vector2 direction, float travel,float seconds)
         {
+            if(ExitId!=null) travel=0;
+            if(direction!=Vector2.zero) aim=direction.normalized;
             var old=feet;
             // Substeps also cover fast movement at low frame rates.
             int count=Mathf.Max(1,Mathf.CeilToInt(travel/8));
@@ -294,6 +319,12 @@ namespace RogueLike25D.Rooms
             {
                 var previous=feet;
                 feet += direction*(travel/count);
+                if(plan!=null)
+                {
+                    feet=Slide(previous,feet);
+                    Touch();
+                    continue;
+                }
                 feet=grid.Move(previous,feet,stairs.Open);
                 foreach(var p in posts)
                 {
@@ -305,6 +336,7 @@ namespace RogueLike25D.Rooms
                     }
                 }
             }
+            TickEncounter(seconds);
             float moved=(feet-old).magnitude;
             if (direction.x!=0) left=direction.x<0;
             Vector2 visible=DisplayFeet;
@@ -350,6 +382,12 @@ namespace RogueLike25D.Rooms
                 cast.transform.localScale=hero.transform.localScale;
                 cast.sharedMaterial.SetVector("_Cast",new Vector4(left ? -ray.x : ray.x,ray.y,1,0));
                 cast.sharedMaterial.color=new Color(.038f,.019f,.083f,opacity);
+            }
+            if(plan!=null)
+            {
+                view.orthographicSize=plan.镜头半高*zoom;
+                view.transform.position=plan.固定镜头 ? new Vector3(0,0,-10) : new Vector3(visible.x,60-visible.y,-10);
+                return;
             }
             view.orthographicSize=470*zoom;
             view.transform.position=new Vector3(visible.x*.62f,70-visible.y*.65f,-10);

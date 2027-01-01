@@ -20,7 +20,8 @@ namespace RogueLike25D.Rooms
         static string Conflict(EclipseLayout layout,Vector2[] posts,Vector2 point,int index,
             IReadOnlyList<Vector2> teammates)
         {
-            if(!layout.Grid.Inside(point,EclipseLayout.Inset)) return $"P{index+1} 出生点越过行走边界";
+            if(!(layout.Custom ? layout.plan.Contains(point) : layout.Grid.Inside(point,EclipseLayout.Inset)))
+                return $"P{index+1} 出生点越过行走边界";
             for(int i=0;i<index;i++)
                 if(Vector2.Distance(point,i==0 ? layout.spawn : teammates[i-1])<Separation)
                     return $"P{index+1} 与 P{i+1} 出生点间距不足 {Separation}";
@@ -40,7 +41,7 @@ namespace RogueLike25D.Rooms
             for(int i=0;i<layout.reserves.Length;i++)
             {
                 var zone=layout.reserves[i];
-                if(!layout.Grid.Inside(zone.center,0) || !(zone.radius>=10 && zone.radius<=600))
+                if(!(layout.Custom ? layout.plan.Contains(zone.center,0) : layout.Grid.Inside(zone.center,0)) || !(zone.radius>=10 && zone.radius<=600))
                     return $"禁放区 {i+1} 中心须在地面内，半径范围 10～600";
                 for(int j=0;j<posts.Length;j++)
                     if(Vector2.Distance(posts[j],zone.center)<zone.radius+EclipseLayout.Clearance)
@@ -68,6 +69,8 @@ namespace RogueLike25D.Rooms
             {
                 var center=side<2 ? grid.Corner(side==0 ? grid.Columns-3 : 3,grid.Rows/2+offset)
                     : grid.Corner(grid.Columns/2+offset,side==2 ? grid.Rows-3 : 3);
+                if(layout.Custom && (!layout.plan.Contains(center) || Array.Exists(layout.plan.标记,
+                    m=>m.类型!="门" && Vector2.Distance(layout.plan.Center(m.Cell),center)<=64))) continue;
                 if(Array.Exists(old,z=>Vector2.Distance(z.center,center)<z.radius+64) ||
                     Array.Exists(posts,p=>Vector2.Distance(p,center)<EclipseLayout.Clearance+64)) continue;
                 bool occupied=false;
@@ -94,6 +97,8 @@ namespace RogueLike25D.Rooms
                 float angle=(ring==1 ? i*3 : i)*2*Mathf.PI/(ring*8);
                 Vector2 candidate=layout.spawn+(Vector2)Vector2Int.RoundToInt(
                     new Vector2(Mathf.Cos(angle),Mathf.Sin(angle))*(ring*120));
+                if(layout.Custom && Array.Exists(layout.plan.标记,m=>
+                    Vector2.Distance(layout.plan.Center(m.Cell),candidate)<Separation)) continue;
                 if(Conflict(layout,posts,candidate,next.Count+1,next)==null) next.Add(candidate);
             }
             if(next.Count!=MaxPlayers-1)
@@ -101,7 +106,9 @@ namespace RogueLike25D.Rooms
                 error="P1 周围 480 范围内未找到足够位置，已保留原配置";
                 return false;
             }
+            var previous=layout.teammates;
             layout.teammates=next.ToArray();
+            if(!layout.Validate(out error)) { layout.teammates=previous; return false; }
             return true;
         }
     }

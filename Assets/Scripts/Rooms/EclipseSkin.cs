@@ -23,7 +23,20 @@ namespace RogueLike25D.Rooms
 
         public static bool Available(EclipseLayout l,out string error)
         {
-            try { _=new EclipseSkin(l); error=null; return true; }
+            try
+            {
+                _=new EclipseSkin(l);
+                if(l.Custom && l.plan.标记!=null)
+                {
+                    var points=l.plan.标记;
+                    if(System.Array.Exists(points,m=>m.类型=="门")) EclipseAtlas.Load("Architecture",16);
+                    if(System.Array.Exists(points,m=>m.类型=="开关" || m.类型=="事件")) EclipseAtlas.Load("Chambers",16);
+                    if(System.Array.Exists(points,m=>m.类型=="追兵") && !Resources.Load<Texture2D>("Moonwell/melee"))
+                        throw new InvalidDataException("缺少追兵图像 Moonwell/melee");
+                }
+                error=null;
+                return true;
+            }
             catch(InvalidDataException e) { error=e.Message; return false; }
         }
 

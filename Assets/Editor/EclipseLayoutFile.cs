@@ -41,6 +41,7 @@ namespace RogueLike25D.Editor
         }
         [DataMember] public Point[] 队友出生点;
         [DataMember] public Zone[] 禁放区;
+        [DataMember] public EclipsePlan 房间设计;
         [DataMember(IsRequired=true)] public Point[] 手工柱位;
         [DataMember(IsRequired=true)] public int 铺砖种子;
         [DataMember(IsRequired=true)] public int 雕花比例;
@@ -70,6 +71,7 @@ namespace RogueLike25D.Editor
                 翡翠手绘装饰=l.jade,装饰图集=l.atlas ?? "",柱位拆件组=Sets[(int)l.set],
                 出生点=new Point(l.spawn),手工柱位=l.posts.Select(p=>new Point(p)).ToArray(),
                 队友出生点=l.teammates.Select(p=>new Point(p)).ToArray(),
+                房间设计=l.plan,
                 禁放区=l.reserves.Select(z=>new Zone{中心=new Point(z.center),半径=z.radius}).ToArray(),
                 铺砖种子=l.pavingSeed,雕花比例=l.accents,装饰种子=l.decorSeed,入口地毯=l.carpet,右下出口=l.stairs ? "石阶" : "栏杆",
                 挂旗=l.banners,旗摆=l.breeze,碎石落叶=l.litter,固定落叶=!l.disturbLeaves,云雾=l.mist,月光=l.lightPower,
@@ -92,6 +94,11 @@ namespace RogueLike25D.Editor
             l.columns=(EclipseLayout.Span)右墙格数;
             l.pattern=(EclipseLayout.Pattern)index;
             l.spawn=出生点.Value;
+            l.plan=房间设计 ?? new EclipsePlan();
+            l.plan.标记??=Array.Empty<EclipsePoint>();
+            l.plan.地形??=Array.Empty<string>();
+            if(!l.Custom && l.plan.Height>0 && (!l.plan.Grid.Valid || l.plan.地形.Any(row=>row==null || row.Length!=l.plan.Width)))
+                throw new InvalidDataException("暂存轮廓的尺寸或行宽无效");
             l.teammates=队友出生点?.Select(p=>p.Value).ToArray() ?? Array.Empty<Vector2>();
             l.reserves=禁放区?.Select(z=>new EclipseReserve{center=z.中心.Value,radius=z.半径}).ToArray() ?? Array.Empty<EclipseReserve>();
             l.posts=手工柱位.Select(p=>p.Value).ToArray();

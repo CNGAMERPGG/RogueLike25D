@@ -74,13 +74,15 @@ namespace RogueLike25D.Editor
                     check.atlas="";
                     check.teammates=Array.Empty<Vector2>();
                     check.reserves=Array.Empty<EclipseReserve>();
+                    check.plan=new EclipsePlan();
                     JsonUtility.FromJsonOverwrite(page.data,check);
                     string canonical=JsonUtility.ToJson(check);
-                    // Only accept exact P05 (ends at posts) and P06 (ends at atlas) schemas.
+                    // Legacy pages have no plan, and earlier ones ended at posts or atlas.
+                    string prior=canonical.Substring(0,canonical.LastIndexOf(",\"plan\":",StringComparison.Ordinal))+"}";
                     const string addition=",\"teammates\":[],\"reserves\":[]}";
                     string previous=page.data.Substring(0,page.data.Length-1);
-                    if(canonical!=page.data && canonical!=previous+addition &&
-                        canonical!=previous+",\"atlas\":\"\""+addition)
+                    if(canonical!=page.data && prior!=page.data && prior!=previous+addition &&
+                        prior!=previous+",\"atlas\":\"\""+addition)
                         throw new InvalidDataException("草稿字段不完整");
                     page.data=canonical;
                     page.undo=new(); page.redo=new();

@@ -107,6 +107,16 @@ namespace RogueLike25D.Editor
                 if(GUILayout.Button("结束试用，返回原布局  [1]")) playingRoom.Preview(null);
             }
             Transfer(layout);
+            if(layout.Custom)
+            {
+                int count=0;
+                foreach(var row in layout.plan.地形)
+                    foreach(char cell in row) if(cell=='.') count++;
+                EditorGUILayout.LabelField($"自由轮廓 {layout.plan.Width} × {layout.plan.Height} · 地面 {count} 格 · 标记 {layout.plan.标记.Length}");
+                EditorGUILayout.HelpBox("在房间工作区点「从游戏布局复制」编辑轮廓和标记，再通过上方 JSON 应用。",MessageType.Info);
+                if(GUILayout.Button("打开房间工作区")) EditorApplication.ExecuteMenuItem("MoonForge/房间工作区");
+                return;
+            }
             EditorGUILayout.HelpBox("拖动绿色出生点，手工模式可拖动紫色水晶柱。修改会保存在布局资源中。Play 临时预览按 2 空旷、3 双列、4 环形，1 返回保存的布局。",MessageType.Info);
             var points=layout.Positions(layout.pattern);
             bool manual=layout.pattern==EclipseLayout.Pattern.Manual;

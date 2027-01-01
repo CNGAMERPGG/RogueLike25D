@@ -12,7 +12,8 @@ namespace RogueLike25D.Editor
         float zoom=1;
         Vector2 pan,origin;
         int anchor;
-        bool panning;
+        bool panning,painting,painted;
+        public readonly MoonForgeBrush Brush=new();
         Vector2[] before;
         Vector2[] team;
         EclipseReserve[] zones;
@@ -20,9 +21,10 @@ namespace RogueLike25D.Editor
         // Posts use their array index. Negative IDs hold P1..P4 followed by reserved zones.
         const int Spawn=-1, FirstZone=Spawn-EclipsePlacement.MaxPlayers, None=int.MinValue;
 
-        public bool Dragging=>before!=null;
+        public bool Dragging=>painting || before!=null;
         public void Reset(bool keepView=false)
         {
+            painting=painted=false;
             selected.Clear();
             before=null;
             if(keepView) return;
@@ -110,7 +112,43 @@ namespace RogueLike25D.Editor
                 for(int i=1;i<grid.Columns;i++) Handles.DrawLine(At(grid.Corner(i,0)),At(grid.Corner(i,grid.Rows)));
                 for(int j=1;j<grid.Rows;j++) Handles.DrawLine(At(grid.Corner(0,j)),At(grid.Corner(grid.Columns,j)));
             }
-            if(layout.stairs)
+            if(layout.Custom)
+            {
+                var plan=layout.plan;
+                Handles.color=new Color(.06f,.05f,.085f);
+                for(int y=0;y<plan.Height;y++)
+                for(int x=0;x<plan.Width;x++)
+                {
+                    if(plan.Has(x,y)) continue;
+                    int start=x;
+                    while(x+1<plan.Width && !plan.Has(x+1,y)) x++;
+                    Handles.DrawAAConvexPolygon(At(grid.Corner(start,y)),At(grid.Corner(x+1,y)),
+                        At(grid.Corner(x+1,y+1)),At(grid.Corner(start,y+1)));
+                }
+                foreach(var m in plan.标记)
+                {
+                    Handles.color=m.类型=="追兵" || m.封门 ? new Color(1,.42f,.34f) : Color.cyan;
+                    var a=At(plan.Center(m.Cell));
+                    Handles.DrawSolidDisc(a,Vector3.forward,5);
+                    if(m.类型=="门")
+                    {
+                        var b=At(plan.Center(m.Part(m.门宽-1)));
+                        var mid=(a+b)*.5f;
+                        Handles.DrawAAPolyLine(5,a,b);
+                        Handles.DrawAAPolyLine(2,mid,mid+At(plan.Center(m.Cell+m.Normal))-a);
+                    }
+                    GUI.Label(new Rect(a.x+5,a.y-19,125,20),m.名称);
+                }
+                if(over && Brush.Active)
+                {
+                    var cell=plan.Cell((e.mousePosition-rect.center-pan)/scale);
+                    var a=At(plan.Center(cell));
+                    Handles.color=Color.yellow;
+                    Handles.DrawWireDisc(a,Vector3.forward,6);
+                    GUI.Label(new Rect(6,4,140,20),$"列 {cell.x}  行 {cell.y}");
+                }
+            }
+            if(!layout.Custom && layout.stairs)
             {
                 Handles.color=new Color(1,.72f,.3f);
                 Handles.DrawAAPolyLine(4,At(grid.OnSteps(0,-EclipseGrid.HalfOpening)),At(grid.OnSteps(0,EclipseGrid.HalfOpening)));
@@ -154,8 +192,11 @@ namespace RogueLike25D.Editor
             bool done=false;
             if(over && e.type==EventType.MouseDown && (e.button==0 || e.button==2))
             {
+                painting=e.button==0 && layout.Custom && Brush.Active;
                 panning=e.button==2 || hit==None;
-                if(panning)
+                if(painting)
+                    painted=Brush.Apply(layout.plan,layout.plan.Cell((e.mousePosition-rect.center-pan)/scale),false);
+                else if(panning)
                 {
                     if(e.button==0 && !e.shift) selected.Clear();
                 }
@@ -181,20 +222,25 @@ namespace RogueLike25D.Editor
             {
                 if(e.type==EventType.MouseDrag)
                 {
-                    if(panning) pan+=e.delta;
+                    if(painting)
+                    {
+                        if(over) painted|=Brush.Apply(layout.plan,layout.plan.Cell((e.mousePosition-rect.center-pan)/scale),true);
+                    }
+                    else if(panning) pan+=e.delta;
                     else if(Dragging) Move(layout,selected,before,spawn,anchor,(e.mousePosition-origin)/scale,snap,team,zones);
                     e.Use();
                 }
                 if(e.rawType==EventType.MouseUp || e.type==EventType.Ignore)
                 {
-                    done=Dragging;
+                    done=painting ? painted : Dragging;
+                    painting=painted=false;
                     before=null;
                     GUIUtility.hotControl=0;
                     if(e.type!=EventType.Ignore) e.Use();
                 }
             }
             GUI.EndGroup();
-            EditorGUILayout.LabelField("已选 "+selected.Count+"    ·    滚轮缩放，拖空白平移，Shift 多选，拖动黄圈整组移动",EditorStyles.miniLabel);
+            EditorGUILayout.LabelField(layout.Custom && Brush.Active ? "左键绘制，中键平移，滚轮缩放。下方设置门宽、朝向和开关。" : "已选 "+selected.Count+"    ·    滚轮缩放，拖空白平移，Shift 多选，拖动黄圈整组移动",EditorStyles.miniLabel);
             return done;
         }
     }

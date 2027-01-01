@@ -63,19 +63,36 @@ namespace RogueLike25D.Rooms
             return (int)((h>>8)%15);
         }
 
-        public static void Floor(Mesh mesh,EclipseGrid grid,int seed,int accents)
+        public static void Floor(Mesh mesh,EclipseGrid grid,int seed,int accents,EclipsePlan plan=null,Mesh skirt=null)
         {
-            var strip=new Strip(grid.Columns*grid.Rows);
+            int cells=grid.Columns*grid.Rows, edges=0;
+            if(plan!=null)
+            for(int x=0;x<grid.Columns;x++)
+            for(int y=0;y<grid.Rows;y++)
+            {
+                if(!plan.Has(x,y)) { cells--; continue; }
+                if(!plan.Has(x+1,y)) edges++;
+                if(!plan.Has(x,y+1)) edges++;
+            }
+            var strip=new Strip(cells);
+            var faces=new Strip(edges);
             for (int x=0;x<grid.Columns;x++)
             for (int y=0;y<grid.Rows;y++)
             {
+                if(plan!=null && !plan.Has(x,y)) continue;
                 Vector2 p=Stone[Variant(x-grid.Columns/2,y-grid.Rows/2,seed,accents)];
                 Vector2 center=new(p.x/1672,1-p.y/941);
                 var top=new Vector2(0,21f/941);
                 var right=new Vector2(42f/1672,0);
                 strip.Add(grid.Corner(x,y),grid.Corner(x+1,y),grid.Corner(x+1,y+1),grid.Corner(x,y+1),
                     center+top,center+right,center-top,center-right);
+                if(plan==null) continue;
+                Vector2 down=new(0,52), corner=grid.Corner(x+1,y+1);
+                void Face(Vector2 a,Vector2 b)=>faces.Add(a,b,b+down,a+down,center+top,center+right,center-top,center-right);
+                if(!plan.Has(x+1,y)) Face(corner,grid.Corner(x+1,y));
+                if(!plan.Has(x,y+1)) Face(grid.Corner(x,y+1),corner);
             }
+            if(skirt) faces.Write(skirt);
             strip.Write(mesh);
         }
 

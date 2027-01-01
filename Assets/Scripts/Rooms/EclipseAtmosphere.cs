@@ -20,7 +20,7 @@ namespace RogueLike25D.Rooms
         {
             var shader=Resources.Load<Shader>("EclipseRoom/Atmosphere");
             var quad=new Mesh {
-                vertices=new Vector3[] { new(-4200,-2600),new(-4200,2600),new(4200,2600),new(4200,-2600) },
+                vertices=new Vector3[] { new(-9000,-5200),new(-9000,5200),new(9000,5200),new(9000,-5200) },
                 triangles=new[]{0,1,2,0,2,3}
             };
             owned.Add(quad);

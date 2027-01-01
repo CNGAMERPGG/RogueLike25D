@@ -21,7 +21,8 @@ namespace RogueLike25D.Rooms
         [InspectorName("左侧墙长")] public Span rows=Span.Standard;
         [InspectorName("铺砖种子")] public int pavingSeed=48109;
         [InspectorName("雕花砖比例"),Range(0,20)] public int accents=4;
-        public EclipseGrid Grid => new EclipseGrid((int)columns,(int)rows);
+        public bool Custom=>plan!=null && plan.启用;
+        public EclipseGrid Grid => Custom ? plan.Grid : new EclipseGrid((int)columns,(int)rows);
         public enum Set { [InspectorName("水晶柱")] Default,[InspectorName("商店")] Shop,
             [InspectorName("精英")] Elite,[InspectorName("首领")] Boss,[InspectorName("通道")] Passage,
             [InspectorName("门洞")] Doors,[InspectorName("墙角")] Corners,
@@ -56,6 +57,7 @@ namespace RogueLike25D.Rooms
         [InspectorName("自定义装饰图集（优先）")] public string atlas="";
         [InspectorName("队友出生点（P2 起）")] public Vector2[] teammates=System.Array.Empty<Vector2>();
         [InspectorName("禁放区")] public EclipseReserve[] reserves=System.Array.Empty<EclipseReserve>();
+        [HideInInspector] public EclipsePlan plan=new();
         public int PlayerCount=>1+teammates.Length;
         public Vector2 StartAt(int seat)=>seat==0 ? spawn : teammates[seat-1];
         public string DecorationId=>!string.IsNullOrEmpty(atlas) &&
@@ -65,18 +67,19 @@ namespace RogueLike25D.Rooms
         // The generated coordinates are transient. Changing presets never rewrites the authored array.
         [System.NonSerialized] Vector2[] generated;
         [System.NonSerialized] Pattern cachedPattern;
-        [System.NonSerialized] Span cachedColumns,cachedRows;
+        [System.NonSerialized] int cachedColumns,cachedRows;
 
         public Vector2[] Positions(Pattern choice)
         {
             if(choice==Pattern.Manual) return posts;
             if(choice==Pattern.Open) return System.Array.Empty<Vector2>();
-            if(generated!=null && cachedColumns==columns && cachedRows==rows && cachedPattern==choice)
+            var grid=Grid;
+            if(generated!=null && cachedColumns==grid.Columns && cachedRows==grid.Rows && cachedPattern==choice)
                 return generated;
             cachedPattern=choice;
-            cachedColumns=columns;
-            cachedRows=rows;
-            float radius=Mathf.Min((int)columns,(int)rows)*EclipseGrid.Dy;
+            cachedColumns=grid.Columns;
+            cachedRows=grid.Rows;
+            float radius=Mathf.Min(grid.Columns,grid.Rows)*EclipseGrid.Dy;
             if(choice==Pattern.Aisle)
             {
                 // Parallel to the threshold-to-centre line. Leave the middle lane free.
@@ -109,7 +112,8 @@ namespace RogueLike25D.Rooms
         {
             error=null;
             var points=Positions(choice);
-            if (!Grid.Valid || accents<0 || accents>20) error="房间尺寸或铺砖参数无效";
+            if (!Grid.Valid || accents<0 || accents>20 || (!Custom &&
+                (!System.Enum.IsDefined(typeof(Span),columns) || !System.Enum.IsDefined(typeof(Span),rows)))) error="房间尺寸或铺砖参数无效";
             else if ((uint)choice>(uint)Pattern.Ring) error="未知柱阵预设";
             else if (litter<0 || litter>100 || !Unit(breeze) || (uint)set>(uint)Set.Plinths) error="装饰参数无效";
             else if(!EclipseSkin.Available(this,out error)) return false;
@@ -118,7 +122,7 @@ namespace RogueLike25D.Rooms
             else if (points==null || points.Length>MaxPosts) error="水晶柱最多 16 根";
             else for (int i=0;i<points.Length;i++)
             {
-                if (!Grid.Inside(points[i],70)) error=$"第 {i+1} 根柱子太靠近墙边，可用下方按钮收回柱子";
+                if (!Grid.Inside(points[i],Custom ? 0 : 70)) error=$"第 {i+1} 根柱子太靠近墙边，可用下方按钮收回柱子";
                 else for (int j=0;j<i;j++)
                     if (Vector2.Distance(points[i],points[j])<Clearance*2)
                     {
@@ -128,6 +132,7 @@ namespace RogueLike25D.Rooms
                 if (error!=null) break;
             }
             error??=EclipsePlacement.Check(this,points);
+            if(error==null && Custom) error=plan.Check(this,points);
             return error==null;
         }
     }

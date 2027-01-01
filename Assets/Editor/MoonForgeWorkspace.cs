@@ -19,14 +19,16 @@ namespace RogueLike25D.Editor
         string titleText="新房间",notice="";
         Vector2 scroll;
         string[] files=Array.Empty<string>();
-        bool error;
+        bool error,needsCheck=true;
+        string reason;
         double flushAt;
         int seat;
         static string Rooms=>Path.GetFullPath(Path.Combine(Application.dataPath,"../Design/MapEditor/Rooms"));
 
         void OnEnable()
         {
-            minSize=new Vector2(480,490);
+            wantsMouseMove=true;
+            minSize=new Vector2(480,570);
             try
             {
                 drafts=new MoonForgeDrafts(Path.GetFullPath(Path.Combine(Application.dataPath,"../Library/MoonForge")));
@@ -62,6 +64,7 @@ namespace RogueLike25D.Editor
 
         void Record()
         {
+            needsCheck=true;
             drafts.Record();
             flushAt=EditorApplication.timeSinceStartup+.45;
             Info("");
@@ -69,6 +72,7 @@ namespace RogueLike25D.Editor
 
         void ResetView(string text,bool keepView=false)
         {
+            needsCheck=true;
             canvas.Reset(keepView);
             GUI.FocusControl(null);
             fields.Update();
@@ -143,6 +147,7 @@ namespace RogueLike25D.Editor
                     Info("已保存 "+Path.GetFileName(file));
                 }
             }
+            if(canvas.Brush.Toolbar(layout)) Record();
             if(canvas.Draw(layout,Mathf.Clamp(position.height*.39f,156,480))) Record();
             using(new EditorGUILayout.HorizontalScope())
             {
@@ -176,7 +181,7 @@ namespace RogueLike25D.Editor
                     if(GUILayout.Button("Play 临时试玩"))
                     {
                         if(!room.TryLayout(layout,seat)) throw new InvalidDataException("布局无效，请按下方提示修正");
-                        Info($"从 P{seat+1} 出生点试玩，按 R 返回该点");
+                        Info(layout.Custom ? $"P{seat+1} · 踩开关解封，空格试射，门口按 E 出门，R 重置" : $"从 P{seat+1} 出生点试玩，按 R 返回该点");
                     }
                     if(GUILayout.Button("返回游戏布局"))
                     {
@@ -185,9 +190,12 @@ namespace RogueLike25D.Editor
                     }
                 }
             }
-            if(!layout.Validate(out var reason)) EditorGUILayout.HelpBox(reason+"。可保留草稿，修正后才能另存或试玩。",MessageType.Warning);
+            if(layout.Custom && Event.current.type==EventType.MouseMove) Repaint();
+            if(needsCheck) { layout.Validate(out reason); needsCheck=false; }
+            if(reason!=null) EditorGUILayout.HelpBox(reason+"。可保留草稿，修正后才能另存或试玩。",MessageType.Warning);
             using var pane=new EditorGUILayout.ScrollViewScope(scroll);
             scroll=pane.scrollPosition;
+            if(layout.Custom && canvas.Brush.Settings(layout.plan)) Record();
             if(atlasPanel.Draw(layout)) Record();
             fields.Update();
             var p=fields.GetIterator();
@@ -195,6 +203,7 @@ namespace RogueLike25D.Editor
             while(p.NextVisible(enter))
             {
                 enter=false;
+                if(layout.Custom && p.propertyPath is "columns" or "rows" or "stairs" or "carpet" or "banners" or "breeze" or "litter" or "decorSeed" or "disturbLeaves") continue;
                 if(p.propertyPath=="m_Script" || p.propertyPath=="atlas" || p.propertyPath=="jade" ||
                     (p.propertyPath=="posts" && layout.pattern!=EclipseLayout.Pattern.Manual)) continue;
                 EditorGUILayout.PropertyField(p,true);
