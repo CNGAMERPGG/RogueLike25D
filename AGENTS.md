@@ -12,7 +12,9 @@
 
 - Ignore Unity caches, generated standalone builds, machine logs, duplicate preview frames and temporary backups.
 
-- Use the existing isolated validation project / command-line Unity checks when the interactive editor is busy. Do not wait for the user to focus or operate Unity.
+- 默认优先使用 Unity-MCP（IvanMurzak）操作 Unity 编辑器。修改 Unity 项目后，优先通过 Unity-MCP 检查编译错误、控制台日志和运行状态。使用 MCP 时同样遵守下方安全红线和视觉验收规则。
+
+- 若 Unity-MCP 不可用、无法完成所需检查或编辑器正忙，自动改用现有隔离验证项目或 Unity 命令行检查，无需等待用户切换焦点或操作 Unity。
 
 - For HUD changes, verify Editor Play as well as the standalone player. Run `RogueLike25D.Editor.HudEditorVerification.Run` in an isolated batch editor; it checks real pixels, raycasts, upgrade UI, cold-start layers and repeated Play.
 
