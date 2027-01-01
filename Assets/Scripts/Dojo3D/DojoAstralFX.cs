@@ -6,7 +6,8 @@ namespace Moonwell.Dojo3D
     internal sealed partial class DojoFX
     {
         internal void Astral(Vector3 pos,Vector3 source,Vector3 tip,Vector3 face,DojoActor.Move motion,
-            float clock,float height,int shields,float flash,bool charged,DojoElement elements)
+            float clock,float height,int shields,float flash,bool charged,DojoElement elements,
+            DojoInfusion infusion = default)
         {
             if(disposed) return;
             if(motion.id=="blink")
@@ -55,7 +56,8 @@ namespace Moonwell.Dojo3D
             bool casting=motion.cuts.Length>0;
             float windup=casting ? Clamp01(clock/Max(.01f,motion.cuts[0].hit)) : 0;
             float size=gathering ? Clamp01(clock/motion.duration) : charged?1 : windup<1?windup*.77f:0;
-            int tier=Clamp(motion.rank,1,3);
+            int tier=Max(Clamp(motion.rank,1,3),infusion.VisualTier(1));
+            var element=casting && infusion.Dominant!=DojoElement.None ? infusion.Dominant : Pick(elements,0);
             if(gathering || charged)
             {
                 // A held charge stays visible while moving. Keep its orbit off
@@ -79,15 +81,22 @@ namespace Moonwell.Dojo3D
             }
             if(casting && windup<1)
             {
-                // The same brass facets as on the target lead into the cast.
-                var hue=Pigment(Pick(elements,0));
+                var hue=Pigment(element);
                 float radius=(.36f+.14f*tier)*SmoothStep(0,1,windup);
-                Orbit(tip,across,up,radius,.069f,hue.light,windup,4+tier*2,-windup*PI);
+                if(element==DojoElement.None)
+                    Orbit(tip,across,up,radius,.069f,hue.light,windup,4+tier*2,-windup*PI);
+                else if(tier==1)
+                    SpellCrest(element,tip,(up+face*.37f).normalized,radius*1.56f,0,windup);
+                else
+                    WandJewel(element,tip,radius*.55f,windup*3,tier,windup);
                 if(tier>1)
                 {
                     var center=pos+Y*.082f;
                     float extent=(.91f+tier*.23f)*SmoothStep(0,1,windup*1.6f);
-                    Constellation(center,extent,windup*2,tier,false,hue.light,windup);
+                    if(element==DojoElement.None)
+                        Constellation(center,extent,windup*2,tier,false,hue.light,windup);
+                    else
+                        WandDial(element,center,extent,windup,tier,.78f*windup);
                     Orbit(center,face,Vector3.Cross(Y,face),extent,.076f,hue.mid,windup,24);
                 }
             }
@@ -99,7 +108,7 @@ namespace Moonwell.Dojo3D
                 if(size>.04f) Shard(at,Vector3.Lerp(at,tip,.67f),.056f,c.light,c.mid);
                 Tile(at,c.light);
             }
-            if(size>0) Star(tip,.16f+(.25f+.06f*tier)*size,Lemon);
+            if(size>0) Star(tip,.16f+(.25f+.06f*tier)*size,tier>1 ? Lemon : Pigment(element).light);
         }
 
         void Portal(Vector3 at,float t)

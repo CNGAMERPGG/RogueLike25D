@@ -1,5 +1,48 @@
 # RogueLike25D
 
+在月泉演武场里选择太刀剑士或星轨术士，自由编排动作，在木桩或会反击的月卫身上试招。项目使用 Unity 6000.7.1f1 和 URP。
+
+## 已发布 · 月泉演武场 3D v5
+
+[发布说明与 SHA-256 校验文件](https://github.com/CNGAMERPGG/RogueLike25D/releases/tag/dojo3d-v5) · [本版源码](https://github.com/CNGAMERPGG/RogueLike25D/tree/dojo3d-v5)
+
+| 平台 | 下载与启动 | 换人 |
+| --- | --- | --- |
+| Windows x64 | [下载 ZIP](https://github.com/CNGAMERPGG/RogueLike25D/releases/download/dojo3d-v5/Moonwell-Dojo3D-v5-Windows-x64.zip)，完整解压后运行 `Moonwell-Dojo3D.exe` | 按 Esc → 换人 |
+| Android ARM64 | [下载 APK](https://github.com/CNGAMERPGG/RogueLike25D/releases/download/dojo3d-v5/Moonwell-Dojo3D-Android-v3.apk)，Android 8.0 及以上，测试签名，应用版本 1.2.0 | 点顶部「演武设置」→ 换人 |
+
+Windows 可按 **M** 在枯骨断崖和月泉台之间切换，按 **G** 切换木桩和月卫。安卓包只包含月泉台。两位角色分别保存配招，换人会重置当前对练。
+
+### v5 · 刀劲与星灵
+
+在编织里选同一格，把动作从 ×1 依次调到 ×3、×6，比较三个阶段。
+
+- **太刀剑士**　试「横斩＋火焰＋剑气」。火沿刀锋向外甩出，中阶多一道内侧压痕，高阶刀压分层，剑气边缘迸出火星。换成下劈看落地碎石和地裂。战士不会召出元素之灵。
+- **星轨术士**　试「下压＋火焰」。低阶以火舌和落点为主，中阶展开太阳仪。下压叠到 ×6，再把握爆拖入同一格，火凤会俯冲向落点。也可以直接试「星核坍缩」预设。
+- **更换元素**　火焰、寒霜、雷电、飓风对应火凤、冰鹿、雷龙、风狼。高阶单系法术保留星盘，达成融合或触发元素反应才会显灵。详见[触发条件与对照配方](tools/Dojo3D/README.md#元素特效分阶)。
+
+本次调整保留原有攻击判定、伤害、元素反应顺序与配招存档。
+
+### 试试星轨术士
+
+1. 选择星轨术士。用 WASD 或左摇杆移动，松开后保留朝向。右键开护盾，空格起飞，左 Shift 跃迁。触屏默认依次对应技能 2、3、4。
+2. 长按左键或技能 1，依次打出推射、横挥、上托、下压、握爆。连续顺接三次，会额外降下星雨。
+3. 按 Tab 或点右上角编织，选左键或技能 1，载入「星核坍缩」预设。聚能后，握爆与下压会先聚拢敌人，再落下流星并引发回响。
+
+**同格融合，分格连招。** 五个攻击动作两两组合成十种法术。同名攻击叠到 ×3、×6 时，地面和空中的动作都会升阶。追踪能修正弹道和落点，回响会延迟重放法术。
+
+[全部配方与键位](tools/Dojo3D/README.md) · [安卓触屏与构建说明](tools/Dojo3D/Android.md)
+
+## 主线开发进度
+
+- **3D 演武场**　打开 [MoonwellDojo3D.unity](Assets/Scenes/MoonwellDojo3D.unity) 后按 Play，进入可换人的对练场。
+- **月铸地图工具 · P07**　打开 [EclipseRoom.unity](Assets/Scenes/EclipseRoom.unity) 并按 Play，在 **MoonForge → 房间工作区** 读取 [06-MoonSeal](Design/MapEditor/Rooms/06-MoonSeal.json)。可画自由轮廓、设门和开关、调整禁放区，任选一个出生位点「Play 临时试玩」。踩月印解封，空格试射，门口按 E 出门，R 重置。双端演武场发布版不含地图编辑工具，见[工作区说明](Design/MapEditor/PLAN.md)和[路线试玩](Design/MapEditor/M1.md)。
+
+## 旧版生存模式
+
+<details>
+<summary>展开查看 GASDemo 的操作、强化、开发记录和早期职业设计</summary>
+
 Unity 6000.7.1f1 / URP，俯视角 2.5D 猫猫战士生存原型。
 
 打开 `Assets/Scenes/GASDemo.unity` 后 Play。怪物从屏幕外随机出现并追击，随生存时间增加数量和强度。击杀掉落经验，靠近自动拾取；升级暂停世界并从三张强化卡中选择一张。
@@ -182,3 +225,5 @@ SootGAS.exe -warrior-verify <报告目录> -logFile <日志>
 枪手伤害已再次提高，当前系数与验证见 [v3 数值更新](Design/Characters/Gunner/v3/README.md)。
 
 枪手另有 [火药游侠重设计提案](Design/Characters/Gunner/Redesign-v1/README.md)：基础破片、接力装填、轰退突围、快投回枪与可靠炮击。该提案尚未接入，当前运行时仍为 v3。
+
+</details>

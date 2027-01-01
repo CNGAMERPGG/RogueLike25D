@@ -30,7 +30,8 @@ namespace Moonwell.Dojo3D
             if(spells.Count>first)
             {
                 var lead=spells[first];
-                lead.conductor=true;
+                lead.lead=lead.conductor=true;
+                if(lead.Manifest) SummonSpirit(lead,center);
                 spells[first]=lead;
             }
             for (int i=1;i<=mods.multi;i++)
@@ -75,6 +76,10 @@ namespace Moonwell.Dojo3D
             if(!s.conductor || combat.Reactions==reactions) return;
             s.conductor=false;
             Convergences++;
+            // A lone high-rank element can also complete a reaction left by
+            // an earlier cast. A spirit already launched never fires twice.
+            if(!s.Manifest && s.VisualTier>=3 && s.Element!=DojoElement.None)
+                SummonSpirit(s,p);
             var pair=combat.LastReaction;
             var color=new DojoInfusion(0);
             foreach(var id in s.mods.profile.ElementOrder)

@@ -134,9 +134,10 @@ namespace Moonwell.Dojo3D
             DojoWavePath.Sample(wave.spec,frame,t,wave.phase);
             var s = wave.strike;
             Vector3 source = wave.spec.ground;
+            int tier=s.mods.infusion.VisualTier(wave.area ? s.actionRank : Max(s.actionRank,s.mods.wave));
             foreach (var line in frame.VisibleFrom(targets.Boundary,source))
             {
-                if (draw) fx.WaveSegment(line,wave.area ? s.art.element : s.mods.infusion.Mask,t);
+                if (draw) fx.WaveSegment(line,wave.area ? s.art.element : s.mods.infusion.Mask,t,tier);
                 if (line.visualOnly) continue;
                 for (int i=0; i<targets.Count; i++)
                 {

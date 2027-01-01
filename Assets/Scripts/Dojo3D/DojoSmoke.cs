@@ -687,6 +687,11 @@ namespace Moonwell.Dojo3D
                 foreach (var wait in Tap(Key.M)) yield return wait;
             spawn = dojo.Position;
             CheckModel();
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dojo3dVfxOnly") >= 0)
+            {
+                foreach(var wait in CheckVisualTiers()) yield return wait;
+                yield break;
+            }
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-dojo3dAstralOnly") >= 0)
             {
                 foreach(var wait in CheckAstral()) yield return wait;

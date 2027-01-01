@@ -69,48 +69,91 @@ namespace Moonwell.Dojo3D
                         prev=p;
                     }
                 }
-                int jolt=0;
-                foreach(var line in edgeFrame.VisibleFrom(bounds,s.ground))
+                int tier = payload.VisualTier(s.actionRank);
+                var lines = edgeFrame.VisibleFrom(bounds, s.ground);
+                // Finish the whole silhouette before spending any vertices on chips.
+                for (int j = 0; j < lines.Count && points.Count < 46500; ++j)
                 {
-                    if(points.Count>46500) break;
-                    int j=jolt++;
-                    E e=Pick(payload.Mask,j/2);
-                    var hue=Pigment(e);
-                    Vector3 a=line.a,b=line.b;
-                    float light=fade*(.66f+.34f*Sin(3.4f*j-age*10));
-                    SegmentBand(a,b,line.width*1.58f,Tint(hue.dark,fade*.63f));
-                    SegmentBand(a,b,line.width,Tint(hue.mid,fade));
-                    SegmentBand(a,b,Max(cell*.54f,line.width*.46f),Tint(hue.hot,light));
-                    if(e==E.None || j%2!=0) continue;
-                    Vector3 dir=(b-a).normalized;
-                    Vector3 q=(a+b)*.5f;
-                    float h=(.35f+.24f*(j%3))*fade*Sqrt(k);
-                    switch(e)
+                    var line = lines[j];
+                    var hue = Pigment(Pick(payload.Mask, j / 2));
+                    float light = fade * (.76f + .24f * Sin(3.4f * j - age * 10));
+                    float w = line.width;
+                    var a = line.a;
+                    var b = line.b;
+                    if (tier >= 2 && payload.Mask != E.None)
                     {
-                        case E.Fire:
-                            var ember=q+Y*h*(.82f+.24f*Sin(21*age+j))-dir*.17f;
-                            Shard(q,ember,.125f*fade,hue.mid,hue.light);
-                            Tile(ember+Y*age*.47f,hue.hot,2);
-                            break;
-                        case E.Frost:
-                            var tip=q+Y*h+dir*h*.4f;
-                            Splinter(q,tip,.21f*fade,hue);
-                            Tile(tip,hue.hot,2);
-                            break;
-                        case E.Thunder:
-                            var fork=q+Y*(h*.74f)+dir*.15f*Sin(j+Floor(age*10));
-                            SegmentBand(a,fork,.047f,Tint(hue.light,fade));
-                            SegmentBand(fork,b,.036f,Tint(hue.hot,fade));
-                            break;
-                        case E.Wind:
-                            for(int sign=-1;sign<=1;sign+=2)
-                            {
-                                Vector3 gust=q+dir*age*.62f+Y*(sign*h*.42f);
-                                SegmentBand(gust-dir*.35f,gust+dir*.32f+Y*.08f,.033f,Tint(hue.light,fade));
-                            }
-                            break;
+                        // A compressed twin edge snaps apart in the first frames.
+                        // Pull towards the strike, never expand the collision outline.
+                        float split = (.13f + .17f * Min(1, age * 4)) * Sqrt(k);
+                        var inside = Vector3.Cross(Y, b - a).normalized;
+                        if (Vector3.Dot(inside, s.ground - a) < 0) inside = -inside;
+                        var step = inside * split + Y * (s.Upper ? -.08f : .08f);
+                        SegmentBand(a + step, b + step, w * .91f, Tint(hue.mid, fade * .83f));
+                        SegmentBand(a + step, b + step, w * .48f, Tint(hue.light, light));
+                        if (tier == 3 && j % 5 != 0)
+                            Nib(a + step * 1.94f, b + step * 1.94f, w * .74f, w * .28f,
+                                Tint(hue.light, fade));
                     }
+                    SegmentBand(a, b, w * 1.61f, Tint(hue.dark, fade * .70f));
+                    SegmentBand(a, b, w, Tint(hue.mid, fade));
+                    SegmentBand(a, b, Max(cell * .54f, w * .46f), Tint(hue.hot, light));
                 }
+                if (payload.Mask == E.None || points.Count > 46000) continue;
+                if (tier == 3 && (s.LandingSlam || s.attack.down && s.height < .3f))
+                    FloorStrike(s, bounds, age, fade);
+                for (int j = 0; j < lines.Count && points.Count < 45900; j += 2)
+                {
+                    var line = lines[j];
+                    var element = Pick(payload.Mask, j / 2);
+                    var tangent = (line.b - line.a).normalized;
+                    var q = (line.a + line.b) * .5f;
+                    float drift = Sin(j * 7.13f + s.index);
+                    float h = (.49f + .22f * drift) * (.72f + .41f * tier) * Sqrt(k);
+                    // Thrusts cast forward, uppercuts lift, and slams fan out from the floor.
+                    var flow = s.LandingSlam ? (q - s.ground).normalized * .76f + Y :
+                        s.Upper ? tangent * .67f + Y :
+                        s.attack.descending ? tangent + Y * .29f :
+                        tangent + Y * (.36f + drift * .25f);
+                    flow.Normalize();
+                    ForceAccent(element, q, flow, h * fade, fade, j / 2 + s.index, tier);
+                    if (tier == 1) continue;
+                    var hue = Pigment(element);
+                    var chip = q + flow * (h * (.58f + age)) + Y * (age * (1 - age));
+                    Nib(chip, chip + flow * (h * .35f), .057f * fade, 0, Tint(hue.light, fade));
+                    if (tier == 3)
+                        Tile(chip + Y * (.09f + age * .21f), Tint(hue.hot, fade));
+                }
+            }
+        }
+
+        // Short branching cuts in the floor and ballistic pieces of stone.
+        // These are part of the strike snapshot, never moving projectiles.
+        void FloorStrike(in DojoStrike s, CragBounds bounds, float age, float fade)
+        {
+            var center = s.Center;
+            center.y = .052f;
+            if (bounds != null && !bounds.Clear(s.ground, center, 0)) return;
+            var x = Vector3.Cross(Y, s.facing);
+            float open = 1 - Pow(1 - age, 5);
+            for (int i = 0; i < 8; ++i)
+            {
+                float angle = 2.4f * i + s.index;
+                var dir = s.facing * Cos(angle) + x * Sin(angle);
+                var side = Vector3.Cross(Y, dir);
+                var hue = Pigment(Pick(s.mods.infusion.Mask, i));
+                float length = (.76f + .39f * Cos(3.57f * i)) * Sqrt(s.mods.infusion.BladeScale);
+                var tip = center + dir * (length * (.32f + .68f * open));
+                if (bounds != null && !bounds.Clear(s.ground, tip, 0)) continue;
+                var bend = Vector3.Lerp(center, tip, .53f) + side * (.13f * open);
+                Nib(center, bend, .106f * fade, .069f * fade, Tint(Ink(0x101324), fade));
+                Nib(bend, tip, .086f * fade, 0, Tint(Ink(0x101324), fade));
+                Nib(center, bend, .052f * fade, .033f * fade, Tint(hue.mid, fade));
+                Nib(bend, tip, .047f * fade, 0, Tint(hue.light, fade));
+                var p = tip + Y * (age * (1 - age) * (1.5f + length * 2));
+                float size = (.055f + length * .052f) * fade;
+                Shard(p - dir * size, p + (Y + dir) * size, size,
+                    Tint(Ink(0x202436), fade), Tint(Ink(0x8A8072), fade));
+                Tile(p + Y * size, Tint(hue.light, fade));
             }
         }
     }

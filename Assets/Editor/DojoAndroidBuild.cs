@@ -25,8 +25,8 @@ namespace Moonwell.Dojo3D.Editor
             var android=NamedBuildTarget.Android;
             PlayerSettings.productName="月泉台演武场";
             PlayerSettings.SetApplicationIdentifier(android,"com.cngamerpgg.moonwell.dojo");
-            PlayerSettings.bundleVersion="1.1.0";
-            PlayerSettings.Android.bundleVersionCode=2;
+            PlayerSettings.bundleVersion="1.2.0";
+            PlayerSettings.Android.bundleVersionCode=3;
             PlayerSettings.Android.minSdkVersion=(AndroidSdkVersions)26;
             PlayerSettings.Android.targetSdkVersion=(AndroidSdkVersions)36;
             PlayerSettings.defaultInterfaceOrientation=UIOrientation.AutoRotation;
@@ -41,7 +41,7 @@ namespace Moonwell.Dojo3D.Editor
             PlayerSettings.Android.useCustomKeystore=false;
             EditorUserBuildSettings.buildAppBundle=false;
             EditorUserBuildSettings.exportAsGoogleAndroidProject=false;
-            var output=Path.Combine(root,"Build","Moonwell-Dojo3D-Android-v2.apk");
+            var output=Path.Combine(root,"Build","Moonwell-Dojo3D-Android-v3.apk");
             Directory.CreateDirectory(Path.GetDirectoryName(output));
             var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions {
                 scenes=new[]{scene},locationPathName=output,target=BuildTarget.Android,options=BuildOptions.None

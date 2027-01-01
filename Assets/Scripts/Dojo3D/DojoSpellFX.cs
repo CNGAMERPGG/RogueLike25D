@@ -17,7 +17,7 @@ namespace Moonwell.Dojo3D
             if (disposed || points.Count >= SpellLimit) return;
             dirty = true;
             var mask = s.mods.infusion.Mask;
-            var hue = Pigment(s.mods.infusion.At(0));
+            var hue = Pigment(s.Element);
             // Echoes leave a lilac imprint on the original release point.
             // Keep secondary casts light so a barrage still has readable edges.
             if (s.echo && s.age < .19f && points.Count < RichSpellLimit)
@@ -26,11 +26,13 @@ namespace Moonwell.Dojo3D
                 Orbit(s.tip, across, up, .24f + .52f * e, .075f, Lilac, 1 - e);
                 Orbit(s.tip, across, up, .53f * e, .056f, Violet, 1 - e);
             }
-            if (!s.repeat && s.age < .15f && points.Count < RichSpellLimit)
+            if (s.lead && s.age < .15f && points.Count < RichSpellLimit)
             {
                 float f = 1 - s.age / .15f;
                 Star(s.tip, .63f * f, hue.light);
-                Orbit(s.tip, across, up, .67f - .4f * f, .084f, s.echo ? Violet : Gold, f);
+                if (s.VisualTier > 1 || s.Element == DojoElement.None)
+                    Orbit(s.tip, across, up, .67f - .4f * f, .084f, Gold, f);
+                else SpellCrest(s.Element, s.tip, s.dir, .84f * f, 0, f);
                 if (s.charged) Burst(s.tip, 1 - f, 1.22f, 8, Lemon);
             }
             if (s.kind == DojoSpell.Bolt) Comet(s, hue);
@@ -82,38 +84,26 @@ namespace Moonwell.Dojo3D
         // bent embers, ice lances, segmented lightning or curled gusts.
         void SpellCrest(DojoElement e, Vector3 p, Vector3 travelDir, float size, int i, float f)
         {
-            var hue = Pigment(e);
-            var middle = Tint(hue.mid, f);
-            var high = Tint(hue.hot, f);
-            var side = Vector3.Cross(travelDir, forward).normalized;
-            float wiggle = Sin(beat * 2 + i * 5);
+            if (size < .06f || f < .025f) return;
             var end = p + travelDir * size;
             switch (e)
             {
                 case DojoElement.Fire:
-                    var kink = p + size * (.63f * travelDir + .17f * side * wiggle);
-                    Shard(p, kink, size * .25f, middle, Tint(hue.light, f));
-                    Shard(kink, end + up * size * .24f, size * .12f, high, middle);
-                    Tile(end + up * size * .46f, middle, 2, 2);
+                    WandFlame(p, end + up * (.24f * size), size * .23f, i * 1.72f, f);
                     break;
                 case DojoElement.Frost:
-                    var ridge = p + .36f * size * travelDir;
-                    Quad(p, ridge - side * size * .19f, end, ridge, middle, high);
-                    Quad(p, ridge, end, ridge + side * size * .19f, high, Tint(hue.dark, f));
+                    WandCrystal(p, end, size * .195f, Ice, f);
                     break;
                 case DojoElement.Thunder:
-                    var a = p + size * (.42f * travelDir + .16f * side * wiggle);
-                    var b = p + size * (.58f * travelDir - .21f * side * wiggle);
-                    SegmentBand(p, a, .087f, middle);
-                    SegmentBand(a, b, .074f, high);
-                    SegmentBand(b, end, .054f, high);
+                    WandFork(p, end, Min(.13f, .085f * size), i, f, false);
                     break;
                 case DojoElement.Wind:
-                    Orbit(p + .5f * travelDir * size, travelDir, side, .5f * size, .09f,
-                        hue.light, f, 9, PI, PI * 1.42f);
+                    var side = Vector3.Cross(travelDir, forward).normalized;
+                    WandGust(p + .46f * travelDir * size, travelDir * (.48f * size), side * (.33f * size),
+                        up * (.18f * size), PI + .35f * Sin(time * 7 + i), .13f * size, f);
                     break;
                 default:
-                    Shard(p, end, .087f * size, middle, high);
+                    Shard(p, end, .087f * size, Tint(Normal.mid, f), Tint(Normal.hot, f));
                     break;
             }
         }
@@ -127,7 +117,7 @@ namespace Moonwell.Dojo3D
                 var tail = s.Head(Max(0, along - (s.radius + 2.2f) * fade));
                 Shard(tail, s.center, s.radius * .43f * fade, Tint(hue.mid, fade), hue.hot);
                 Star(s.center, s.radius * 1.72f * fade, hue.light);
-                if (!s.repeat && (s.fused || s.tier >= 2))
+                if (s.lead && points.Count < RichSpellLimit && (s.fused || s.VisualTier >= 2))
                     Burst(s.center, 1 - fade, Min(2, 2.6f * s.radius), 7, hue.mid);
                 return;
             }
@@ -142,22 +132,59 @@ namespace Moonwell.Dojo3D
                 Star(p, r, hue.hot);
                 return;
             }
-            // Four-pointed comet with a brass orbit around a faceted core.
-            Vector3 x = across * r, y = up * r;
-            Quad(p - y, p - x, p + y, p + x, hue.mid, hue.hot);
-            Star(p, r * 1.55f, hue.light);
-            float angle = s.age * 17;
-            Orbit(p, s.dir, Vector3.Cross(Y, s.dir), r * 1.27f, .065f, s.echo ? Lilac : Gold, .93f, 8, angle);
-            if (s.repeat) return;
-            int wings = s.tier + (s.fused ? 2 : 0);
-            for (int j = 0; j < wings; ++j)
+            if (s.Element != DojoElement.None)
             {
-                float theta = angle + j * Tau / wings;
-                var radial = across * Cos(theta) + up * Sin(theta);
-                var wake = s.Head(Max(0, d - .42f)) + radial * r;
-                SpellCrest(Pick(s.mods.infusion.Mask, j), wake, (-s.dir + radial * .48f).normalized,
-                    Min(1.8f, .65f + r), j, 1);
+                float extent = Min(1.17f, r * 1.26f);
+                if (!s.lead)
+                {
+                    // Secondary bolts retain their signature colour and shape.
+                    SpellCrest(s.Element, p, -s.dir, Min(.89f, r * 2.9f), 1, .81f);
+                    Tile(p, hue.hot, 2, 2);
+                    return;
+                }
+                Vector3 head = p + s.dir * r;
+                switch (s.Element)
+                {
+                    case DojoElement.Fire:
+                        for (int i = -1; i <= 1; ++i)
+                        {
+                            var lateral = Vector3.Cross(s.dir, forward).normalized * (extent * i);
+                            var ember = s.Head(Max(0, d - (i == 0 ? 2.68f : 1.69f)));
+                            WandFlame(head + lateral * .44f, ember + lateral * 1.31f, extent * .62f, i * 2.13f, 1);
+                        }
+                        break;
+                    case DojoElement.Frost:
+                        WandCrystal(back, head, extent * .85f, Ice, 1);
+                        for (int i = -1; i <= 1; i += 2)
+                        {
+                            var offset = Vector3.Cross(s.dir, forward).normalized * (i * extent);
+                            WandCrystal(back + offset * 1.34f, p + offset * .72f, extent * .34f, Ice, .81f);
+                        }
+                        break;
+                    case DojoElement.Thunder:
+                        WandFork(back, head, .12f + .07f * r, 1, 1, true);
+                        WandFork(back + up * r, head, .069f, 2, .73f, false);
+                        break;
+                    case DojoElement.Wind:
+                        for (int i = 0; i < 2; ++i)
+                            WandGust(back, Vector3.Cross(Y, s.dir) * extent, Y * extent, head - back,
+                                s.age * 18 + i * PI, .15f, 1);
+                        break;
+                }
+                if (s.VisualTier > 1 && !s.Manifest)
+                    WandJewel(s.Element, p, extent, s.age * 8, s.VisualTier, 1);
+                else Star(p, extent, hue.light);
             }
+            else
+            {
+                // Neutral magic keeps its original four-pointed brass comet.
+                Quad(p - up * r, p - across * r, p + up * r, p + across * r, hue.mid, hue.hot);
+                Star(p, r * 1.55f, hue.light);
+                Orbit(p, s.dir, Vector3.Cross(Y, s.dir), r * 1.27f, .065f, s.echo ? Lilac : Gold, .93f, 8, s.age * 17);
+                if (!s.lead) return;
+            }
+            Vector3 x = across * r, y = up * r;
+            float angle = s.age * 17;
             for (int i = 1; i <= 8; i++)
             {
                 var tone = Pigment(Pick(s.mods.infusion.Mask, i));
@@ -177,7 +204,9 @@ namespace Moonwell.Dojo3D
             Vector3 pivot = s.origin + Y * height;
             float radius = d + s.radius;
             float opacity = (s.repeat ? .62f : 1f) * Clamp01((s.reach - d) * 2.5f);
-            bool compact = s.repeat || points.Count >= RichSpellLimit;
+            bool compact = !s.lead || points.Count >= RichSpellLimit;
+            bool ritual = !compact && s.VisualTier > 1 && !s.Manifest;
+            int tier = s.VisualTier;
             int segments = compact ? 16 : 36;
             Vector3 previous = default;
             bool visible = false;
@@ -196,19 +225,22 @@ namespace Moonwell.Dojo3D
                     InkBand(pivot, pivot, previous, ray, radius - w * .57f, radius, hue.hot, opacity);
                     if (!compact)
                     {
-                        InkBand(pivot, pivot, previous, ray, radius - w * 2.86f, radius - w * 2.58f,
-                            s.echo ? Lilac : Gold, opacity);
-                        if (s.fused && w > .055f)
+                        if (ritual)
+                            InkBand(pivot, pivot, previous, ray, radius - w * 2.86f, radius - w * 2.58f,
+                                Gold, opacity);
+                        if (ritual && (s.fused || tier >= 3) && w > .055f)
                         {
                             float inner = Max(0, d - w * 2.39f);
                             float outer = Max(0, d - w * 1.03f);
                             SegmentBand(pivot + previous * (i % 2 == 0 ? outer : inner),
                                 pivot + ray * (i % 2 == 0 ? inner : outer), .034f, Tint(Lemon, opacity));
                         }
-                        if (i % 6 == 0) Star(pivot + ray * d, w * 1.73f, hue.light);
+                        if (ritual && i == segments / 2 && opacity > .24f)
+                            WandJewel(s.Element, pivot + ray * d, Max(.26f, w * 1.2f) * opacity, s.age * 7, tier, opacity);
+                        else if (i % 6 == 0) Star(pivot + ray * d, w * 1.73f * opacity, hue.light);
                         if (i % 4 == 2 && w > .06f)
                             SpellCrest(Pick(mask, i / 4), pivot + ray * (d - w),
-                                (Y * .52f - ray).normalized, Min(2, w * (2 + s.tier + (s.fused ? 1 : 0))), i, opacity);
+                                (Y * .52f - ray).normalized, Min(2, w * (3 + tier + (s.fused ? 1 : 0))), i, opacity);
                         Tile(pivot + ray * (d - w * (1.76f + Sin(i * 5 + time * 8))), Tint(hue.light, opacity));
                     }
                 }
@@ -227,9 +259,43 @@ namespace Moonwell.Dojo3D
             var trail = Y * (2.96f * size);
             Shard(origin + trail, origin, .36f * size, Tint(hue.dark, .28f), hue.light);
             Shard(origin + trail * .74f, origin, .17f * size, hue.mid, White);
-            Star(origin, .6f * size, s.echo ? Lilac : Gold);
-            if (compact) return;
-            Orbit(origin, Vector3.right, Vector3.forward, .69f * size, .084f, hue.light, .96f, 6, wind * 3);
+            if (compact)
+            {
+                Star(origin, .45f * size, s.echo ? Lilac : hue.light);
+                return;
+            }
+            if (s.Element == DojoElement.None)
+            {
+                Star(origin, .6f * size, Gold);
+                Orbit(origin, Vector3.right, Vector3.forward, .69f * size, .084f, hue.light, .96f, 6, wind * 3);
+            }
+            else
+            {
+                switch (s.Element)
+                {
+                    case DojoElement.Fire:
+                        for (int i = -1; i <= 1; ++i)
+                        {
+                            var offset = across * (.42f * size * i);
+                            WandFlame(origin + offset * .57f, origin + offset + trail * (i == 0 ? 1.24f : .67f),
+                                size * .36f, i * 2, 1);
+                        }
+                        break;
+                    case DojoElement.Frost:
+                        WandCrystal(origin + trail, origin, size * .43f, Ice, 1);
+                        break;
+                    case DojoElement.Thunder:
+                        WandFork(origin + trail, origin, .16f * size, 3, 1, true);
+                        break;
+                    case DojoElement.Wind:
+                        WandGust(origin, Vector3.right * size, Vector3.forward * size, trail * .72f,
+                            wind * 5, .26f * size, 1);
+                        break;
+                }
+                if (s.VisualTier >= 2 && !s.Manifest)
+                    WandJewel(s.Element, origin, size * .54f, wind * 3, s.VisualTier, 1);
+                else Star(origin, .48f * size, hue.light);
+            }
             int count = (s.tier - 1) * 2 + (s.fused ? 3 : 0);
             for (int i = 0; i < count; ++i)
             {
@@ -250,13 +316,18 @@ namespace Moonwell.Dojo3D
             float t = Clamp01((s.age - s.delay) / .33f);
             float f = 1 - t;
             float spin = s.age * 4;
-            bool compact = s.repeat || points.Count >= RichSpellLimit;
+            bool compact = !s.lead || points.Count >= RichSpellLimit;
             var accent = s.echo ? Lilac : s.charged ? Lemon : Gold;
             float opacity = f * (compact ? .48f : 1f);
             var side = Vector3.Cross(Y, s.dir);
             // A stationary outer circle lets the player see the exact area
             // before the inner ring contracts or the falling star lands.
             Orbit(floor, s.dir, side, radius, .115f, s.echo ? Violet : hue.mid, opacity, compact ? 18 : 36);
+            if (!compact && s.Element != DojoElement.None)
+            {
+                WandImpact(s, floor, wind, t, f);
+                return;
+            }
             if (!compact)
             {
                 Orbit(floor, s.dir, side, radius * .87f, .065f, accent, opacity, 24, -spin);

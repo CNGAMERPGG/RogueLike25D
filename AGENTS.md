@@ -6,6 +6,8 @@
 
 - After every completed and verified update, commit the relevant project changes and push to the configured GitHub origin unless the user says otherwise. This is the owner's standing preference. Report the commit and actual push status; never claim an upload succeeded without checking.
 
+- 每次提交都在同一提交中更新根目录 `README.md`，简述本次变化和使用方式。涉及具体版本或模块时，同步更新对应 README。区分主线进度和已发布版本，发包后核对版本号、平台和下载链接。
+
 - Do not force-push, discard user changes, or replace unrelated remote history.
 
 - Keep Assets and .meta files together. Track Packages, ProjectSettings, docs, meaningful tests and test project files.

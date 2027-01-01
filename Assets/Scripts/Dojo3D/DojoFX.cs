@@ -19,7 +19,7 @@ namespace Moonwell.Dojo3D
 
         struct Stroke
         {
-            public int serial, strike, rank;
+            public int serial, strike, rank, tier;
             public DojoElement elements;
             public string key;
             public float time, phase, life;
@@ -173,7 +173,7 @@ namespace Moonwell.Dojo3D
             if (strokes.Count >= 160) strokes.RemoveAt(0);
             strokes.Add(new Stroke
             {
-                serial = serial, strike = strike, rank = rank, key = key, time = time, phase = p, elements = blade,
+                serial = serial, strike = strike, rank = rank, key = key, time = time, phase = p, elements = blade, tier = bladeTier,
                 basePoint = hilt, axis = axis, life = key == "thrust" ? .095f : rank >= 6 ? .195f : .148f
             });
         }
@@ -217,13 +217,26 @@ namespace Moonwell.Dojo3D
                     if (enchanted)
                     {
                         // Quantise the two ends of each band, retaining the exact swept arc.
+                        // Inner compression streaks follow the same interpolated pose.
+                        // The outer edge stays at the weapon's actual sweep.
+                        if (b.tier >= 2)
+                        {
+                            InkBand(prev, rim, band, span, -.81f, -.70f, mid, opacity * .77f);
+                            InkBand(prev, rim, band, span, -.70f, -.64f, edge, opacity);
+                        }
+                        if (b.tier >= 3)
+                            InkBand(prev, rim, band, span, -.96f, -.90f, edge, opacity * .82f);
                         InkBand(prev, rim, band, span, -.56f, -.28f, shade, opacity);
                         InkBand(prev, rim, band, span, -.28f, -.12f, mid, opacity);
                         InkBand(prev, rim, band, span, -.12f, -.04f, edge, opacity);
                         InkBand(prev, rim, band, span, -.04f, .03f, White, opacity);
-                        if (i == steps && width > .36f && points.Count < 36000)
-                            Detail(Pick(b.elements, b.strike + FloorToInt(b.phase * 10)), rim,
-                                -axis.normalized, width, RoundToInt(b.time * 90));
+                        if (i == steps && width > .36f && points.Count < 30000)
+                        {
+                            int seed = b.strike + FloorToInt(b.phase * 10);
+                            var wake = ((prev - rim).normalized - axis.normalized * .71f).normalized;
+                            ForceAccent(Pick(b.elements, seed), rim, wake,
+                                width * (.34f + .17f * b.tier), opacity, seed, b.tier);
+                        }
                     }
                     else
                     {
