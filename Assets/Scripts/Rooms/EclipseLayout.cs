@@ -52,6 +52,9 @@ namespace RogueLike25D.Rooms
             new(-760,36), new(755,46), new(-310,241), new(315,244)
         };
 
+        [InspectorName("自定义装饰图集（优先）")] public string atlas="";
+        public string DecorationId=>!string.IsNullOrEmpty(atlas) ? atlas : jade ? "Jade" : "";
+
         // The generated coordinates are transient. Changing presets never rewrites the authored array.
         [System.NonSerialized] Vector2[] generated;
         [System.NonSerialized] Pattern cachedPattern;

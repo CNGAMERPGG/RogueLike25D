@@ -9,7 +9,7 @@ namespace RogueLike25D.Rooms
     {
         EclipseGrid grid;
         int seed, accents;
-        bool jade;
+        string decorationId;
         EclipseLayout.Set set;
         readonly Mesh[] shell = new Mesh[5];
         EclipseAtmosphere air;
@@ -100,7 +100,7 @@ namespace RogueLike25D.Rooms
             Piece(asset,shell[index],Art(asset),order);
         }
 
-        void Resize(EclipseLayout data)
+        void Resize(EclipseLayout data,EclipseSkin skin)
         {
             var next=data.Grid;
             bool resize=grid.Columns!=next.Columns || grid.Rows!=next.Rows;
@@ -112,7 +112,7 @@ namespace RogueLike25D.Rooms
             }
             if (!resize && data.stairs==stairs.Open)
             {
-                if(jade!=data.jade) stairs.Configure(grid,data.stairs,data.jade);
+                if(decorationId!=data.DecorationId) stairs.Configure(grid,data.stairs,skin);
                 return;
             }
             grid=next;
@@ -122,7 +122,7 @@ namespace RogueLike25D.Rooms
             EclipseMasonry.Wall(shell[2],grid.Columns,n-new Vector2(30,0),e+new Vector2(20,0),.03f,.973f,.74f,.95f,418);
             EclipseMasonry.Wall(shell[3],grid.Columns,-e,-n+new Vector2(18,0),.034f,.948f,.175f,.635f,615);
             EclipseMasonry.Wall(shell[4],grid.Rows,e,-n-new Vector2(18,0),.034f,.948f,.175f,.635f,615,data.stairs);
-            stairs.Configure(grid,data.stairs,data.jade);
+            stairs.Configure(grid,data.stairs,skin);
             feet=grid.Clamp(feet,EclipseLayout.Inset);
         }
 
@@ -186,10 +186,11 @@ namespace RogueLike25D.Rooms
         {
             if (!source.Validate(choice,out _)) return false;
             lastPattern=source.pattern;
-            Resize(source);
-            jade=source.jade;
+            var skin=new EclipseSkin(source);
+            Resize(source,skin);
+            decorationId=source.DecorationId;
             set=source.set;
-            decor.Configure(source);
+            decor.Configure(source,skin);
             air.Configure(source);
             sound.Configure(source.SoundLevels);
             spawn=source.spawn;
@@ -205,7 +206,7 @@ namespace RogueLike25D.Rooms
                 bool active=i<posts.Length;
                 pillars[i].enabled=bases[i].enabled=lights[i].enabled=active;
                 if (!active) continue;
-                EclipseSkin.Bind(pillars[i],"pillar",0,jade,set==EclipseLayout.Set.Default ? -1 : ((int)set-1)*4+i%4);
+                skin.Bind(pillars[i],"pillar",0,set==EclipseLayout.Set.Default ? -1 : ((int)set-1)*4+i%4);
                 pillars[i].transform.localPosition=bases[i].transform.localPosition=
                     lights[i].transform.localPosition=World(posts[i]);
                 if (Vector2.Distance(feet,posts[i])<EclipseLayout.Clearance) feet=spawn;
@@ -244,7 +245,7 @@ namespace RogueLike25D.Rooms
             if(layout && layout.pattern!=lastPattern) preview=null;
             if (!TryingLayout && layout && (layout.pattern!=lastPattern || layout.spawn!=spawn || stairs.Open!=layout.stairs ||
                 grid.Columns!=(int)layout.columns || grid.Rows!=(int)layout.rows ||
-                seed!=layout.pavingSeed || accents!=layout.accents || jade!=layout.jade || set!=layout.set || air.Settings!=layout.Environment ||
+                seed!=layout.pavingSeed || accents!=layout.accents || decorationId!=layout.DecorationId || set!=layout.set || air.Settings!=layout.Environment ||
                 sound.Levels!=layout.SoundLevels || decor.Changed(layout) ||
                 !System.MemoryExtensions.SequenceEqual<Vector2>(layout.Positions(preview ?? layout.pattern),posts)))
                 ApplyPattern(layout,preview ?? layout.pattern);

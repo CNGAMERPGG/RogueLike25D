@@ -13,6 +13,7 @@ namespace RogueLike25D.Editor
         static void Open()=>GetWindow<MoonForgeWorkspace>("房间工作区");
 
         readonly MoonForgeCanvas canvas=new();
+        readonly MoonForgeAtlasPanel atlasPanel=new();
         MoonForgeDrafts drafts;
         SerializedObject fields;
         string titleText="新房间",notice="";
@@ -168,13 +169,15 @@ namespace RogueLike25D.Editor
             if(!layout.Validate(out var reason)) EditorGUILayout.HelpBox(reason+"。可保留草稿，修正后才能另存或试玩。",MessageType.Warning);
             using var pane=new EditorGUILayout.ScrollViewScope(scroll);
             scroll=pane.scrollPosition;
+            if(atlasPanel.Draw(layout)) Record();
             fields.Update();
             var p=fields.GetIterator();
             bool enter=true;
             while(p.NextVisible(enter))
             {
                 enter=false;
-                if(p.propertyPath=="m_Script" || (p.propertyPath=="posts" && layout.pattern!=EclipseLayout.Pattern.Manual)) continue;
+                if(p.propertyPath=="m_Script" || p.propertyPath=="atlas" || p.propertyPath=="jade" ||
+                    (p.propertyPath=="posts" && layout.pattern!=EclipseLayout.Pattern.Manual)) continue;
                 EditorGUILayout.PropertyField(p,true);
             }
             if(fields.ApplyModifiedPropertiesWithoutUndo()) Record();

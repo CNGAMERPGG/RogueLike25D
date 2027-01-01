@@ -28,7 +28,7 @@ namespace RogueLike25D.Rooms
                 lanterns[i]=create("Stair beacon",lamp,crystal,i%2==0 ? 1006 : 1012);
         }
 
-        public void Configure(EclipseGrid grid,bool open,bool jade)
+        public void Configure(EclipseGrid grid,bool open,EclipseSkin skin)
         {
             Open=open;
             foreach(var part in parts) part.enabled=open;
@@ -36,7 +36,7 @@ namespace RogueLike25D.Rooms
             for(int i=0;i<lanterns.Length;i++)
             {
                 lanterns[i].enabled=open;
-                EclipseSkin.Bind(lanterns[i],"pillar",0,jade);
+                skin.Bind(lanterns[i],"pillar",0);
                 var point=grid.OnSteps(i<2 ? 0 : EclipseGrid.Steps*.5f+1.85f,
                     (i%2==0 ? -1 : 1)*EclipseGrid.HalfOpening);
                 Vector2 display=grid.Display(point);

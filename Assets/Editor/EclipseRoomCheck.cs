@@ -59,6 +59,11 @@ namespace RogueLike25D.Editor
                 if(SessionState.GetBool(WorkspaceKey,false))
                 {
                     SessionState.SetBool(WorkspaceKey,false);
+                    if(SessionState.GetBool(AtlasKey,false))
+                    {
+                        SessionState.SetBool(AtlasKey,false);
+                        CheckAtlas(room,camera);
+                    }
                     CheckWorkspace(room);
                     CheckLayoutFile(room,camera);
                     EditorApplication.Exit(0);

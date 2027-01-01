@@ -6,6 +6,7 @@ Shader "MoonForge/SanctuaryLayer"
         _Color ("Tint", Color) = (1,1,1,1)
         _Soft ("Radial falloff", Float) = 0
         _Cast ("Ground projection", Vector) = (0,0,0,0)
+        _AtlasAdjust ("Anchor offset and light", Vector) = (0,0,0,0)
     }
     SubShader
     {
@@ -23,11 +24,13 @@ Shader "MoonForge/SanctuaryLayer"
             float4 _MainTex_ST;
             float4 _Color;
             float4 _Cast;
+            float4 _AtlasAdjust;
             float _Soft;
             struct Varyings { float4 position:SV_POSITION; float2 uv:TEXCOORD0; };
             Varyings vert(float4 position:POSITION, float2 uv:TEXCOORD0)
             {
                 Varyings o;
+                position.xy += _AtlasAdjust.xy;
                 if(_Cast.z>0) position.xy=float2(position.x*.69,0)+position.y*_Cast.xy;
                 o.position = UnityObjectToClipPos(position);
                 o.uv = TRANSFORM_TEX(uv,_MainTex);
@@ -36,6 +39,7 @@ Shader "MoonForge/SanctuaryLayer"
             half4 frag(Varyings i):SV_Target
             {
                 half4 c = tex2D(_MainTex, i.uv) * _Color;
+                c.rgb += c.rgb*c.rgb*_AtlasAdjust.z;
                 float2 p = i.uv * 2 - 1;
                 if (_Soft > 0) c.a *= pow(saturate(1 - dot(p,p)), _Soft);
                 return c;

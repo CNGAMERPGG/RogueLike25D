@@ -71,8 +71,13 @@ namespace RogueLike25D.Editor
                 {
                     if(page==null || string.IsNullOrWhiteSpace(page.title) || string.IsNullOrEmpty(page.data))
                         throw new InvalidDataException("草稿缺少内容");
+                    check.atlas="";
                     JsonUtility.FromJsonOverwrite(page.data,check);
-                    if(JsonUtility.ToJson(check)!=page.data) throw new InvalidDataException("草稿字段不完整");
+                    string canonical=JsonUtility.ToJson(check);
+                    // P05 pages end at posts. Accept only the exact old field set.
+                    if(canonical!=page.data && canonical!=page.data.TrimEnd('}')+",\"atlas\":\"\"}")
+                        throw new InvalidDataException("草稿字段不完整");
+                    page.data=canonical;
                     page.undo=new(); page.redo=new();
                 }
             }

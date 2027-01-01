@@ -44,6 +44,7 @@ namespace RogueLike25D.Editor
         [DataMember(IsRequired=true)] public int 碎石落叶;
         [DataMember] public bool 固定落叶;
         [DataMember] public bool 翡翠手绘装饰;
+        [DataMember] public string 装饰图集;
         [DataMember] public string 柱位拆件组;
         static readonly string[] Sets={"水晶柱","商店","精英","首领","通道","门洞","墙角","平台","台座"};
         [DataMember(IsRequired=true)] public float 云雾;
@@ -58,7 +59,7 @@ namespace RogueLike25D.Editor
             if(!l.Validate(out var error)) throw new InvalidDataException(error);
             string json=JsonUtility.ToJson(new EclipseLayoutFile {
                 版本=Schema,左墙格数=(int)l.rows,右墙格数=(int)l.columns,柱阵=Patterns[(int)l.pattern],
-                翡翠手绘装饰=l.jade,柱位拆件组=Sets[(int)l.set],
+                翡翠手绘装饰=l.jade,装饰图集=l.atlas ?? "",柱位拆件组=Sets[(int)l.set],
                 出生点=new Point(l.spawn),手工柱位=l.posts.Select(p=>new Point(p)).ToArray(),
                 铺砖种子=l.pavingSeed,雕花比例=l.accents,装饰种子=l.decorSeed,入口地毯=l.carpet,右下出口=l.stairs ? "石阶" : "栏杆",
                 挂旗=l.banners,旗摆=l.breeze,碎石落叶=l.litter,固定落叶=!l.disturbLeaves,云雾=l.mist,月光=l.lightPower,
@@ -94,6 +95,7 @@ namespace RogueLike25D.Editor
             l.litter=碎石落叶;
             l.disturbLeaves=!固定落叶;
             l.jade=翡翠手绘装饰;
+            l.atlas=装饰图集 ?? "";
             l.set=(EclipseLayout.Set)Array.IndexOf(Sets,柱位拆件组 ?? "水晶柱");
             l.mist=云雾;
             l.lightPower=月光;

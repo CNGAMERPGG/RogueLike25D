@@ -74,7 +74,7 @@ namespace RogueLike25D.Rooms
             seed!=layout.decorSeed || density!=layout.litter || breeze!=layout.breeze || reactive!=layout.disturbLeaves ||
             carpet.Renderer.enabled!=layout.carpet || flags.Renderer.enabled!=layout.banners;
 
-        public void Configure(EclipseLayout data)
+        public void Configure(EclipseLayout data,EclipseSkin skin)
         {
             var next=data.Grid;
             bool resize=grid.Columns!=next.Columns || grid.Rows!=next.Rows;
@@ -117,9 +117,9 @@ namespace RogueLike25D.Rooms
                 Scatter();
             }
             carpet.Renderer.enabled=data.carpet;
-            EclipseSkin.Bind(carpet.Renderer,"Runner",1,data.jade);
-            EclipseSkin.Bind(flags.Renderer,"Pennant",2,data.jade);
-            EclipseSkin.Bind(leaves.Renderer,"Debris",3,data.jade);
+            skin.Bind(carpet.Renderer,"Runner",1);
+            skin.Bind(flags.Renderer,"Pennant",2);
+            skin.Bind(leaves.Renderer,"Debris",3);
             reactive=data.disturbLeaves;
             if(!reactive) ResetLeaves();
             flags.Renderer.enabled=data.banners;
