@@ -43,6 +43,7 @@ namespace RogueLike25D.Rooms
         public Vector2 Feet => feet;
         public int Pose { get; private set; }
         public int PieceCount => transform.childCount;
+        public bool TryingLayout { get; private set; }
 
         static Vector3 World(Vector2 point) => new(point.x,-point.y,0);
         static Texture2D Art(string asset) => Resources.Load<Texture2D>("EclipseRoom/" + asset);
@@ -190,6 +191,17 @@ namespace RogueLike25D.Rooms
             return true;
         }
 
+        // All runtime modules copy the values they use. The editor can release the
+        // temporary input immediately and keep the saved asset untouched.
+        public bool TryLayout(EclipseLayout candidate)
+        {
+            if(!candidate || !ApplyLayout(candidate)) return false;
+            preview=null;
+            TryingLayout=true;
+            ResetRunner();
+            return true;
+        }
+
         public bool Preview(EclipseLayout.Pattern? pattern)
         {
             if (!layout) return false;
@@ -199,6 +211,7 @@ namespace RogueLike25D.Rooms
                 return false;
             }
             preview=pattern;
+            TryingLayout=false;
             ResetRunner();
             return true;
         }
@@ -207,7 +220,7 @@ namespace RogueLike25D.Rooms
         {
 #if UNITY_EDITOR
             if(layout && layout.pattern!=lastPattern) preview=null;
-            if (layout && (layout.pattern!=lastPattern || layout.spawn!=spawn ||
+            if (!TryingLayout && layout && (layout.pattern!=lastPattern || layout.spawn!=spawn ||
                 grid.Columns!=(int)layout.columns || grid.Rows!=(int)layout.rows ||
                 seed!=layout.pavingSeed || accents!=layout.accents || air.Settings!=layout.Environment ||
                 sound.Levels!=layout.SoundLevels || decor.Changed(layout) ||

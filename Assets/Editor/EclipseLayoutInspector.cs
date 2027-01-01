@@ -13,6 +13,7 @@ namespace RogueLike25D.Editor
         Vector2 jsonScroll;
         bool failed;
         string[] files,names;
+        EclipseRoom playingRoom;
 
         void Transfer(EclipseLayout layout)
         {
@@ -66,9 +67,19 @@ namespace RogueLike25D.Editor
                     jsonScroll=scroll.scrollPosition;
                     json=EditorGUILayout.TextArea(json,GUILayout.ExpandHeight(true));
                 }
+                using(new EditorGUI.DisabledScope(!playingRoom || string.IsNullOrWhiteSpace(json)))
+                {
+                    if(GUILayout.Button("Play 临时试用文本 · 不改资源"))
+                    {
+                        EclipseLayoutFile.Import(json,layout,playingRoom);
+                        failed=false;
+                        notice="未写入布局资源";
+                    }
+                }
                 if(GUILayout.Button("应用文本中的布局"))
                 {
                     EclipseLayoutFile.Import(json,layout);
+                    if(playingRoom) playingRoom.Preview(null);
                     failed=false;
                     notice="已应用，可撤销";
                 }
@@ -87,7 +98,14 @@ namespace RogueLike25D.Editor
         public override void OnInspectorGUI()
         {
             var layout=(EclipseLayout)target;
+            if(!Application.isPlaying) playingRoom=null;
+            else if(!playingRoom) playingRoom=Object.FindAnyObjectByType<EclipseRoom>();
             EditorGUILayout.LabelField("月蚀圣堂 · 布局",EditorStyles.boldLabel);
+            if(playingRoom && playingRoom.TryingLayout)
+            {
+                EditorGUILayout.HelpBox("正在试用临时房间。下方参数和保存按钮对应原布局资源。",MessageType.Warning);
+                if(GUILayout.Button("结束试用，返回原布局  [1]")) playingRoom.Preview(null);
+            }
             Transfer(layout);
             EditorGUILayout.HelpBox("拖动绿色出生点，手工模式可拖动紫色水晶柱。修改会保存在布局资源中。Play 临时预览按 2 空旷、3 双列、4 环形，1 返回保存的布局。",MessageType.Info);
             var points=layout.Positions(layout.pattern);

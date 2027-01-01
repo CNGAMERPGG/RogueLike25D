@@ -56,8 +56,8 @@ namespace RogueLike25D.Editor
                 var room = UnityEngine.Object.FindAnyObjectByType<EclipseRoom>();
                 Require(room && room.PieceCount >= 9,"Missing pieces");
                 var camera = Camera.main;
-                Capture(camera,true);
-                CheckLayoutFile();
+                Capture(camera,"EclipseView");
+                CheckLayoutFile(room,camera);
                 CheckPatterns(room);
                 var layout=ScriptableObject.CreateInstance<EclipseLayout>();
                 Require(room.ApplyLayout(layout),"Reference layout");
@@ -137,7 +137,7 @@ namespace RogueLike25D.Editor
             catch (Exception e) { Debug.LogException(e); EditorApplication.Exit(1); }
         }
 
-        static Color32[] Capture(Camera camera,bool save=false)
+        static Color32[] Capture(Camera camera,string name=null)
         {
             var rt=RenderTexture.GetTemporary(1672,940,24);
             var previous=RenderTexture.active;
@@ -150,10 +150,10 @@ namespace RogueLike25D.Editor
                 RenderTexture.active=rt;
                 shot.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
                 shot.Apply();
-                if(save)
+                if(name!=null)
                 {
                     Directory.CreateDirectory("Build");
-                    File.WriteAllBytes("Build/EclipseView.png",shot.EncodeToPNG());
+                    File.WriteAllBytes("Build/"+name+".png",shot.EncodeToPNG());
                 }
                 return shot.GetPixels32();
             }
@@ -166,7 +166,7 @@ namespace RogueLike25D.Editor
             }
         }
 
-        static void CheckLayoutFile()
+        static void CheckLayoutFile(EclipseRoom room,Camera camera)
         {
             var original=ScriptableObject.CreateInstance<EclipseLayout>();
             var copy=ScriptableObject.CreateInstance<EclipseLayout>();
@@ -193,12 +193,26 @@ namespace RogueLike25D.Editor
                 Require(rejected && json==EclipseLayoutFile.Export(copy),"Invalid JSON must preserve layout: "+broken);
             }
             File.WriteAllText("Build/EclipseLayout.json",json);
+            var saved=Resources.Load<EclipseLayout>("EclipseRoom/Layout");
+            string snapshot=JsonUtility.ToJson(saved);
+            var floor=room.transform.Find("floor").GetComponent<MeshFilter>().sharedMesh;
+            var stone=floor.uv;
+            var originalFeet=room.Feet;
             foreach(string name in new[]{"01-QuietNave","02-Moonwalk","03-RitualRing"})
             {
                 var path=Path.Combine(Application.dataPath,"../Design/MapEditor/Rooms",name+".json");
-                EclipseLayoutFile.Import(File.ReadAllText(path),copy);
+                string data=File.ReadAllText(path);
+                EclipseLayoutFile.Import(data,copy);
                 Require(copy.Validate(out _) && copy.Validate(EclipseLayout.Pattern.Manual,out _),name);
+                EclipseLayoutFile.Import(data,saved,room);
+                Require(room.TryingLayout && room.Feet==copy.spawn &&
+                    floor.vertexCount==4*copy.Grid.Columns*copy.Grid.Rows,"Preview data "+name);
+                Require(Capture(camera,name).Count(c=>c.g>50)>200000,"Preview render "+name);
+                Require(JsonUtility.ToJson(saved)==snapshot,"Preview modified layout asset");
             }
+            Require(room.Preview(null) && !room.TryingLayout && room.Feet==originalFeet &&
+                stone.SequenceEqual(floor.uv),"Exit preview");
+            Debug.Log("ECLIPSE PREVIEW OK camera, floor, spawn, source unchanged and restored");
             UnityEngine.Object.Destroy(original);
             UnityEngine.Object.Destroy(copy);
             Debug.Log("ECLIPSE JSON OK roundtrip, 4 invalid inputs, 3 templates");
