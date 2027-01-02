@@ -6,6 +6,7 @@ namespace RogueLike25D.Rooms
     // Integer lattice endpoints keep the two neighbouring wall segments on the same seam.
     public sealed class EclipseBorder
     {
+        public const float Thickness=1.08f, GateReach=8.4f;
         public const float WallHeight=210, ParapetHeight=54, FoundationDepth=106;
         public readonly List<(Vector2 point,int owner)> Lamps=new();
         public readonly List<(Vector2 a,Vector2 b,int owner)> Arcades=new();
@@ -40,9 +41,19 @@ namespace RogueLike25D.Rooms
             {
                 var normal=Normals[side];
                 if(plan.Has(cell+normal)) return;
-                if(side<2 && plan.rails.Contains(cell)) side=3-side;
+                // A return inside a cut bay faces the camera like a rear wall, but a
+                // full-height panel here would project across the parapet in front.
+                int owner=plan.Owner(cell);
+                if(side<2)
+                {
+                    var h=owner>0 ? plan.district.halls[owner-1] : null;
+                    var outside=cell+normal;
+                    bool lateral=h!=null && h.Contains(outside) &&
+                        (h.InWell(outside) || (normal.x<0 ? cell.y>=h.center.y : cell.x>=h.center.x));
+                    if(plan.rails.Contains(cell) || lateral) side=3-side;
+                }
                 bool gap=holes.TryGetValue((cell,normal),out var door);
-                Edges.Add(new Edge(a,b,side,gap,plan.Owner(cell),normal));
+                Edges.Add(new Edge(a,b,side,gap,owner,normal));
                 if(!gap) counts[side]++;
                 else
                 {
@@ -113,13 +124,16 @@ namespace RogueLike25D.Rooms
                     if(n>=11) Niches.Add((World(e.A+step*(n/2))+(World(Vector2Int.zero)-World(e.Outward))*.7f,e.Owner));
                     continue;
                 }
-                if(n>=4)
+                // Only the exposed forward perimeter carries arcades and lamps.
+                var hall=shape.district.halls[e.Owner-1];
+                if(e.Outward.x+e.Outward.y<0 || hall.InWell(Vector2Int.Min(e.A,e.B))) continue;
+                if(n>=4 && !hall.Contains(Vector2Int.Min(e.A,e.B)))
                 {
                     int arches=Mathf.Max(1,Mathf.RoundToInt(n/6f));
                     for(int k=0;k<arches;k++)
                         Arcades.Add((World(e.A+step*(k*n/arches)),World(e.A+step*((k+1)*n/arches)),e.Owner));
                 }
-                if(n<10) continue;
+                if(n<10 || hall.Contains(Vector2Int.Min(e.A,e.B))) continue;
                 int count=1+(n-10)/11;
                 for(int k=1;k<=count;k++)
                     Lamps.Add((World(e.A+step*Mathf.RoundToInt(k*n/(float)(count+1))),e.Owner));
@@ -149,7 +163,7 @@ namespace RogueLike25D.Rooms
                     heights[end]=Mathf.Max(heights.TryGetValue(end,out float prior) ? prior : 0,rise.y);
                 walls[side].Add(a-rise,b-rise,b+drop,a+drop,new(l,rail ? .735f : .996f),new(r,rail ? .735f : .996f),new(r,y),new(l,y));
                 Vector2 outward=World(edge.Outward)-World(Vector2Int.zero);
-                var depth=outward*1.08f;
+                var depth=outward*Thickness;
                 var lift=new Vector2(0,rail ? 10 : 6);
                 var p=a-rise-lift;
                 var q=b-rise-lift;
@@ -179,13 +193,15 @@ namespace RogueLike25D.Rooms
                     if(owner>0) { caps.Owner=owner; break; }
                 }
                 // A solid pier closes the intersection of both extruded wall caps.
-                float w=40;
                 float height=heights.TryGetValue(pair.Key,out var z) ? z : 0;
+                bool low=height==ParapetHeight;
+                float w=low ? 32 : 40;
                 var dx=new Vector2(w,0);
                 var dy=new Vector2(0,w*EclipseGrid.Dy/EclipseGrid.Dx);
-                var top=at-Vector2.up*(height+16);
-                caps.Foreground=footings.Contains(pair.Key);
-                var basePoint=at+Vector2.up*(caps.Foreground ? FoundationDepth : 0);
+                var top=at-Vector2.up*(height+(low ? 10 : 16));
+                bool footing=footings.Contains(pair.Key);
+                caps.Foreground=footing && low;
+                var basePoint=at+Vector2.up*(footing ? FoundationDepth : 0);
                 caps.Add(top-dx,top+dy,basePoint+dy,basePoint-dx,
                     new(.503f,.998f),new(.579f,.998f),new(.579f,.503f),new(.503f,.503f));
                 caps.Add(top+dy,top+dx,basePoint+dx,basePoint+dy,

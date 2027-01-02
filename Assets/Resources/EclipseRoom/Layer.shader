@@ -119,7 +119,14 @@ Shader "MoonForge/SanctuaryLayer"
                         float2 cell=floor(delta*.5);
                         clip(visibility-frac(52.982*frac(dot(cell,float2(.06711,.00584)))));
                     }
-                    else c.a*=visibility;
+                    else
+                    {
+                        // Keep stone opaque outside the player's silhouette, notably below the feet.
+                        float2 body=(delta+float2(0,52))/float2(61,76);
+                        float coverage=(1-smoothstep(.68,1,dot(body,body)))*(1-smoothstep(-4,6,delta.y));
+                        float2 cell=floor(i.position.xy*.5);
+                        clip(1-.82*coverage-frac(52.982*frac(dot(cell,float2(.06711,.00584)))));
+                    }
                 }
                 c.a*=fade;
                 return c;

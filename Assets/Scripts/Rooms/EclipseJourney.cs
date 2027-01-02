@@ -34,7 +34,7 @@ namespace RogueLike25D.Rooms
                 layout.pavingSeed=district.seed;
                 layout.litter=0;
                 layout.accents=0;
-                layout.spawn=district.plan.Center(district.halls[id].center-new Vector2Int(3,3));
+                EclipseDistrict.PlaceParty(layout,district.halls[id].center);
                 if(!ApplyPattern(layout,EclipseLayout.Pattern.Manual,district)) return false;
                 Journey=data;
                 RoomIndex=id;

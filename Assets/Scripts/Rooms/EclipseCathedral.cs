@@ -179,7 +179,8 @@ namespace RogueLike25D.Rooms
             var gate=new Portal {room=forward ? b.a : b.b,span=b,first=used,center=p,normal=new Vector2(-u.y,u.x).normalized};
             doors.Add(gate);
             var half=u*(EclipseDistrict.Lane*.5f);
-            var depth=d.y>0 ? d*1.08f : -d*1.08f;
+            var outward=d*EclipseBorder.Thickness;
+            var depth=d.y>0 ? outward : -outward;
             var front=d.y>0 ? depth : Vector2.zero;
             var rise=Vector2.up*318;
             var surround=u*7.23f;
@@ -215,12 +216,21 @@ namespace RogueLike25D.Rooms
                     Panel(Texture2D.whiteTexture,Whole,-166,new Color(.037f,.021f,.074f,.39f),a,outer,outer+offset,a+offset);
                 }
                 var start=p+axis*5.6f;
-                var end=p+axis*8.4f;
+                var end=p+axis*EclipseBorder.GateReach;
                 float level=d.y>0 ? EclipseBorder.ParapetHeight+10 : EclipseBorder.WallHeight+6;
                 var top=start-Vector2.up*220;
                 var landing=end-Vector2.up*level;
                 Panel(vesperStone,block,-170,new Color(.77f,.75f,.87f),top,landing,end,start);
-                Panel(vesperStone,edge,-169,tint,top,landing,landing+d*1.08f,top+d*1.08f);
+                // Both lip edges land on the same cap plane and thickness as the wall.
+                var shoulder=Panel(vesperStone,edge,-169,tint,top,landing,landing+outward,top+outward);
+                shoulder.name="Gate shoulder";
+                if(d.y>0)
+                {
+                    Panel(vesperStone,block,-170,new Color(.62f,.59f,.75f),
+                        top+outward,landing+outward,end+outward,start+outward);
+                    Panel(vesperStone,edge,-168,tint,top+outward,landing+outward,
+                        landing+outward+Vector2.up*10,top+outward+Vector2.up*10);
+                }
                 Panel(vesperStone,edge,-168,tint,top,landing,landing+Vector2.up*12,top+Vector2.up*12);
                 if(d.y>0)
                 {

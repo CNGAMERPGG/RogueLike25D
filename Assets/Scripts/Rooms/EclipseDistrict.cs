@@ -15,6 +15,9 @@ namespace RogueLike25D.Rooms
             public Vector2Int center;
             public int w,h,style;
             public string role;
+            internal RectInt[] cuts;
+            internal bool InWell(Vector2Int cell)=>cuts.Length==1 && cuts[0].x>0 && cuts[0].y>0 &&
+                cuts[0].xMax<w && cuts[0].yMax<h && cuts[0].Contains(cell-Corner);
             public Vector2Int Corner=>center-new Vector2Int(w/2,h/2);
             public int Half(Vector2Int d)=>d.x==0 ? h/2 : w/2;
             public bool Contains(Vector2Int c)=>c.x>=Corner.x && c.y>=Corner.y && c.x<Corner.x+w && c.y<Corner.y+h;
@@ -52,57 +55,26 @@ namespace RogueLike25D.Rooms
             return result;
         }
 
-        public static Hall Shape(Route r,int i)
-        {
-            int seed=r.配置.种子;
-            var pick=new Picks(seed+15731*i);
-            bool large=r.房间[i].类型=="首领";
-            return new Hall{role=r.房间[i].类型,w=large ? 40 : 38+2*pick.Next(2),h=large ? 40 : 38+2*pick.Next(2),
-                style=(seed+i*5)%9};
-        }
+        public static Hall Shape(Route r,int i)=>EclipseHallPlanner.Plan(r,Coordinates(r))[i];
 
-        public static EclipseLayout MakeHall(Route route,int id)
+        public static EclipseLayout MakeHall(Route route,int id)=>MakeHall(route,id,Shape(route,id));
+
+        static EclipseLayout MakeHall(Route route,int id,Hall hall)
         {
-            Hall hall=Shape(route,id);
             int w=hall.w,h=hall.h,m=w/2,n=h/2;
             int seed=route.配置.种子+id*673;
-            var rng=new Picks(seed^0x42ef);
             var room=ScriptableObject.CreateInstance<EclipseLayout>();
             room.pavingSeed=seed; room.decorSeed=seed^641; room.accents=0;
             var p=room.plan=EclipsePlan.Rectangle(w,h);
             p.房间类型=route.房间[id].类型;
             p.房间名=p.房间类型+" "+(id+1);
             p.镜头半高=410;
-            // Cut entire bays, never a staircase of alternating one-cell wall faces.
-            // Reserve at least ten cells either side of the axis for jambs, shoulder and corner.
-            var bays=new Vector2Int[4];
-            for(int q=0;q<4;q++)
-            {
-                int a=4+rng.Next(3),b=4+rng.Next(3);
-                bays[q]=hall.style switch
-                {
-                    0=>new Vector2Int(a,10),
-                    1=>q==1 ? new Vector2Int(12,11) : Vector2Int.zero,
-                    2=>new Vector2Int(8,b+3),
-                    3=>q<2 ? new Vector2Int(11,b) : Vector2Int.zero,
-                    4=>q%3==0 ? new Vector2Int(10,10) : Vector2Int.zero,
-                    5=>q%2==0 ? new Vector2Int(a,12) : new Vector2Int(10,b),
-                    6=>new Vector2Int(a+4,b+4),
-                    7=>q<2 ? new Vector2Int(11,11) : new Vector2Int(a,b),
-                    _=>new Vector2Int(11,b)
-                };
-                bays[q]=Vector2Int.Min(bays[q],new Vector2Int(m-10,n-10));
-            }
             for(int y=0;y<h;y++)
             {
                 var row=p.地形[y].ToCharArray();
-                for(int x=0;x<w;x++)
-                {
-                    int dx=Math.Min(x,w-1-x),dy=Math.Min(y,h-1-y);
-                    int quadrant=(x>=m?1:0)+(y>=n?2:0);
-                    var bay=bays[quadrant];
-                    if(dx<bay.x && dy<bay.y) row[x]='#';
-                }
+                foreach(var cut in hall.cuts)
+                    if(y>=cut.yMin && y<cut.yMax)
+                        for(int x=cut.xMin;x<cut.xMax;x++) row[x]='#';
                 p.地形[y]=new string(row);
             }
             var centers=Coordinates(route);
@@ -117,8 +89,15 @@ namespace RogueLike25D.Rooms
             if(p.房间类型=="钥匙") marks.Add(new EclipsePoint{类型="事件",名称="月钥",列=m,行=n});
             p.标记=marks.ToArray();
             room.posts=Array.Empty<Vector2>();
-            room.spawn=p.Center(new Vector2Int(m-3,n-3));
+            PlaceParty(room,new Vector2Int(m,n));
             return room;
+        }
+
+        internal static void PlaceParty(EclipseLayout room,Vector2Int center)
+        {
+            Vector2 Seat(int x,int y)=>room.plan.Center(center+new Vector2Int(x,y));
+            room.spawn=Seat(-3,-3);
+            room.teammates=new[]{Seat(2,-3),Seat(-3,2),Seat(2,2)};
         }
 
         public static string Direction(Vector2Int d)=>d.x>0 ? "右下" : d.x<0 ? "左上" : d.y>0 ? "左下" : "右上";
@@ -140,12 +119,12 @@ namespace RogueLike25D.Rooms
                 rows[y]=new string('#',width).ToCharArray();
                 zones[y]=new string('.',width).ToCharArray();
             }
-            halls=new Hall[cells.Length];
+            halls=EclipseHallPlanner.Plan(route,cells);
             for(int i=0;i<halls.Length;i++)
             {
-                var hall=halls[i]=Shape(route,i);
+                var hall=halls[i];
                 hall.center=(cells[i]-new Vector2Int(minX,minY))*Pitch+Vector2Int.one*(Pitch/2);
-                var l=MakeHall(route,i);
+                var l=MakeHall(route,i,hall);
                 try
                 {
                     var offset=hall.Corner;

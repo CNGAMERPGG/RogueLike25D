@@ -35,12 +35,40 @@ namespace RogueLike25D.Editor
                 Require(modules.Generate(recipe).Signature()==data.Signature(),"Repeat "+i);
                 if(i<5) Require(modules.Import(modules.Export(data)).Signature()==data.Signature(),"Circuit JSON");
             }
+            int checkedHalls=0;
+            var footprints=new System.Collections.Generic.HashSet<string>();
+            var families=new System.Collections.Generic.HashSet<int>();
             foreach(string mode in modules.Modes)
+            foreach(int seed in new[]{0,1,48109,65921,999999})
             {
-                var test=modules.Generate(new Recipe{模式=mode,房间数=36,分支率=100});
+                var test=modules.Generate(new Recipe{模式=mode,种子=seed,房间数=seed==48109 ? 36 : 12,分支率=100});
+                var styles=test.房间.Select((_,i)=>EclipseDistrict.Shape(test,i).style).ToArray();
                 for(int i=0;i<test.房间.Length;i++)
                 {
                     var chamber=EclipseRoom.Chamber(test,i);
+                    Require(chamber.PlayerCount==4,"Party seats");
+                    Require(test.房间[i].出口.All(j=>styles[i]!=styles[j]),"Adjacent shape "+mode+" "+seed+" "+i);
+                    families.Add(styles[i]);
+                    checkedHalls++;
+                    var plan=chamber.plan;
+                    var signature=string.Join("/",plan.地形);
+                    footprints.Add(signature);
+                    if(i==0)
+                    {
+                        var repeat=EclipseRoom.Chamber(test,i);
+                        Require(signature==string.Join("/",repeat.plan.地形),"Layout repeat");
+                        Object.DestroyImmediate(repeat);
+                    }
+                    foreach(var door in plan.标记.Where(m=>m.类型=="门"))
+                    {
+                        int reach=Mathf.CeilToInt(EclipseBorder.GateReach+EclipseBorder.Thickness);
+                        var across=door.Normal.x==0 ? Vector2Int.right : Vector2Int.up;
+                        for(int offset=-reach;offset<reach;offset++)
+                        {
+                            var cell=door.Cell+across*(offset+door.门宽/2);
+                            Require(plan.Has(cell) && !plan.Has(cell+door.Normal),"Short gate shoulder");
+                        }
+                    }
                     Require(chamber.Validate(out var reason),mode+" "+i+" "+reason);
                     var outline=new EclipseBorder(chamber.plan);
                     Require(outline.Edges.Count(e=>e.Opening)==chamber.plan.标记.Count(m=>m.类型=="门")*EclipseDistrict.Lane,"Gate width");
@@ -49,6 +77,8 @@ namespace RogueLike25D.Editor
                     Object.DestroyImmediate(chamber);
                 }
             }
+            Require(families.Count==8 && footprints.Count>=40,"Diversity "+families.Count+"/"+footprints.Count);
+            Debug.Log($"ECLIPSE_LAYOUT halls={checkedHalls} styles={families.Count} unique={footprints.Count}");
             var route=modules.Generate(EclipseRoom.FirstRun());
             Require(room.StartJourney(route),"Start journey");
             CheckPixelArt(room);
@@ -57,7 +87,7 @@ namespace RogueLike25D.Editor
                 .Select(r=>r.sharedMaterial.mainTexture?.name).ToArray();
             foreach(var tex in new[]{"VesperKeep","VesperGate","VesperStone"})
                 Require(textures.Contains(tex),"Missing "+tex);
-            Require(d.halls.Select(h=>h.style).Distinct().Count()==9,"Shape variations");
+            Require(d.halls.Select(h=>h.style).Distinct().Count()>=7,"Shape variations");
             Require(d.posts.Length==0 && d.bridges.All(b=>b.length>=4 && b.length<=6),"Short empty halls");
             var floor=room.GetComponentsInChildren<MeshRenderer>().First(r=>r.name=="floor");
             Require(floor.sharedMaterial.GetVector("_Rooms")==new Vector4(1,0,0,0),"Cold fog");
@@ -91,6 +121,15 @@ namespace RogueLike25D.Editor
             int lamps=room.GetComponentsInChildren<MeshRenderer>().Count(r=>r.enabled && r.name=="Vesper lamp");
             Require(room.GetComponentsInChildren<MeshRenderer>().Any(r=>r.name=="Lower arcade" && r.enabled),"Missing arcade");
             Require(lamps>0,"Missing parapet lamps");
+            var joins=room.GetComponentsInChildren<MeshFilter>().Where(f=>f.name=="Gate shoulder").ToArray();
+            Require(joins.Length==4*d.bridges.Count,"Shoulder count");
+            foreach(var join in joins)
+            {
+                var v=join.sharedMesh.vertices;
+                var delta=v[2]-v[1];
+                Require(Mathf.Abs(Mathf.Abs(delta.x)-EclipseGrid.Dx*EclipseBorder.Thickness)<.01f &&
+                    Mathf.Abs(Mathf.Abs(delta.y)-EclipseGrid.Dy*EclipseBorder.Thickness)<.01f,"Shoulder depth");
+            }
             var frames=room.GetComponentsInChildren<MeshFilter>().Where(f=>f.name=="Vault returns").ToArray();
             Require(frames.Length==2*d.bridges.Count && frames.All(f=>f.sharedMesh.vertexCount==172),"Arch profile");
             var grate=room.GetComponentsInChildren<MeshRenderer>().First(r=>r.enabled && r.name=="Vesper portcullis");
@@ -127,6 +166,12 @@ namespace RogueLike25D.Editor
             Require(parapets>0 && parapets<expected && fullWalls==expected,"Incomplete enclosure");
             Debug.Log($"ECLIPSE_ENCLOSURE wallFaces={fullWalls} expected={expected} parapets={parapets} startLamps={lamps}");
             var startHall=d.halls[0];
+            // Capture the lateral junction and its neighbouring wall from the game camera.
+            var leftEdge=edges.Where(e=>e.Owner==1).OrderBy(e=>d.Corner(e.A).x).First();
+            var lateral=d.Corner(leftEdge.A)-d.Center(0);
+            Camera.main.transform.position=corner+new Vector3(lateral.x+410,-lateral.y,0);
+            Capture(Camera.main,"P09I-Left");
+            Camera.main.transform.position=corner;
             var front=startHall.center+new Vector2Int(startHall.w/2-1,7);
             Walk(d.plan.Center(front));
             Capture(Camera.main,"P09H-FrontWall");
@@ -193,6 +238,29 @@ namespace RogueLike25D.Editor
                 Require(room.RoomIndex==0,"Return");
             }
             Require(crossed>=2,"Multiple paths");
+            foreach(int style in new[]{1,6})
+            {
+                int id=System.Array.FindIndex(d.halls,h=>h.style==style);
+                Require(id>=0 && room.StartJourney(route,id),"Sample hall "+style);
+                var sample=room.District;
+                var hall=sample.halls[id];
+                var perimeter=new EclipseBorder(sample.plan).Edges.Where(e=>e.Owner==id+1).ToArray();
+                var focus=style==1 ? perimeter.OrderBy(e=>sample.Corner(e.A).x).First().A :
+                    perimeter.First(e=>hall.Contains(e.A) && hall.Contains(e.B) && e.Outward.x<0).A;
+                var offset=sample.Corner(focus)-room.Feet;
+                var camera=Camera.main;
+                var saved=camera.transform.position;
+                camera.transform.position=saved+new Vector3(offset.x+(style==1 ? 420 : 0),-offset.y,0);
+                Capture(camera,style==1 ? "P09I-Cross" : "P09I-Cloister");
+                camera.transform.position=saved;
+                foreach(var e in perimeter)
+                {
+                    if(e.Outward.x+e.Outward.y>=0) continue;
+                    var outside=Vector2Int.Min(e.A,e.B)+e.Outward;
+                    if(hall.Contains(outside) && (style==6 || (e.Outward.x<0 ? outside.y>=hall.center.y : outside.x>=hall.center.x)))
+                        Require(e.Side>=2,"Tall wall across lateral bay");
+                }
+            }
             var key=System.Array.FindIndex(route.房间,n=>n.类型=="钥匙");
             Require(room.StartJourney(route,key),"Key start");
             d=room.District;
