@@ -74,7 +74,7 @@ namespace RogueLike25D.Rooms
             p.房间名=p.房间类型+" "+(id+1);
             p.镜头半高=410;
             // Cut entire bays, never a staircase of alternating one-cell wall faces.
-            // Opposite cuts leave at least 15 cells for the six-cell gate and shoulders.
+            // Reserve at least ten cells either side of the axis for jambs, shoulder and corner.
             var bays=new Vector2Int[4];
             for(int q=0;q<4;q++)
             {
@@ -91,6 +91,7 @@ namespace RogueLike25D.Rooms
                     7=>q<2 ? new Vector2Int(11,11) : new Vector2Int(a,b),
                     _=>new Vector2Int(11,b)
                 };
+                bays[q]=Vector2Int.Min(bays[q],new Vector2Int(m-10,n-10));
             }
             for(int y=0;y<h;y++)
             {

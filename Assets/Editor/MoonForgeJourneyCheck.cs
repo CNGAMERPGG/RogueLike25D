@@ -85,6 +85,8 @@ namespace RogueLike25D.Editor
             var edges=new EclipseBorder(d.plan).Edges;
             int lamps=room.GetComponentsInChildren<MeshRenderer>().Count(r=>r.enabled && r.name=="Vesper lamp");
             Require(lamps>0,"Missing parapet lamps");
+            var frames=room.GetComponentsInChildren<MeshFilter>().Where(f=>f.name=="Vault returns").ToArray();
+            Require(frames.Length==2*d.bridges.Count && frames.All(f=>f.sharedMesh.vertexCount==120),"Arch profile");
             var grate=room.GetComponentsInChildren<MeshRenderer>().First(r=>r.enabled && r.name=="Vesper portcullis");
             Require(grate.sharedMaterial.GetVector("_Grille").y==0,"Closed grate");
             int fullWalls=0,parapets=0;
@@ -153,10 +155,27 @@ namespace RogueLike25D.Editor
                 Require(floor.sharedMaterial.GetVector("_Rooms").y==b.b+1 && room.GateOpening>.99f,"Reveal");
                 Require(room.GetComponentsInChildren<MeshRenderer>().Count(r=>r.enabled && r.name=="Vesper portcullis" &&
                     r.sharedMaterial.GetVector("_Grille").y>.8f)==2,"Both grates raised");
+                int DepthAt(Vector2 center)
+                {
+                    // Both rooms also have other exits. Match this threshold by its physical footprint.
+                    var frame=frames.Single(f=>{
+                        var v=f.sharedMesh.vertices;
+                        var left=v[0]; var right=v[53];
+                        var mid=(left+right)*.5f;
+                        return (new Vector2(mid.x,-mid.y+226)-center).sqrMagnitude<65*65;
+                    });
+                    var renderer=frame.GetComponent<MeshRenderer>();
+                    Require(renderer.enabled,"Missing return");
+                    return renderer.sortingOrder;
+                }
+                var entrance=d.Corner(b.start);
+                var far=d.Corner(b.start+b.step*b.length);
+                Require(Mathf.Sign(far.y-entrance.y)*(DepthAt(far)-DepthAt(entrance))>=17,"Portal depth");
                 Capture(Camera.main,"P09H-Crossing"+crossed);
                 for(int j=0;j<42;j++)
                 {
                     room.Advance(Vector2.zero,0,.02f);
+                    if(j==13) Capture(Camera.main,"P09H-Threshold"+crossed);
                     if(j==32) Capture(Camera.main,"P09H-Closing"+crossed);
                 }
                 crossed++;

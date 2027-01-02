@@ -37,7 +37,7 @@ Windows 可按 **M** 在枯骨断崖和月泉台之间切换，按 **G** 切换�
 
 - **月铸编辑器**　从 Unity 的 **MoonForge → 地图编辑器** 进入。房间编辑直接在画布放门、灯柱与出生点，选中对象再调参数。地图生成可改种子、分支和房间数。美术由程序自动拼接。旧文档中的「房间工作区」和「路线工坊」现为同一窗口的两个页面。
 
-- **月铸地图工具 · P09-H（开发主线）**　打开 [EclipseRoom](Assets/Scenes/EclipseRoom.unity) 按 Play，WASD 沿酒红地毯走近拱门，铁闸升起后自动穿行。前景矮墙带水晶灯柱，后墙按整段拼接壁龛和挂旗。踩月钥解锁封闭通道。可在 **MoonForge → 地图编辑器 → 地图生成** 换种子和路线。见[试玩及验证说明](Design/MapEditor/PLAN.md)。未发布新安装包。
+- **月铸地图工具 · P09-H（开发主线）**　打开 [EclipseRoom](Assets/Scenes/EclipseRoom.unity) 按 Play，WASD 沿酒红地毯走近拱门，铁闸升起后自动穿行。四个方向均可往返查看拱顶、门洞侧壁、墙肩和近端遮挡。前景矮墙带水晶灯柱，后墙按整段拼接壁龛和挂旗。踩月钥解锁封闭通道。可在 **MoonForge → 地图编辑器 → 地图生成** 换种子和路线。见[试玩及验证说明](Design/MapEditor/PLAN.md)。未发布新安装包。
 
 - **月铸地图工具 · P08**　在房间工作区加载 [07-MoonCourt](Design/MapEditor/Rooms/07-MoonCourt.json)，打开「墙线」查看四向门洞和墙角。点「区域」画雕花、碎叶或锁定局部，再点「Play 临时试玩」检查自动拼接。仅在 Unity 工程内提供。
 

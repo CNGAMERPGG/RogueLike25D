@@ -88,11 +88,18 @@ Shader "MoonForge/SanctuaryLayer"
                 }
                 float2 p = i.uv * 2 - 1;
                 if (_Soft > 0) c.a *= pow(saturate(1 - dot(p,p)), _Soft);
-                if(_Cutaway.z>0 && i.foreground>.5)
+                if(_Cutaway.z>0 && (i.foreground>.5 || _Cutaway.w>.5))
                 {
                     float2 delta=i.zone.xy-_Cutaway.xy;
                     float radius=length((delta+float2(0,42))*float2(.008,.007));
-                    c.a*=lerp(.26,1,smoothstep(.48,1.28,radius));
+                    float visibility=lerp(1,.26,_Cutaway.z*(1-smoothstep(.48,1.28,radius)));
+                    if(_Cutaway.w>.5)
+                    {
+                        // Cut through the whole arch with one stable pixel mask, including its return faces.
+                        float2 cell=floor(delta*.5);
+                        clip(visibility-frac(52.982*frac(dot(cell,float2(.06711,.00584)))));
+                    }
+                    else c.a*=visibility;
                 }
                 c.a*=fade;
                 return c;

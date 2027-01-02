@@ -70,9 +70,17 @@ namespace RogueLike25D.Rooms
             var r=scenery[used++];
             r.name="Sanctuary";
             r.sharedMaterial.SetVector("_Grille",Vector4.zero);
+            r.sharedMaterial.SetVector("_Cutaway",Vector4.zero);
             r.transform.localPosition=Vector3.zero;
             r.transform.localScale=Vector3.one;
             var mesh=r.GetComponent<MeshFilter>().sharedMesh;
+            if(mesh.vertexCount!=4)
+            {
+                mesh.Clear();
+                mesh.vertices=new Vector3[4];
+                mesh.uv=new[]{Vector2.up,Vector2.one,Vector2.right,Vector2.zero};
+                mesh.triangles=new[]{0,1,2,0,2,3};
+            }
             mesh.vertices=new[]{World(a),World(b),World(c),World(d)};
             mesh.RecalculateBounds();
             Sample(r,tex,uv,shade);
@@ -94,6 +102,8 @@ namespace RogueLike25D.Rooms
             public EclipseDistrict.Span span;
             public MeshRenderer grate,shade,light;
             public int first,end;
+            public Vector2 center,normal;
+            public int frame;
         }
 
         // Source rectangles in the transparent 1278 x 1230 sprite sheet, from top left.
@@ -110,18 +120,58 @@ namespace RogueLike25D.Rooms
             return glow;
         }
 
+        // Pixel contour of the VesperGate arch. Each segment spans the full wall depth.
+        static readonly Vector2[] Roof={
+            new(18,138),new(128,138),new(153,105),new(185,78),new(217,60),
+            new(252,45),new(288,35),new(317,12),new(348,35),new(388,45),
+            new(423,60),new(457,80),new(490,106),new(514,138),new(620,138)
+        };
+        static readonly Vector2[] Vault={
+            new(183,550),new(183,231),new(196,203),new(215,178),new(243,157),
+            new(274,144),new(317,133),new(365,144),new(397,158),new(423,179),
+            new(443,210),new(456,236),new(456,550)
+        };
+
+        void ArchDepth(Vector2 origin,Vector2 width,Vector2 rise,Vector2 depth)
+        {
+            var shell=Panel(vesperStone,Whole,-148,new Color(.87f,.85f,.97f),
+                origin,origin+width,origin+width-rise,origin-rise);
+            shell.name="Vault returns";
+            var strip=new EclipseMasonry.Strip(Roof.Length+Vault.Length+2);
+            Vector2 At(Vector2 px)=>origin+width*((px.x-6)/313f-1)-rise*((559-px.y)/557f);
+            void Face(Vector2 a,Vector2 b,bool cap)
+            {
+                var start=At(a);
+                var end=At(b);
+                float top=cap ? .991f : .841f;
+                float bottom=cap ? .964f : .65f;
+                strip.Add(start,end,end-depth,start-depth,new(.503f,top),new(.591f,top),
+                    new(.591f,bottom),new(.503f,bottom));
+            }
+            for(int i=1;i<Roof.Length;i++) Face(Roof[i-1],Roof[i],true);
+            for(int i=1;i<Vault.Length;i++) Face(Vault[i-1],Vault[i],false);
+            float x=depth.x>0 ? 29 : 609;
+            Face(new Vector2(x,138),new Vector2(x,449),false);
+            Face(new Vector2(x,449),new Vector2(x,550),false);
+            // Raised impost caps continue the adjacent stone coping.
+            Face(new Vector2(27,146),new Vector2(126,146),true);
+            Face(new Vector2(514,146),new Vector2(612,146),true);
+            strip.Write(shell.GetComponent<MeshFilter>().sharedMesh);
+        }
+
         void BuildPortal(EclipseDistrict.Span b,bool forward)
         {
             var p=District.Corner(forward ? b.start : b.start+b.step*b.length);
             var u=District.Corner(b.start+b.Across)-District.Corner(b.start);
             if(u.x<0) u=-u;
             var d=(District.Corner(b.start+b.step)-District.Corner(b.start))*(forward ? 1 : -1);
-            var gate=new Portal {room=forward ? b.a : b.b,span=b,first=used};
+            var gate=new Portal {room=forward ? b.a : b.b,span=b,first=used,center=p,normal=new Vector2(-u.y,u.x).normalized};
             doors.Add(gate);
             var half=u*(EclipseDistrict.Lane*.5f);
-            var front=d.y>0 ? d*.56f : -d*.56f;
-            var rise=Vector2.up*306;
-            var surround=u*6.3f;
+            var depth=d.y>0 ? d*1.08f : -d*1.08f;
+            var front=d.y>0 ? depth : Vector2.zero;
+            var rise=Vector2.up*300;
+            var surround=u*6.65f;
             var tint=new Color(.91f,.89f,.99f);
             var dark=new Color(.34f,.30f,.47f);
             var edge=new Rect(.005f,.964f,.113f,.028f);
@@ -136,23 +186,49 @@ namespace RogueLike25D.Rooms
             var runnerEnd=p-d*6;
             var mat=u*1.58f;
             Panel(vesperStone,new Rect(.503f,.002f,.494f,.495f),-171,tint,p-mat,p+mat,runnerEnd+mat,runnerEnd-mat);
-            // Multiple depth slices share the keystone profile and expose the recessed inner arch.
-            for(int i=-4;i<4;i++)
+            var face=p+front;
+            gate.frame=used;
+            ArchDepth(face,surround,rise,depth);
+            var gateHeight=Vector2.up*228;
+            var recess=face-depth*.48f;
+            var ironWidth=u*3.02f;
+            // Carved shoulders step down into a parapet or continue the full-height rear wall.
+            foreach(int sign in new[]{-1,1})
             {
-                var center=p+front*(i/4f);
-                Panel(vesperGate,Arch,-159+i,dark,
-                    center-surround-rise,center+surround-rise,center+surround,center-surround);
+                var axis=u*sign;
+                var start=p+axis*5.6f;
+                var end=p+axis*8.4f;
+                float level=d.y>0 ? EclipseBorder.ParapetHeight+10 : EclipseBorder.WallHeight+6;
+                var top=start-Vector2.up*220;
+                var landing=end-Vector2.up*level;
+                Panel(vesperStone,block,-170,new Color(.77f,.75f,.87f),top,landing,end,start);
+                Panel(vesperStone,edge,-169,tint,top,landing,landing+d*1.08f,top+d*1.08f);
+                Panel(vesperStone,edge,-168,tint,top,landing,landing+Vector2.up*12,top+Vector2.up*12);
+                if(d.y>0)
+                {
+                    var baseAt=start+front;
+                    var down=Vector2.up*EclipseBorder.FoundationDepth;
+                    Panel(vesperStone,block,-190,dark,start,baseAt,baseAt+down,start+down);
+                    Panel(vesperStone,block,-189,dark,p+front+half*sign,baseAt,baseAt+down,p+front+half*sign+down);
+                }
             }
-            var gateHeight=Vector2.up*230;
             gate.shade=Panel(Texture2D.whiteTexture,Whole,-155,new Color(.04f,.024f,.08f,1),
-                p-half-gateHeight,p+half-gateHeight,p+half,p-half);
-            gate.grate=Panel(vesperGate,Iron,-152,tint,p-half-gateHeight,p+half-gateHeight,p+half,p-half);
+                recess-ironWidth-gateHeight,recess+ironWidth-gateHeight,recess+ironWidth,recess-ironWidth);
+            gate.grate=Panel(vesperGate,Iron,-152,tint,recess-ironWidth-gateHeight,recess+ironWidth-gateHeight,recess+ironWidth,recess-ironWidth);
             gate.grate.name="Vesper portcullis";
             Panel(vesperGate,Arch,-144,tint,p+front-surround-rise,p+front+surround-rise,
                 p+front+surround,p+front-surround);
             foreach(int sign in new[]{-1,1})
             {
-                var foot=p+sign*u*4.14f-d*1.33f;
+                var foot=face+sign*u*4.28f+depth*.76f;
+                // A projecting plinth under each crystal returns to the facade instead of hanging over the void.
+                var ledge=foot+depth*.42f;
+                var lip=u*.76f;
+                var drop=Vector2.up*(d.y>0 ? EclipseBorder.FoundationDepth : 16);
+                Panel(vesperStone,block,-143,tint,ledge-lip,ledge+lip,ledge+lip+drop,ledge-lip+drop);
+                var corner=depth.x>0 ? ledge-lip : ledge+lip;
+                Panel(vesperStone,block,-143,dark,corner-depth*1.2f,corner,corner+drop,corner-depth*1.2f+drop);
+                Panel(vesperStone,edge,-142,tint,ledge-lip-depth*1.2f,ledge+lip-depth*1.2f,ledge+lip,ledge-lip);
                 Glow(foot,145,54,-168,new Color(.024f,.015f,.04f,.85f));
                 Upright(vesperGate,Ruby,foot,58,118,-140,Color.white);
                 Glow(foot-Vector2.up*98,93,92,-139,new Color(.97f,.09f,.24f,.18f));
@@ -160,7 +236,12 @@ namespace RogueLike25D.Rooms
             gate.light=Glow(p,336,149,-165,Color.white);
             gate.end=used;
             for(int k=gate.first;k<gate.end;k++)
-                scenery[k].sharedMaterial.SetVector("_Portal",new Vector4(0,0,gate.room+1,1));
+            {
+                var piece=scenery[k];
+                // Near endpoint renders as a whole above the far endpoint, regardless of travel direction.
+                if(piece.sortingOrder>=-155) piece.sortingOrder+=d.y<0 ? 13 : -5;
+                piece.sharedMaterial.SetVector("_Portal",new Vector4(0,0,gate.room+1,1));
+            }
         }
 
         void DressCathedral()
@@ -168,9 +249,16 @@ namespace RogueLike25D.Rooms
             if(District==null) return;
             foreach(var surface in surfaces) masonry.Add(surface.sharedMaterial);
             foreach(var piece in new[]{trimLayer,rimLayer,capLayer,edgeRenderer}) masonry.Add(piece.sharedMaterial);
+            foreach(var span in District.bridges)
+            {
+                BuildPortal(span,true);
+                BuildPortal(span,false);
+            }
             foreach(var lamp in wallLamps)
             {
                 var at=lamp.point+Vector2.up*10;
+                if(doors.Exists(g=>g.room==lamp.owner-1 && Mathf.Abs(at.x-g.center.x)<415 &&
+                    at.y-g.center.y>-455 && at.y-g.center.y<405)) continue;
                 var pillar=Upright(vesperGate,Lantern,at,89,232,-149,Color.white);
                 pillar.name="Vesper lamp";
                 var dx=Vector2.right*42;
@@ -183,11 +271,6 @@ namespace RogueLike25D.Rooms
                 halo.sharedMaterial.SetVector("_Portal",id);
                 shadow.sharedMaterial.SetVector("_Portal",id);
                 lightsOnWall.Add((lamp.owner-1,pillar,halo,shadow));
-            }
-            foreach(var span in District.bridges)
-            {
-                BuildPortal(span,true);
-                BuildPortal(span,false);
             }
         }
 
@@ -235,10 +318,16 @@ namespace RogueLike25D.Rooms
             {
                 bool active=g.span==passage;
                 bool show=g.room==RoomIndex || (reveal && g.room==destination);
+                float behind=Mathf.SmoothStep(0,1,-Vector2.Dot(feet-g.center,g.normal)/55);
+                var portalCut=new Vector4(feet.x,feet.y,behind,1);
                 for(int i=g.first;i<g.end;i++)
                 {
                     scenery[i].enabled=show;
-                    if(show) Visibility(scenery[i].sharedMaterial);
+                    if(!show) continue;
+                    var mat=scenery[i].sharedMaterial;
+                    Visibility(mat);
+                    if(i>=g.frame && scenery[i].sortingOrder>=-160 && scenery[i]!=g.grate && scenery[i]!=g.shade)
+                        mat.SetVector("_Cutaway",portalCut);
                 }
                 if(!show) continue;
                 float opened=active ? GateOpening : 0;
