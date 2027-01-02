@@ -58,7 +58,7 @@ Shader "MoonForge/SanctuaryAtmosphere"
                 float edge=max(grid.x,grid.y);
                 float reach=length((p-wave.xy)*float2(.74,1.28))-wave.z;
                 // The wall top projects above its footprint. Leave the full rear cornice in view.
-                return max(edge-(v.y<0 ? 248 : 118),reach+24);
+                return max(edge-(v.y<0 ? 305 : 234),reach+24);
             }
             half4 frag(Varyings i):SV_Target
             {
@@ -77,6 +77,26 @@ Shader "MoonForge/SanctuaryAtmosphere"
                         rgb=lerp(rgb,float3(.026,.017,.049)*(1-.27*k),stone);
                     }
                     rgb+=float3(.058,.031,.108)*clouds(q,t)*_Strength.x;
+                    // Iron links hang between the lower galleries, entirely behind the floor.
+                    float2 terrace=q+_Travel.xy*.17;
+                    terrace.x+=177.5;
+                    float pier=floor(terrace.x/355);
+                    float xLocal=frac(terrace.x/355);
+                    float a=hash(float2(pier,7))*126;
+                    float b=hash(float2(pier+1,7))*126;
+                    float level=frac(terrace.y/550)*550;
+                    float dy=level-lerp(a,b,xLocal)-64-365*xLocal*(1-xLocal);
+                    float link=abs(frac(terrace.x/11)-.5);
+                    float iron=1-step(2.2,abs(length(float2(link*10,dy))-3.8));
+                    rgb=lerp(rgb,float3(.012,.008,.026),iron*.93);
+                    float dx=min(xLocal,1-xLocal)*355;
+                    float top=level-(xLocal<.5 ? a : b)-27;
+                    float width=top<16 || (top>25 && top<36) ? 34 : 25;
+                    if(top>=0 && dx<width)
+                    {
+                        float light=top<6 ? .10 : dx>width-4 ? .061 : .026;
+                        rgb=lerp(rgb,light*float3(.73,.52,1.22),.84);
+                    }
                     rgb+=float3(.52,.26,.84)*glint(q+float2(0,9*t),t)*_Strength.z;
                     return half4(rgb,1);
                 #else

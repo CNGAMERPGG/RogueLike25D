@@ -6,7 +6,8 @@ namespace RogueLike25D.Rooms
     // Integer lattice endpoints keep the two neighbouring wall segments on the same seam.
     public sealed class EclipseBorder
     {
-        public const float WallHeight=210, CopingHeight=WallHeight+6, FoundationDepth=115;
+        public const float WallHeight=210, ParapetHeight=54, FoundationDepth=106;
+        public readonly List<(Vector2 point,int owner)> Lamps=new();
         public readonly struct Edge
         {
             public readonly Vector2Int A,B;
@@ -79,7 +80,7 @@ namespace RogueLike25D.Rooms
         {
             var walls=new EclipseMasonry.Strip[4];
             int size=0;
-            foreach(var e in Edges) if(!e.Opening) size+=e.Owner<0 ? 2 : 5;
+            foreach(var e in Edges) if(!e.Opening) size+=e.Side>=2 ? 2 : 5;
             var trim=new EclipseMasonry.Strip(size);
             for(int i=0;i<4;i++) walls[i]=new EclipseMasonry.Strip(counts[i]);
             var rim=new EclipseMasonry.Strip(counts[0]+counts[1]+counts[2]+counts[3]);
@@ -87,36 +88,58 @@ namespace RogueLike25D.Rooms
             Vector2 World(Vector2Int v)=>grid.Corner(v.x,v.y);
             var heights=new Dictionary<Vector2Int,float>();
             var footings=new HashSet<Vector2Int>();
+            // Partition continuous edges into complete bays. Never cut a banner at a corner.
+            var spans=new Dictionary<(int,int,Vector2Int),(int offset,int length)>();
+            var starts=new HashSet<(int,int,Vector2Int)>();
+            foreach(var e in Edges) if(!e.Opening) starts.Add((e.Owner,e.Side,e.A));
+            foreach(var e in Edges)
+            {
+                var step=e.B-e.A;
+                if(e.Opening || starts.Contains((e.Owner,e.Side,e.A-step))) continue;
+                int n=1;
+                while(starts.Contains((e.Owner,e.Side,e.A+n*step))) n++;
+                int bays=Mathf.Max(1,Mathf.RoundToInt(n/7f));
+                for(int i=0;i<n;i++)
+                {
+                    int bay=i*bays/n;
+                    int first=(bay*n+bays-1)/bays,last=((bay+1)*n+bays-1)/bays;
+                    spans[(e.Owner,e.Side,e.A+i*step)]=(i-first,last-first);
+                }
+                if(e.Side<2 || e.Owner<=0 || n<10) continue;
+                int count=1+(n-10)/11;
+                for(int k=1;k<=count;k++)
+                    Lamps.Add((World(e.A+step*Mathf.RoundToInt(k*n/(float)(count+1))),e.Owner));
+            }
             foreach(var edge in Edges)
             {
                 if(edge.Opening) continue;
                 int side=edge.Side;
                 walls[side].Owner=rim.Owner=trim.Owner=edge.Owner;
-                // Only the short connecting span uses a parapet. All hall faces share one profile.
-                bool rail=edge.Owner<0;
-                walls[side].Foreground=rim.Foreground=trim.Foreground=side>=2 && !rail;
-                if(side>=2 && !rail) { footings.Add(edge.A); footings.Add(edge.B); }
+                bool rail=side>=2;
+                walls[side].Foreground=rim.Foreground=trim.Foreground=side>=2 && edge.Owner>0;
+                if(side>=2 && edge.Owner>0) { footings.Add(edge.A); footings.Add(edge.B); }
                 var a=World(edge.A);
                 var b=World(edge.B);
                 // Texture columns follow the projected tangent. The bottom edge is the exact seam.
-                int index=edge.A.y!=edge.B.y ? Mathf.Min(edge.A.y,edge.B.y) : Mathf.Min(edge.A.x,edge.B.x);
-                if(b.x<a.x) (a,b)=(b,a);
-                int period=rail ? 4 : 6;
-                float u=(index%period)/(float)period,v=u+1f/period;
-                bool rose=!rail && (index/period+side)%3==1;
-                float x=rose ? .002f : .502f, y=rose ? .002f : .502f;
-                float l=x+.496f*u,r=x+.496f*v;
-                var rise=new Vector2(0,rail ? 62 : WallHeight);
-                var drop=new Vector2(0,rail ? FoundationDepth : 0);
+                var (index,period)=spans[(edge.Owner,side,edge.A)];
+                if(b.x<a.x) { (a,b)=(b,a); index=period-1-index; }
+                int bayStart=Mathf.RoundToInt(a.x/EclipseGrid.Dx)-index;
+                bool banner=period>=5 && Mathf.Abs(bayStart+edge.Owner+side)%3==1;
+                float x=banner ? .503f : .003f;
+                float y=.503f;
+                float l=x+.494f*index/period,r=x+.494f*(index+1)/period;
+                if(rail || period<4) { l=.506f; r=.592f; }
+                var rise=new Vector2(0,rail ? ParapetHeight : WallHeight);
+                var drop=new Vector2(0,edge.Owner<0 ? FoundationDepth : 0);
                 foreach(var end in new[]{edge.A,edge.B})
                     heights[end]=Mathf.Max(heights.TryGetValue(end,out float prior) ? prior : 0,rise.y);
-                walls[side].Add(a-rise,b-rise,b+drop,a+drop,new(l,y+.496f),new(r,y+.496f),new(r,y),new(l,y));
+                walls[side].Add(a-rise,b-rise,b+drop,a+drop,new(l,rail ? .735f : .996f),new(r,rail ? .735f : .996f),new(r,y),new(l,y));
                 Vector2 outward=World(edge.Outward)-World(Vector2Int.zero);
                 var depth=outward*1.08f;
                 var lift=new Vector2(0,rail ? 10 : 6);
                 var p=a-rise-lift;
                 var q=b-rise-lift;
-                rim.Add(p,q,q+depth,p+depth,new(.504f,.496f),new(.626f,.496f),new(.626f,.435f),new(.504f,.435f));
+                rim.Add(p,q,q+depth,p+depth,new(.005f,.992f),new(.12f,.992f),new(.12f,.964f),new(.005f,.964f));
                 void Band(Vector2 s,Vector2 t,Vector2 offset,float left,float right,float top,float bottom)
                     =>trim.Add(s,t,t+offset,s+offset,new(left,top),new(right,top),new(right,bottom),new(left,bottom));
                 Band(p,q,lift*2,l,r,y+.493f,y+.464f);
@@ -124,11 +147,11 @@ namespace RogueLike25D.Rooms
                 if(!rail)
                 {
                     Vector2 inset=-outward*.24f;
-                    Band(a-Vector2.up*26,b-Vector2.up*26,inset,.51f,.65f,.493f,.44f);
+                    Band(a-Vector2.up*26,b-Vector2.up*26,inset,.005f,.12f,.992f,.964f);
                     Band(a-Vector2.up*26+inset,b-Vector2.up*26+inset,Vector2.up*30,l,r,y+.079f,y+.002f);
                     bool pier=index%period==0;
                     var ledge=p+(pier ? inset : Vector2.up*43);
-                    Band(ledge,ledge+b-a,Vector2.up*(pier ? 218 : 8),pier ? .506f : l,pier ? .578f : r,
+                    Band(ledge,ledge+b-a,Vector2.up*(pier ? 218 : 8),pier ? .506f : l,pier ? .568f : r,
                         pier ? .996f : y+.47f,pier ? .504f : y+.45f);
                 }
             }
@@ -142,7 +165,7 @@ namespace RogueLike25D.Rooms
                     if(owner>0) { caps.Owner=owner; break; }
                 }
                 // A solid pier closes the intersection of both extruded wall caps.
-                float w=48;
+                float w=40;
                 float height=heights.TryGetValue(pair.Key,out var z) ? z : 0;
                 var dx=new Vector2(w,0);
                 var dy=new Vector2(0,w*EclipseGrid.Dy/EclipseGrid.Dx);
@@ -154,7 +177,7 @@ namespace RogueLike25D.Rooms
                 caps.Add(top+dy,top+dx,basePoint+dx,basePoint+dy,
                     new(.92f,.998f),new(.998f,.998f),new(.998f,.503f),new(.92f,.503f));
                 caps.Add(top-dy,top+dx,top+dy,top-dx,
-                    new(.504f,.496f),new(.63f,.496f),new(.63f,.435f),new(.504f,.435f));
+                    new(.005f,.992f),new(.12f,.992f),new(.12f,.964f),new(.005f,.964f));
             }
             for(int i=0;i<4;i++) walls[i].Write(shell[i+1]);
             trim.Write(relief);

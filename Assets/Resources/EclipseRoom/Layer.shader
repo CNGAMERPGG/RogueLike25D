@@ -26,7 +26,7 @@ Shader "MoonForge/SanctuaryLayer"
             float4 _Color;
             float4 _Cast;
             float4 _AtlasAdjust;
-            float4 _Slide, _Portal, _Cutaway;
+            float4 _Grille, _Portal, _Cutaway;
             float4 _Rooms, _Source, _Target;
             float _Soft;
             float _Mortar;
@@ -35,7 +35,6 @@ Shader "MoonForge/SanctuaryLayer"
             {
                 Varyings o;
                 position.xy += _AtlasAdjust.xy;
-                position.y+=_Slide.y*(uv.x-(_Slide.x<0 ? 1 : 0));
                 if(_Cast.z>0) position.xy=float2(position.x*.69,0)+position.y*_Cast.xy;
                 o.position = UnityObjectToClipPos(position);
                 o.uv = TRANSFORM_TEX(uv,_MainTex);
@@ -72,6 +71,12 @@ Shader "MoonForge/SanctuaryLayer"
                     float threshold=frac(52.982*frac(dot(pixel,float2(.06711,.00584))));
                     clip(fade-threshold-.0001);
                     fade=1;
+                }
+                if(_Grille.x>0)
+                {
+                    float v=(i.uv.y-_Grille.z)/_Grille.w-_Grille.y;
+                    clip(v);
+                    i.uv.y=_Grille.z+v*_Grille.w;
                 }
                 half4 c = tex2D(_MainTex, i.uv) * _Color;
                 c.rgb += c.rgb*c.rgb*_AtlasAdjust.z;

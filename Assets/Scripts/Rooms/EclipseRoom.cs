@@ -130,21 +130,23 @@ namespace RogueLike25D.Rooms
                 borderCaps=new Mesh {name="Corner and door posts"};
                 relief=new Mesh {name="Stepped cornice and buttresses"};
                 owned.Add(relief);
-                trimLayer=Piece(relief.name,relief,portico,-181);
+                trimLayer=Piece(relief.name,relief,vesperStone,-181);
                 owned.Add(borderRim);
                 owned.Add(borderCaps);
                 rimLayer=Piece(borderRim.name,borderRim,pixels.Stone,-180);
                 capLayer=Piece(borderCaps.name,borderCaps,pixels.Stone,-179);
             }
-            PixelMaterial(rimLayer,portico,.72f);
-            PixelMaterial(trimLayer,portico,.83f);
-            PixelMaterial(capLayer,portico,.83f);
-            PixelMaterial(surfaces[0],transept);
-            for(int i=1;i<=4;i++) PixelMaterial(surfaces[i],portico,i%2==1 ? .78f : .68f);
+            PixelMaterial(rimLayer,vesperStone,.72f);
+            PixelMaterial(trimLayer,vesperStone,.83f);
+            PixelMaterial(capLayer,vesperStone,.83f);
+            PixelMaterial(surfaces[0],vesperStone,.92f);
+            for(int i=1;i<=4;i++) PixelMaterial(surfaces[i],vesperStone,i%2==1 ? .78f : .68f);
             rimLayer.enabled=trimLayer.enabled=capLayer.enabled=true;
             // Adjacent floors overlap the projected walls during traversal. Keep faces and trim together.
             for(int i=1;i<=4;i++) surfaces[i].sortingOrder=-195+i;
-            new EclipseBorder(shape).Build(grid,shell,borderRim,borderCaps,relief);
+            var border=new EclipseBorder(shape);
+            border.Build(grid,shell,borderRim,borderCaps,relief);
+            wallLamps=border.Lamps;
         }
 
         void Resize(EclipseLayout data,EclipseSkin skin)
@@ -162,7 +164,7 @@ namespace RogueLike25D.Rooms
                     owned.Add(edges);
                     edgeRenderer=Piece("Foundation",edges,pixels.Stone,-210);
                 }
-                PixelMaterial(edgeRenderer,portico,.53f);
+                PixelMaterial(edgeRenderer,vesperStone,.53f);
                 grid=next;
                 seed=data.pavingSeed;
                 accents=data.accents;

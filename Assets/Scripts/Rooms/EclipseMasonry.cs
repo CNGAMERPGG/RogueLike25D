@@ -93,13 +93,13 @@ namespace RogueLike25D.Rooms
                 {
                     strip.Owner=faces.Owner=plan.Owner(new Vector2Int(x,y));
                     int sample=tile%16;
-                    float l=(sample%4)*.125f+.001f,r=l+.123f,topV=1-(sample/4)*.125f-.001f;
+                    float l=(sample%4)*.125f+.001f,r=l+.123f,topV=.5f-(sample/4)*.125f-.001f;
                     float lowV=topV-.123f;
-                    if(tile>=15) { l=.681f; r=.819f; topV=.319f; lowV=.181f; }
+                    if(tile>=15) { l=.24f; r=.36f; topV=.74f; lowV=.60f; }
                     strip.Add(grid.Corner(x,y),grid.Corner(x+1,y),grid.Corner(x+1,y+1),grid.Corner(x,y+1),
                         new(l,topV),new(r,topV),new(r,lowV),new(l,lowV));
                     Vector2 down=new(0,EclipseBorder.FoundationDepth),corner=grid.Corner(x+1,y+1);
-                    void Face(Vector2 a,Vector2 b)=>faces.Add(a,b,b+down,a+down,new(.503f,.714f),new(.626f,.714f),new(.626f,.502f),new(.503f,.502f));
+                    void Face(Vector2 a,Vector2 b)=>faces.Add(a,b,b+down,a+down,new(.506f,.746f),new(.595f,.746f),new(.595f,.502f),new(.506f,.502f));
                     if(!plan.Has(x+1,y)) Face(corner,grid.Corner(x+1,y));
                     if(!plan.Has(x,y+1)) Face(grid.Corner(x,y+1),corner);
                     continue;

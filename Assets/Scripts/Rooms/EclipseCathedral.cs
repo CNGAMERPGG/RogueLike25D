@@ -6,7 +6,9 @@ namespace RogueLike25D.Rooms
 {
     public sealed partial class EclipseRoom
     {
-        Texture2D nocturne,transept,portico;
+        Texture2D nocturne,vesperStone,vesperGate;
+        List<(Vector2 point,int owner)> wallLamps;
+        readonly List<(int owner,MeshRenderer pillar,MeshRenderer halo,MeshRenderer shadow)> lightsOnWall=new();
         EclipseAtlas chambers;
         readonly List<MeshRenderer> scenery=new();
         readonly List<Portal> doors=new();
@@ -19,8 +21,8 @@ namespace RogueLike25D.Rooms
         void LoadCathedral()
         {
             nocturne=Resources.Load<Texture2D>("EclipseRoom/Nocturne");
-            transept=Resources.Load<Texture2D>("EclipseRoom/Transept");
-            portico=Resources.Load<Texture2D>("EclipseRoom/Portico");
+            vesperStone=Resources.Load<Texture2D>("EclipseRoom/VesperStone");
+            vesperGate=Resources.Load<Texture2D>("EclipseRoom/VesperGate");
             chambers=EclipseAtlas.Load("Chambers",16);
         }
 
@@ -51,6 +53,7 @@ namespace RogueLike25D.Rooms
             for(int i=0;i<used;i++) scenery[i].enabled=false;
             used=0;
             doors.Clear();
+            lightsOnWall.Clear();
             CancelPassage();
             foreach(var mat in masonry)
             {
@@ -65,7 +68,8 @@ namespace RogueLike25D.Rooms
         {
             if(used==scenery.Count) scenery.Add(Piece("Sanctuary",Box(0,0,1,1),tex,order));
             var r=scenery[used++];
-            r.sharedMaterial.SetVector("_Slide",Vector4.zero);
+            r.name="Sanctuary";
+            r.sharedMaterial.SetVector("_Grille",Vector4.zero);
             r.transform.localPosition=Vector3.zero;
             r.transform.localScale=Vector3.one;
             var mesh=r.GetComponent<MeshFilter>().sharedMesh;
@@ -88,10 +92,22 @@ namespace RogueLike25D.Rooms
         {
             public int room;
             public EclipseDistrict.Span span;
-            public MeshRenderer left,right,light;
-            public Vector2 center;
+            public MeshRenderer grate,shade,light;
             public int first,end;
-            public Vector2 tangent;
+        }
+
+        // Source rectangles in the transparent 1278 x 1230 sprite sheet, from top left.
+        static Rect SpriteArea(int x,int y,int w,int h)=>new(x/1278f,1-(y+h)/1230f,w/1278f,h/1230f);
+        static readonly Rect Arch=SpriteArea(6,2,626,557);
+        static readonly Rect Iron=SpriteArea(742,78,445,443);
+        static readonly Rect Ruby=SpriteArea(219,760,201,407);
+        static readonly Rect Lantern=SpriteArea(848,635,224,586);
+
+        MeshRenderer Glow(Vector2 center,float w,float h,int order,Color color)
+        {
+            var glow=Upright(Texture2D.whiteTexture,Whole,center+Vector2.up*h*.5f,w,h,order,color);
+            glow.sharedMaterial.SetFloat("_Soft",3);
+            return glow;
         }
 
         void BuildPortal(EclipseDistrict.Span b,bool forward)
@@ -100,81 +116,51 @@ namespace RogueLike25D.Rooms
             var u=District.Corner(b.start+b.Across)-District.Corner(b.start);
             if(u.x<0) u=-u;
             var d=(District.Corner(b.start+b.step)-District.Corner(b.start))*(forward ? 1 : -1);
-            var gate=new Portal {room=forward ? b.a : b.b,span=b,first=used,tangent=u*(EclipseDistrict.Lane*.5f),center=p};
+            var gate=new Portal {room=forward ? b.a : b.b,span=b,first=used};
             doors.Add(gate);
-            Vector2 high=Vector2.up*218;
-            var half=gate.tangent;
-            var tint=new Color(.9f,.89f,1);
-            // Each leaf slides behind a stone jamb. Clip its UVs at the jamb instead of squeezing the art.
-            gate.left=Panel(portico,Whole,-40,tint,-high,half-high,half,Vector2.zero);
-            gate.right=Panel(portico,Whole,-40,tint,-half-high,-high,Vector2.zero,-half);
-            gate.left.transform.localPosition=World(p-half);
-            gate.right.transform.localPosition=World(p+half);
-            var stone=new Rect(.504f,.436f,.49f,.06f);
-            var dark=new Color(.44f,.4f,.56f);
-            // Project the visible jamb face towards the viewer in both travel directions.
-            var front=d.y>0 ? d*.92f : -d*.6f;
-            var back=front-(d.y>0 ? d : -d)*1.52f;
+            var half=u*(EclipseDistrict.Lane*.5f);
+            var front=d.y>0 ? d*.56f : -d*.56f;
+            var rise=Vector2.up*306;
+            var surround=u*6.3f;
+            var tint=new Color(.91f,.89f,.99f);
+            var dark=new Color(.34f,.30f,.47f);
+            var edge=new Rect(.005f,.964f,.113f,.028f);
+            var block=new Rect(.506f,.505f,.081f,.489f);
+            // Continuous threshold and exposed foundation stay behind the deck.
+            if(d.y>0)
+            {
+                var bottom=p+Vector2.up*EclipseBorder.FoundationDepth;
+                Panel(vesperStone,block,-204,dark,p-half,p+half,bottom+half,bottom-half);
+            }
+            Panel(vesperStone,edge,-174,tint,p-half-d*.72f,p+half-d*.72f,p+half+d*.72f,p-half+d*.72f);
+            var runnerEnd=p-d*6;
+            var mat=u*1.58f;
+            Panel(vesperStone,new Rect(.503f,.002f,.494f,.495f),-171,tint,p-mat,p+mat,runnerEnd+mat,runnerEnd-mat);
+            // Multiple depth slices share the keystone profile and expose the recessed inner arch.
+            for(int i=-4;i<4;i++)
+            {
+                var center=p+front*(i/4f);
+                Panel(vesperGate,Arch,-159+i,dark,
+                    center-surround-rise,center+surround-rise,center+surround,center-surround);
+            }
+            var gateHeight=Vector2.up*230;
+            gate.shade=Panel(Texture2D.whiteTexture,Whole,-155,new Color(.04f,.024f,.08f,1),
+                p-half-gateHeight,p+half-gateHeight,p+half,p-half);
+            gate.grate=Panel(vesperGate,Iron,-152,tint,p-half-gateHeight,p+half-gateHeight,p+half,p-half);
+            gate.grate.name="Vesper portcullis";
+            Panel(vesperGate,Arch,-144,tint,p+front-surround-rise,p+front+surround-rise,
+                p+front+surround,p+front-surround);
             foreach(int sign in new[]{-1,1})
             {
-                var edge=p+sign*half;
-                var a=edge+front;
-                var e=a+u*sign*1.22f;
-                var h=high+Vector2.up*22;
-                var side=back-front;
-                Panel(portico,new Rect(.504f,.503f,.075f,.494f),-35,tint,a-h,e-h,e,a);
-                var lip=sign*side.x>0 ? e : a;
-                Panel(portico,new Rect(.505f,.504f,.071f,.49f),-36,new Color(.55f,.54f,.69f),
-                    lip-h,lip+side-h,lip+side,lip);
-                Panel(portico,stone,-34,tint,a-h,e-h,e+side-h,a+side-h);
-                // Step down from the lintel onto the exact wall coping, including the front parapet.
-                var axis=sign*u;
-                var join=edge+axis;
-                var run=axis*1.9f;
-                var outer=d*1.08f;
-                var foot=join+run;
-                var low=Vector2.up*EclipseBorder.CopingHeight;
-                var tall=Vector2.up*228;
-                Panel(portico,new Rect(.503f,.51f,.17f,.488f),-174,tint,join-tall,foot-low,foot,join);
-                Panel(portico,stone,-173,tint,join-tall,foot-low,foot-low+outer,join-tall+outer);
-                Panel(portico,new Rect(.503f,.912f,.22f,.08f),-172,tint,
-                    join-tall,foot-low,foot-low+Vector2.up*18,join-tall+Vector2.up*18);
-                // Return the base to the wall plane so the pier never ends in midair.
-                var drop=Vector2.up*(d.y>0 ? EclipseBorder.FoundationDepth : 32);
-                Panel(portico,new Rect(.503f,.502f,.09f,.1f),-202,dark,a,e,e+drop,a+drop);
-                Panel(portico,stone,-201,dark,lip,lip+side,lip+side+drop,lip+drop);
+                var foot=p+sign*u*4.14f-d*1.33f;
+                Glow(foot,145,54,-168,new Color(.024f,.015f,.04f,.85f));
+                Upright(vesperGate,Ruby,foot,58,118,-140,Color.white);
+                Glow(foot-Vector2.up*98,93,92,-139,new Color(.97f,.09f,.24f,.18f));
             }
-            // A recessed opening with a continuous load-bearing lintel, soffit and cap.
-            var left=p-half-u*1.22f-d*.6f-high;
-            var right=p+half+u*1.22f-d*.6f-high;
-            var depth=d*1.52f;
-            if(depth.y>0) { left+=depth; right+=depth; depth=-depth; }
-            var crown=Vector2.up*39;
-            Panel(portico,stone,-38,dark,left,right,right+depth,left+depth);
-            Panel(portico,new Rect(.503f,.916f,.494f,.081f),-33,tint,left-crown,right-crown,right,left);
-            Panel(portico,stone,-32,tint,left-crown,right-crown,right+depth-crown,left+depth-crown);
-            var end=depth.x>0 ? right : left;
-            Panel(portico,new Rect(.504f,.92f,.074f,.078f),-31,dark,end-crown,end+depth-crown,end+depth,end);
-            // The bridge deck covers the foundation. Keep the support in place through the whole transition.
-            var bottom=p+Vector2.up*EclipseBorder.FoundationDepth;
-            if(d.y>0)
-                Panel(portico,new Rect(.502f,.502f,.496f,.496f),-204,dark,
-                    p-half,p+half,bottom+half,bottom-half);
-            Panel(portico,stone,-42,tint,p-half-d*.56f,p+half-d*.56f,p+half+d*.56f,p-half+d*.56f);
-            var mat=u*1.95f;
-            var runnerEnd=p-d*2.8f;
-            Panel(transept,new Rect(.003f,.003f,.494f,.494f),-175,new Color(.78f,.72f,.83f),
-                runnerEnd-mat,runnerEnd+mat,p+mat,p-mat);
-            gate.light=Upright(Texture2D.whiteTexture,Whole,p+Vector2.up*68,270,95,-32,Color.white);
-            gate.light.sharedMaterial.SetFloat("_Soft",2);
+            gate.light=Glow(p,336,149,-165,Color.white);
             gate.end=used;
             for(int k=gate.first;k<gate.end;k++)
-            {
-                var piece=scenery[k];
-                // The fog veil must cover doors and stonework together.
-                if(piece.sortingOrder>-125) piece.sortingOrder-=100;
-                piece.sharedMaterial.SetVector("_Portal",new Vector4(0,0,gate.room+1,1));
-            }
+                scenery[k].sharedMaterial.SetVector("_Portal",new Vector4(0,0,gate.room+1,1));
         }
 
         void DressCathedral()
@@ -182,6 +168,22 @@ namespace RogueLike25D.Rooms
             if(District==null) return;
             foreach(var surface in surfaces) masonry.Add(surface.sharedMaterial);
             foreach(var piece in new[]{trimLayer,rimLayer,capLayer,edgeRenderer}) masonry.Add(piece.sharedMaterial);
+            foreach(var lamp in wallLamps)
+            {
+                var at=lamp.point+Vector2.up*10;
+                var pillar=Upright(vesperGate,Lantern,at,89,232,-149,Color.white);
+                pillar.name="Vesper lamp";
+                var dx=Vector2.right*42;
+                var tail=at+new Vector2(-114,-65);
+                var shadow=Panel(vesperGate,Lantern,-197,new Color(.08f,.04f,.15f,.55f),
+                    tail-dx,tail+dx,at+dx,at-dx);
+                var halo=Glow(at-Vector2.up*204,152,149,-148,new Color(.42f,.56f,1,.27f));
+                var id=new Vector4(0,0,lamp.owner,1);
+                pillar.sharedMaterial.SetVector("_Portal",id);
+                halo.sharedMaterial.SetVector("_Portal",id);
+                shadow.sharedMaterial.SetVector("_Portal",id);
+                lightsOnWall.Add((lamp.owner-1,pillar,halo,shadow));
+            }
             foreach(var span in District.bridges)
             {
                 BuildPortal(span,true);
@@ -219,6 +221,16 @@ namespace RogueLike25D.Rooms
             capLayer.sharedMaterial.SetVector("_Cutaway",cut);
             rimLayer.sharedMaterial.SetVector("_Cutaway",cut);
             air.Fog(BoundsOf(RoomIndex),reveal ? BoundsOf(destination) : default,from,to);
+            foreach(var lamp in lightsOnWall)
+            {
+                bool lit=lamp.owner==RoomIndex || (reveal && lamp.owner==destination);
+                lamp.shadow.enabled=lamp.pillar.enabled=lamp.halo.enabled=lit;
+                if(!lit) continue;
+                Visibility(lamp.shadow.sharedMaterial);
+                Visibility(lamp.pillar.sharedMaterial);
+                Visibility(lamp.halo.sharedMaterial);
+                lamp.halo.sharedMaterial.color=new Color(.41f,.54f,1,.24f+.049f*Mathf.Sin(Time.time*2+lamp.owner));
+            }
             foreach(var g in doors)
             {
                 bool active=g.span==passage;
@@ -230,22 +242,12 @@ namespace RogueLike25D.Rooms
                 }
                 if(!show) continue;
                 float opened=active ? GateOpening : 0;
-                float w=1-opened;
                 bool locked=Blocked(g.span);
-                var shade=locked ? new Color(.94f,.41f,.49f) : new Color(.92f,.91f,1);
-                g.left.enabled=g.right.enabled=w>.001f;
-                g.left.transform.localScale=g.right.transform.localScale=new Vector3(w,1,1);
-                var left=g.center-g.tangent;
-                var right=g.center+g.tangent;
-                g.left.sharedMaterial.SetVector("_Portal",new Vector4(left.x,left.y,g.room+1,w));
-                g.right.sharedMaterial.SetVector("_Portal",new Vector4(right.x,right.y,g.room+1,w));
-                float dy=g.tangent.y*opened;
-                g.left.sharedMaterial.SetVector("_Slide",new Vector4(1,dy,0,0));
-                g.right.sharedMaterial.SetVector("_Slide",new Vector4(-1,dy,0,0));
-                Sample(g.left,portico,new Rect(.002f+.248f*opened,.502f,.248f*w,.496f),shade);
-                Sample(g.right,portico,new Rect(.25f,.502f,.248f*w,.496f),shade);
-                g.light.sharedMaterial.color=locked ? new Color(.97f,.12f,.19f,.39f) :
-                    new Color(.25f,.78f,1,.08f+.22f*opened+.025f*Mathf.Sin(Time.time*3));
+                g.grate.sharedMaterial.SetVector("_Grille",new Vector4(1,opened*.84f,Iron.y,Iron.height));
+                g.grate.sharedMaterial.color=locked  ? new Color(1,.48f,.53f) : new Color(.92f,.93f,1);
+                g.shade.sharedMaterial.color=new Color(.035f,.018f,.063f,1-opened);
+                g.light.sharedMaterial.color=locked ? new Color(.85f,.08f,.12f,.36f) :
+                    new Color(.41f,.47f,.96f,.08f+.31f*opened);
             }
             for(int i=0;i<plan.标记.Length;i++)
             {
