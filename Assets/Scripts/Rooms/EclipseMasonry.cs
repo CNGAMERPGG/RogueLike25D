@@ -45,10 +45,11 @@ namespace RogueLike25D.Rooms
             {
                 occlusion??=new Vector2[points.Length];
                 int i=(count-1)*4;
-                occlusion[i].x=a;
-                occlusion[i+1].x=b;
-                occlusion[i+2].x=c;
-                occlusion[i+3].x=d;
+                // Only explicitly shaded vertices opt in. Missing UV4 can read as (1,1).
+                occlusion[i]=new Vector2(a,-1);
+                occlusion[i+1]=new Vector2(b,-1);
+                occlusion[i+2]=new Vector2(c,-1);
+                occlusion[i+3]=new Vector2(d,-1);
             }
             static Vector3 World(Vector2 p) => new(p.x,-p.y,0);
             public void Write(Mesh mesh)

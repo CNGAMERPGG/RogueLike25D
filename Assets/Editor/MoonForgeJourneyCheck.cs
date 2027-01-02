@@ -58,7 +58,7 @@ namespace RogueLike25D.Editor
             for(int i=0;i<verts.Length;i+=4)
             {
                 float drop=verts[i].y-verts[i+3].y;
-                Require(shade[i+3].x>shade[i].x,"Corner shadow orientation");
+                Require(shade[i+3].y==-1 && shade[i].y==-1 && shade[i+3].x>shade[i].x,"Corner shadow orientation");
                 if(i%12!=0)
                 {
                     float tread=Mathf.Abs(verts[i].x-verts[i-4].x);
@@ -192,7 +192,19 @@ namespace RogueLike25D.Editor
             var floor=room.GetComponentsInChildren<MeshRenderer>().First(r=>r.name=="floor");
             Require(floor.sharedMaterial.GetVector("_Rooms")==new Vector4(1,0,0,0),"Cold fog");
             Require(!UnityEditor.ShaderUtil.ShaderHasError(floor.sharedMaterial.shader),"Layer shader");
-            Capture(Camera.main,"P09H-Sanctuary");
+            var sanctuary=Capture(Camera.main,"P09H-Sanctuary");
+            // Sample both sides of the spawn, avoiding the player, walls and screen edges.
+            int samples=0,litStone=0;
+            for(int y=300;y<640;y+=4)
+            for(int x=352;x<=1308;x+=4)
+            {
+                if(x>680 && x<990) continue;
+                var pixel=sanctuary[(939-y)*1672+x];
+                if(pixel.r+2*pixel.g+pixel.b>128) litStone++;
+                samples++;
+            }
+            Debug.Log($"ECLIPSE_FLOOR lit={litStone}/{samples}");
+            Require(litStone>samples*.75f,"Sanctuary floor lost its stone texture");
             void Walk(Vector2 target)
             {
                 for(int i=0;i<350;i++)

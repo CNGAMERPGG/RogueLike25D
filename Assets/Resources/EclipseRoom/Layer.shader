@@ -48,7 +48,8 @@ Shader "MoonForge/SanctuaryLayer"
                 o.uv = TRANSFORM_TEX(uv,_MainTex);
                 o.cell=cell;
                 o.foreground=room.y;
-                o.contact=shadowUV.x;
+                // Floor, characters and other shared-material meshes have no shadow data.
+                o.contact=shadowUV.y<-.5 ? clamp(shadowUV.x,0,.34) : 0;
                 // Door leaves have a moving local origin. Reconstruct the same coordinates as the wall mesh.
                 o.zone=_Portal.z>0 ? float3(position.x*_Portal.w+_Portal.x,_Portal.y-position.y,_Portal.z)
                                     : float3(position.x,-position.y,room.x);
