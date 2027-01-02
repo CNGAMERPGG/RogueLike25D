@@ -7,6 +7,8 @@ namespace RogueLike25D.Rooms
     public sealed partial class EclipseBorder
     {
         public const float Thickness=1.08f, GateReach=8.4f;
+        // Keep the wider planning clearance for nearby decorations and room cuts.
+        public const float TowerInset=6.15f;
         public const float WallHeight=210, ParapetHeight=54, FoundationDepth=106;
         public readonly List<(Vector2 point,int owner)> Lamps=new();
         public readonly List<(Vector2 a,Vector2 b,int owner)> Arcades=new();

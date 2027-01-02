@@ -178,8 +178,6 @@ namespace RogueLike25D.Rooms
             strip.Write(shell.GetComponent<MeshFilter>().sharedMesh);
         }
 
-        Dictionary<Vector2Int,(Vector2 inner,Vector2 outer)> wallSockets;
-
         void BuildPortal(EclipseDistrict.Span b)
         {
             var start=District.Corner(b.start);
@@ -218,22 +216,8 @@ namespace RogueLike25D.Rooms
                 {
                     var axis=u*sign;
                     var jamb=vertex+across*(sign*EclipseDistrict.Lane/2);
-                    var socket=wallSockets[jamb];
-                    var level=Vector2.up*(d.y>0 ? EclipseBorder.ParapetHeight+10 : EclipseBorder.WallHeight+6);
-                    var inner=at+axis*6.15f;
-                    var outer=inner+d*EclipseBorder.Thickness;
-                    var root=p+axis*6.15f;
-                    var flank=root+axis*EclipseBorder.Thickness;
-                    var shoulder=Panel(vesperStone,edge,-169,ash,inner-level,socket.inner-level,
-                        socket.outer-level,outer-level);
-                    shoulder.name="Gate shoulder";
-                    Panel(vesperStone,stone,-170,ash,inner-level,socket.inner-level,socket.inner,inner);
-                    Panel(vesperStone,stone,-170,dark,outer-level,socket.outer-level,socket.outer+down,outer+down);
-                    Panel(vesperStone,edge,-168,ash,outer-level,outer+axis*EclipseBorder.Thickness-level,
-                        flank-level,root-level);
-                    Panel(vesperStone,stone,-170,ash,inner-level,root-level,root+down,inner+down);
-                    var side=outer+axis*EclipseBorder.Thickness;
-                    Panel(vesperStone,stone,-170,dark,side-level,flank-level,flank+down,side+down);
+                    var inner=at+axis*EclipseBorder.TowerInset;
+                    var root=p+axis*EclipseBorder.TowerInset;
                     var sill=District.Corner(jamb);
                     var toe=p+axis*(EclipseDistrict.Lane*.5f);
                     Panel(vesperStone,edge,-197,ash,sill,inner,root,toe);
@@ -254,13 +238,13 @@ namespace RogueLike25D.Rooms
 
             gate.first=used;
             var rise=Vector2.up*318;
-            var surround=u*7.23f;
+            var surround=u*(EclipseBorder.TowerInset+EclipseBorder.Thickness);
             Panel(vesperStone,edge,-173,ash,p-half-depth*.5f,p+half-depth*.5f,face+half,face-half);
             foreach(int sign in new[]{-1,1})
             {
                 var axis=u*sign;
                 var a=face+axis*3;
-                var z=face+axis*7.23f;
+                var z=face+sign*surround;
                 Panel(vesperStone,stone,-192,dark,a,z,z+down,a+down);
                 Panel(vesperStone,stone,-191,dark,z-depth,z,z+down,z-depth+down);
             }

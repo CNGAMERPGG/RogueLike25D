@@ -129,7 +129,7 @@ Shader "MoonForge/SanctuaryLayer"
                     // A shared screen-space threshold keeps all overlapping layers in phase.
                     float2 body=(delta+float2(0,52))/float2(61,76);
                     float coverage=(1-smoothstep(.68,1,dot(body,body)))*(1-smoothstep(-4,6,delta.y));
-                    if(_Cutaway.w>.5)
+                    if(_Cutaway.w>.5 || i.foreground>1.5)
                         c.a*=1-.82*coverage*_Cutaway.z;
                     else
                     {

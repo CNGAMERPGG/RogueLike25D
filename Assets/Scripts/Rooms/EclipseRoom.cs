@@ -146,7 +146,6 @@ namespace RogueLike25D.Rooms
             for(int i=1;i<=4;i++) surfaces[i].sortingOrder=-195+i;
             var border=new EclipseBorder(shape);
             border.Build(grid,shell,borderRim,borderCaps,relief);
-            wallSockets=border.Sockets;
             windows=border.Windows;
             wallLamps=border.Lamps;
             lowerArches=border.Arcades;

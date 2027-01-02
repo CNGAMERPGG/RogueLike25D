@@ -20,17 +20,6 @@ namespace RogueLike25D.Editor
 
         static void CheckWallSeams(EclipseRoom room,EclipseDistrict d)
         {
-            var joins=room.GetComponentsInChildren<MeshFilter>().Where(f=>f.name=="Gate shoulder").ToArray();
-            Require(joins.Length==4*d.bridges.Count,"Shoulder count");
-            foreach(var join in joins)
-            {
-                var v=join.sharedMesh.vertices;
-                var along=v[1]-v[0];
-                Require(Mathf.Abs(Mathf.Abs(along.y)-Mathf.Abs(along.x)*EclipseGrid.Dy/EclipseGrid.Dx)<.01f,"Sloping shoulder");
-                var delta=v[2]-v[1];
-                Require(Mathf.Abs(Mathf.Abs(delta.x)-EclipseGrid.Dx*EclipseBorder.Thickness)<.01f &&
-                    Mathf.Abs(Mathf.Abs(delta.y)-EclipseGrid.Dy*EclipseBorder.Thickness)<.01f,"Shoulder depth");
-            }
             // Pair the actual inner/outer vertices of the mesh, not just the logical grid cells.
             var meshes=room.GetComponentsInChildren<MeshFilter>();
             foreach(var name in new[]{"Vault returns","Shared gate arch","Vesper portcullis"})
@@ -82,16 +71,64 @@ namespace RogueLike25D.Editor
             int changes=border.Edges.SelectMany(e=>new[]{(vertex:e.A,edge:e),(vertex:e.B,edge:e)})
                 .GroupBy(x=>x.vertex).Count(g=>g.All(p=>p.edge.Owner>0) && g.Any(p=>p.edge.Side<2) && g.Any(p=>p.edge.Side>=2));
             Require(changes>0 && returns.vertexCount==changes*12,"Missing corner steps");
-            foreach(var join in joins)
+            var capUV=coping.uv;
+            var facades=meshes.Where(f=>f.name is "gate" or "moon" or "rail")
+                .Select(f=>f.sharedMesh).ToArray();
+            var contacts=new System.Collections.Generic.Dictionary<(int,Vector3,bool),System.Collections.Generic.List<(Vector2,Vector2)>>();
+            void IndexEdges(int owner,Vector3 point,bool top,Vector2 first,Vector2 last)
             {
-                var v=join.sharedMesh.vertices;
-                var owner=(int)join.GetComponent<MeshRenderer>().sharedMaterial.GetVector("_Portal").z;
-                Record(owner,v[1],v[2]);
+                var key=(owner,point,top);
+                if(!contacts.TryGetValue(key,out var list)) contacts[key]=list=new();
+                list.Add((first,last));
+            }
+            for(int i=0;i<roof.Length;i+=4)
+            {
+                IndexEdges((int)ids[i].x,roof[i],true,capUV[i],capUV[i+3]);
+                IndexEdges((int)ids[i].x,roof[i+1],true,capUV[i+1],capUV[i+2]);
+            }
+            foreach(var facade in facades)
+            {
+                var v=facade.vertices;
+                var uv=facade.uv;
+                var tags3=facade.uv3;
+                for(int i=0;i<v.Length;i+=4)
+                {
+                    IndexEdges((int)tags3[i].x,v[i+3],false,uv[i],uv[i+3]);
+                    IndexEdges((int)tags3[i].x,v[i+2],false,uv[i+1],uv[i+2]);
+                }
+            }
+            int shoulders=0;
+            foreach(var bridge in d.bridges)
+            {
+                var start=d.Corner(bridge.start);
+                var end=d.Corner(bridge.start+bridge.step*bridge.length);
+                var mid=(start+end)*.5f;
+                var axis=d.Corner(bridge.start+bridge.Across)-start;
+                foreach(int sign in new[]{-1,1})
+                foreach(int owner in new[]{bridge.a+1,bridge.b+1})
+                {
+                    var step=mid-(owner==bridge.a+1 ? start : end);
+                    float level=step.y>0 ? EclipseBorder.ParapetHeight+10 : EclipseBorder.WallHeight+6;
+                    var root=mid+axis*(sign*EclipseBorder.TowerInset)-Vector2.up*level;
+                    var flank=root+axis*(sign*EclipseBorder.Thickness);
+                    var key=(owner,new Vector3(root.x,-root.y),new Vector3(flank.x,-flank.y));
+                    Require(ends.TryGetValue(key,out int n) && n==1,"Missing tower return "+key);
+                    ends[key]=2;
+                    var joint=(owner==bridge.a+1 ? start : end)+axis*(sign*EclipseBorder.TowerInset);
+                    foreach(bool top in new[]{true,false})
+                    {
+                        var point=new Vector3(joint.x,-joint.y+(top ? level : 0));
+                        Require(contacts.TryGetValue((owner,point,top),out var pair) && pair.Count==2 &&
+                            pair[0].Equals(pair[1]),$"Tower seam UV owner={owner} point={point} cap={top}");
+                    }
+                    shoulders++;
+                }
             }
             foreach(var end in ends)
                 if(end.Key.Item1>0) Require(end.Value==2,"Unpaired wall seam "+end.Key+" count="+end.Value);
             int fullWalls=0,parapets=0;
-            double covered=joins.Length*(double)(EclipseBorder.GateReach-EclipseDistrict.Lane*.5f);
+            double covered=shoulders*(double)(EclipseBorder.TowerInset-EclipseDistrict.Lane*.5f)
+                -2*d.bridges.Sum(b=>b.length);
             foreach(var layer in room.GetComponentsInChildren<MeshFilter>().Where(f=>f.name is "gate" or "moon" or "rail"))
             {
                 var mesh=layer.sharedMesh;
@@ -124,7 +161,7 @@ namespace RogueLike25D.Editor
                 if(!d.plan.Has(c+Vector2Int.right)) expected++;
             }
             Require(parapets>0 && parapets<fullWalls && fullWalls<expected && System.Math.Abs(covered-expected)<.01,$"Incomplete enclosure {covered}/{expected}");
-            Debug.Log($"ECLIPSE_ENCLOSURE wallFaces={fullWalls} covered={covered:F3} expected={expected} paired={ends.Count(e=>e.Key.Item1>0)} shoulders={joins.Length} corners={changes} parapets={parapets}");
+            Debug.Log($"ECLIPSE_ENCLOSURE wallFaces={fullWalls} covered={covered:F3} expected={expected} paired={ends.Count(e=>e.Key.Item1>0)} shoulders={shoulders} corners={changes} parapets={parapets}");
         }
 
         static void CheckJourney(EclipseRoom room)
@@ -336,6 +373,16 @@ namespace RogueLike25D.Editor
                     depthSeen|=runner.sortingOrder==-146;
                 }
                 Capture(Camera.main,"P09H-Gate"+crossed);
+                var camera=Camera.main;
+                var saved=camera.transform.position;
+                float originalSize=camera.orthographicSize;
+                try
+                {
+                    camera.transform.position=new Vector3(midpoint.x,-midpoint.y+108,saved.z);
+                    camera.orthographicSize=325;
+                    Capture(camera,"P09N-Gate"+crossed);
+                }
+                finally { camera.transform.position=saved; camera.orthographicSize=originalSize; }
                 var dir=(d.Center(b.b)-near).normalized;
                 for(int j=0;j<12 && !room.Crossing;j++) room.Advance(dir,10,.02f);
                 Require(room.Crossing && room.RoomIndex==0,"Trigger");

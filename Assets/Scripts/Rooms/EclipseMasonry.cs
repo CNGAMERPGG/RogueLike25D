@@ -21,6 +21,7 @@ namespace RogueLike25D.Rooms
             Vector2[] occlusion;
             public int Owner;
             public bool Foreground;
+            public bool SoftCut;
             int count;
             public Strip(int size)
             {
@@ -33,7 +34,7 @@ namespace RogueLike25D.Rooms
                 Vector2 ta,Vector2 tb,Vector2 tc,Vector2 td)
             {
                 int i=count*4, j=count*6;
-                for(int k=i;k<i+4;k++) rooms[k]=new Vector2(Owner,Foreground ? 1 : 0);
+                for(int k=i;k<i+4;k++) rooms[k]=new Vector2(Owner,Foreground ? (SoftCut ? 2 : 1) : 0);
                 points[i]=World(a); points[i+1]=World(b); points[i+2]=World(c); points[i+3]=World(d);
                 uv[i]=ta; uv[i+1]=tb; uv[i+2]=tc; uv[i+3]=td;
                 indices[j]=i; indices[j+1]=i+1; indices[j+2]=i+2;

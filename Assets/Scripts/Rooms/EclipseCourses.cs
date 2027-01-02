@@ -24,13 +24,11 @@ namespace RogueLike25D.Rooms
 
         internal readonly List<(Vector2 a,Vector2 b,int owner,int motif)> Windows=new();
 
-        // Each door shoulder consumes the same two endpoints as the final wall slab.
-        internal readonly Dictionary<Vector2Int,(Vector2 inner,Vector2 outer)> Sockets=new();
-
         void BuildCourses(EclipseGrid grid,List<Run> runs,Mesh[] shell,Mesh coping,Mesh joints,Mesh relief)
         {
             Vector2 World(Vector2Int c)=>grid.Corner(c.x,c.y);
             Vector2 Offset(Run r)=>(World(r.edge.Outward)-World(Vector2Int.zero))*Thickness;
+            var sockets=new Dictionary<Vector2Int,(Vector2 inner,Vector2 outer,Vector2 root,Vector2 flank)>();
             var first=new Dictionary<Vector2Int,Run>();
             var next=new Dictionary<Vector2Int,Run>();
             void Register(Vector2Int v,Run run)
@@ -55,8 +53,12 @@ namespace RogueLike25D.Rooms
                     var room=a.edge.Owner>0 ? a : b;
                     var toward=room.edge.B-room.edge.A;
                     if(room.end==v) toward=-toward;
-                    inner+=(World(v+toward)-World(v))*(GateReach-EclipseDistrict.Lane*.5f);
-                    Sockets.Add(v,(inner,inner+Offset(room)));
+                    // Turn the wall into the tower. Both runs share a single mitred edge.
+                    var rail=a.edge.Owner<0 ? a : b;
+                    var axis=World(v+toward)-World(v);
+                    inner+=axis*(TowerInset-EclipseDistrict.Lane*.5f);
+                    var root=inner+(World(rail.end)-World(rail.edge.A))*(rail.end==v ? -.5f : .5f);
+                    sockets.Add(v,(inner,inner+Offset(room)+axis*Thickness,root,root+axis*Thickness));
                     continue;
                 }
                 // The visible outer skin already wraps the corner. A vertical quad
@@ -66,14 +68,14 @@ namespace RogueLike25D.Rooms
 
             (Vector2 inner,Vector2 outer) End(Run r,Vector2Int v)
             {
-                if(Sockets.TryGetValue(v,out var socket))
-                    return r.edge.Owner>0 ? socket : (World(v),World(v)+Offset(r));
+                if(sockets.TryGetValue(v,out var socket))
+                    return r.edge.Owner>0 ? (socket.inner,socket.outer) : (World(v),World(v)+Offset(r));
                 var p=World(v);
                 return (p,p+(Offset(first[v])+Offset(next[v])));
             }
             var counts=new int[4];
             int cornices=0,slabs=0;
-            var courses=new List<(Run run,Vector2 a,Vector2 b,Vector2 backA,Vector2 backB,int bays,int blocks,float level,bool towardEnd,bool terminal)>();
+            var courses=new List<(Run run,Vector2 a,Vector2 b,Vector2 backA,Vector2 backB,int bays,int blocks,float level,bool towardEnd,bool terminal,bool turn)>();
             var risers=new List<(int owner,Vector2 inner,Vector2 outer,float top,float bottom)>();
             foreach(var r in runs)
             {
@@ -87,17 +89,17 @@ namespace RogueLike25D.Rooms
                 // inside mitre consumes one wall thickness on the outer edge.
                 float Allowance(Vector2Int vertex)
                 {
-                    if(Sockets.ContainsKey(vertex)) return 0;
+                    if(sockets.ContainsKey(vertex)) return 0;
                     bool inside=Joints[vertex]==Joint.Inside;
                     float target=!r.Low && steps.Contains(vertex) ? 3.6f : Thickness;
                     var other=vertex==r.edge.A ? r.end : r.edge.A;
                     // A gate already owns the far end. Use the spare room for
                     // broader treads while keeping a half-cell straight landing.
-                    float budget=Sockets.ContainsKey(other) ? length-.5f : length*.43f;
+                    float budget=sockets.ContainsKey(other) ? length-Thickness-.5f : length*.43f;
                     return Mathf.Min(budget,target+(inside ? Thickness : 0));
                 }
                 float left=Allowance(r.edge.A),right=Allowance(r.end);
-                void Course(Vector2 p,Vector2 q,Vector2 x,Vector2 y,float level,bool terminal,bool towardEnd=false)
+                void Course(Vector2 p,Vector2 q,Vector2 x,Vector2 y,float level,bool terminal,bool towardEnd=false,bool turn=false)
                 {
                     float span=(q.x-p.x)/EclipseGrid.Dx;
                     if(span<=0 || y.x<=x.x) throw new InvalidOperationException("转角反折 "+r.edge.A);
@@ -107,7 +109,7 @@ namespace RogueLike25D.Rooms
                     cornices+=bays*(r.Front ? 3 : r.Low ? 1 : 4);
                     if(!r.Low) cornices+=bays-1;
                     slabs+=blocks;
-                    courses.Add((r,p,q,x,y,bays,blocks,level,towardEnd,terminal));
+                    courses.Add((r,p,q,x,y,bays,blocks,level,towardEnd,terminal,turn));
                 }
                 void Corner(bool start,float width)
                 {
@@ -139,8 +141,38 @@ namespace RogueLike25D.Rooms
                 Corner(true,left);
                 var p=a+tangent*left;
                 var q=b-tangent*right;
-                Course(p,q,left==0 ? backA : p+normal,right==0 ? backB : q+normal,r.Level,false);
+                // Keep a narrow block beside each tower so a whole window bay
+                // never stretches a single brick sample across the approach.
+                var x=left==0 ? backA : p+normal;
+                var y=right==0 ? backB : q+normal;
+                if(r.edge.Owner>0 && sockets.ContainsKey(r.edge.A) && q.x-p.x>4.5f*EclipseGrid.Dx)
+                {
+                    var cut=p+tangent*2.5f;
+                    Course(p,cut,x,cut+normal,r.Level,false);
+                    p=cut;
+                    x=cut+normal;
+                }
+                if(r.edge.Owner>0 && sockets.ContainsKey(r.end) && q.x-p.x>4.5f*EclipseGrid.Dx)
+                {
+                    var cut=q-tangent*2.5f;
+                    Course(cut,q,cut+normal,y,r.Level,false);
+                    q=cut;
+                    y=cut+normal;
+                }
+                Course(p,q,x,y,r.Level,false);
                 Corner(false,right);
+                if(r.edge.Owner<=0) continue;
+                // Use the same wall, trim, shadow, fog and coping buffers right up to the arch.
+                void ReturnAt(Vector2Int vertex)
+                {
+                    if(!sockets.TryGetValue(vertex,out var joint)) return;
+                    if(joint.root.x<joint.inner.x)
+                        Course(joint.root,joint.inner,joint.flank,joint.outer,r.Level,true,false,true);
+                    else
+                        Course(joint.inner,joint.root,joint.outer,joint.flank,r.Level,true,true,true);
+                }
+                ReturnAt(r.edge.A);
+                ReturnAt(r.end);
             }
             var walls=Array.ConvertAll(counts,n=>new EclipseMasonry.Strip(n));
             var trim=new EclipseMasonry.Strip(cornices);
@@ -151,25 +183,40 @@ namespace RogueLike25D.Rooms
                 float l,float r,float top,float bottom)
                 =>mesh.Add(a,b,c,d,new(l,top),new(r,top),new(r,bottom),new(l,bottom));
 
+            var shoulders=new HashSet<Vector2>();
+            foreach(var socket in sockets.Values) shoulders.Add(socket.inner);
+            var capEnds=new Dictionary<Vector2,float>();
+            var faceEnds=new Dictionary<Vector2,float>();
             var usedWindows=new HashSet<(int owner,int motif)>();
-            foreach(var (run,a,b,backA,backB,bays,blocks,elevation,towardEnd,terminal) in courses)
+            foreach(var (run,a,b,backA,backB,bays,blocks,elevation,towardEnd,terminal,turn) in courses)
             {
                 int side=run.edge.Side,owner=run.edge.Owner;
                 var wall=walls[side];
                 wall.Owner=trim.Owner=rim.Owner=owner;
                 wall.Foreground=trim.Foreground=rim.Foreground=run.Low;
+                wall.SoftCut=trim.SoftCut=rim.SoftCut=turn || shoulders.Contains(a) || shoulders.Contains(b);
                 var up=Vector2.up;
                 var level=up*elevation;
+                float leftShade=turn && !towardEnd ? .23f : 0;
+                float rightShade=turn && towardEnd ? .23f : 0;
                 bool shortStone=elevation<run.Level;
                 var height=level-up*(elevation==ParapetHeight+10 ? 10 : 6);
                 for(int i=0;i<blocks;i++)
                 {
                     // Mirror alternating cap samples so neighbouring blocks share the boundary texel.
                     var l=(i%2==0)!=towardEnd ? .005f : .12f;
+                    if(turn)
+                    {
+                        float seam=capEnds[towardEnd ? a : b];
+                        l=towardEnd ? seam : seam==.005f ? .12f : .005f;
+                    }
+                    if(i==0) capEnds[a]=l;
+                    if(i==blocks-1) capEnds[b]=l==.005f ? .12f : .005f;
                     Stone(rim,Point(a,b,i,blocks)-level,Point(a,b,i+1,blocks)-level,
                         Point(backA,backB,i+1,blocks)-level,Point(backA,backB,i,blocks)-level,
                         l,l==.005f ? .12f : .005f,.992f,.964f);
-                    if(shortStone)
+                    if(turn) rim.ShadeLast(leftShade,rightShade,rightShade,leftShade);
+                    else if(shortStone)
                     {
                         // Darken only the edge against the next riser, mirrored at the far end.
                         float left=towardEnd ? .28f : 0;
@@ -181,7 +228,8 @@ namespace RogueLike25D.Rooms
                 {
                     var p=Point(a,b,i,bays);
                     var q=Point(a,b,i+1,bays);
-                    bool plain=shortStone || run.Low || q.x-p.x<4*EclipseGrid.Dx;
+                    bool jamb=turn || shoulders.Contains(p) || shoulders.Contains(q);
+                    bool plain=jamb || shortStone || run.Low || q.x-p.x<4*EclipseGrid.Dx;
                     int variation=EclipseMasonry.Variant(owner,side*17+i,shape.district.seed,0);
                     bool flag=!plain && variation%4==1;
                     if(!plain && !terminal && owner>0 && (i==bays/2 || bays>=4 && i==0))
@@ -203,10 +251,17 @@ namespace RogueLike25D.Rooms
                     float l=plain ? .506f : flag ? .503f : .003f;
                     float right=plain ? .592f : l+.494f;
                     if(plain && ((i%2!=0)!=towardEnd)) (l,right)=(right,l);
+                    if(turn)
+                    {
+                        float seam=faceEnds[towardEnd ? a : b];
+                        if((towardEnd ? l : right)!=seam) (l,right)=(right,l);
+                    }
+                    if(jamb && !turn) { faceEnds[p]=l; faceEnds[q]=right; }
                     // Crop from one datum so stone courses do not stretch as the wall descends.
                     float stoneTop=plain ? .503f+.493f*height.y/WallHeight : .996f;
                     Stone(wall,p-height,q-height,q,p,l,right,stoneTop,.503f);
-                    if(terminal) wall.ShadeLast(.08f,.08f,.19f,.19f);
+                    if(turn) wall.ShadeLast(leftShade,rightShade,rightShade+.08f,leftShade+.08f);
+                    else if(terminal) wall.ShadeLast(.08f,.08f,.19f,.19f);
                     Stone(trim,p-level,q-level,q+level-2*height,p+level-2*height,l,right,.996f,.967f);
                     if(run.Front)
                     {
