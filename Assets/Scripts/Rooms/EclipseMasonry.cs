@@ -19,6 +19,7 @@ namespace RogueLike25D.Rooms
             readonly int[] indices;
             readonly Vector2[] rooms;
             public int Owner;
+            public bool Foreground;
             int count;
             public Strip(int size)
             {
@@ -31,7 +32,7 @@ namespace RogueLike25D.Rooms
                 Vector2 ta,Vector2 tb,Vector2 tc,Vector2 td)
             {
                 int i=count*4, j=count*6;
-                for(int k=i;k<i+4;k++) rooms[k].x=Owner;
+                for(int k=i;k<i+4;k++) rooms[k]=new Vector2(Owner,Foreground ? 1 : 0);
                 points[i]=World(a); points[i+1]=World(b); points[i+2]=World(c); points[i+3]=World(d);
                 uv[i]=ta; uv[i+1]=tb; uv[i+2]=tc; uv[i+3]=td;
                 indices[j]=i; indices[j+1]=i+1; indices[j+2]=i+2;
@@ -97,8 +98,8 @@ namespace RogueLike25D.Rooms
                     if(tile>=15) { l=.681f; r=.819f; topV=.319f; lowV=.181f; }
                     strip.Add(grid.Corner(x,y),grid.Corner(x+1,y),grid.Corner(x+1,y+1),grid.Corner(x,y+1),
                         new(l,topV),new(r,topV),new(r,lowV),new(l,lowV));
-                    Vector2 down=new(0,52),corner=grid.Corner(x+1,y+1);
-                    void Face(Vector2 a,Vector2 b)=>faces.Add(a,b,b+down,a+down,new(0,1),new(1,1),new(1,0),new(0,0));
+                    Vector2 down=new(0,EclipseBorder.FoundationDepth),corner=grid.Corner(x+1,y+1);
+                    void Face(Vector2 a,Vector2 b)=>faces.Add(a,b,b+down,a+down,new(.503f,.714f),new(.626f,.714f),new(.626f,.502f),new(.503f,.502f));
                     if(!plan.Has(x+1,y)) Face(corner,grid.Corner(x+1,y));
                     if(!plan.Has(x,y+1)) Face(grid.Corner(x,y+1),corner);
                     continue;

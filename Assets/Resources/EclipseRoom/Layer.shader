@@ -26,11 +26,11 @@ Shader "MoonForge/SanctuaryLayer"
             float4 _Color;
             float4 _Cast;
             float4 _AtlasAdjust;
-            float4 _Slide, _Portal;
+            float4 _Slide, _Portal, _Cutaway;
             float4 _Rooms, _Source, _Target;
             float _Soft;
             float _Mortar;
-            struct Varyings { float4 position:SV_POSITION; float2 uv:TEXCOORD0; float2 cell:TEXCOORD1; float3 zone:TEXCOORD2; };
+            struct Varyings { float4 position:SV_POSITION; float2 uv:TEXCOORD0; float2 cell:TEXCOORD1; float3 zone:TEXCOORD2; float foreground:TEXCOORD3; };
             Varyings vert(float4 position:POSITION, float2 uv:TEXCOORD0, float2 cell:TEXCOORD1, float2 room:TEXCOORD2)
             {
                 Varyings o;
@@ -40,6 +40,7 @@ Shader "MoonForge/SanctuaryLayer"
                 o.position = UnityObjectToClipPos(position);
                 o.uv = TRANSFORM_TEX(uv,_MainTex);
                 o.cell=cell;
+                o.foreground=room.y;
                 // Door leaves have a moving local origin. Reconstruct the same coordinates as the wall mesh.
                 o.zone=_Portal.z>0 ? float3(position.x*_Portal.w+_Portal.x,_Portal.y-position.y,_Portal.z)
                                     : float3(position.x,-position.y,room.x);
@@ -82,6 +83,12 @@ Shader "MoonForge/SanctuaryLayer"
                 }
                 float2 p = i.uv * 2 - 1;
                 if (_Soft > 0) c.a *= pow(saturate(1 - dot(p,p)), _Soft);
+                if(_Cutaway.z>0 && i.foreground>.5)
+                {
+                    float2 delta=i.zone.xy-_Cutaway.xy;
+                    float radius=length((delta+float2(0,42))*float2(.008,.007));
+                    c.a*=lerp(.26,1,smoothstep(.48,1.28,radius));
+                }
                 c.a*=fade;
                 return c;
             }

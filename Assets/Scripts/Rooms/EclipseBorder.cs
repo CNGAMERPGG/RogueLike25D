@@ -6,6 +6,7 @@ namespace RogueLike25D.Rooms
     // Integer lattice endpoints keep the two neighbouring wall segments on the same seam.
     public sealed class EclipseBorder
     {
+        public const float WallHeight=210, CopingHeight=WallHeight+6, FoundationDepth=115;
         public readonly struct Edge
         {
             public readonly Vector2Int A,B;
@@ -78,19 +79,23 @@ namespace RogueLike25D.Rooms
         {
             var walls=new EclipseMasonry.Strip[4];
             int size=0;
-            foreach(var e in Edges) if(!e.Opening) size+=e.Side<2 ? 5 : 2;
+            foreach(var e in Edges) if(!e.Opening) size+=e.Owner<0 ? 2 : 5;
             var trim=new EclipseMasonry.Strip(size);
             for(int i=0;i<4;i++) walls[i]=new EclipseMasonry.Strip(counts[i]);
             var rim=new EclipseMasonry.Strip(counts[0]+counts[1]+counts[2]+counts[3]);
             var caps=new EclipseMasonry.Strip(Joints.Count*3);
             Vector2 World(Vector2Int v)=>grid.Corner(v.x,v.y);
             var heights=new Dictionary<Vector2Int,float>();
+            var footings=new HashSet<Vector2Int>();
             foreach(var edge in Edges)
             {
                 if(edge.Opening) continue;
                 int side=edge.Side;
                 walls[side].Owner=rim.Owner=trim.Owner=edge.Owner;
-                bool rail=side>=2;
+                // Only the short connecting span uses a parapet. All hall faces share one profile.
+                bool rail=edge.Owner<0;
+                walls[side].Foreground=rim.Foreground=trim.Foreground=side>=2 && !rail;
+                if(side>=2 && !rail) { footings.Add(edge.A); footings.Add(edge.B); }
                 var a=World(edge.A);
                 var b=World(edge.B);
                 // Texture columns follow the projected tangent. The bottom edge is the exact seam.
@@ -101,8 +106,8 @@ namespace RogueLike25D.Rooms
                 bool rose=!rail && (index/period+side)%3==1;
                 float x=rose ? .002f : .502f, y=rose ? .002f : .502f;
                 float l=x+.496f*u,r=x+.496f*v;
-                var rise=new Vector2(0,rail ? (edge.Owner<0 ? 62 : 102) : 210);
-                var drop=new Vector2(0,rail ? 115 : 0);
+                var rise=new Vector2(0,rail ? 62 : WallHeight);
+                var drop=new Vector2(0,rail ? FoundationDepth : 0);
                 foreach(var end in new[]{edge.A,edge.B})
                     heights[end]=Mathf.Max(heights.TryGetValue(end,out float prior) ? prior : 0,rise.y);
                 walls[side].Add(a-rise,b-rise,b+drop,a+drop,new(l,y+.496f),new(r,y+.496f),new(r,y),new(l,y));
@@ -142,7 +147,8 @@ namespace RogueLike25D.Rooms
                 var dx=new Vector2(w,0);
                 var dy=new Vector2(0,w*EclipseGrid.Dy/EclipseGrid.Dx);
                 var top=at-Vector2.up*(height+16);
-                var basePoint=at+Vector2.up*(height<=102 ? 115 : 0);
+                caps.Foreground=footings.Contains(pair.Key);
+                var basePoint=at+Vector2.up*(caps.Foreground ? FoundationDepth : 0);
                 caps.Add(top-dx,top+dy,basePoint+dy,basePoint-dx,
                     new(.503f,.998f),new(.579f,.998f),new(.579f,.503f),new(.503f,.503f));
                 caps.Add(top+dy,top+dx,basePoint+dx,basePoint+dy,

@@ -52,7 +52,11 @@ namespace RogueLike25D.Rooms
             used=0;
             doors.Clear();
             CancelPassage();
-            foreach(var mat in masonry) mat.SetVector("_Rooms",Vector4.zero);
+            foreach(var mat in masonry)
+            {
+                mat.SetVector("_Rooms",Vector4.zero);
+                mat.SetVector("_Cutaway",Vector4.zero);
+            }
             masonry.Clear();
         }
 
@@ -129,14 +133,14 @@ namespace RogueLike25D.Rooms
                 var run=axis*1.9f;
                 var outer=d*1.08f;
                 var foot=join+run;
-                var low=Vector2.up*(d.y>0 ? 112 : 216);
+                var low=Vector2.up*EclipseBorder.CopingHeight;
                 var tall=Vector2.up*228;
                 Panel(portico,new Rect(.503f,.51f,.17f,.488f),-174,tint,join-tall,foot-low,foot,join);
                 Panel(portico,stone,-173,tint,join-tall,foot-low,foot-low+outer,join-tall+outer);
                 Panel(portico,new Rect(.503f,.912f,.22f,.08f),-172,tint,
                     join-tall,foot-low,foot-low+Vector2.up*18,join-tall+Vector2.up*18);
                 // Return the base to the wall plane so the pier never ends in midair.
-                var drop=Vector2.up*(d.y>0 ? 115 : 32);
+                var drop=Vector2.up*(d.y>0 ? EclipseBorder.FoundationDepth : 32);
                 Panel(portico,new Rect(.503f,.502f,.09f,.1f),-202,dark,a,e,e+drop,a+drop);
                 Panel(portico,stone,-201,dark,lip,lip+side,lip+side+drop,lip+drop);
             }
@@ -152,7 +156,7 @@ namespace RogueLike25D.Rooms
             var end=depth.x>0 ? right : left;
             Panel(portico,new Rect(.504f,.92f,.074f,.078f),-31,dark,end-crown,end+depth-crown,end+depth,end);
             // The bridge deck covers the foundation. Keep the support in place through the whole transition.
-            var bottom=p+Vector2.up*115;
+            var bottom=p+Vector2.up*EclipseBorder.FoundationDepth;
             if(d.y>0)
                 Panel(portico,new Rect(.502f,.502f,.496f,.496f),-204,dark,
                     p-half,p+half,bottom+half,bottom-half);
@@ -208,6 +212,12 @@ namespace RogueLike25D.Rooms
                 m.SetVector("_Target",to);
             }
             foreach(var m in masonry) Visibility(m);
+            // Keep the stone silhouette intact, only exposing floor immediately behind the runner.
+            var cut=new Vector4(feet.x,feet.y,1,0);
+            for(int i=1;i<=4;i++) surfaces[i].sharedMaterial.SetVector("_Cutaway",cut);
+            trimLayer.sharedMaterial.SetVector("_Cutaway",cut);
+            capLayer.sharedMaterial.SetVector("_Cutaway",cut);
+            rimLayer.sharedMaterial.SetVector("_Cutaway",cut);
             air.Fog(BoundsOf(RoomIndex),reveal ? BoundsOf(destination) : default,from,to);
             foreach(var g in doors)
             {

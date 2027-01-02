@@ -140,7 +140,7 @@ namespace RogueLike25D.Rooms
             PixelMaterial(trimLayer,portico,.83f);
             PixelMaterial(capLayer,portico,.83f);
             PixelMaterial(surfaces[0],transept);
-            for(int i=1;i<=4;i++) PixelMaterial(surfaces[i],portico,i<=2 ? (i==1 ? .78f : .68f) : .47f);
+            for(int i=1;i<=4;i++) PixelMaterial(surfaces[i],portico,i%2==1 ? .78f : .68f);
             rimLayer.enabled=trimLayer.enabled=capLayer.enabled=true;
             // Adjacent floors overlap the projected walls during traversal. Keep faces and trim together.
             for(int i=1;i<=4;i++) surfaces[i].sortingOrder=-195+i;
@@ -162,7 +162,7 @@ namespace RogueLike25D.Rooms
                     owned.Add(edges);
                     edgeRenderer=Piece("Foundation",edges,pixels.Stone,-210);
                 }
-                PixelMaterial(edgeRenderer,pixels.Stone,.48f);
+                PixelMaterial(edgeRenderer,portico,.53f);
                 grid=next;
                 seed=data.pavingSeed;
                 accents=data.accents;

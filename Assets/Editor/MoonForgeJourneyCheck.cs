@@ -83,6 +83,39 @@ namespace RogueLike25D.Editor
             Capture(Camera.main,"P09G-Wall");
             Camera.main.transform.position=corner;
             var edges=new EclipseBorder(d.plan).Edges;
+            int fullWalls=0;
+            foreach(var layer in room.GetComponentsInChildren<MeshFilter>().Where(f=>f.name is "gate" or "moon" or "rail"))
+            {
+                var mesh=layer.sharedMesh;
+                var vertices=mesh.vertices;
+                var owners=mesh.uv3;
+                for(int k=0;k<vertices.Length;k+=4)
+                {
+                    if(owners[k].x<0) continue;
+                    Require(owners[k].x>0 && Mathf.Abs(vertices[k].y-vertices[k+3].y-EclipseBorder.WallHeight)<.01f,
+                        "Inconsistent wall height");
+                    fullWalls++;
+                }
+            }
+            int expected=0;
+            foreach(var hall in d.halls)
+            for(int x=0;x<hall.w;x++)
+            for(int y=0;y<hall.h;y++)
+            {
+                var c=hall.Corner+new Vector2Int(x,y);
+                if(!d.plan.Has(c)) continue;
+                if(!d.plan.Has(c+Vector2Int.up)) expected++;
+                if(!d.plan.Has(c+Vector2Int.down)) expected++;
+                if(!d.plan.Has(c+Vector2Int.left)) expected++;
+                if(!d.plan.Has(c+Vector2Int.right)) expected++;
+            }
+            Require(fullWalls==expected,"Incomplete enclosure");
+            Debug.Log($"ECLIPSE_ENCLOSURE wallFaces={fullWalls} expected={expected} height={EclipseBorder.WallHeight}");
+            var startHall=d.halls[0];
+            var front=startHall.center+new Vector2Int(startHall.w/2-1,7);
+            Walk(d.plan.Center(front));
+            Capture(Camera.main,"P09G-FrontWall");
+            Walk(d.Center(0));
             foreach(var span in d.bridges)
             {
                 var rails=edges.Where(e=>e.Owner==-1-d.bridges.IndexOf(span)).ToArray();
