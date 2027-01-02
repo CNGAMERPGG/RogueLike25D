@@ -58,7 +58,7 @@ Shader "MoonForge/SanctuaryAtmosphere"
                 float edge=max(grid.x,grid.y);
                 float reach=length((p-wave.xy)*float2(.74,1.28))-wave.z;
                 // The wall top projects above its footprint. Leave the full rear cornice in view.
-                return max(edge-(v.y<0 ? 305 : 234),reach+24);
+                return max(edge-(v.y<0 ? 335 : 328),reach+24);
             }
             half4 frag(Varyings i):SV_Target
             {

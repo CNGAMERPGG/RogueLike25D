@@ -95,7 +95,17 @@ namespace RogueLike25D.Rooms
                     int sample=tile%16;
                     float l=(sample%4)*.125f+.001f,r=l+.123f,topV=.5f-(sample/4)*.125f-.001f;
                     float lowV=topV-.123f;
-                    if(tile>=15) { l=.24f; r=.36f; topV=.74f; lowV=.60f; }
+                    if(plan.district!=null && !plan.rails.Contains(new Vector2Int(x,y)))
+                    {
+                        // Four walk cells share one stone, including its bevel.
+                        sample=Variant(x/2,y/2,seed,0)%15;
+                        const float chunk=.0615f;
+                        l=(sample%4)*.125f+.001f+(x%2)*chunk;
+                        r=l+chunk;
+                        topV=.499f-(sample/4)*.125f-(y%2)*chunk;
+                        lowV=topV-chunk;
+                    }
+                    else if(tile>=15) { l=.24f; r=.36f; topV=.74f; lowV=.60f; }
                     strip.Add(grid.Corner(x,y),grid.Corner(x+1,y),grid.Corner(x+1,y+1),grid.Corner(x,y+1),
                         new(l,topV),new(r,topV),new(r,lowV),new(l,lowV));
                     Vector2 down=new(0,EclipseBorder.FoundationDepth),corner=grid.Corner(x+1,y+1);

@@ -8,6 +8,8 @@ namespace RogueLike25D.Rooms
     {
         public const float WallHeight=210, ParapetHeight=54, FoundationDepth=106;
         public readonly List<(Vector2 point,int owner)> Lamps=new();
+        public readonly List<(Vector2 a,Vector2 b,int owner)> Arcades=new();
+        public readonly List<(Vector2 point,int owner)> Niches=new();
         public readonly struct Edge
         {
             public readonly Vector2Int A,B;
@@ -105,7 +107,19 @@ namespace RogueLike25D.Rooms
                     int first=(bay*n+bays-1)/bays,last=((bay+1)*n+bays-1)/bays;
                     spans[(e.Owner,e.Side,e.A+i*step)]=(i-first,last-first);
                 }
-                if(e.Side<2 || e.Owner<=0 || n<10) continue;
+                if(e.Owner<=0) continue;
+                if(e.Side<2)
+                {
+                    if(n>=11) Niches.Add((World(e.A+step*(n/2))+(World(Vector2Int.zero)-World(e.Outward))*.7f,e.Owner));
+                    continue;
+                }
+                if(n>=4)
+                {
+                    int arches=Mathf.Max(1,Mathf.RoundToInt(n/6f));
+                    for(int k=0;k<arches;k++)
+                        Arcades.Add((World(e.A+step*(k*n/arches)),World(e.A+step*((k+1)*n/arches)),e.Owner));
+                }
+                if(n<10) continue;
                 int count=1+(n-10)/11;
                 for(int k=1;k<=count;k++)
                     Lamps.Add((World(e.A+step*Mathf.RoundToInt(k*n/(float)(count+1))),e.Owner));

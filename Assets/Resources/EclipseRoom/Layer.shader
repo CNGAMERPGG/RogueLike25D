@@ -7,6 +7,7 @@ Shader "MoonForge/SanctuaryLayer"
         _Soft ("Radial falloff", Float) = 0
         _Cast ("Ground projection", Vector) = (0,0,0,0)
         _AtlasAdjust ("Anchor offset and light", Vector) = (0,0,0,0)
+        _Flagstone ("Wet flagstones", Float) = 0
         _Mortar ("Stone joints", Float) = 0
     }
     SubShader
@@ -29,7 +30,14 @@ Shader "MoonForge/SanctuaryLayer"
             float4 _Grille, _Portal, _Cutaway;
             float4 _Rooms, _Source, _Target;
             float _Soft;
-            float _Mortar;
+            float _Mortar, _Flagstone;
+            float stoneNoise(float2 v)
+            {
+                float2 cell=floor(v), f=frac(v);
+                f=f*f*(3-2*f);
+                float4 h=frac(sin(dot(cell,float2(17.19,41.13))+float4(0,17.19,41.13,58.32))*4375.54);
+                return lerp(lerp(h.x,h.y,f.x),lerp(h.z,h.w,f.x),f.y);
+            }
             struct Varyings { float4 position:SV_POSITION; float2 uv:TEXCOORD0; float2 cell:TEXCOORD1; float3 zone:TEXCOORD2; float foreground:TEXCOORD3; };
             Varyings vert(float4 position:POSITION, float2 uv:TEXCOORD0, float2 cell:TEXCOORD1, float2 room:TEXCOORD2)
             {
@@ -80,6 +88,18 @@ Shader "MoonForge/SanctuaryLayer"
                 }
                 half4 c = tex2D(_MainTex, i.uv) * _Color;
                 c.rgb += c.rgb*c.rgb*_AtlasAdjust.z;
+                if(_Flagstone>0)
+                {
+                    float2 world=floor(i.zone.xy*.5)*2;
+                    float2 q=world/float2(126,54);
+                    float pool=stoneNoise(q)*.72+stoneNoise(q*3.1)*.22+stoneNoise(q*9)*.06;
+                    float wet=smoothstep(.759,.781,pool);
+                    float rim=saturate(1-abs(pool-.77)*96);
+                    float glint=smoothstep(.79,.94,stoneNoise(world/float2(36,5)));
+                    float lum=dot(c.rgb,float3(.25,.60,.15));
+                    c.rgb=lerp(c.rgb,lum*float3(.98,.94,1.17),.36)*(1-.48*wet);
+                    c.rgb+=float3(.045,.048,.074)*(glint*wet+rim*.42);
+                }
                 if(_Mortar>0)
                 {
                     float2 edge=min(i.cell,1-i.cell);

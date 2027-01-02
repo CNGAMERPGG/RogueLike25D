@@ -14,7 +14,7 @@ namespace RogueLike25D.Editor
                 if(!r.sharedMaterial.HasProperty("_MainTex")) continue;
                 var tex=r.sharedMaterial.mainTexture;
                 Require(!tex || tex==Texture2D.whiteTexture ||
-                    (tex.name.StartsWith("Luna/") || tex.name is "VesperGate" or "Nocturne" or "VesperStone" or "Architecture" or "Chambers") && tex.filterMode==FilterMode.Point,"Old surface "+r.name+" "+tex?.name);
+                    (tex.name.StartsWith("Luna/") || tex.name is "VesperKeep" or "VesperGate" or "Nocturne" or "VesperStone" or "Architecture" or "Chambers") && tex.filterMode==FilterMode.Point,"Old surface "+r.name+" "+tex?.name);
             }
         }
 
@@ -55,7 +55,7 @@ namespace RogueLike25D.Editor
             var d=room.District;
             var textures=room.GetComponentsInChildren<MeshRenderer>().Where(r=>r.enabled && r.sharedMaterial.HasProperty("_MainTex"))
                 .Select(r=>r.sharedMaterial.mainTexture?.name).ToArray();
-            foreach(var tex in new[]{"VesperGate","VesperStone"})
+            foreach(var tex in new[]{"VesperKeep","VesperGate","VesperStone"})
                 Require(textures.Contains(tex),"Missing "+tex);
             Require(d.halls.Select(h=>h.style).Distinct().Count()==9,"Shape variations");
             Require(d.posts.Length==0 && d.bridges.All(b=>b.length>=4 && b.length<=6),"Short empty halls");
@@ -79,14 +79,20 @@ namespace RogueLike25D.Editor
             }
             Walk(d.Center(0));
             var corner=Camera.main.transform.position;
+            var zoom=Camera.main.orthographicSize;
+            Camera.main.orthographicSize=760;
+            Camera.main.transform.position=corner+Vector3.up*225;
+            Capture(Camera.main,"P09H-Gallery");
+            Camera.main.orthographicSize=zoom;
             Camera.main.transform.position=corner+Vector3.up*446;
             Capture(Camera.main,"P09H-RearWall");
             Camera.main.transform.position=corner;
             var edges=new EclipseBorder(d.plan).Edges;
             int lamps=room.GetComponentsInChildren<MeshRenderer>().Count(r=>r.enabled && r.name=="Vesper lamp");
+            Require(room.GetComponentsInChildren<MeshRenderer>().Any(r=>r.name=="Lower arcade" && r.enabled),"Missing arcade");
             Require(lamps>0,"Missing parapet lamps");
             var frames=room.GetComponentsInChildren<MeshFilter>().Where(f=>f.name=="Vault returns").ToArray();
-            Require(frames.Length==2*d.bridges.Count && frames.All(f=>f.sharedMesh.vertexCount==120),"Arch profile");
+            Require(frames.Length==2*d.bridges.Count && frames.All(f=>f.sharedMesh.vertexCount==172),"Arch profile");
             var grate=room.GetComponentsInChildren<MeshRenderer>().First(r=>r.enabled && r.name=="Vesper portcullis");
             Require(grate.sharedMaterial.GetVector("_Grille").y==0,"Closed grate");
             int fullWalls=0,parapets=0;
@@ -160,9 +166,9 @@ namespace RogueLike25D.Editor
                     // Both rooms also have other exits. Match this threshold by its physical footprint.
                     var frame=frames.Single(f=>{
                         var v=f.sharedMesh.vertices;
-                        var left=v[0]; var right=v[53];
+                        var left=v[0]; var right=v[93];
                         var mid=(left+right)*.5f;
-                        return (new Vector2(mid.x,-mid.y+226)-center).sqrMagnitude<65*65;
+                        return (new Vector2(mid.x,-mid.y+269)-center).sqrMagnitude<65*65;
                     });
                     var renderer=frame.GetComponent<MeshRenderer>();
                     Require(renderer.enabled,"Missing return");
