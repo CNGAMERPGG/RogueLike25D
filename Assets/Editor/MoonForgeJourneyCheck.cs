@@ -14,7 +14,7 @@ namespace RogueLike25D.Editor
                 if(!r.sharedMaterial.HasProperty("_MainTex")) continue;
                 var tex=r.sharedMaterial.mainTexture;
                 Require(!tex || tex==Texture2D.whiteTexture ||
-                    (tex.name.StartsWith("Luna/") || tex.name is "Nocturne" or "Transept" or "Architecture" or "Chambers") && tex.filterMode==FilterMode.Point,"Old surface "+r.name+" "+tex?.name);
+                    (tex.name.StartsWith("Luna/") || tex.name is "Portico" or "Nocturne" or "Transept" or "Architecture" or "Chambers") && tex.filterMode==FilterMode.Point,"Old surface "+r.name+" "+tex?.name);
             }
         }
 
@@ -42,6 +42,10 @@ namespace RogueLike25D.Editor
                 {
                     var chamber=EclipseRoom.Chamber(test,i);
                     Require(chamber.Validate(out var reason),mode+" "+i+" "+reason);
+                    var outline=new EclipseBorder(chamber.plan);
+                    Require(outline.Edges.Count(e=>e.Opening)==chamber.plan.标记.Count(m=>m.类型=="门")*EclipseDistrict.Lane,"Gate width");
+                    var corners=outline.Joints.Keys.ToHashSet();
+                    Require(!outline.Edges.Any(e=>corners.Contains(e.A) && corners.Contains(e.B)),"Single-cell teeth");
                     Object.DestroyImmediate(chamber);
                 }
             }
@@ -51,32 +55,53 @@ namespace RogueLike25D.Editor
             var d=room.District;
             var textures=room.GetComponentsInChildren<MeshRenderer>().Where(r=>r.enabled && r.sharedMaterial.HasProperty("_MainTex"))
                 .Select(r=>r.sharedMaterial.mainTexture?.name).ToArray();
-            foreach(var tex in new[]{"Nocturne","Transept","Architecture","Chambers"})
+            foreach(var tex in new[]{"Portico","Transept"})
                 Require(textures.Contains(tex),"Missing "+tex);
             Require(d.halls.Select(h=>h.style).Distinct().Count()==9,"Shape variations");
-            Capture(Camera.main,"P09F-Sanctuary");
+            Require(d.posts.Length==0 && d.bridges.All(b=>b.length>=4 && b.length<=6),"Short empty halls");
+            var floor=room.GetComponentsInChildren<MeshRenderer>().First(r=>r.name=="floor");
+            Require(floor.sharedMaterial.GetVector("_Rooms")==new Vector4(1,0,0,0),"Cold fog");
+            Require(!UnityEditor.ShaderUtil.ShaderHasError(floor.sharedMaterial.shader),"Layer shader");
+            Capture(Camera.main,"P09G-Sanctuary");
             void Walk(Vector2 target)
             {
                 for(int i=0;i<350;i++)
                 {
                     var diff=target-room.Feet;
-                    if(diff.magnitude<.05f) return;
+                    if(diff.magnitude<.05f && !room.Crossing) return;
                     var camera=Camera.main.transform.position;
                     var pos=room.Feet;
-                    room.Advance(diff.normalized,Mathf.Min(12,diff.magnitude),.04f);
-                    Require((room.Feet-pos).magnitude<=12.1f && Vector3.Distance(camera,Camera.main.transform.position)<=12.1f,"Jump");
+                    if(room.Crossing) room.Advance(Vector2.zero,0,.02f);
+                    else room.Advance(diff.normalized,Mathf.Min(12,diff.magnitude),.04f);
+                    Require((room.Feet-pos).magnitude<=12.1f && Vector3.Distance(camera,Camera.main.transform.position)<=12.1f,$"Jump {pos} to {room.Feet} at {room.GateOpening}");
                 }
                 throw new System.Exception("Blocked "+room.Feet+" towards "+target);
             }
             Walk(d.Center(0));
+            var corner=Camera.main.transform.position;
+            Camera.main.transform.position=corner+Vector3.up*446;
+            Capture(Camera.main,"P09G-Wall");
+            Camera.main.transform.position=corner;
             int crossed=0;
             foreach(var b in d.bridges.Where(v=>v.a==0 && !v.seal))
             {
-                Walk(d.Corner(b.start)+.5f*(d.Corner(b.start+b.step*b.length)-d.Corner(b.start)));
-                if(crossed++==0) Capture(Camera.main,"P09F-Bridge");
+                var near=d.Corner(b.start-b.step*2);
+                Walk(near);
+                Capture(Camera.main,"P09G-Gate"+crossed);
+                var dir=(d.Center(b.b)-near).normalized;
+                for(int j=0;j<12 && !room.Crossing;j++) room.Advance(dir,10,.02f);
+                Require(room.Crossing && room.RoomIndex==0,"Trigger");
+                for(int j=0;j<10;j++) room.Advance(Vector2.zero,0,.02f);
+                Require(room.GateOpening>0 && room.GateOpening<1 && floor.sharedMaterial.GetVector("_Rooms").y==0,"Opening fog");
+                if(crossed==0) Capture(Camera.main,"P09G-Opening");
+                for(int j=0;j<30;j++) room.Advance(Vector2.zero,0,.02f);
+                Require(floor.sharedMaterial.GetVector("_Rooms").y==b.b+1 && room.GateOpening>.99f,"Reveal");
+                if(crossed++==0) Capture(Camera.main,"P09G-Crossing");
+                for(int j=0;j<42;j++) room.Advance(Vector2.zero,0,.02f);
+                Require(!room.Crossing && room.RoomIndex==b.b && floor.sharedMaterial.GetVector("_Rooms").y==0,"Auto arrival");
                 Walk(d.Center(b.b));
                 Require(room.RoomIndex==b.b && !room.TryExit() && room.District==d,"No reload");
-                if(crossed==1) Capture(Camera.main,"P09F-Annex");
+                if(crossed==1) Capture(Camera.main,"P09G-Annex");
                 Walk(d.Center(0));
                 Require(room.RoomIndex==0,"Return");
             }

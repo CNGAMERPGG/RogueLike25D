@@ -129,7 +129,7 @@ namespace RogueLike25D.Rooms
 
         void Touch()
         {
-            if(District!=null) TrackHall();
+            if(Crossing) return;
             for(int i=0;i<plan.标记.Length;i++)
             {
                 var m=plan.标记[i];
@@ -165,7 +165,7 @@ namespace RogueLike25D.Rooms
 
         public bool Fire(Vector2 direction)
         {
-            if(plan==null || Shooting || direction==Vector2.zero || ExitId!=null) return false;
+            if(Crossing || plan==null || Shooting || direction==Vector2.zero || ExitId!=null) return false;
             if(!bolt) bolt=Shade(default,38,38,new Color(.6f,.87f,1,1),50);
             shot=feet;
             velocity=direction.normalized*760;
@@ -195,7 +195,7 @@ namespace RogueLike25D.Rooms
             for(int s=0;s<steps;s++)
             {
                 var next=shot+velocity*(seconds/steps);
-                if(!walk.Clear(shot,next,true)) { bolt.enabled=false; return; }
+                if((District!=null && plan.Owner(plan.Cell(next))!=RoomIndex+1) || !walk.Clear(shot,next,true)) { bolt.enabled=false; return; }
                 shot=next;
             }
             bolt.transform.localPosition=World(shot)+Vector3.up*36;

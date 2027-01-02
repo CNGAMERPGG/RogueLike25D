@@ -45,6 +45,8 @@ namespace RogueLike25D.Rooms
         [DataMember] public string 房间类型="战斗";
         [DataMember] public EclipsePostRule[] 物件规则=Array.Empty<EclipsePostRule>();
         public EclipsePostRule Rule(int i)=>i>=0 && i<(物件规则?.Length ?? 0) ? 物件规则[i] : default;
+        [NonSerialized] internal EclipseDistrict district;
+        internal int Owner(Vector2Int cell)=>district!=null && district.owners.TryGetValue(cell,out int id) ? id : 0;
         [NonSerialized] HashSet<Vector2Int> _rails;
         internal HashSet<Vector2Int> rails=>_rails??=new();
         [NonSerialized] HashSet<Vector2Int> _barriers;

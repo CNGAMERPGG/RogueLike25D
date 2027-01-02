@@ -107,8 +107,8 @@ namespace RogueLike25D.Rooms
 
         EclipsePixels pixels;
         readonly Mesh[] pixelPoses=new Mesh[8];
-        Mesh borderRim,borderCaps;
-        MeshRenderer rimLayer,capLayer,medallion;
+        Mesh borderRim,borderCaps,relief;
+        MeshRenderer rimLayer,capLayer,medallion,trimLayer;
         static readonly int[] StandardOrders={-200,-150,-149,1000,1001};
 
         static void PixelMaterial(MeshRenderer r,Texture2D texture,float brightness=1)
@@ -128,26 +128,30 @@ namespace RogueLike25D.Rooms
             {
                 borderRim=new Mesh {name="Wall coping"};
                 borderCaps=new Mesh {name="Corner and door posts"};
+                relief=new Mesh {name="Stepped cornice and buttresses"};
+                owned.Add(relief);
+                trimLayer=Piece(relief.name,relief,portico,-181);
                 owned.Add(borderRim);
                 owned.Add(borderCaps);
                 rimLayer=Piece(borderRim.name,borderRim,pixels.Stone,-180);
                 capLayer=Piece(borderCaps.name,borderCaps,pixels.Stone,-179);
             }
-            PixelMaterial(rimLayer,pixels.Stone);
-            PixelMaterial(capLayer,pixels.Stone,1.2f);
+            PixelMaterial(rimLayer,portico,.72f);
+            PixelMaterial(trimLayer,portico,.83f);
+            PixelMaterial(capLayer,portico,.83f);
             PixelMaterial(surfaces[0],transept);
-            for(int i=1;i<=4;i++) PixelMaterial(surfaces[i],i<=2 ? transept : pixels.Rail,i%2==0 ? .87f : 1);
-            rimLayer.enabled=capLayer.enabled=true;
-            // Paint the silhouettes behind the floor so walls inside a pit never cover players.
-            for(int i=1;i<=4;i++) surfaces[i].sortingOrder=i<=2 ? -221+i : -209+i;
-            new EclipseBorder(shape).Build(grid,shell,borderRim,borderCaps);
+            for(int i=1;i<=4;i++) PixelMaterial(surfaces[i],portico,i<=2 ? (i==1 ? .78f : .68f) : .47f);
+            rimLayer.enabled=trimLayer.enabled=capLayer.enabled=true;
+            // Adjacent floors overlap the projected walls during traversal. Keep faces and trim together.
+            for(int i=1;i<=4;i++) surfaces[i].sortingOrder=-195+i;
+            new EclipseBorder(shape).Build(grid,shell,borderRim,borderCaps,relief);
         }
 
         void Resize(EclipseLayout data,EclipseSkin skin)
         {
             var next=data.Grid;
             bool resize=plan!=null || grid.Columns!=next.Columns || grid.Rows!=next.Rows;
-            if(rimLayer) rimLayer.enabled=capLayer.enabled=false;
+            if(rimLayer) rimLayer.enabled=trimLayer.enabled=capLayer.enabled=false;
             for(int i=1;i<surfaces.Length;i++) surfaces[i].sortingOrder=StandardOrders[i];
             if(edgeRenderer) edgeRenderer.enabled=data.Custom;
             if(data.Custom)
@@ -259,6 +263,7 @@ namespace RogueLike25D.Rooms
 
         public void ResetRunner()
         {
+            CancelPassage();
             feet=spawn;
             District?.Reset(RoomIndex,HasKey);
             RestartEncounter();
@@ -396,6 +401,7 @@ namespace RogueLike25D.Rooms
 
         public void Advance(Vector2 direction, float travel,float seconds)
         {
+            if(District!=null) Guide(ref direction,ref travel,seconds);
             if(ExitId!=null) travel=0;
             if(direction!=Vector2.zero) aim=direction.normalized;
             var old=feet;
@@ -407,6 +413,14 @@ namespace RogueLike25D.Rooms
                 feet += direction*(travel/count);
                 if(plan!=null)
                 {
+                    if(District!=null && !Crossing)
+                    {
+                        var candidate=feet;
+                        feet=previous;
+                        if(BeginPassage(previous,candidate)) break;
+                        if(plan.Owner(plan.Cell(candidate))!=RoomIndex+1) continue;
+                        feet=candidate;
+                    }
                     feet=Slide(previous,feet);
                     Touch();
                     continue;
@@ -422,6 +436,7 @@ namespace RogueLike25D.Rooms
                     }
                 }
             }
+            FinishPassage();
             TickEncounter(seconds);
             float moved=(feet-old).magnitude;
             if (direction.x!=0) left=direction.x<0;

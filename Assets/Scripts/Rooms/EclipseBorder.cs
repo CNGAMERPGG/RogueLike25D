@@ -9,22 +9,24 @@ namespace RogueLike25D.Rooms
         public readonly struct Edge
         {
             public readonly Vector2Int A,B;
-            public readonly int Side;
+            public readonly int Side,Owner;
             public readonly bool Opening;
-            public Edge(Vector2Int a,Vector2Int b,int side,bool opening)
+            public Edge(Vector2Int a,Vector2Int b,int side,bool opening,int owner)
             {
-                A=a; B=b; Side=side; Opening=opening;
+                A=a; B=b; Side=side; Opening=opening; Owner=owner;
             }
         }
         public enum Joint { Outside, Inside, Saddle, Jamb }
         public readonly List<Edge> Edges=new();
         public readonly Dictionary<Vector2Int,Joint> Joints=new();
+        readonly EclipsePlan shape;
         readonly int[] counts=new int[4];
         static readonly Vector2Int X=Vector2Int.right,Y=Vector2Int.up;
         static readonly Vector2Int[] Normals={-X,-Y,Y,X};
 
         public EclipseBorder(EclipsePlan plan)
         {
+            shape=plan;
             var holes=new Dictionary<(Vector2Int,Vector2Int),string>();
             foreach(var door in plan.标记)
                 if(door.类型=="门")
@@ -35,7 +37,7 @@ namespace RogueLike25D.Rooms
                 if(plan.Has(cell+normal)) return;
                 if(side<2 && plan.rails.Contains(cell)) side=3-side;
                 bool gap=holes.TryGetValue((cell,normal),out var door);
-                Edges.Add(new Edge(a,b,side,gap));
+                Edges.Add(new Edge(a,b,side,gap,plan.Owner(cell)));
                 if(!gap) counts[side]++;
                 else
                 {
@@ -71,53 +73,87 @@ namespace RogueLike25D.Rooms
             return (p.Center(door.Cell)+p.Center(last+door.Normal))*.5f;
         }
 
-        internal void Build(EclipseGrid grid,Mesh[] shell,Mesh coping,Mesh joints)
+        internal void Build(EclipseGrid grid,Mesh[] shell,Mesh coping,Mesh joints,Mesh relief)
         {
             var walls=new EclipseMasonry.Strip[4];
+            int size=0;
+            foreach(var e in Edges) if(!e.Opening) size+=e.Side<2 ? 5 : 2;
+            var trim=new EclipseMasonry.Strip(size);
             for(int i=0;i<4;i++) walls[i]=new EclipseMasonry.Strip(counts[i]);
             var rim=new EclipseMasonry.Strip(counts[0]+counts[1]+counts[2]+counts[3]);
             var caps=new EclipseMasonry.Strip(Joints.Count*3);
             Vector2 World(Vector2Int v)=>grid.Corner(v.x,v.y);
+            var heights=new Dictionary<Vector2Int,float>();
             foreach(var edge in Edges)
             {
                 if(edge.Opening) continue;
                 int side=edge.Side;
+                walls[side].Owner=rim.Owner=trim.Owner=edge.Owner;
                 bool rail=side>=2;
                 var a=World(edge.A);
                 var b=World(edge.B);
                 // Texture columns follow the projected tangent. The bottom edge is the exact seam.
-                int period=rail ? 2 : 6;
-                int index=(side==0 || side==3 ? grid.Rows-edge.A.y : edge.A.x)%period;
-                float u=index/(float)period,v=(index+1f)/period;
-                if(!rail) { u=.502f+.496f*u; v=.502f+.496f*v; }
-                var rise=new Vector2(0,rail ? 0 : 210);
-                var drop=new Vector2(0,rail ? 105 : 0);
-                float bottom=rail ? 0 : .502f;
-                walls[side].Add(a-rise,b-rise,b+drop,a+drop,new(u,1),new(v,1),new(v,bottom),new(u,bottom));
-                var lift=new Vector2(0,rail ? 9 : 5);
-                Block(rim,a-lift,b-lift,b,a);
+                int index=edge.A.y!=edge.B.y ? Mathf.Min(edge.A.y,edge.B.y) : Mathf.Min(edge.A.x,edge.B.x);
+                if(b.x<a.x) (a,b)=(b,a);
+                int period=rail ? 4 : 6;
+                float u=(index%period)/(float)period,v=u+1f/period;
+                bool rose=!rail && (index/period+side)%3==1;
+                float x=rose ? .002f : .502f, y=rose ? .002f : .502f;
+                float l=x+.496f*u,r=x+.496f*v;
+                var rise=new Vector2(0,rail ? (edge.Owner<0 ? 22 : 86) : 210);
+                var drop=new Vector2(0,rail ? 115 : 0);
+                foreach(var end in new[]{edge.A,edge.B})
+                    heights[end]=Mathf.Max(heights.TryGetValue(end,out float prior) ? prior : 0,rise.y);
+                walls[side].Add(a-rise,b-rise,b+drop,a+drop,new(l,y+.496f),new(r,y+.496f),new(r,y),new(l,y));
+                Vector2 outward=World(Normals[side])-World(Vector2Int.zero);
+                var depth=outward*(rail ? .84f : 1.08f);
+                var lift=new Vector2(0,rail ? 10 : 6);
+                var p=a-rise-lift;
+                var q=b-rise-lift;
+                rim.Add(p,q,q+depth,p+depth,new(.504f,.496f),new(.626f,.496f),new(.626f,.435f),new(.504f,.435f));
+                void Band(Vector2 s,Vector2 t,Vector2 offset,float left,float right,float top,float bottom)
+                    =>trim.Add(s,t,t+offset,s+offset,new(left,top),new(right,top),new(right,bottom),new(left,bottom));
+                Band(p,q,lift*2,l,r,y+.493f,y+.464f);
+                Band(p+depth,q+depth,lift,l,r,y+.493f,y+.466f);
+                if(!rail)
+                {
+                    Vector2 inset=-outward*.24f;
+                    Band(a-Vector2.up*26,b-Vector2.up*26,inset,.51f,.65f,.493f,.44f);
+                    Band(a-Vector2.up*26+inset,b-Vector2.up*26+inset,Vector2.up*30,l,r,y+.079f,y+.002f);
+                    bool pier=index%period==0;
+                    var ledge=p+(pier ? inset : Vector2.up*43);
+                    Band(ledge,ledge+b-a,Vector2.up*(pier ? 218 : 8),pier ? .506f : l,pier ? .578f : r,
+                        pier ? .996f : y+.47f,pier ? .504f : y+.45f);
+                }
             }
             foreach(var pair in Joints)
             {
                 var at=World(pair.Key);
-                float w=pair.Value==Joint.Jamb ? 15 : pair.Value==Joint.Inside ? 9 : 12;
-                float h=pair.Value==Joint.Jamb ? 32 : pair.Value==Joint.Inside ? 12 : 19;
+                caps.Owner=0;
+                foreach(var delta in new[]{Vector2Int.zero,X,Y,X+Y})
+                {
+                    int owner=shape.Owner(pair.Key-delta);
+                    if(owner>0) { caps.Owner=owner; break; }
+                }
+                // A solid pier closes the intersection of both extruded wall caps.
+                float w=48;
+                float height=heights.TryGetValue(pair.Key,out var z) ? z : 0;
                 var dx=new Vector2(w,0);
                 var dy=new Vector2(0,w*EclipseGrid.Dy/EclipseGrid.Dx);
-                var up=new Vector2(0,h);
-                var top=at-up;
-                Block(caps,top-dx,top+dy,at+dy,at-dx);
-                Block(caps,top+dy,top+dx,at+dx,at+dy);
-                Block(caps,top-dy,top+dx,top+dy,top-dx);
+                var top=at-Vector2.up*(height+16);
+                var basePoint=at+Vector2.up*(height<=86 ? 106 : 0);
+                caps.Add(top-dx,top+dy,basePoint+dy,basePoint-dx,
+                    new(.503f,.998f),new(.579f,.998f),new(.579f,.503f),new(.503f,.503f));
+                caps.Add(top+dy,top+dx,basePoint+dx,basePoint+dy,
+                    new(.92f,.998f),new(.998f,.998f),new(.998f,.503f),new(.92f,.503f));
+                caps.Add(top-dy,top+dx,top+dy,top-dx,
+                    new(.504f,.496f),new(.63f,.496f),new(.63f,.435f),new(.504f,.435f));
             }
             for(int i=0;i<4;i++) walls[i].Write(shell[i+1]);
+            trim.Write(relief);
             rim.Write(coping);
             caps.Write(joints);
         }
 
-        static void Block(EclipseMasonry.Strip strip,Vector2 a,Vector2 b,Vector2 c,Vector2 d)
-        {
-            strip.Add(a,b,c,d,new(0,1),new(1,1),new(1,0),new(0,0));
-        }
     }
 }

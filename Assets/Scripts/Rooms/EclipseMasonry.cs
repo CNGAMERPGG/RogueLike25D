@@ -17,10 +17,13 @@ namespace RogueLike25D.Rooms
             readonly Vector3[] points;
             readonly Vector2[] uv;
             readonly int[] indices;
+            readonly Vector2[] rooms;
+            public int Owner;
             int count;
             public Strip(int size)
             {
                 points=new Vector3[size*4];
+                rooms=new Vector2[size*4];
                 uv=new Vector2[size*4];
                 indices=new int[size*6];
             }
@@ -28,6 +31,7 @@ namespace RogueLike25D.Rooms
                 Vector2 ta,Vector2 tb,Vector2 tc,Vector2 td)
             {
                 int i=count*4, j=count*6;
+                for(int k=i;k<i+4;k++) rooms[k].x=Owner;
                 points[i]=World(a); points[i+1]=World(b); points[i+2]=World(c); points[i+3]=World(d);
                 uv[i]=ta; uv[i+1]=tb; uv[i+2]=tc; uv[i+3]=td;
                 indices[j]=i; indices[j+1]=i+1; indices[j+2]=i+2;
@@ -49,6 +53,7 @@ namespace RogueLike25D.Rooms
                     local[i+3]=Vector2.up;
                 }
                 mesh.uv2=local;
+                mesh.uv3=rooms;
                 mesh.triangles=indices;
             }
         }
@@ -85,6 +90,7 @@ namespace RogueLike25D.Rooms
                     : EclipseDressing.Tile(plan,x,y,seed,accents);
                 if(plan!=null)
                 {
+                    strip.Owner=faces.Owner=plan.Owner(new Vector2Int(x,y));
                     int sample=tile%16;
                     float l=(sample%4)*.125f+.001f,r=l+.123f,topV=1-(sample/4)*.125f-.001f;
                     float lowV=topV-.123f;

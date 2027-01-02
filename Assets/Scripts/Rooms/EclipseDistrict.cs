@@ -9,7 +9,7 @@ namespace RogueLike25D.Rooms
     // Graph nodes live on a coarse lattice. A room and its approaches share one fine grid.
     public sealed class EclipseDistrict
     {
-        public const int Pitch=54, Lane=6;
+        public const int Pitch=44, Lane=6;
         public sealed class Hall
         {
             public Vector2Int center;
@@ -31,7 +31,7 @@ namespace RogueLike25D.Rooms
         }
         public readonly Hall[] halls;
         public readonly List<Span> bridges=new();
-        public readonly List<int> furnishings=new();
+        public readonly Dictionary<Vector2Int,int> owners=new();
         public readonly EclipsePlan plan;
         public readonly Vector2[] posts;
         public readonly int seed;
@@ -57,7 +57,7 @@ namespace RogueLike25D.Rooms
             int seed=r.配置.种子;
             var pick=new Picks(seed+15731*i);
             bool large=r.房间[i].类型=="首领";
-            return new Hall{role=r.房间[i].类型,w=large ? 44 : 32+2*pick.Next(6),h=large ? 42 : 32+2*pick.Next(6),
+            return new Hall{role=r.房间[i].类型,w=large ? 40 : 38+2*pick.Next(2),h=large ? 40 : 38+2*pick.Next(2),
                 style=(seed+i*5)%9};
         }
 
@@ -68,12 +68,30 @@ namespace RogueLike25D.Rooms
             int seed=route.配置.种子+id*673;
             var rng=new Picks(seed^0x42ef);
             var room=ScriptableObject.CreateInstance<EclipseLayout>();
-            room.pavingSeed=seed; room.decorSeed=seed^641; room.accents=2;
+            room.pavingSeed=seed; room.decorSeed=seed^641; room.accents=0;
             var p=room.plan=EclipsePlan.Rectangle(w,h);
             p.房间类型=route.房间[id].类型;
             p.房间名=p.房间类型+" "+(id+1);
             p.镜头半高=410;
-            int[] bevel=Enumerable.Range(0,4).Select(_=>rng.Next(7)+2).ToArray();
+            // Cut entire bays, never a staircase of alternating one-cell wall faces.
+            // Opposite cuts leave at least 15 cells for the six-cell gate and shoulders.
+            var bays=new Vector2Int[4];
+            for(int q=0;q<4;q++)
+            {
+                int a=4+rng.Next(3),b=4+rng.Next(3);
+                bays[q]=hall.style switch
+                {
+                    0=>new Vector2Int(a,10),
+                    1=>q==1 ? new Vector2Int(12,11) : Vector2Int.zero,
+                    2=>new Vector2Int(8,b+3),
+                    3=>q<2 ? new Vector2Int(11,b) : Vector2Int.zero,
+                    4=>q%3==0 ? new Vector2Int(10,10) : Vector2Int.zero,
+                    5=>q%2==0 ? new Vector2Int(a,12) : new Vector2Int(10,b),
+                    6=>new Vector2Int(a+4,b+4),
+                    7=>q<2 ? new Vector2Int(11,11) : new Vector2Int(a,b),
+                    _=>new Vector2Int(11,b)
+                };
+            }
             for(int y=0;y<h;y++)
             {
                 var row=p.地形[y].ToCharArray();
@@ -81,20 +99,8 @@ namespace RogueLike25D.Rooms
                 {
                     int dx=Math.Min(x,w-1-x),dy=Math.Min(y,h-1-y);
                     int quadrant=(x>=m?1:0)+(y>=n?2:0);
-                    if(dx>=m-5 || dy>=n-5) continue;
-                    bool cut=dx+dy<bevel[quadrant];
-                    cut|=hall.style switch {
-                        0=>dx<4 && dy<9,
-                        1=>quadrant==1 && dx<11 && dy<10,
-                        2=>dx+dy<11,
-                        3=>dy<7 && dx>=6 && dx<10,
-                        4=>quadrant%3==0 && dx<10 && dy<9,
-                        5=>dx<6 && dy>=5 && dy<10,
-                        6=>dx<9 && dy<9,
-                        7=>quadrant<2 && dx+dy<13,
-                        _=>dx<11 && dy<6
-                    };
-                    if(cut) row[x]='#';
+                    var bay=bays[quadrant];
+                    if(dx<bay.x && dy<bay.y) row[x]='#';
                 }
                 p.地形[y]=new string(row);
             }
@@ -109,24 +115,7 @@ namespace RogueLike25D.Rooms
             }
             if(p.房间类型=="钥匙") marks.Add(new EclipsePoint{类型="事件",名称="月钥",列=m,行=n});
             p.标记=marks.ToArray();
-            var list=new List<Vector2>();
-            for(int side=-1;side<=1;side+=2)
-            {
-                int a=5+rng.Next(3),b=5+rng.Next(3);
-                var c=new Vector2Int(m+side*a,n-side*b);
-                if(!p.Contains(p.Center(c),1.7f)) c=new Vector2Int(m+side*5,n-side*5);
-                list.Add(p.Center(c));
-            }
-            int count=4+rng.Next(5);
-            for(int k=0;k<180 && list.Count<count;k++)
-            {
-                int x=2+rng.Next(w-4),y=2+rng.Next(h-4);
-                if(Math.Abs(x-m+.5f)<4 || Math.Abs(y-n+.5f)<4) continue;
-                var v=p.Center(new Vector2Int(x,y));
-                if(!p.Contains(v,1.7f) || v.sqrMagnitude<260*260 || list.Any(a=>(a-v).sqrMagnitude<205*205)) continue;
-                list.Add(v);
-            }
-            room.posts=list.ToArray();
+            room.posts=Array.Empty<Vector2>();
             room.spawn=p.Center(new Vector2Int(m-3,n-3));
             return room;
         }
@@ -143,7 +132,7 @@ namespace RogueLike25D.Rooms
             plan.镜头半高=410;
             var rows=new char[height][];
             var zones=new char[height][];
-            var art=new List<Vector2>();
+            plan.district=this;
             var events=new List<EclipsePoint>();
             for(int y=0;y<height;y++)
             {
@@ -163,17 +152,9 @@ namespace RogueLike25D.Rooms
                     for(int x=0;x<hall.w;x++)
                     {
                         if(!l.plan.Has(x,y)) continue;
+                        owners[offset+new Vector2Int(x,y)]=i+1;
                         rows[offset.y+y][offset.x+x]='.';
-                        int tile=EclipseDressing.Tile(l.plan,x,y,l.pavingSeed,l.accents);
-                        if(tile>=15) zones[offset.y+y][offset.x+x]='纹';
-                    }
-                    int first=hall.role switch { "商店"=>12, "首领"=>21, "精英"=>18, "钥匙"=>4, "密室"=>7,
-                        "宝箱"=>15, "事件"=>5, _=> (hall.style+art.Count*3+i)%24 };
-                    int slot=0;
-                    foreach(var point in l.posts)
-                    {
-                        furnishings.Add((first+slot++*7)%24);
-                        art.Add(Center(i)+point);
+                        // Keep the stone field quiet between entrances.
                     }
                     foreach(var m in l.plan.标记)
                     {
@@ -203,13 +184,14 @@ namespace RogueLike25D.Rooms
                     rows[c.y][c.x]='.';
                     zones[c.y][c.x]='清';
                     plan.rails.Add(c);
+                    owners[c]=-bridges.Count;
                     if(bridge.seal && t==0) locked.Add(c);
                 }
             }
             plan.地形=Array.ConvertAll(rows,r=>new string(r));
             plan.区域=Array.ConvertAll(zones,r=>new string(r));
             plan.标记=events.ToArray();
-            posts=art.ToArray();
+            posts=Array.Empty<Vector2>();
             Reset(0,false);
         }
 

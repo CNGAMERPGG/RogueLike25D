@@ -32,7 +32,7 @@ namespace RogueLike25D.Editor
         {
             if(!room.StartJourney(route,index)) throw new InvalidDataException("路线载入失败");
             observed=selected=index;
-            notice="已开始新路线，沿铺毯石桥直接走入相邻房间";
+            notice="已开始新路线，朝大门走近即可自动过门";
         }
         void Rebuild()
         {

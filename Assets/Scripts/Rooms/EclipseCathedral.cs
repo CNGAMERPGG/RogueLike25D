@@ -1,21 +1,18 @@
 using System.Collections.Generic;
 using UnityEngine;
-using MoonForge;
+
 
 namespace RogueLike25D.Rooms
 {
     public sealed partial class EclipseRoom
     {
-        Texture2D nocturne,transept;
-        EclipseAtlas architecture,chambers;
+        Texture2D nocturne,transept,portico;
+        EclipseAtlas chambers;
         readonly List<MeshRenderer> scenery=new();
-        readonly List<(MeshRenderer renderer,Vector2Int cell)> seals=new();
-        readonly List<MeshRenderer> halos=new();
+        readonly List<Portal> doors=new();
+        readonly List<Material> masonry=new();
         int used;
-        float pulse;
         static readonly Rect Whole=new(0,0,1,1);
-        static readonly Rect RunnerUV=new(.002f,.002f,.496f,.496f);
-        static readonly Rect CompassUV=new(.502f,.002f,.496f,.496f);
         static Rect Icon(int i)=>new((i%4)*.25f+.001f,.75f-i/4*.25f+.002f,.248f,.246f);
         static Rect Cut(EclipseAtlas a,int i)=>a.切片[i].UV(a.图宽,a.图高);
 
@@ -23,7 +20,7 @@ namespace RogueLike25D.Rooms
         {
             nocturne=Resources.Load<Texture2D>("EclipseRoom/Nocturne");
             transept=Resources.Load<Texture2D>("EclipseRoom/Transept");
-            architecture=EclipseAtlas.Load("Architecture",16);
+            portico=Resources.Load<Texture2D>("EclipseRoom/Portico");
             chambers=EclipseAtlas.Load("Chambers",16);
         }
 
@@ -39,7 +36,7 @@ namespace RogueLike25D.Rooms
 
         void BindFurniture(MeshRenderer r,int i,EclipseLayout source)
         {
-            int k=District==null ? (i*7+(source.pavingSeed&15))%24 : District.furnishings[i];
+            int k=(i*7+(source.pavingSeed&15))%24;
             bool old=k>=12;
             int tile=old ? k-12 : k>=8 ? k+4 : k;
             var uv=old ? Cut(chambers,tile) : Icon(tile);
@@ -53,8 +50,10 @@ namespace RogueLike25D.Rooms
         {
             for(int i=0;i<used;i++) scenery[i].enabled=false;
             used=0;
-            seals.Clear();
-            halos.Clear();
+            doors.Clear();
+            CancelPassage();
+            foreach(var mat in masonry) mat.SetVector("_Rooms",Vector4.zero);
+            masonry.Clear();
         }
 
         // Each slot owns a reusable quad, including sloping bridge decks.
@@ -62,6 +61,9 @@ namespace RogueLike25D.Rooms
         {
             if(used==scenery.Count) scenery.Add(Piece("Sanctuary",Box(0,0,1,1),tex,order));
             var r=scenery[used++];
+            r.sharedMaterial.SetVector("_Slide",Vector4.zero);
+            r.transform.localPosition=Vector3.zero;
+            r.transform.localScale=Vector3.one;
             var mesh=r.GetComponent<MeshFilter>().sharedMesh;
             mesh.vertices=new[]{World(a),World(b),World(c),World(d)};
             mesh.RecalculateBounds();
@@ -78,109 +80,133 @@ namespace RogueLike25D.Rooms
             return Panel(tex,uv,order,tint,foot-x-y,foot+x-y,foot+x,foot-x);
         }
 
-        void Beacon(Vector2 p,float size)
+        sealed class Portal
         {
-            Upright(nocturne,Icon(14),p,size,size,-72,new Color(.78f,.96f,1));
-            var light=Upright(Texture2D.whiteTexture,Whole,p+Vector2.up*size*.28f,size*2,size*2,-71,
-                new Color(.21f,.91f,1,.24f));
-            light.sharedMaterial.SetFloat("_Soft",3);
-            halos.Add(light);
+            public int room;
+            public EclipseDistrict.Span span;
+            public MeshRenderer left,right,light,baseWall;
+            public int first,end;
+            public Vector2 tangent;
         }
 
-        void DressBridge(EclipseDistrict.Span b)
+        void BuildPortal(EclipseDistrict.Span b,bool forward)
         {
-            var p=District.Corner(b.start);
-            var dir=District.Corner(b.start+b.step)-p;
-            var side=District.Corner(b.start+b.Across)-p;
-            var trim=side*1.88f;
-            int count=Mathf.RoundToInt((b.length+6)/5f);
-            for(int i=0;i<count;i++)
+            var p=District.Corner(forward ? b.start : b.start+b.step*b.length);
+            var u=District.Corner(b.start+b.Across)-District.Corner(b.start);
+            if(u.x<0) u=-u;
+            var d=(District.Corner(b.start+b.step)-District.Corner(b.start))*(forward ? 1 : -1);
+            var gate=new Portal {room=forward ? b.a : b.b,span=b,first=used,tangent=u*3};
+            doors.Add(gate);
+            Vector2 high=Vector2.up*218;
+            var half=gate.tangent;
+            var tint=new Color(.9f,.89f,1);
+            // Each leaf slides behind a stone jamb. Clip its UVs at the jamb instead of squeezing the art.
+            gate.left=Panel(portico,Whole,-40,tint,-high,half-high,half,Vector2.zero);
+            gate.right=Panel(portico,Whole,-40,tint,-half-high,-high,Vector2.zero,-half);
+            gate.left.transform.localPosition=World(p-half);
+            gate.right.transform.localPosition=World(p+half);
+            foreach(int sign in new[]{-1,1})
             {
-                var a=p+dir*(-3+i*(b.length+6f)/count);
-                var z=p+dir*(-3+(i+1)*(b.length+6f)/count);
-                Panel(transept,RunnerUV,-188,new Color(.85f,.79f,.88f),a-trim,a+trim,z+trim,z-trim);
+                var a=p+sign*half-.6f*d;
+                var e=a+u*sign*1.22f;
+                var h=high+Vector2.up*22;
+                var side=d*1.52f;
+                Panel(portico,new Rect(.504f,.503f,.075f,.494f),-35,tint,a-h,e-h,e,a);
+                var lip=sign*d.x>0 ? a : e;
+                Panel(portico,new Rect(.505f,.504f,.071f,.49f),-36,new Color(.55f,.54f,.69f),
+                    lip-h,lip+side-h,lip+side,lip);
+                Panel(portico,new Rect(.505f,.44f,.12f,.055f),-34,tint,a-h,e-h,e+side-h,a+side-h);
             }
-            int bays=Mathf.CeilToInt(b.length/6f);
-            for(int i=0;i<=bays;i++)
-            for(int sign=-1;sign<=1;sign+=2)
-            {
-                var at=p+dir*(b.length*i/(float)bays)+side*(2.85f*sign);
-                Beacon(at,i==0 || i==bays ? 104 : 74);
-                if(i>0 && i<bays)
-                    Upright(nocturne,Icon(10),at+new Vector2(0,288),326,342,-245,new Color(.38f,.36f,.53f));
-            }
-            if(!b.seal && !b.oneWay) return;
-            var edge=p+(b.oneWay ? b.length : 0)*dir;
-            var high=Vector2.up*116;
-            var rail=3*side;
-            var gate=Panel(pixels.Door(6,true,false),Whole,-65,Color.white,
-                edge-rail-high,edge+rail-high,edge+rail,edge-rail);
-            seals.Add((gate,b.At(b.oneWay ? b.length-1 : 0,0)));
+            // A recessed opening with a continuous load-bearing lintel, soffit and cap.
+            var left=p-half-u*1.22f-d*.6f-high;
+            var right=p+half+u*1.22f-d*.6f-high;
+            var depth=d*1.52f;
+            if(depth.y>0) { left+=depth; right+=depth; depth=-depth; }
+            var crown=Vector2.up*39;
+            var dark=new Color(.44f,.4f,.56f);
+            var stone=new Rect(.504f,.436f,.49f,.06f);
+            Panel(portico,stone,-38,dark,left,right,right+depth,left+depth);
+            Panel(portico,new Rect(.503f,.916f,.494f,.081f),-33,tint,left-crown,right-crown,right,left);
+            Panel(portico,stone,-32,tint,left-crown,right-crown,right+depth-crown,left+depth-crown);
+            var end=depth.x>0 ? right : left;
+            Panel(portico,new Rect(.504f,.92f,.074f,.078f),-31,dark,end-crown,end+depth-crown,end+depth,end);
+            // At the near edge the foundation is exposed until the bridge is revealed.
+            var bottom=p+Vector2.up*115;
+            if(d.y>0)
+                gate.baseWall=Panel(portico,new Rect(.502f,.502f,.496f,.496f),-204,dark,
+                    p-half,p+half,bottom+half,bottom-half);
+            Panel(portico,stone,-42,tint,p-half-d*.56f,p+half-d*.56f,p+half+d*.56f,p-half+d*.56f);
+            var mat=u*1.95f;
+            var foot=p-d*2.8f;
+            Panel(transept,new Rect(.003f,.003f,.494f,.494f),-175,new Color(.78f,.72f,.83f),
+                foot-mat,foot+mat,p+mat,p-mat);
+            gate.light=Upright(Texture2D.whiteTexture,Whole,p+Vector2.up*68,270,95,-32,Color.white);
+            gate.light.sharedMaterial.SetFloat("_Soft",2);
+            gate.end=used;
         }
 
         void DressCathedral()
         {
             if(District==null) return;
-            foreach(var span in District.bridges) DressBridge(span);
-            for(int i=0;i<District.halls.Length;i++)
+            foreach(var surface in surfaces) masonry.Add(surface.sharedMaterial);
+            foreach(var piece in new[]{trimLayer,rimLayer,capLayer,edgeRenderer}) masonry.Add(piece.sharedMaterial);
+            foreach(var span in District.bridges)
             {
-                var hall=District.halls[i];
-                var center=District.Center(i);
-                int style=hall.style;
-                if(i==0 || hall.role=="首领")
-                {
-                    var x=new Vector2(260,0);
-                    var y=new Vector2(0,110);
-                    Panel(transept,CompassUV,-192,new Color(.84f,.91f,1),center-y,center+x,center+y,center-x);
-                }
-                else if(hall.role=="钥匙" || style%3==0)
-                    Upright(pixels.Medallion,Whole,center+new Vector2(0,100),480,200,-192,Color.white);
-                else if(hall.role=="商店" || style%3==1)
-                {
-                    var a=new Vector2(90,-37.5f);
-                    var b=new Vector2(225,93.75f);
-                    Panel(transept,RunnerUV,-192,new Color(.77f,.7f,.86f),center-a-b,center+a-b,center+a+b,center-a+b);
-                }
-
-                var rng=new Picks(District.seed+7127*i);
-                foreach(var normal in new[]{Vector2Int.left,Vector2Int.down,Vector2Int.right,Vector2Int.up})
-                {
-                    var tangent=new Vector2Int(normal.y,normal.x);
-                    for(int sign=-1;sign<=1;sign+=2)
-                    {
-                        int shift=sign*(6+rng.Next(6));
-                        var edge=hall.center+tangent*shift+normal*hall.Half(normal);
-                        for(int k=0;k<hall.Half(normal) && !plan.Has(edge) && !plan.Has(edge-normal);k++) edge-=normal;
-                        var basePoint=District.Corner(edge);
-                        if(normal.x+normal.y<0)
-                        {
-                            var shade=Upright(Texture2D.whiteTexture,Whole,basePoint+new Vector2(0,98),
-                                510,202,-167,new Color(.054f,.032f,.091f,.67f));
-                            shade.sharedMaterial.SetFloat("_Soft",2);
-                        }
-                        var beyond=District.Corner(edge+normal*(5+rng.Next(4)))+new Vector2(0,170);
-                        int plinth=8+rng.Next(4);
-                        Upright(architecture.Texture,Cut(architecture,plinth),beyond,406,295,-286,new Color(.32f,.31f,.48f));
-                        Upright(nocturne,Icon(rng.Next(2)==0 ? 10 : 11),beyond-new Vector2(0,110),
-                            347,347,-280,new Color(.41f,.4f,.58f));
-                        if(normal.x+normal.y<0)
-                            Upright(nocturne,Icon(8+rng.Next(2)),basePoint+new Vector2(0,16),233,233,-145,new Color(.73f,.72f,.88f));
-                        else
-                            Upright(architecture.Texture,Cut(architecture,4+rng.Next(4)),basePoint+new Vector2(0,204),
-                                212,255,-226,new Color(.58f,.55f,.73f));
-                    }
-                }
+                BuildPortal(span,true);
+                BuildPortal(span,false);
             }
+        }
+
+        Vector4 BoundsOf(int id)
+        {
+            var h=District.halls[id];
+            var p=District.Center(id);
+            return new Vector4(p.x,p.y,h.w*EclipseGrid.Dy,h.h*EclipseGrid.Dy);
         }
 
         void AnimateScenery(float dt)
         {
-            pulse+=dt;
-            foreach(var s in seals) s.renderer.enabled=plan.barriers.Contains(s.cell);
-            for(int i=0;i<halos.Count;i++)
+            if(District==null) return;
+            bool reveal=Crossing && Progress>0;
+            float revealIn=Mathf.SmoothStep(0,1,Progress*1.28f);
+            float coverOut=Mathf.SmoothStep(0,1,(Progress-.22f)*1.28f);
+            var from=new Vector4(threshold.x,threshold.y,3200*(1-coverOut)-100,0);
+            var to=new Vector4(exit.x,exit.y,3200*revealIn-100,0);
+            var rooms=new Vector4(RoomIndex+1,reveal ? destination+1 : 0,Crossing ? passageId : 0,GateOpening);
+            foreach(var m in masonry)
             {
-                if(!halos[i].isVisible) continue;
-                halos[i].sharedMaterial.color=new Color(.21f,.91f,1,.23f+.049f*Mathf.Sin(4*pulse+i*17));
+                m.SetVector("_Rooms",rooms);
+                m.SetVector("_Source",from);
+                m.SetVector("_Target",to);
+            }
+            air.Fog(BoundsOf(RoomIndex),reveal ? BoundsOf(destination) : default,from,to);
+            foreach(var g in doors)
+            {
+                bool active=g.span==passage;
+                bool show=active ? (g.room==RoomIndex ? Progress<.89f : Progress>.11f) :
+                    g.room==(Progress<.5f ? RoomIndex : destination);
+                for(int i=g.first;i<g.end;i++) scenery[i].enabled=show;
+                if(!show) continue;
+                float opened=active ? GateOpening : 0;
+                if(g.baseWall) g.baseWall.enabled=opened<.98f;
+                float w=1-opened;
+                bool locked=Blocked(g.span);
+                var shade=locked ? new Color(.94f,.41f,.49f) : new Color(.92f,.91f,1);
+                g.left.enabled=g.right.enabled=w>.001f;
+                g.left.transform.localScale=g.right.transform.localScale=new Vector3(w,1,1);
+                float dy=g.tangent.y*opened;
+                g.left.sharedMaterial.SetVector("_Slide",new Vector4(1,dy,0,0));
+                g.right.sharedMaterial.SetVector("_Slide",new Vector4(-1,dy,0,0));
+                Sample(g.left,portico,new Rect(.002f+.248f*opened,.502f,.248f*w,.496f),shade);
+                Sample(g.right,portico,new Rect(.25f,.502f,.248f*w,.496f),shade);
+                g.light.sharedMaterial.color=locked ? new Color(.97f,.12f,.19f,.39f) :
+                    new Color(.25f,.78f,1,.08f+.22f*opened+.025f*Mathf.Sin(Time.time*3));
+            }
+            for(int i=0;i<plan.标记.Length;i++)
+            {
+                var m=plan.标记[i];
+                int owner=plan.Owner(m.Cell);
+                icons[i].enabled=pools[i].enabled=!HasKey && owner==(Progress<.7f ? RoomIndex : destination)+1;
             }
         }
     }

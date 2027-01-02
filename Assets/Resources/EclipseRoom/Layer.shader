@@ -26,21 +26,42 @@ Shader "MoonForge/SanctuaryLayer"
             float4 _Color;
             float4 _Cast;
             float4 _AtlasAdjust;
+            float4 _Slide;
+            float4 _Rooms, _Source, _Target;
             float _Soft;
             float _Mortar;
-            struct Varyings { float4 position:SV_POSITION; float2 uv:TEXCOORD0; float2 cell:TEXCOORD1; };
-            Varyings vert(float4 position:POSITION, float2 uv:TEXCOORD0, float2 cell:TEXCOORD1)
+            struct Varyings { float4 position:SV_POSITION; float2 uv:TEXCOORD0; float2 cell:TEXCOORD1; float3 zone:TEXCOORD2; };
+            Varyings vert(float4 position:POSITION, float2 uv:TEXCOORD0, float2 cell:TEXCOORD1, float2 room:TEXCOORD2)
             {
                 Varyings o;
                 position.xy += _AtlasAdjust.xy;
+                position.y+=_Slide.y*(uv.x-(_Slide.x<0 ? 1 : 0));
                 if(_Cast.z>0) position.xy=float2(position.x*.69,0)+position.y*_Cast.xy;
                 o.position = UnityObjectToClipPos(position);
                 o.uv = TRANSFORM_TEX(uv,_MainTex);
                 o.cell=cell;
+                o.zone=float3(position.x,-position.y,room.x);
                 return o;
             }
             half4 frag(Varyings i):SV_Target
             {
+                float fade=1;
+                if(_Rooms.x>0)
+                {
+                    bool here=abs(i.zone.z-_Rooms.x)<.25;
+                    bool there=abs(i.zone.z-_Rooms.y)<.25 && _Rooms.y>0;
+                    bool path=abs(i.zone.z-_Rooms.z)<.25 && _Rooms.z<0;
+                    if(!here && !there && !path) discard;
+                    if(path) fade=_Rooms.w;
+                    else
+                    {
+                        float4 front=here ? _Source : _Target;
+                        float2 p=floor(i.zone.xy*.5)*2;
+                        float d=length((p-front.xy)*float2(.74,1.28));
+                        d+=17*sin(p.x*.025+p.y*.019+_Time.y)+8*cos(p.y*.05-_Time.y);
+                        fade=1-smoothstep(front.z-100,front.z,d);
+                    }
+                }
                 half4 c = tex2D(_MainTex, i.uv) * _Color;
                 c.rgb += c.rgb*c.rgb*_AtlasAdjust.z;
                 if(_Mortar>0)
@@ -51,6 +72,7 @@ Shader "MoonForge/SanctuaryLayer"
                 }
                 float2 p = i.uv * 2 - 1;
                 if (_Soft > 0) c.a *= pow(saturate(1 - dot(p,p)), _Soft);
+                c.a*=fade;
                 return c;
             }
             ENDCG

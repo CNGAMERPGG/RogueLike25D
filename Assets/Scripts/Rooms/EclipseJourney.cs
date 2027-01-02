@@ -32,7 +32,7 @@ namespace RogueLike25D.Rooms
                 layout.plan=district.plan;
                 layout.posts=district.posts;
                 layout.pavingSeed=district.seed;
-                layout.litter=22;
+                layout.litter=0;
                 layout.accents=0;
                 layout.spawn=district.plan.Center(district.halls[id].center-new Vector2Int(3,3));
                 if(!ApplyPattern(layout,EclipseLayout.Pattern.Manual,district)) return false;
@@ -52,23 +52,5 @@ namespace RogueLike25D.Rooms
             District.Unlock();
         }
 
-        void TrackHall()
-        {
-            var cell=plan.Cell(feet);
-            if(District.halls[RoomIndex].Contains(cell)) return;
-            foreach(int next in Journey.房间[RoomIndex].出口)
-            {
-                if(!District.halls[next].Contains(cell)) continue;
-                // Close the incoming span only when the whole collision footprint is inside.
-                var hall=District.halls[next];
-                var local=plan.Coordinates(feet)-hall.Corner;
-                if(local.x<.22f || local.y<.22f || local.x>hall.w-.22f || local.y>hall.h-.22f) continue;
-                RoomIndex=next;
-                spawn=Checkpoint(next);
-                District.CloseBehind(next);
-                ExitRequested?.Invoke("廊"+next);
-                break;
-            }
-        }
     }
 }

@@ -14,6 +14,7 @@ Shader "MoonForge/SanctuaryAtmosphere"
             #pragma fragment frag
             #pragma multi_compile_local _ ABYSS
             #include "UnityCG.cginc"
+            float4 _Hall, _Next, _From, _To;
             float4 _Grid, _Strength, _Travel, _Trails[6];
             struct Varyings { float4 pos:SV_POSITION; float2 p:TEXCOORD0; };
             Varyings vert(float4 pos:POSITION)
@@ -49,6 +50,15 @@ Shader "MoonForge/SanctuaryAtmosphere"
                 float2 d=abs(frac(p/120)-.15-offset*.7)*120;
                 float pulse=saturate(sin(t*1.7+offset.x*31));
                 return pulse*(step(max(d.x,d.y),1.65)+.28*saturate(1-length(d)*.12));
+            }
+            float cover(float2 p,float4 hall,float4 wave)
+            {
+                float2 v=p-hall.xy;
+                float2 grid=abs(v.y+float2(1,-1)*v.x*.416667)-hall.zw;
+                float edge=max(grid.x,grid.y);
+                float reach=length((p-wave.xy)*float2(.74,1.28))-wave.z;
+                // The wall top projects above its footprint. Leave the full rear cornice in view.
+                return max(edge-(v.y<0 ? 248 : 118),reach+24);
             }
             half4 frag(Varyings i):SV_Target
             {
@@ -117,6 +127,20 @@ Shader "MoonForge/SanctuaryAtmosphere"
                     float3 color=float3(.009,.004,.015)*shadow+float3(.35,.23,.56)*fog+
                         float3(.56,.15,.95)*magic+
                         float3(.58,.48,.88)*shafts+float3(.97,.78,1)*flecks+float3(.54,.41,.61)*dust;
+                    if(_Hall.z>0)
+                    {
+                        float field=cover(p,_Hall,_From);
+                        if(_Next.z>0) field=min(field,cover(p,_Next,_To));
+                        float n=clouds(p*.82,t);
+                        float wisps=noise(p*.018+float2(-.11*t,.076*t));
+                        field+=(n-.5)*68+(wisps-.5)*26;
+                        float density=smoothstep(-65,98,field);
+                        float rim=1-smoothstep(0,100,abs(field-8));
+                        float3 vapor=lerp(float3(.009,.006,.022),float3(.061,.041,.107),n*.7+wisps*.3);
+                        vapor+=float3(.078,.073,.141)*rim*wisps;
+                        color=color*(1-density)+vapor*density;
+                        alpha=lerp(saturate(alpha),1,density);
+                    }
                     return half4(color/max(alpha,.001),saturate(alpha));
                 #endif
             }

@@ -46,6 +46,7 @@ namespace RogueLike25D.Rooms
         public void Configure(EclipseLayout source)
         {
             custom=source.Custom;
+            Fog(default,default,default,default);
             Settings=source.Environment;
             var g=source.Grid;
             var size=new Vector4(g.Columns*EclipseGrid.Dy,g.Rows*EclipseGrid.Dy,
@@ -53,6 +54,14 @@ namespace RogueLike25D.Rooms
             abyss.SetVector(Strength,Settings);
             veil.SetVector(Strength,Settings);
             veil.SetVector(GridId,size);
+        }
+
+        public void Fog(Vector4 room,Vector4 next,Vector4 from,Vector4 to)
+        {
+            veil.SetVector("_Hall",room);
+            veil.SetVector("_Next",next);
+            veil.SetVector("_From",from);
+            veil.SetVector("_To",to);
         }
 
         public float Brightness(Vector2 delta,int phase)
