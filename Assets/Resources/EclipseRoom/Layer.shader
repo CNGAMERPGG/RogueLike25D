@@ -38,7 +38,7 @@ Shader "MoonForge/SanctuaryLayer"
                 float4 h=frac(sin(dot(cell,float2(17.19,41.13))+float4(0,17.19,41.13,58.32))*4375.54);
                 return lerp(lerp(h.x,h.y,f.x),lerp(h.z,h.w,f.x),f.y);
             }
-            struct Varyings { float4 position:SV_POSITION; float2 uv:TEXCOORD0; float2 cell:TEXCOORD1; float3 zone:TEXCOORD2; float foreground:TEXCOORD3; float contact:TEXCOORD4; };
+            struct Varyings { float4 position:SV_POSITION; float2 uv:TEXCOORD0; float2 cell:TEXCOORD1; float3 zone:TEXCOORD2; float foreground:TEXCOORD3; float2 stone:TEXCOORD4; };
             Varyings vert(float4 position:POSITION, float2 uv:TEXCOORD0, float2 cell:TEXCOORD1, float2 room:TEXCOORD2, float2 shadowUV:TEXCOORD3)
             {
                 Varyings o;
@@ -49,7 +49,7 @@ Shader "MoonForge/SanctuaryLayer"
                 o.cell=cell;
                 o.foreground=room.y;
                 // Floor, characters and other shared-material meshes have no shadow data.
-                o.contact=shadowUV.y<-.5 ? clamp(shadowUV.x,0,.34) : 0;
+                o.stone=float2(shadowUV.y<-.5 ? clamp(shadowUV.x,0,.34) : 0,step(1.5,shadowUV.y));
                 // Door leaves have a moving local origin. Reconstruct the same coordinates as the wall mesh.
                 o.zone=_Portal.z>0 ? float3(position.x*_Portal.w+_Portal.x,_Portal.y-position.y,_Portal.z)
                                     : float3(position.x,-position.y,room.x);
@@ -90,7 +90,7 @@ Shader "MoonForge/SanctuaryLayer"
                 }
                 half4 c = tex2D(_MainTex, i.uv) * _Color;
                 c.rgb += c.rgb*c.rgb*_AtlasAdjust.z;
-                c.rgb*=1-i.contact;
+                c.rgb*=1-i.stone.x;
                 if(_Flagstone>0)
                 {
                     float2 world=floor(i.zone.xy*.5)*2;
@@ -98,10 +98,16 @@ Shader "MoonForge/SanctuaryLayer"
                     float pool=stoneNoise(q)*.72+stoneNoise(q*3.1)*.22+stoneNoise(q*9)*.06;
                     float wet=smoothstep(.759,.781,pool);
                     float rim=saturate(1-abs(pool-.77)*96);
-                    float glint=smoothstep(.79,.94,stoneNoise(world/float2(36,5)));
+                    float glint=smoothstep(.79,.94,stoneNoise(world/float2(36,5)+float2(.06,-.11)*_Time.y));
                     float lum=dot(c.rgb,float3(.25,.60,.15));
                     c.rgb=lerp(c.rgb,lum*float3(.98,.94,1.17),.36)*(1-.48*wet);
                     c.rgb+=float3(.045,.048,.074)*(glint*wet+rim*.42);
+                    if(i.stone.y>.5)
+                    {
+                        float grit=stoneNoise(world/float2(5,3));
+                        float fleck=step(.85,grit)*step(.49,pool);
+                        c.rgb=c.rgb*(1-.23*smoothstep(.31,.73,pool))+fleck*float3(.078,.071,.09);
+                    }
                 }
                 if(_Mortar>0)
                 {

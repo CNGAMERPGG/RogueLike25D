@@ -14,7 +14,7 @@ namespace RogueLike25D.Editor
                 if(!r.sharedMaterial.HasProperty("_MainTex")) continue;
                 var tex=r.sharedMaterial.mainTexture;
                 Require(!tex || tex==Texture2D.whiteTexture ||
-                    (tex.name.StartsWith("Luna/") || tex.name is "VesperKeep" or "VesperGate" or "Nocturne" or "VesperStone" or "Architecture" or "Chambers") && tex.filterMode==FilterMode.Point,"Old surface "+r.name+" "+tex?.name);
+                    (tex.name.StartsWith("Luna/") || tex.name is "VesperRelics" or "VesperKeep" or "VesperGate" or "Nocturne" or "VesperStone" or "Architecture" or "Chambers") && tex.filterMode==FilterMode.Point,"Old surface "+r.name+" "+tex?.name);
             }
         }
 
@@ -185,13 +185,45 @@ namespace RogueLike25D.Editor
             var d=room.District;
             var textures=room.GetComponentsInChildren<MeshRenderer>().Where(r=>r.enabled && r.sharedMaterial.HasProperty("_MainTex"))
                 .Select(r=>r.sharedMaterial.mainTexture?.name).ToArray();
-            foreach(var tex in new[]{"VesperKeep","VesperGate","VesperStone"})
+            foreach(var tex in new[]{"VesperRelics","VesperKeep","VesperGate","VesperStone"})
                 Require(textures.Contains(tex),"Missing "+tex);
             Require(d.halls.Select(h=>h.style).Distinct().Count()>=7,"Shape variations");
             Require(d.posts.Length==0 && d.bridges.All(b=>b.length>=4 && b.length<=6),"Short empty halls");
             var floor=room.GetComponentsInChildren<MeshRenderer>().First(r=>r.name=="floor");
             Require(floor.sharedMaterial.GetVector("_Rooms")==new Vector4(1,0,0,0),"Cold fog");
             Require(!UnityEditor.ShaderUtil.ShaderHasError(floor.sharedMaterial.shader),"Layer shader");
+            var art=room.GetComponentsInChildren<MeshRenderer>().Where(r=>r.sharedMaterial.mainTexture?.name=="VesperRelics").ToArray();
+            Require(art.All(r=>!r.enabled || r.sharedMaterial.GetVector("_Portal").z==1),"Art visible behind fog");
+            foreach(string label in new[]{"Cathedral glass","Outer ruins","Lunar inlay"})
+            {
+                var parts=art.Where(r=>r.name==label).ToArray();
+                Require(parts.Length>0,"Missing "+label);
+                Debug.Log($"ECLIPSE_RELIEFS {label} count={parts.Length}");
+            }
+            var emblems=art.Where(r=>r.name=="Lunar inlay").ToDictionary(
+                r=>(int)r.sharedMaterial.GetVector("_Portal").z-1,r=>r.sharedMaterial.mainTextureOffset);
+            foreach(var span in d.bridges)
+                Require(!emblems.TryGetValue(span.a,out var leftMark) || !emblems.TryGetValue(span.b,out var rightMark) ||
+                    leftMark!=rightMark,"Repeated adjacent inlay");
+            Require(d.halls.Select((h,id)=>h.role!="钥匙" || !emblems.ContainsKey(id)).All(v=>v),"Key covered by inlay");
+            Require(art.Where(r=>r.name=="Cathedral glass" || r.name=="Outer ruins")
+                .GroupBy(r=>(r.name,r.sharedMaterial.GetVector("_Portal").z,r.sharedMaterial.mainTextureOffset))
+                .All(g=>g.Count()==1),"Repeated architecture");
+            void Detail(string label,string file,float shift)
+            {
+                var piece=art.First(r=>r.name==label && r.enabled);
+                var camera=Camera.main;
+                var original=camera.transform.position;
+                try
+                {
+                    var center=piece.bounds.center;
+                    camera.transform.position=new Vector3(center.x,center.y+shift,original.z);
+                    Capture(camera,file);
+                }
+                finally { camera.transform.position=original; }
+            }
+            Detail("Cathedral glass","P09L-Glass",-144);
+            Detail("Outer ruins","P09L-Ruins",116);
             var sanctuary=Capture(Camera.main,"P09H-Sanctuary");
             // Sample both sides of the spawn, avoiding the player, walls and screen edges.
             int samples=0,litStone=0;
@@ -342,6 +374,19 @@ namespace RogueLike25D.Editor
                         Require(e.Side>=2,"Tall wall across lateral bay");
                 }
             }
+            var boss=System.Array.FindIndex(route.房间,n=>n.类型=="首领");
+            Require(room.StartJourney(route,boss),"Boss composition");
+            void VerifyDirectStart(string file)
+            {
+                var center=room.District.Center(room.RoomIndex);
+                var source=floor.sharedMaterial.GetVector("_Source");
+                Require(source.x==center.x && source.y==center.y,"Stale reveal origin");
+                var pixels=Capture(Camera.main,file);
+                int visible=pixels.Count(p=>p.g>43);
+                Debug.Log($"ECLIPSE_DIRECT {file} visible={visible}");
+                Require(visible>pixels.Length*.35f,"Cold start fog "+file);
+            }
+            VerifyDirectStart("P09L-Boss");
             var key=System.Array.FindIndex(route.房间,n=>n.类型=="钥匙");
             Require(room.StartJourney(route,key),"Key start");
             d=room.District;
@@ -365,6 +410,7 @@ namespace RogueLike25D.Editor
             var gridRoute=modules.Generate(new Recipe{模式="网格地牢",种子=65921,房间数=16});
             Require(room.StartJourney(gridRoute),"Grid seams");
             CheckWallSeams(room,room.District);
+            VerifyDirectStart("P09L-Grid");
             Debug.Log($"ECLIPSE_DISTRICT halls={d.halls.Length} bridges={d.bridges.Count} roundTrips={crossed} props={d.posts.Length}");
         }
     }

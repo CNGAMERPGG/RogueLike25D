@@ -22,6 +22,8 @@ namespace RogueLike25D.Rooms
             }
         }
 
+        internal readonly List<(Vector2 a,Vector2 b,int owner,int motif)> Windows=new();
+
         // Each door shoulder consumes the same two endpoints as the final wall slab.
         internal readonly Dictionary<Vector2Int,(Vector2 inner,Vector2 outer)> Sockets=new();
 
@@ -149,6 +151,7 @@ namespace RogueLike25D.Rooms
                 float l,float r,float top,float bottom)
                 =>mesh.Add(a,b,c,d,new(l,top),new(r,top),new(r,bottom),new(l,bottom));
 
+            var usedWindows=new HashSet<(int owner,int motif)>();
             foreach(var (run,a,b,backA,backB,bays,blocks,elevation,towardEnd,terminal) in courses)
             {
                 int side=run.edge.Side,owner=run.edge.Owner;
@@ -179,7 +182,24 @@ namespace RogueLike25D.Rooms
                     var p=Point(a,b,i,bays);
                     var q=Point(a,b,i+1,bays);
                     bool plain=shortStone || run.Low || q.x-p.x<4*EclipseGrid.Dx;
-                    bool flag=!plain && Mathf.Abs(Mathf.RoundToInt(p.x/EclipseGrid.Dx)+owner+side)%3==1;
+                    int variation=EclipseMasonry.Variant(owner,side*17+i,shape.district.seed,0);
+                    bool flag=!plain && variation%4==1;
+                    if(!plain && !terminal && owner>0 && (i==bays/2 || bays>=4 && i==0))
+                    {
+                        var hall=shape.district.halls[owner-1];
+                        int motif=hall.role switch
+                        {
+                            "首领" or "精英"=>2,
+                            "起点" or "钥匙"=>1,
+                            _=>(variation+hall.style)%3
+                        };
+                        if(usedWindows.Add((owner,motif)))
+                        {
+                            Windows.Add((p,q,owner,motif));
+                            plain=true;
+                            flag=false;
+                        }
+                    }
                     float l=plain ? .506f : flag ? .503f : .003f;
                     float right=plain ? .592f : l+.494f;
                     if(plain && ((i%2!=0)!=towardEnd)) (l,right)=(right,l);

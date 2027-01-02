@@ -51,6 +51,12 @@ namespace RogueLike25D.Rooms
                 occlusion[i+2]=new Vector2(c,-1);
                 occlusion[i+3]=new Vector2(d,-1);
             }
+            // Positive marker is floor weathering. Negative markers are wall contact shadows.
+            public void WeatherLast()
+            {
+                occlusion??=new Vector2[points.Length];
+                for(int i=count*4-4;i<count*4;i++) occlusion[i].y=2;
+            }
             static Vector3 World(Vector2 p) => new(p.x,-p.y,0);
             public void Write(Mesh mesh)
             {
@@ -110,17 +116,24 @@ namespace RogueLike25D.Rooms
                     float lowV=topV-.123f;
                     if(plan.district!=null && !plan.rails.Contains(new Vector2Int(x,y)))
                     {
-                        // Four walk cells share one stone, including its bevel.
-                        sample=Variant(x/2,y/2,seed,0)%15;
-                        const float chunk=.0615f;
-                        l=(sample%4)*.125f+.001f+(x%2)*chunk;
+                        // Choose the brick bond per pair of rows, so neighbouring cells share a bevel.
+                        int owner=strip.Owner;
+                        int style=plan.district.halls[owner-1].style;
+                        int width=style==2 ? 3 : 2;
+                        int shift=style is 2 or 4 or 5 ? (y/2)%2 : 0;
+                        int column=x+shift;
+                        sample=Variant(column/width,y/2,seed+owner,0)%15;
+                        float chunk=.123f/width;
+                        l=(sample%4)*.125f+.001f+(column%width)*chunk;
                         r=l+chunk;
-                        topV=.499f-(sample/4)*.125f-(y%2)*chunk;
-                        lowV=topV-chunk;
+                        topV=.499f-(sample/4)*.125f-(y%2)*.0615f;
+                        lowV=topV-.0615f;
                     }
                     else if(tile>=15) { l=.24f; r=.36f; topV=.74f; lowV=.60f; }
                     strip.Add(grid.Corner(x,y),grid.Corner(x+1,y),grid.Corner(x+1,y+1),grid.Corner(x,y+1),
                         new(l,topV),new(r,topV),new(r,lowV),new(l,lowV));
+                    if(strip.Owner>0 && (!plan.Has(x-1,y) || !plan.Has(x+1,y) ||
+                        !plan.Has(x,y-1) || !plan.Has(x,y+1))) strip.WeatherLast();
                     Vector2 down=new(0,EclipseBorder.FoundationDepth),corner=grid.Corner(x+1,y+1);
                     void Face(Vector2 a,Vector2 b)=>faces.Add(a,b,b+down,a+down,new(.506f,.746f),new(.595f,.746f),new(.595f,.502f),new(.506f,.502f));
                     if(!plan.Has(x+1,y)) Face(corner,grid.Corner(x+1,y));

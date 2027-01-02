@@ -32,10 +32,21 @@ namespace RogueLike25D.Rooms
                     axisY|=cells[j].y!=cells[i].y;
                     if(j<i) occupied.Add(halls[j].style);
                 }
+                // Room purpose resolves ties between equally common, available footprints.
+                var preferred=nodes[i].类型 switch
+                {
+                    "起点"=>Kind.Court,
+                    "商店" or "宝箱"=>Kind.Chapel,
+                    "密室"=>Kind.Cloister,
+                    "钥匙"=>Kind.Transept,
+                    "精英"=>Kind.Bevel,
+                    "事件"=>Kind.Gallery,
+                    _=>nodes[i].出口.Length>=3 ? Kind.Cross : (Kind)(-1)
+                };
                 // Prefer unused shapes. Do not depend on dictionary iteration order.
                 var options=Enumerable.Range(0,(int)Kind.Boss)
                     .Where(k=>!occupied.Contains(k) && !(k==(int)Kind.Gallery && axisX && axisY))
-                    .OrderBy(k=>counts[k]).ThenBy(k=>rng.Next(100000));
+                    .OrderBy(k=>counts[k]).ThenBy(k=>k==(int)preferred ? 0 : 1).ThenBy(k=>rng.Next(100000));
                 var kind=nodes[i].类型=="首领" ? Kind.Boss : (Kind)options.First();
                 counts[(int)kind]++;
                 // Keep a validated fallback when the family runs out of unique variants.
@@ -43,6 +54,11 @@ namespace RogueLike25D.Rooms
                 {
                     int w=38+2*rng.Next(2),height=38+2*rng.Next(2);
                     var candidate=new EclipseDistrict.Hall{style=(int)kind,role=nodes[i].类型,w=w,h=height};
+                    if(kind is Kind.Chapel or Kind.Transept or Kind.Court)
+                    {
+                        if(!axisX) candidate.w=32+2*rng.Next(5);
+                        if(!axisY) candidate.h=32+2*rng.Next(5);
+                    }
                     if(kind==Kind.Gallery)
                     {
                         int breadth=24+2*rng.Next(4);
@@ -89,8 +105,8 @@ namespace RogueLike25D.Rooms
                     Cut(q,width-rng.Next(3),height-rng.Next(3));
                     break;
                 case Kind.Transept:
-                    Cut(q,width,6+rng.Next(4));
-                    Cut(Adjacent[q],6+rng.Next(4),height);
+                    Cut(q,width,6+rng.Next(height-5));
+                    Cut(Adjacent[q],6+rng.Next(width-5),height);
                     break;
                 case Kind.Cloister:
                     // Offset light well leaves both gate axes and the four spawn points clear.

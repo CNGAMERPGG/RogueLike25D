@@ -23,6 +23,7 @@ namespace RogueLike25D.Rooms
 
         void LoadCathedral()
         {
+            relics=Resources.Load<Texture2D>("EclipseRoom/VesperRelics");
             keep=Resources.Load<Texture2D>("EclipseRoom/VesperKeep");
             nocturne=Resources.Load<Texture2D>("EclipseRoom/Nocturne");
             vesperStone=Resources.Load<Texture2D>("EclipseRoom/VesperStone");
@@ -63,6 +64,7 @@ namespace RogueLike25D.Rooms
             doors.Clear();
             lightsOnWall.Clear();
             architecture.Clear();
+            glimmers.Clear();
             surfaces[0].sharedMaterial.SetFloat("_Flagstone",0);
             CancelPassage();
             foreach(var mat in masonry)
@@ -203,7 +205,7 @@ namespace RogueLike25D.Rooms
                 Panel(vesperStone,block,-204,dark,p-half,p+half,bottom+half,bottom-half);
             }
             Panel(vesperStone,edge,-174,tint,p-half-d*.72f,p+half-d*.72f,p+half+d*.72f,p-half+d*.72f);
-            var runnerEnd=p-d*7.2f;
+            var runnerEnd=p-d*(District.halls[gate.room].role=="首领" ? 8.5f : 7.2f);
             var mat=u*1.36f;
             Panel(vesperStone,new Rect(.503f,.002f,.494f,.495f),-171,tint,p-mat,p+mat,runnerEnd+mat,runnerEnd-mat);
             var face=p+front;
@@ -306,6 +308,7 @@ namespace RogueLike25D.Rooms
                 piece.sharedMaterial.SetVector("_Portal",new Vector4(0,0,owner,1));
                 architecture.Add((owner-1,piece));
             }
+            PlaceRelics(Attach);
             foreach(var bay in lowerArches)
             {
                 var a=bay.a+Vector2.up*65;
@@ -319,7 +322,7 @@ namespace RogueLike25D.Rooms
             foreach(var niche in wallNiches)
             {
                 var at=niche.point;
-                if(placed.Contains(niche.owner) || doors.Exists(g=>g.room==niche.owner-1 &&
+                if(placed.Contains(niche.owner) || windows.Exists(w=>w.owner==niche.owner && Vector2.Distance((w.a+w.b)*.5f,at)<235) || doors.Exists(g=>g.room==niche.owner-1 &&
                     Mathf.Abs(at.x-g.center.x)<426 && Mathf.Abs(at.y-g.center.y)<388)) continue;
                 placed.Add(niche.owner);
                 Attach(Glow(at,218,75,-196,new Color(.025f,.016f,.04f,.86f)),niche.owner);
@@ -359,7 +362,9 @@ namespace RogueLike25D.Rooms
             bool reveal=Crossing && Progress>0;
             float revealIn=Mathf.SmoothStep(0,1,Progress*1.28f);
             float coverOut=Mathf.SmoothStep(0,1,(Progress-.22f)*1.28f);
-            var from=new Vector4(threshold.x,threshold.y,3200*(1-coverOut)-100,0);
+            // Direct starts and resets must not inherit the last passage's reveal centre.
+            var origin=Crossing ? threshold : District.Center(RoomIndex);
+            var from=new Vector4(origin.x,origin.y,3200*(1-coverOut)-100,0);
             var to=new Vector4(exit.x,exit.y,3200*revealIn-100,0);
             var rooms=new Vector4(RoomIndex+1,reveal ? destination+1 : 0,Crossing ? passageId : 0,GateOpening);
             void Visibility(Material m)
@@ -380,6 +385,13 @@ namespace RogueLike25D.Rooms
             {
                 item.piece.enabled=item.owner==RoomIndex || (reveal && item.owner==destination);
                 if(item.piece.enabled) Visibility(item.piece.sharedMaterial);
+            }
+            foreach(var glint in glimmers)
+            {
+                if(!glint.light.enabled) continue;
+                var color=glint.tint;
+                color.a*=.88f+.12f*Mathf.Sin(Time.time*1.6f+glint.phase);
+                glint.light.sharedMaterial.color=color;
             }
             foreach(var lamp in lightsOnWall)
             {

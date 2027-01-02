@@ -147,6 +147,7 @@ namespace RogueLike25D.Rooms
             var border=new EclipseBorder(shape);
             border.Build(grid,shell,borderRim,borderCaps,relief);
             wallSockets=border.Sockets;
+            windows=border.Windows;
             wallLamps=border.Lamps;
             lowerArches=border.Arcades;
             wallNiches=border.Niches;

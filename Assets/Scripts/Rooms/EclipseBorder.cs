@@ -135,7 +135,11 @@ namespace RogueLike25D.Rooms
                 if(n<10 || hall.Contains(Vector2Int.Min(e.A,e.B))) continue;
                 int count=1+(n-10)/11;
                 for(int k=1;k<=count;k++)
-                    Lamps.Add((World(e.A+step*Mathf.RoundToInt(k*n/(float)(count+1))),e.Owner));
+                {
+                    int jitter=EclipseMasonry.Variant(e.A.x+k,e.A.y,shape.district.seed,0)%3-1;
+                    int slot=Mathf.Clamp(Mathf.RoundToInt(k*n/(float)(count+1))+jitter,4,n-4);
+                    Lamps.Add((World(e.A+step*slot),e.Owner));
+                }
             }
             if(shape.district!=null)
             {
