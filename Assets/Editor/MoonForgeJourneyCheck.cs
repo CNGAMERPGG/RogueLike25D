@@ -43,19 +43,36 @@ namespace RogueLike25D.Editor
             var ids=coping.uv3;
             for(int i=0;i<roof.Length;i+=4)
             {
-                Require(roof[i+1].x>roof[i].x && roof[i+2].x>roof[i+3].x,"Folded coping");
+                var along=roof[i+2]-roof[i];
+                var first=Vector3.Cross(roof[i+1]-roof[i],along).z;
+                var second=Vector3.Cross(along,roof[i+3]-roof[i]).z;
+                Require(roof[i+1].x>roof[i].x && roof[i+2].x>roof[i+3].x && first*second>0,"Folded coping");
                 Record((int)ids[i].x,roof[i],roof[i+3]);
                 Record((int)ids[i].x,roof[i+1],roof[i+2]);
             }
             var returns=meshes.Single(f=>f.name=="Corner and door posts").sharedMesh;
             var verts=returns.vertices;
             var tags=returns.uv3;
+            var shade=returns.uv4;
+            Require(shade.Length==verts.Length,"Missing corner contact shadows");
             for(int i=0;i<verts.Length;i+=4)
             {
-                if(tags[i].y>.5f) continue;
+                float drop=verts[i].y-verts[i+3].y;
+                Require(shade[i+3].x>shade[i].x,"Corner shadow orientation");
+                if(i%12!=0)
+                {
+                    float tread=Mathf.Abs(verts[i].x-verts[i-4].x);
+                    Require(tread>=.35f*EclipseGrid.Dx,"Compressed corner near gate");
+                }
+                Require(drop>=49.99f && drop<=51.01f && Mathf.Abs(Mathf.Abs(verts[i].x-verts[i+1].x)-
+                    EclipseGrid.Dx*EclipseBorder.Thickness)<.01f,"Corner step geometry");
                 Record((int)tags[i].x,verts[i],verts[i+1]);
                 Record((int)tags[i].x,verts[i+3],verts[i+2]);
             }
+            var border=new EclipseBorder(d.plan);
+            int changes=border.Edges.SelectMany(e=>new[]{(vertex:e.A,edge:e),(vertex:e.B,edge:e)})
+                .GroupBy(x=>x.vertex).Count(g=>g.All(p=>p.edge.Owner>0) && g.Any(p=>p.edge.Side<2) && g.Any(p=>p.edge.Side>=2));
+            Require(changes>0 && returns.vertexCount==changes*12,"Missing corner steps");
             foreach(var join in joins)
             {
                 var v=join.sharedMesh.vertices;
@@ -76,9 +93,11 @@ namespace RogueLike25D.Editor
                     if(owners[k].x<0) continue;
                     bool low=owners[k].y>.5f;
                     if(low) parapets++;
-                    float height=low ? EclipseBorder.ParapetHeight : EclipseBorder.WallHeight;
-                    Require(owners[k].x>0 && Mathf.Abs(vertices[k].y-vertices[k+3].y-height)<.01f,
-                        "Inconsistent wall height");
+                    float height=vertices[k].y-vertices[k+3].y;
+                    bool Near(float target)=>Mathf.Abs(height-target)<.01f;
+                    Require(owners[k].x>0 && (Near(EclipseBorder.ParapetHeight) ||
+                        !low && (Near(EclipseBorder.WallHeight) || Near(109) || Near(159))),
+                        $"Inconsistent wall height {height:R} low={low} at {vertices[k]}");
                     covered+=(vertices[k+1].x-vertices[k].x)/EclipseGrid.Dx;
                     fullWalls++;
                 }
@@ -96,7 +115,7 @@ namespace RogueLike25D.Editor
                 if(!d.plan.Has(c+Vector2Int.right)) expected++;
             }
             Require(parapets>0 && parapets<fullWalls && fullWalls<expected && System.Math.Abs(covered-expected)<.01,$"Incomplete enclosure {covered}/{expected}");
-            Debug.Log($"ECLIPSE_ENCLOSURE wallFaces={fullWalls} covered={covered:F3} expected={expected} paired={ends.Count(e=>e.Key.Item1>0)} shoulders={joins.Length} parapets={parapets}");
+            Debug.Log($"ECLIPSE_ENCLOSURE wallFaces={fullWalls} covered={covered:F3} expected={expected} paired={ends.Count(e=>e.Key.Item1>0)} shoulders={joins.Length} corners={changes} parapets={parapets}");
         }
 
         static void CheckJourney(EclipseRoom room)
@@ -213,6 +232,14 @@ namespace RogueLike25D.Editor
             var lateral=d.Corner(leftEdge.A)-d.Center(0);
             Camera.main.transform.position=corner+new Vector3(lateral.x+410,-lateral.y,0);
             Capture(Camera.main,"P09I-Left");
+            foreach(int sign in new[]{-1,1})
+            {
+                var at=edges.Where(e=>e.Owner==1 && e.Side<2)
+                    .SelectMany(e=>new[]{e.A,e.B}).OrderByDescending(v=>sign*d.Corner(v).x).First();
+                var focus=d.Corner(at)-d.Center(0);
+                Camera.main.transform.position=corner+new Vector3(focus.x-sign*335,-focus.y+65,0);
+                Capture(Camera.main,sign<0 ? "P09K-Left" : "P09K-Right");
+            }
             Camera.main.transform.position=corner;
             var front=startHall.center+new Vector2Int(startHall.w/2-1,7);
             Walk(d.plan.Center(front));

@@ -18,6 +18,7 @@ namespace RogueLike25D.Rooms
             readonly Vector2[] uv;
             readonly int[] indices;
             readonly Vector2[] rooms;
+            Vector2[] occlusion;
             public int Owner;
             public bool Foreground;
             int count;
@@ -39,6 +40,16 @@ namespace RogueLike25D.Rooms
                 indices[j+3]=i; indices[j+4]=i+2; indices[j+5]=i+3;
                 count++;
             }
+            // Only architecture that needs contact shading allocates this channel.
+            public void ShadeLast(float a,float b,float c,float d)
+            {
+                occlusion??=new Vector2[points.Length];
+                int i=(count-1)*4;
+                occlusion[i].x=a;
+                occlusion[i+1].x=b;
+                occlusion[i+2].x=c;
+                occlusion[i+3].x=d;
+            }
             static Vector3 World(Vector2 p) => new(p.x,-p.y,0);
             public void Write(Mesh mesh)
             {
@@ -55,6 +66,7 @@ namespace RogueLike25D.Rooms
                 }
                 mesh.uv2=local;
                 mesh.uv3=rooms;
+                if(occlusion!=null) mesh.uv4=occlusion;
                 mesh.triangles=indices;
             }
         }

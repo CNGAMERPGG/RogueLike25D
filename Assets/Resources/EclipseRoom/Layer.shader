@@ -38,8 +38,8 @@ Shader "MoonForge/SanctuaryLayer"
                 float4 h=frac(sin(dot(cell,float2(17.19,41.13))+float4(0,17.19,41.13,58.32))*4375.54);
                 return lerp(lerp(h.x,h.y,f.x),lerp(h.z,h.w,f.x),f.y);
             }
-            struct Varyings { float4 position:SV_POSITION; float2 uv:TEXCOORD0; float2 cell:TEXCOORD1; float3 zone:TEXCOORD2; float foreground:TEXCOORD3; };
-            Varyings vert(float4 position:POSITION, float2 uv:TEXCOORD0, float2 cell:TEXCOORD1, float2 room:TEXCOORD2)
+            struct Varyings { float4 position:SV_POSITION; float2 uv:TEXCOORD0; float2 cell:TEXCOORD1; float3 zone:TEXCOORD2; float foreground:TEXCOORD3; float contact:TEXCOORD4; };
+            Varyings vert(float4 position:POSITION, float2 uv:TEXCOORD0, float2 cell:TEXCOORD1, float2 room:TEXCOORD2, float2 shadowUV:TEXCOORD3)
             {
                 Varyings o;
                 position.xy += _AtlasAdjust.xy;
@@ -48,6 +48,7 @@ Shader "MoonForge/SanctuaryLayer"
                 o.uv = TRANSFORM_TEX(uv,_MainTex);
                 o.cell=cell;
                 o.foreground=room.y;
+                o.contact=shadowUV.x;
                 // Door leaves have a moving local origin. Reconstruct the same coordinates as the wall mesh.
                 o.zone=_Portal.z>0 ? float3(position.x*_Portal.w+_Portal.x,_Portal.y-position.y,_Portal.z)
                                     : float3(position.x,-position.y,room.x);
@@ -88,6 +89,7 @@ Shader "MoonForge/SanctuaryLayer"
                 }
                 half4 c = tex2D(_MainTex, i.uv) * _Color;
                 c.rgb += c.rgb*c.rgb*_AtlasAdjust.z;
+                c.rgb*=1-i.contact;
                 if(_Flagstone>0)
                 {
                     float2 world=floor(i.zone.xy*.5)*2;
