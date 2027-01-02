@@ -26,7 +26,7 @@ Shader "MoonForge/SanctuaryLayer"
             float4 _Color;
             float4 _Cast;
             float4 _AtlasAdjust;
-            float4 _Slide;
+            float4 _Slide, _Portal;
             float4 _Rooms, _Source, _Target;
             float _Soft;
             float _Mortar;
@@ -40,7 +40,9 @@ Shader "MoonForge/SanctuaryLayer"
                 o.position = UnityObjectToClipPos(position);
                 o.uv = TRANSFORM_TEX(uv,_MainTex);
                 o.cell=cell;
-                o.zone=float3(position.x,-position.y,room.x);
+                // Door leaves have a moving local origin. Reconstruct the same coordinates as the wall mesh.
+                o.zone=_Portal.z>0 ? float3(position.x*_Portal.w+_Portal.x,_Portal.y-position.y,_Portal.z)
+                                    : float3(position.x,-position.y,room.x);
                 return o;
             }
             half4 frag(Varyings i):SV_Target
@@ -59,8 +61,16 @@ Shader "MoonForge/SanctuaryLayer"
                         float2 p=floor(i.zone.xy*.5)*2;
                         float d=length((p-front.xy)*float2(.74,1.28));
                         d+=17*sin(p.x*.025+p.y*.019+_Time.y)+8*cos(p.y*.05-_Time.y);
-                        fade=1-smoothstep(front.z-100,front.z,d);
+                        // Every overlapping course, face and support uses the same coverage at a pixel.
+                        fade=1-smoothstep(front.z-140,front.z,d);
                     }
+                }
+                if(_Rooms.x>0 && fade<1)
+                {
+                    float2 pixel=floor(i.position.xy*.5);
+                    float threshold=frac(52.982*frac(dot(pixel,float2(.06711,.00584))));
+                    clip(fade-threshold-.0001);
+                    fade=1;
                 }
                 half4 c = tex2D(_MainTex, i.uv) * _Color;
                 c.rgb += c.rgb*c.rgb*_AtlasAdjust.z;

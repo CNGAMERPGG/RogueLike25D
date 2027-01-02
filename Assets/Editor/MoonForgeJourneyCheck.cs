@@ -82,6 +82,21 @@ namespace RogueLike25D.Editor
             Camera.main.transform.position=corner+Vector3.up*446;
             Capture(Camera.main,"P09G-Wall");
             Camera.main.transform.position=corner;
+            var edges=new EclipseBorder(d.plan).Edges;
+            foreach(var span in d.bridges)
+            {
+                var rails=edges.Where(e=>e.Owner==-1-d.bridges.IndexOf(span)).ToArray();
+                Require(rails.Count(e=>e.Outward==span.Across)==span.length &&
+                    rails.Count(e=>e.Outward==-span.Across)==span.length,"Rail return direction");
+                foreach(int sign in new[]{-1,1})
+                {
+                    var start=span.start+sign*span.Across*(EclipseDistrict.Lane/2);
+                    var end=start+span.step*span.length;
+                    bool Meets(Vector2Int v,int owner)=>edges.Any(e=>e.Owner==owner && (e.A==v || e.B==v));
+                    Require(Meets(start,span.a+1) && Meets(end,span.b+1) &&
+                        rails.Any(e=>e.A==start || e.B==start) && rails.Any(e=>e.A==end || e.B==end),"Jamb seam");
+                }
+            }
             int crossed=0;
             foreach(var b in d.bridges.Where(v=>v.a==0 && !v.seal))
             {
@@ -93,11 +108,16 @@ namespace RogueLike25D.Editor
                 Require(room.Crossing && room.RoomIndex==0,"Trigger");
                 for(int j=0;j<10;j++) room.Advance(Vector2.zero,0,.02f);
                 Require(room.GateOpening>0 && room.GateOpening<1 && floor.sharedMaterial.GetVector("_Rooms").y==0,"Opening fog");
-                if(crossed==0) Capture(Camera.main,"P09G-Opening");
+                Capture(Camera.main,"P09G-Opening"+crossed);
                 for(int j=0;j<30;j++) room.Advance(Vector2.zero,0,.02f);
                 Require(floor.sharedMaterial.GetVector("_Rooms").y==b.b+1 && room.GateOpening>.99f,"Reveal");
-                if(crossed++==0) Capture(Camera.main,"P09G-Crossing");
-                for(int j=0;j<42;j++) room.Advance(Vector2.zero,0,.02f);
+                Capture(Camera.main,"P09G-Crossing"+crossed);
+                for(int j=0;j<42;j++)
+                {
+                    room.Advance(Vector2.zero,0,.02f);
+                    if(j==32) Capture(Camera.main,"P09G-Closing"+crossed);
+                }
+                crossed++;
                 Require(!room.Crossing && room.RoomIndex==b.b && floor.sharedMaterial.GetVector("_Rooms").y==0,"Auto arrival");
                 Walk(d.Center(b.b));
                 Require(room.RoomIndex==b.b && !room.TryExit() && room.District==d,"No reload");

@@ -10,10 +10,11 @@ namespace RogueLike25D.Rooms
         {
             public readonly Vector2Int A,B;
             public readonly int Side,Owner;
+            public readonly Vector2Int Outward;
             public readonly bool Opening;
-            public Edge(Vector2Int a,Vector2Int b,int side,bool opening,int owner)
+            public Edge(Vector2Int a,Vector2Int b,int side,bool opening,int owner,Vector2Int outward)
             {
-                A=a; B=b; Side=side; Opening=opening; Owner=owner;
+                A=a; B=b; Side=side; Opening=opening; Owner=owner; Outward=outward;
             }
         }
         public enum Joint { Outside, Inside, Saddle, Jamb }
@@ -37,7 +38,7 @@ namespace RogueLike25D.Rooms
                 if(plan.Has(cell+normal)) return;
                 if(side<2 && plan.rails.Contains(cell)) side=3-side;
                 bool gap=holes.TryGetValue((cell,normal),out var door);
-                Edges.Add(new Edge(a,b,side,gap,plan.Owner(cell)));
+                Edges.Add(new Edge(a,b,side,gap,plan.Owner(cell),normal));
                 if(!gap) counts[side]++;
                 else
                 {
@@ -100,13 +101,13 @@ namespace RogueLike25D.Rooms
                 bool rose=!rail && (index/period+side)%3==1;
                 float x=rose ? .002f : .502f, y=rose ? .002f : .502f;
                 float l=x+.496f*u,r=x+.496f*v;
-                var rise=new Vector2(0,rail ? (edge.Owner<0 ? 22 : 86) : 210);
+                var rise=new Vector2(0,rail ? (edge.Owner<0 ? 62 : 102) : 210);
                 var drop=new Vector2(0,rail ? 115 : 0);
                 foreach(var end in new[]{edge.A,edge.B})
                     heights[end]=Mathf.Max(heights.TryGetValue(end,out float prior) ? prior : 0,rise.y);
                 walls[side].Add(a-rise,b-rise,b+drop,a+drop,new(l,y+.496f),new(r,y+.496f),new(r,y),new(l,y));
-                Vector2 outward=World(Normals[side])-World(Vector2Int.zero);
-                var depth=outward*(rail ? .84f : 1.08f);
+                Vector2 outward=World(edge.Outward)-World(Vector2Int.zero);
+                var depth=outward*1.08f;
                 var lift=new Vector2(0,rail ? 10 : 6);
                 var p=a-rise-lift;
                 var q=b-rise-lift;
@@ -141,7 +142,7 @@ namespace RogueLike25D.Rooms
                 var dx=new Vector2(w,0);
                 var dy=new Vector2(0,w*EclipseGrid.Dy/EclipseGrid.Dx);
                 var top=at-Vector2.up*(height+16);
-                var basePoint=at+Vector2.up*(height<=86 ? 106 : 0);
+                var basePoint=at+Vector2.up*(height<=102 ? 115 : 0);
                 caps.Add(top-dx,top+dy,basePoint+dy,basePoint-dx,
                     new(.503f,.998f),new(.579f,.998f),new(.579f,.503f),new(.503f,.503f));
                 caps.Add(top+dy,top+dx,basePoint+dx,basePoint+dy,
