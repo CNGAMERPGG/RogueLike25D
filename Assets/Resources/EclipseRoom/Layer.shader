@@ -5,6 +5,7 @@ Shader "MoonForge/SanctuaryLayer"
         _MainTex ("Image", 2D) = "white" {}
         _Color ("Tint", Color) = (1,1,1,1)
         _Soft ("Radial falloff", Float) = 0
+        _MistFoot ("Support base fade", Float) = 0
         _Cast ("Ground projection", Vector) = (0,0,0,0)
         _AtlasAdjust ("Anchor offset and light", Vector) = (0,0,0,0)
         _Flagstone ("Wet flagstones", Float) = 0
@@ -29,7 +30,7 @@ Shader "MoonForge/SanctuaryLayer"
             float4 _AtlasAdjust;
             float4 _Grille, _Portal, _Cutaway;
             float4 _Rooms, _Source, _Target;
-            float _Soft;
+            float _Soft, _MistFoot;
             float _Mortar, _Flagstone;
             float stoneNoise(float2 v)
             {
@@ -117,14 +118,24 @@ Shader "MoonForge/SanctuaryLayer"
                 }
                 float2 p = i.uv * 2 - 1;
                 if (_Soft > 0) c.a *= pow(saturate(1 - dot(p,p)), _Soft);
+                if(_MistFoot>0)
+                {
+                    float height=(i.uv.y-_MainTex_ST.w)/max(.0001,_MainTex_ST.y);
+                    c.a*=smoothstep(0,_MistFoot,height);
+                }
                 if(_Cutaway.z>0 && (i.foreground>.5 || _Cutaway.w>.5))
                 {
                     float2 delta=i.zone.xy-_Cutaway.xy;
                     // A shared screen-space threshold keeps all overlapping layers in phase.
                     float2 body=(delta+float2(0,52))/float2(61,76);
                     float coverage=(1-smoothstep(.68,1,dot(body,body)))*(1-smoothstep(-4,6,delta.y));
-                    float2 cell=floor(i.position.xy*.5);
-                    clip(1-.82*coverage*_Cutaway.z-frac(52.982*frac(dot(cell,float2(.06711,.00584)))));
+                    if(_Cutaway.w>.5)
+                        c.a*=1-.82*coverage*_Cutaway.z;
+                    else
+                    {
+                        float2 cell=floor(i.position.xy*.5);
+                        clip(1-.82*coverage*_Cutaway.z-frac(52.982*frac(dot(cell,float2(.06711,.00584)))));
+                    }
                 }
                 c.a*=fade;
                 return c;

@@ -25,12 +25,21 @@ namespace RogueLike25D.Editor
             foreach(var join in joins)
             {
                 var v=join.sharedMesh.vertices;
+                var along=v[1]-v[0];
+                Require(Mathf.Abs(Mathf.Abs(along.y)-Mathf.Abs(along.x)*EclipseGrid.Dy/EclipseGrid.Dx)<.01f,"Sloping shoulder");
                 var delta=v[2]-v[1];
                 Require(Mathf.Abs(Mathf.Abs(delta.x)-EclipseGrid.Dx*EclipseBorder.Thickness)<.01f &&
                     Mathf.Abs(Mathf.Abs(delta.y)-EclipseGrid.Dy*EclipseBorder.Thickness)<.01f,"Shoulder depth");
             }
             // Pair the actual inner/outer vertices of the mesh, not just the logical grid cells.
             var meshes=room.GetComponentsInChildren<MeshFilter>();
+            foreach(var name in new[]{"Vault returns","Shared gate arch","Vesper portcullis"})
+                Require(meshes.Count(f=>f.name==name)==d.bridges.Count,"One per bridge "+name);
+            var piers=meshes.Where(f=>f.name=="Gate pier").ToArray();
+            Require(piers.Length==2*d.bridges.Count && piers.All(f=>{
+                var v=f.sharedMesh.vertices;
+                return Mathf.Abs(v[0].y-v[3].y-288)<.01f;
+            }),"Gate pier depth");
             var coping=meshes.Single(f=>f.name=="Wall coping").sharedMesh;
             var ends=new System.Collections.Generic.Dictionary<(int,Vector3,Vector3),int>();
             void Record(int owner,Vector3 a,Vector3 b)
@@ -267,7 +276,7 @@ namespace RogueLike25D.Editor
             Require(lamps>0,"Missing parapet lamps");
             CheckWallSeams(room,d);
             var frames=room.GetComponentsInChildren<MeshFilter>().Where(f=>f.name=="Vault returns").ToArray();
-            Require(frames.Length==2*d.bridges.Count && frames.All(f=>f.sharedMesh.vertexCount==172),"Arch profile");
+            Require(frames.Length==d.bridges.Count && frames.All(f=>f.sharedMesh.vertexCount==172),"Arch profile");
             var grate=room.GetComponentsInChildren<MeshRenderer>().First(r=>r.enabled && r.name=="Vesper portcullis");
             Require(grate.sharedMaterial.GetVector("_Grille").y==0,"Closed grate");
             var startHall=d.halls[0];
@@ -308,40 +317,46 @@ namespace RogueLike25D.Editor
             {
                 var near=d.Corner(b.start-b.step*2);
                 Walk(near);
+                var midpoint=(d.Corner(b.start)+d.Corner(b.start+b.step*b.length))*.5f;
+                var grilles=room.GetComponentsInChildren<MeshFilter>().Where(f=>f.name=="Vesper portcullis").ToArray();
+                bool Centered(MeshFilter f)
+                {
+                    var v=f.sharedMesh.vertices;
+                    var m=(v[2]+v[3])*.5f;
+                    return (new Vector2(m.x,-m.y)-midpoint).sqrMagnitude<.01f;
+                }
+                var shared=grilles.Single(Centered);
+                var gate=shared.GetComponent<MeshRenderer>();
+                var runner=room.GetComponentsInChildren<MeshRenderer>().Single(r=>r.name=="Moonwell runner");
+                bool depthSeen=false;
+                void Tick()
+                {
+                    room.Advance(Vector2.zero,0,.02f);
+                    Require(gate.enabled && Centered(shared),"Shared gate lost");
+                    depthSeen|=runner.sortingOrder==-146;
+                }
                 Capture(Camera.main,"P09H-Gate"+crossed);
                 var dir=(d.Center(b.b)-near).normalized;
                 for(int j=0;j<12 && !room.Crossing;j++) room.Advance(dir,10,.02f);
                 Require(room.Crossing && room.RoomIndex==0,"Trigger");
-                for(int j=0;j<10;j++) room.Advance(Vector2.zero,0,.02f);
+                for(int j=0;j<10;j++) Tick();
                 Require(room.GateOpening>0 && room.GateOpening<1 && floor.sharedMaterial.GetVector("_Rooms").y==0,"Opening fog");
                 Capture(Camera.main,"P09H-Opening"+crossed);
-                for(int j=0;j<30;j++) room.Advance(Vector2.zero,0,.02f);
+                for(int j=0;j<30;j++) Tick();
                 Require(floor.sharedMaterial.GetVector("_Rooms").y==b.b+1 && room.GateOpening>.99f,"Reveal");
-                Require(room.GetComponentsInChildren<MeshRenderer>().Count(r=>r.enabled && r.name=="Vesper portcullis" &&
-                    r.sharedMaterial.GetVector("_Grille").y>.8f)==2,"Both grates raised");
-                int DepthAt(Vector2 center)
-                {
-                    // Both rooms also have other exits. Match this threshold by its physical footprint.
-                    var frame=frames.Single(f=>{
-                        var v=f.sharedMesh.vertices;
-                        var left=v[0]; var right=v[93];
-                        var mid=(left+right)*.5f;
-                        return (new Vector2(mid.x,-mid.y+269)-center).sqrMagnitude<65*65;
-                    });
-                    var renderer=frame.GetComponent<MeshRenderer>();
-                    Require(renderer.enabled,"Missing return");
-                    return renderer.sortingOrder;
-                }
-                var entrance=d.Corner(b.start);
-                var far=d.Corner(b.start+b.step*b.length);
-                Require(Mathf.Sign(far.y-entrance.y)*(DepthAt(far)-DepthAt(entrance))>=17,"Portal depth");
+                Require(grilles.Count(f=>{
+                    var r=f.GetComponent<MeshRenderer>();
+                    return r.enabled && r.sharedMaterial.GetVector("_Grille").y>.8f;
+                })==1 && gate.sharedMaterial.GetVector("_Grille").y>.8f,"One moving grille");
                 Capture(Camera.main,"P09H-Crossing"+crossed);
                 for(int j=0;j<42;j++)
                 {
-                    room.Advance(Vector2.zero,0,.02f);
+                    Tick();
+                    if(j==1) Capture(Camera.main,"P09M-Mid"+crossed);
                     if(j==13) Capture(Camera.main,"P09H-Threshold"+crossed);
                     if(j==32) Capture(Camera.main,"P09H-Closing"+crossed);
                 }
+                Require(depthSeen && runner.sortingOrder!=-146,"Arch occlusion");
                 crossed++;
                 Require(!room.Crossing && room.RoomIndex==b.b && floor.sharedMaterial.GetVector("_Rooms").y==0,"Auto arrival");
                 Walk(d.Center(b.b));

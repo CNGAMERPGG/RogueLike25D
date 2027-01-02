@@ -99,6 +99,9 @@ namespace RogueLike25D.Rooms
             var spans=new Dictionary<(int,int,Vector2Int),(int offset,int length)>();
             var starts=new HashSet<(int,int,Vector2Int)>();
             foreach(var e in Edges) if(!e.Opening) starts.Add((e.Owner,e.Side,e.A));
+            var jambs=new HashSet<Vector2Int>();
+            foreach(var e in Edges)
+                if(e.Owner<0) { jambs.Add(e.A); jambs.Add(e.B); }
             foreach(var e in Edges)
             {
                 var step=e.B-e.A;
@@ -128,9 +131,14 @@ namespace RogueLike25D.Rooms
                 if(e.Outward.x+e.Outward.y<0 || hall.InWell(Vector2Int.Min(e.A,e.B))) continue;
                 if(n>=4 && !hall.Contains(Vector2Int.Min(e.A,e.B)))
                 {
-                    int arches=Mathf.Max(1,Mathf.RoundToInt(n/6f));
+                    int reserve=Mathf.CeilToInt(GateReach-EclipseDistrict.Lane*.5f);
+                    int begin=jambs.Contains(e.A) ? reserve : 0;
+                    int last=n-(jambs.Contains(e.A+step*n) ? reserve : 0);
+                    int length=last-begin;
+                    int arches=length<2 ? 0 : Mathf.Max(1,Mathf.RoundToInt(length/7f));
                     for(int k=0;k<arches;k++)
-                        Arcades.Add((World(e.A+step*(k*n/arches)),World(e.A+step*((k+1)*n/arches)),e.Owner));
+                        Arcades.Add((World(e.A+step*(begin+k*length/arches)),
+                            World(e.A+step*(begin+(k+1)*length/arches)),e.Owner));
                 }
                 if(n<10 || hall.Contains(Vector2Int.Min(e.A,e.B))) continue;
                 int count=1+(n-10)/11;
