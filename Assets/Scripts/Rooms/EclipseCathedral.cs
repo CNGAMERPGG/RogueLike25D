@@ -54,7 +54,11 @@ namespace RogueLike25D.Rooms
 
         void ClearScenery()
         {
-            for(int i=0;i<used;i++) scenery[i].enabled=false;
+            for(int i=0;i<used;i++)
+            {
+                scenery[i].enabled=false;
+                scenery[i].name="Unused sanctuary slot";
+            }
             used=0;
             doors.Clear();
             lightsOnWall.Clear();
@@ -170,10 +174,14 @@ namespace RogueLike25D.Rooms
             strip.Write(shell.GetComponent<MeshFilter>().sharedMesh);
         }
 
+        Dictionary<Vector2Int,(Vector2 inner,Vector2 outer)> wallSockets;
+
         void BuildPortal(EclipseDistrict.Span b,bool forward)
         {
-            var p=District.Corner(forward ? b.start : b.start+b.step*b.length);
+            var vertex=forward ? b.start : b.start+b.step*b.length;
+            var p=District.Corner(vertex);
             var u=District.Corner(b.start+b.Across)-District.Corner(b.start);
+            var across=u.x<0 ? -b.Across : b.Across;
             if(u.x<0) u=-u;
             var d=(District.Corner(b.start+b.step)-District.Corner(b.start))*(forward ? 1 : -1);
             var gate=new Portal {room=forward ? b.a : b.b,span=b,first=used,center=p,normal=new Vector2(-u.y,u.x).normalized};
@@ -216,27 +224,37 @@ namespace RogueLike25D.Rooms
                     Panel(Texture2D.whiteTexture,Whole,-166,new Color(.037f,.021f,.074f,.39f),a,outer,outer+offset,a+offset);
                 }
                 var start=p+axis*5.6f;
-                var end=p+axis*EclipseBorder.GateReach;
+                var jamb=vertex+across*(sign*EclipseDistrict.Lane/2);
+                var socket=wallSockets[jamb];
+                var end=socket.inner;
                 float level=d.y>0 ? EclipseBorder.ParapetHeight+10 : EclipseBorder.WallHeight+6;
                 var top=start-Vector2.up*220;
                 var landing=end-Vector2.up*level;
+                var back=socket.outer-Vector2.up*level;
+                // The load-bearing wall stops at the reveal. It never spans the clear opening.
+                var sill=District.Corner(jamb);
+                var head=sill-Vector2.up*220;
+                Panel(vesperStone,block,-171,dark,head,top,start,sill);
+                Panel(vesperStone,edge,-169,tint,head,top,top+outward,head+outward);
+                if(d.y>0) Panel(vesperStone,block,-170,dark,head+outward,top+outward,start+outward,sill+outward);
                 Panel(vesperStone,block,-170,new Color(.77f,.75f,.87f),top,landing,end,start);
                 // Both lip edges land on the same cap plane and thickness as the wall.
-                var shoulder=Panel(vesperStone,edge,-169,tint,top,landing,landing+outward,top+outward);
+                var shoulder=Panel(vesperStone,edge,-169,new Color(.72f,.72f,.72f),top,landing,back,top+outward);
                 shoulder.name="Gate shoulder";
                 if(d.y>0)
                 {
                     Panel(vesperStone,block,-170,new Color(.62f,.59f,.75f),
-                        top+outward,landing+outward,end+outward,start+outward);
-                    Panel(vesperStone,edge,-168,tint,top+outward,landing+outward,
-                        landing+outward+Vector2.up*10,top+outward+Vector2.up*10);
+                        top+outward,back,socket.outer,start+outward);
+                    Panel(vesperStone,edge,-168,tint,top+outward,back,
+                        back+Vector2.up*10,top+outward+Vector2.up*10);
                 }
-                Panel(vesperStone,edge,-168,tint,top,landing,landing+Vector2.up*12,top+Vector2.up*12);
+                var band=Vector2.up*(d.y>0 ? 20 : 12);
+                Panel(vesperStone,edge,-168,tint,top,landing,landing+band,top+band);
                 if(d.y>0)
                 {
                     var baseAt=start+front;
                     var down=Vector2.up*EclipseBorder.FoundationDepth;
-                    Panel(vesperStone,block,-190,dark,start,baseAt,baseAt+down,start+down);
+                    Panel(vesperStone,block,-190,dark,baseAt,socket.outer,socket.outer+down,baseAt+down);
                     Panel(vesperStone,block,-189,dark,p+front+half*sign,baseAt,baseAt+down,p+front+half*sign+down);
                 }
             }
@@ -385,7 +403,7 @@ namespace RogueLike25D.Rooms
                     if(!show) continue;
                     var mat=scenery[i].sharedMaterial;
                     Visibility(mat);
-                    if(i>=g.frame && scenery[i].sortingOrder>=-160 && scenery[i]!=g.grate && scenery[i]!=g.shade)
+                    if(i>=g.frame && scenery[i]!=g.grate && scenery[i]!=g.shade && scenery[i]!=g.light)
                         mat.SetVector("_Cutaway",portalCut);
                 }
                 if(!show) continue;

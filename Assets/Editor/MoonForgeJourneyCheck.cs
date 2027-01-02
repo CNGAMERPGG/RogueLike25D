@@ -18,6 +18,87 @@ namespace RogueLike25D.Editor
             }
         }
 
+        static void CheckWallSeams(EclipseRoom room,EclipseDistrict d)
+        {
+            var joins=room.GetComponentsInChildren<MeshFilter>().Where(f=>f.name=="Gate shoulder").ToArray();
+            Require(joins.Length==4*d.bridges.Count,"Shoulder count");
+            foreach(var join in joins)
+            {
+                var v=join.sharedMesh.vertices;
+                var delta=v[2]-v[1];
+                Require(Mathf.Abs(Mathf.Abs(delta.x)-EclipseGrid.Dx*EclipseBorder.Thickness)<.01f &&
+                    Mathf.Abs(Mathf.Abs(delta.y)-EclipseGrid.Dy*EclipseBorder.Thickness)<.01f,"Shoulder depth");
+            }
+            // Pair the actual inner/outer vertices of the mesh, not just the logical grid cells.
+            var meshes=room.GetComponentsInChildren<MeshFilter>();
+            var coping=meshes.Single(f=>f.name=="Wall coping").sharedMesh;
+            var ends=new System.Collections.Generic.Dictionary<(int,Vector3,Vector3),int>();
+            void Record(int owner,Vector3 a,Vector3 b)
+            {
+                var key=(owner,a,b);
+                ends.TryGetValue(key,out int n);
+                ends[key]=n+1;
+            }
+            var roof=coping.vertices;
+            var ids=coping.uv3;
+            for(int i=0;i<roof.Length;i+=4)
+            {
+                Require(roof[i+1].x>roof[i].x && roof[i+2].x>roof[i+3].x,"Folded coping");
+                Record((int)ids[i].x,roof[i],roof[i+3]);
+                Record((int)ids[i].x,roof[i+1],roof[i+2]);
+            }
+            var returns=meshes.Single(f=>f.name=="Corner and door posts").sharedMesh;
+            var verts=returns.vertices;
+            var tags=returns.uv3;
+            for(int i=0;i<verts.Length;i+=4)
+            {
+                if(tags[i].y>.5f) continue;
+                Record((int)tags[i].x,verts[i],verts[i+1]);
+                Record((int)tags[i].x,verts[i+3],verts[i+2]);
+            }
+            foreach(var join in joins)
+            {
+                var v=join.sharedMesh.vertices;
+                var owner=(int)join.GetComponent<MeshRenderer>().sharedMaterial.GetVector("_Portal").z;
+                Record(owner,v[1],v[2]);
+            }
+            foreach(var end in ends)
+                if(end.Key.Item1>0) Require(end.Value==2,"Unpaired wall seam "+end.Key+" count="+end.Value);
+            int fullWalls=0,parapets=0;
+            double covered=joins.Length*(double)(EclipseBorder.GateReach-EclipseDistrict.Lane*.5f);
+            foreach(var layer in room.GetComponentsInChildren<MeshFilter>().Where(f=>f.name is "gate" or "moon" or "rail"))
+            {
+                var mesh=layer.sharedMesh;
+                var vertices=mesh.vertices;
+                var owners=mesh.uv3;
+                for(int k=0;k<vertices.Length;k+=4)
+                {
+                    if(owners[k].x<0) continue;
+                    bool low=owners[k].y>.5f;
+                    if(low) parapets++;
+                    float height=low ? EclipseBorder.ParapetHeight : EclipseBorder.WallHeight;
+                    Require(owners[k].x>0 && Mathf.Abs(vertices[k].y-vertices[k+3].y-height)<.01f,
+                        "Inconsistent wall height");
+                    covered+=(vertices[k+1].x-vertices[k].x)/EclipseGrid.Dx;
+                    fullWalls++;
+                }
+            }
+            int expected=0;
+            foreach(var hall in d.halls)
+            for(int x=0;x<hall.w;x++)
+            for(int y=0;y<hall.h;y++)
+            {
+                var c=hall.Corner+new Vector2Int(x,y);
+                if(!d.plan.Has(c)) continue;
+                if(!d.plan.Has(c+Vector2Int.up)) expected++;
+                if(!d.plan.Has(c+Vector2Int.down)) expected++;
+                if(!d.plan.Has(c+Vector2Int.left)) expected++;
+                if(!d.plan.Has(c+Vector2Int.right)) expected++;
+            }
+            Require(parapets>0 && parapets<fullWalls && fullWalls<expected && System.Math.Abs(covered-expected)<.01,$"Incomplete enclosure {covered}/{expected}");
+            Debug.Log($"ECLIPSE_ENCLOSURE wallFaces={fullWalls} covered={covered:F3} expected={expected} paired={ends.Count(e=>e.Key.Item1>0)} shoulders={joins.Length} parapets={parapets}");
+        }
+
         static void CheckJourney(EclipseRoom room)
         {
             var modules=Routes.Playable();
@@ -121,50 +202,11 @@ namespace RogueLike25D.Editor
             int lamps=room.GetComponentsInChildren<MeshRenderer>().Count(r=>r.enabled && r.name=="Vesper lamp");
             Require(room.GetComponentsInChildren<MeshRenderer>().Any(r=>r.name=="Lower arcade" && r.enabled),"Missing arcade");
             Require(lamps>0,"Missing parapet lamps");
-            var joins=room.GetComponentsInChildren<MeshFilter>().Where(f=>f.name=="Gate shoulder").ToArray();
-            Require(joins.Length==4*d.bridges.Count,"Shoulder count");
-            foreach(var join in joins)
-            {
-                var v=join.sharedMesh.vertices;
-                var delta=v[2]-v[1];
-                Require(Mathf.Abs(Mathf.Abs(delta.x)-EclipseGrid.Dx*EclipseBorder.Thickness)<.01f &&
-                    Mathf.Abs(Mathf.Abs(delta.y)-EclipseGrid.Dy*EclipseBorder.Thickness)<.01f,"Shoulder depth");
-            }
+            CheckWallSeams(room,d);
             var frames=room.GetComponentsInChildren<MeshFilter>().Where(f=>f.name=="Vault returns").ToArray();
             Require(frames.Length==2*d.bridges.Count && frames.All(f=>f.sharedMesh.vertexCount==172),"Arch profile");
             var grate=room.GetComponentsInChildren<MeshRenderer>().First(r=>r.enabled && r.name=="Vesper portcullis");
             Require(grate.sharedMaterial.GetVector("_Grille").y==0,"Closed grate");
-            int fullWalls=0,parapets=0;
-            foreach(var layer in room.GetComponentsInChildren<MeshFilter>().Where(f=>f.name is "gate" or "moon" or "rail"))
-            {
-                var mesh=layer.sharedMesh;
-                var vertices=mesh.vertices;
-                var owners=mesh.uv3;
-                for(int k=0;k<vertices.Length;k+=4)
-                {
-                    if(owners[k].x<0) continue;
-                    bool low=owners[k].y>.5f;
-                    if(low) parapets++;
-                    float height=low ? EclipseBorder.ParapetHeight : EclipseBorder.WallHeight;
-                    Require(owners[k].x>0 && Mathf.Abs(vertices[k].y-vertices[k+3].y-height)<.01f,
-                        "Inconsistent wall height");
-                    fullWalls++;
-                }
-            }
-            int expected=0;
-            foreach(var hall in d.halls)
-            for(int x=0;x<hall.w;x++)
-            for(int y=0;y<hall.h;y++)
-            {
-                var c=hall.Corner+new Vector2Int(x,y);
-                if(!d.plan.Has(c)) continue;
-                if(!d.plan.Has(c+Vector2Int.up)) expected++;
-                if(!d.plan.Has(c+Vector2Int.down)) expected++;
-                if(!d.plan.Has(c+Vector2Int.left)) expected++;
-                if(!d.plan.Has(c+Vector2Int.right)) expected++;
-            }
-            Require(parapets>0 && parapets<expected && fullWalls==expected,"Incomplete enclosure");
-            Debug.Log($"ECLIPSE_ENCLOSURE wallFaces={fullWalls} expected={expected} parapets={parapets} startLamps={lamps}");
             var startHall=d.halls[0];
             // Capture the lateral junction and its neighbouring wall from the game camera.
             var leftEdge=edges.Where(e=>e.Owner==1).OrderBy(e=>d.Corner(e.A).x).First();
@@ -273,6 +315,7 @@ namespace RogueLike25D.Editor
             var fork=modules.Generate(new Recipe{模式="冒险路线",房间数=8,分支率=100});
             Require(room.StartJourney(fork),"Fork start");
             var forkMap=room.District;
+            CheckWallSeams(room,forkMap);
             Walk(forkMap.Center(0));
             Walk(forkMap.Center(1));
             var back=forkMap.bridges.First(b=>b.a==0 && b.b==1);
@@ -280,6 +323,9 @@ namespace RogueLike25D.Editor
                 forkMap.plan.Center(back.At(back.length-2,0)),forkMap.plan.Center(back.At(back.length,0))),"One way");
             Walk(forkMap.Center(fork.房间[1].出口[0]));
             Require(room.RoomIndex==fork.房间[1].出口[0],"Merge");
+            var gridRoute=modules.Generate(new Recipe{模式="网格地牢",种子=65921,房间数=16});
+            Require(room.StartJourney(gridRoute),"Grid seams");
+            CheckWallSeams(room,room.District);
             Debug.Log($"ECLIPSE_DISTRICT halls={d.halls.Length} bridges={d.bridges.Count} roundTrips={crossed} props={d.posts.Length}");
         }
     }

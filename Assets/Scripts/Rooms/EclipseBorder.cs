@@ -4,7 +4,7 @@ using UnityEngine;
 namespace RogueLike25D.Rooms
 {
     // Integer lattice endpoints keep the two neighbouring wall segments on the same seam.
-    public sealed class EclipseBorder
+    public sealed partial class EclipseBorder
     {
         public const float Thickness=1.08f, GateReach=8.4f;
         public const float WallHeight=210, ParapetHeight=54, FoundationDepth=106;
@@ -91,13 +91,7 @@ namespace RogueLike25D.Rooms
 
         internal void Build(EclipseGrid grid,Mesh[] shell,Mesh coping,Mesh joints,Mesh relief)
         {
-            var walls=new EclipseMasonry.Strip[4];
-            int size=0;
-            foreach(var e in Edges) if(!e.Opening) size+=e.Side>=2 ? 2 : 5;
-            var trim=new EclipseMasonry.Strip(size);
-            for(int i=0;i<4;i++) walls[i]=new EclipseMasonry.Strip(counts[i]);
-            var rim=new EclipseMasonry.Strip(counts[0]+counts[1]+counts[2]+counts[3]);
-            var caps=new EclipseMasonry.Strip(Joints.Count*3);
+            var runs=new List<Run>();
             Vector2 World(Vector2Int v)=>grid.Corner(v.x,v.y);
             var heights=new Dictionary<Vector2Int,float>();
             var footings=new HashSet<Vector2Int>();
@@ -111,13 +105,18 @@ namespace RogueLike25D.Rooms
                 if(e.Opening || starts.Contains((e.Owner,e.Side,e.A-step))) continue;
                 int n=1;
                 while(starts.Contains((e.Owner,e.Side,e.A+n*step))) n++;
-                int bays=Mathf.Max(1,Mathf.RoundToInt(n/7f));
-                for(int i=0;i<n;i++)
+                if(shape.district==null)
                 {
-                    int bay=i*bays/n;
-                    int first=(bay*n+bays-1)/bays,last=((bay+1)*n+bays-1)/bays;
-                    spans[(e.Owner,e.Side,e.A+i*step)]=(i-first,last-first);
+                    int bays=Mathf.Max(1,Mathf.RoundToInt(n/7f));
+                    for(int i=0;i<n;i++)
+                    {
+                        int bay=i*bays/n;
+                        int first=(bay*n+bays-1)/bays,last=((bay+1)*n+bays-1)/bays;
+                        spans[(e.Owner,e.Side,e.A+i*step)]=(i-first,last-first);
+                    }
+                    continue;
                 }
+                runs.Add(new Run(e,n));
                 if(e.Owner<=0) continue;
                 if(e.Side<2)
                 {
@@ -138,6 +137,19 @@ namespace RogueLike25D.Rooms
                 for(int k=1;k<=count;k++)
                     Lamps.Add((World(e.A+step*Mathf.RoundToInt(k*n/(float)(count+1))),e.Owner));
             }
+            if(shape.district!=null)
+            {
+                BuildCourses(grid,runs,shell,coping,joints,relief);
+                return;
+            }
+            // Authored maps retain their original per-tile openings and post counts.
+            var walls=new EclipseMasonry.Strip[4];
+            int size=0;
+            foreach(var e in Edges) if(!e.Opening) size+=e.Side>=2 ? 2 : 5;
+            var trim=new EclipseMasonry.Strip(size);
+            for(int i=0;i<4;i++) walls[i]=new EclipseMasonry.Strip(counts[i]);
+            var rim=new EclipseMasonry.Strip(counts[0]+counts[1]+counts[2]+counts[3]);
+            var caps=new EclipseMasonry.Strip(Joints.Count*3);
             foreach(var edge in Edges)
             {
                 if(edge.Opening) continue;
